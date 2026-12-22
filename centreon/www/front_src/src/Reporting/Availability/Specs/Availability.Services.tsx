@@ -1,11 +1,12 @@
 import { waitForRequest } from '@test-setup/api';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
   labelDays,
   labelExportCsv,
   labelHost,
+  labelReportLoadFailed,
   labelSelectAService,
   labelService
 } from '../translatedLabels';
@@ -45,6 +46,56 @@ export default () => {
       expect(await screen.findByRole('option', { name: 'Ping' })).toBeVisible();
     });
 
+    it('names the host of the URL before any of its services is picked', async () => {
+      initialize({
+        allowedPages: ['services'],
+        page: 'services',
+        query: `?host=${hostId}`
+      });
+
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
+          'web-01'
+        )
+      );
+    });
+
+    it('still names the host when the report of its service fails', async () => {
+      initialize({
+        page: 'services',
+        query: `?host=${hostId}&service=${serviceId}`,
+        reportStatus: 500
+      });
+
+      expect(await screen.findByText(labelReportLoadFailed)).toBeVisible();
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
+          'web-01'
+        )
+      );
+    });
+
+    it('forgets the service reported on once another host is picked', async () => {
+      initialize({
+        page: 'services',
+        query: `?host=${hostId}&service=${serviceId}`
+      });
+      await screen.findByRole('heading', { name: 'web-01 / Ping' });
+
+      await userEvent.click(screen.getByRole('combobox', { name: labelHost }));
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'web-02' })
+      );
+
+      expect(await screen.findByText(labelSelectAService)).toBeVisible();
+      expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
+        'web-02'
+      );
+      expect(screen.getByRole('combobox', { name: labelService })).toHaveValue(
+        ''
+      );
+    });
+
     it('reports on the service of the host of the URL, with a way back to the host', async () => {
       initialize({
         page: 'services',
@@ -57,6 +108,12 @@ export default () => {
       expect(
         await screen.findByRole('heading', { name: 'web-01 / Ping' })
       ).toBeVisible();
+      expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
+        'web-01'
+      );
+      expect(screen.getByRole('combobox', { name: labelService })).toHaveValue(
+        'Ping'
+      );
       expect(screen.getByRole('link', { name: /web-01$/ })).toHaveAttribute(
         'href',
         `/reporting/availability/hosts?host=${hostId}&period=this_week`

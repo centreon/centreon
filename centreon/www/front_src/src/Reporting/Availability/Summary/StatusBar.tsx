@@ -25,7 +25,7 @@ const StatusBar = ({
       role="img"
     >
       {statuses
-        .filter(({ percentage }) => percentage > 0)
+        .filter(({ duration }) => duration > 0)
         .map(({ percentage, status }) => (
           <div
             className={`min-w-0.5 basis-0 ${statusClasses[status].background}`}

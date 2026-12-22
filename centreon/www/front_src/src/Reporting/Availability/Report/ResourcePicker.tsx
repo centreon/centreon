@@ -3,7 +3,7 @@ import {
   SingleConnectedAutocompleteField
 } from '@centreon/ui';
 
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { pickerOptionsDecoder } from '../api/decoders';
@@ -13,11 +13,13 @@ import type { NamedResource } from '../models';
 interface Props {
   disabled?: boolean;
   getEndpoint: (parameters: { page: number }) => string;
+  // the resource of the URL
+  id: number | null;
   label: string;
   pick: (resource: NamedResource | null) => void;
   queryKey: string;
-  // the resource reported on, once its report named it
-  value: NamedResource | null;
+  // the resource as the API names it, once loaded
+  resource?: NamedResource | null;
 }
 
 const toResource = (value: unknown): NamedResource | null => {
@@ -35,12 +37,25 @@ const toResource = (value: unknown): NamedResource | null => {
 const ResourcePicker = ({
   disabled = false,
   getEndpoint,
+  id,
   label,
   pick,
   queryKey,
-  value
+  resource = null
 }: Props): ReactElement => {
   const { t } = useTranslation();
+  const [picked, setPicked] = useState<NamedResource | null>(null);
+  // kept while another report of the resource loads, or when it fails
+  const [named, setNamed] = useState(resource);
+  if (resource !== null && resource.id !== named?.id) {
+    setNamed(resource);
+  }
+
+  const change = (_: unknown, option: unknown): void => {
+    const pickedResource = toResource(option);
+    setPicked(pickedResource);
+    pick(pickedResource);
+  };
 
   return (
     <div className="w-72">
@@ -55,9 +70,9 @@ const ResourcePicker = ({
           option.id === selected.id
         }
         label={t(label)}
-        onChange={(_, resource) => pick(toResource(resource))}
+        onChange={change}
         queryKey={queryKey}
-        value={value}
+        value={[named, picked].find((known) => known?.id === id) ?? null}
       />
     </div>
   );

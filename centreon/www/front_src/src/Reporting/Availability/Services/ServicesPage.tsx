@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -10,10 +10,10 @@ import {
   hostsEndpoint
 } from '../api/endpoints';
 import DaysChart from '../Days/DaysChart';
+import { useHost } from '../hooks/useHost';
 import { useReport } from '../hooks/useReport';
 import { useReportLinks } from '../hooks/useReportLinks';
 import { useReportSearchParams } from '../hooks/useReportSearchParams';
-import type { NamedResource } from '../models';
 import ExportButton from '../Report/ExportButton';
 import Message from '../Report/Message';
 import PeriodDescription from '../Report/PeriodDescription';
@@ -25,12 +25,10 @@ import {
   labelBackToHost,
   labelHost,
   labelSelectAService,
-  labelService,
-  labelServiceAvailability
+  labelService
 } from '../translatedLabels';
 
-// Reporting > Availability > Services: the availability of a service of a
-// host, reached from the report of the host.
+// The availability of a service of a host.
 const ServicesPage = (): ReactElement => {
   const { t } = useTranslation();
   const { getId, period, setIds } = useReportSearchParams();
@@ -41,14 +39,13 @@ const ServicesPage = (): ReactElement => {
       ? null
       : getServiceEndpoint({ hostId, serviceId });
   const report = useReport({ endpoint, period });
-  // the host picked, shown until a service report names it
-  const [pickedHost, setPickedHost] = useState<NamedResource | null>(null);
-  const shownHost =
-    report.data?.host ??
-    (pickedHost !== null && pickedHost.id === hostId ? pickedHost : null);
+  // the report of the service names its host; without one, the host does
+  const host = useHost({
+    hostId: serviceId === null || report.hasFailed ? hostId : null,
+    period
+  });
   const { getLink } = useReportLinks(period);
-  const hostLink =
-    hostId === null ? null : getLink('availabilityHosts', { host: hostId });
+  const hostLink = hostId === null ? null : getLink('host', { host: hostId });
 
   return (
     <ReportLayout
@@ -61,13 +58,13 @@ const ServicesPage = (): ReactElement => {
         <>
           <ResourcePicker
             getEndpoint={getPickerEndpoint(hostsEndpoint)}
+            id={hostId}
             label={labelHost}
-            pick={(host) => {
-              setPickedHost(host);
-              setIds({ host: host?.id ?? null, service: null });
-            }}
+            pick={(picked) =>
+              setIds({ host: picked?.id ?? null, service: null })
+            }
             queryKey="availability-host-picker"
-            value={hostId === null ? null : shownHost}
+            resource={report.data?.host ?? host}
           />
           <ResourcePicker
             disabled={hostId === null}
@@ -75,15 +72,16 @@ const ServicesPage = (): ReactElement => {
               hostId === null ? hostsEndpoint : getHostServicesEndpoint(hostId),
               getPeriodParameters(period)
             )}
+            id={serviceId}
             label={labelService}
             pick={(service) => setIds({ service: service?.id ?? null })}
             queryKey={`availability-service-picker-${hostId}`}
-            value={serviceId === null ? null : (report.data ?? null)}
+            resource={report.data}
           />
         </>
       }
       platformTimezone={report.data?.period.timezone}
-      title={labelServiceAvailability}
+      type="service"
     >
       {endpoint === null ? (
         <Message message={t(labelSelectAService)} />
@@ -98,7 +96,10 @@ const ServicesPage = (): ReactElement => {
                       <>
                         {' · '}
                         <Link className="text-primary-main" to={hostLink}>
-                          {t(labelBackToHost)} {service.host?.name}
+                          {t(labelBackToHost, {
+                            interpolation: { escapeValue: false },
+                            name: service.host?.name
+                          })}
                         </Link>
                       </>
                     )}

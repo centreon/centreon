@@ -1,9 +1,12 @@
 import { PageHeader, PageLayout } from '@centreon/ui/components';
 
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { ReportType } from '../models';
 import PeriodSelector from '../Period/PeriodSelector';
+import { labelAvailability } from '../translatedLabels';
+import ReportTypeSelector from './ReportTypeSelector';
 
 interface Props {
   children: ReactNode;
@@ -12,26 +15,31 @@ interface Props {
   pickers: ReactNode;
   // the time zone the platform counts days in, once a report named it
   platformTimezone?: string;
-  title: string;
+  type: ReportType;
 }
 
-// A page of Reporting > Availability: what to report on and over which
-// period, then the report.
+// Reporting > Availability: what to report on and over which period, then the
+// report.
 const ReportLayout = ({
   actions,
   children,
   pickers,
   platformTimezone,
-  title
+  type
 }: Props): ReactElement => {
   const { t } = useTranslation();
+  // the same for every report: kept while the next one loads
+  const [knownTimezone, setKnownTimezone] = useState(platformTimezone);
+  if (platformTimezone !== undefined && platformTimezone !== knownTimezone) {
+    setKnownTimezone(platformTimezone);
+  }
 
   return (
     <PageLayout>
       <PageLayout.Header>
         <PageHeader>
           <PageHeader.Main>
-            <PageHeader.Title title={t(title)} />
+            <PageHeader.Title title={t(labelAvailability)} />
           </PageHeader.Main>
         </PageHeader>
       </PageLayout.Header>
@@ -40,8 +48,9 @@ const ReportLayout = ({
         <div className="flex min-w-0 flex-col gap-4 pt-4 pb-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-wrap items-end gap-4">
+              <ReportTypeSelector type={type} />
               {pickers}
-              <PeriodSelector platformTimezone={platformTimezone} />
+              <PeriodSelector platformTimezone={knownTimezone} />
             </div>
             {actions}
           </div>

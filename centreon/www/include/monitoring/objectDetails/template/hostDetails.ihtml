@@ -428,10 +428,10 @@
                     </td>
                 </tr>
                 {/if}
-                {if isset($lcaTopo.307) || $admin == 1}
+                {if isset($lcaTopo.30701) || $admin == 1}
                 <tr class='list_one'>
                     <td class="ListColLeft ColPopup">
-                        <a href='./reporting/availability/hosts?host={$host_id}' target='_top'>{$lnk_host_reports}</a>
+                        <a href='./reporting/availability/hosts?host={$host_id}' isreact='true' target='_top'>{$lnk_host_reports}</a>
                     </td>
                 </tr>
                 {/if}

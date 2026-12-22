@@ -22020,22 +22020,6 @@ msgid "{{total}} element(s) found"
 msgstr ""
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Host availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Service availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Host group availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Service group availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
 msgid "Select a host to see its availability."
 msgstr ""
 
@@ -22116,7 +22100,7 @@ msgid "This resource does not exist, or you are not allowed to report on it."
 msgstr ""
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Back to the host"
+msgid "Back to the host {{name}}"
 msgstr ""
 
 msgid "Availability of {{name}}"

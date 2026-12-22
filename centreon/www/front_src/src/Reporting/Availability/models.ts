@@ -89,3 +89,6 @@ export type PeriodQuery =
   | { end: string; start: string };
 
 export type SortOrder = 'asc' | 'desc';
+
+// What is reported on, also the parameter of the URL that holds its id.
+export type ReportType = 'host' | 'service' | 'hostGroup' | 'serviceGroup';

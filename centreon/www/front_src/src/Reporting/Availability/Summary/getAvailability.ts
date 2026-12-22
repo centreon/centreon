@@ -16,7 +16,7 @@ export const getAvailability = (
     : null;
 
 // The time spent in a known status, outside scheduled downtimes.
-export const getKnownDuration = (statuses: Array<StatusAvailability>): number =>
+const getKnownDuration = (statuses: Array<StatusAvailability>): number =>
   statuses.reduce(
     (total, { duration, percentageOfKnownTime }) =>
       percentageOfKnownTime === null ? total : total + duration,

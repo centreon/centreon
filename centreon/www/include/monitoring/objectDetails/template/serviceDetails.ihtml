@@ -248,17 +248,17 @@
                                 </td>
                             </tr>
                             {/if}
-                            {if isset($lcaTopo.307) || isset($lcaTopo.30702) || $admin == 1}
+                            {if isset($lcaTopo.30701) || isset($lcaTopo.30702) || $admin == 1}
                             <tr>
                                 <td class="ColPopup">
-                                    {if isset($lcaTopo.307) || $admin == 1}
-                                        <a href='./reporting/availability/hosts?host={$h.host_id}' target='_top'>{$lnk_host_reports}</a>
+                                    {if isset($lcaTopo.30701) || $admin == 1}
+                                        <a href='./reporting/availability/hosts?host={$h.host_id}' isreact='true' target='_top'>{$lnk_host_reports}</a>
                                     {/if}
                                 </td>
 
                                 <td class="ColPopup">
                                     {if isset($lcaTopo.30702) || $admin == 1}
-                                        <a href='./reporting/availability/services?host={$h.host_id}&service={$service_id}' target='_top'>{$lnk_serv_reports}</a>
+                                        <a href='./reporting/availability/services?host={$h.host_id}&service={$service_id}' isreact='true' target='_top'>{$lnk_serv_reports}</a>
                                     {/if}
                                 </td>
                             </tr>

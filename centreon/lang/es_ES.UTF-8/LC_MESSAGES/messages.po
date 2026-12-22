@@ -25559,22 +25559,6 @@ msgid "topology_name"
 msgstr "Nombre de la topología."
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Host availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Service availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Host group availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Service group availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
 msgid "Select a host to see its availability."
 msgstr ""
 
@@ -25655,7 +25639,7 @@ msgid "This resource does not exist, or you are not allowed to report on it."
 msgstr ""
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Back to the host"
+msgid "Back to the host {{name}}"
 msgstr ""
 
 #: unknown
@@ -25687,34 +25671,34 @@ msgid "Service templates duplicated"
 msgstr ""
 
 msgid "Availability of {{name}}"
-msgstr "Disponibilidad de {{name}}"
+msgstr ""
 
 msgid "Unavailable time"
-msgstr "Tiempo de indisponibilidad"
+msgstr ""
 
 msgid "{{percentage}} of the known time"
-msgstr "{{percentage}} del tiempo conocido"
+msgstr ""
 
 msgid "{{percentage}} of the period"
-msgstr "{{percentage}} del período"
+msgstr ""
 
 msgid "Alerts: {{count}}"
-msgstr "Notificaciones: {{count}}"
+msgstr ""
 
 msgid "The time spent in each status, day by day. Select a day to report on it."
-msgstr "El tiempo pasado en cada estado, día a día. Seleccione un día para ver su informe."
+msgstr ""
 
 msgid "{{date}}: availability {{availability}}, alerts: {{alerts}}"
-msgstr "{{date}}: disponibilidad {{availability}}, notificaciones: {{alerts}}"
+msgstr ""
 
 msgid "{{date}}: no known status, alerts: {{alerts}}"
-msgstr "{{date}}: ningún estado conocido, notificaciones: {{alerts}}"
+msgstr ""
 
 msgid "{{date}}: not reported"
-msgstr "{{date}}: sin datos"
+msgstr ""
 
 msgid "The days could not be loaded."
-msgstr "No se pudieron cargar los días."
+msgstr ""
 
 msgid "The members could not be loaded."
-msgstr "No se pudieron cargar los miembros."
+msgstr ""

@@ -1,5 +1,5 @@
 import { waitForRequest } from '@test-setup/api';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { getYesterday } from '../Period/yesterday';
@@ -33,7 +33,9 @@ export default () => {
     it('reports over whole days, yesterday at the latest', async () => {
       initialize({ page: 'hosts', query: `?host=${hostId}` });
       await waitForRequest('@getReport');
-      const yesterday = getYesterday('Europe/Paris');
+      // the time zone the report names
+      const yesterday = getYesterday('UTC');
+      await screen.findByRole('heading', { name: 'web-01' });
 
       await userEvent.click(
         screen.getByRole('combobox', { name: labelReportingPeriod })
@@ -53,6 +55,30 @@ export default () => {
       const { request: changed } = await waitForRequest('@getReport');
       expect(changed.url.searchParams.get('start')).toBe('2026-11-02');
       expect(changed.url.searchParams.get('period')).toBeNull();
+    });
+
+    it('waits for the whole year typed, and forgets a day out of the bounds', async () => {
+      initialize({
+        page: 'hosts',
+        query: `?host=${hostId}&start=2026-11-02&end=2026-11-08`
+      });
+      await screen.findByRole('heading', { name: 'web-01' });
+      const from = screen.getByLabelText(labelFrom);
+
+      // the values the browser gives while 2025 is typed
+      ['0002-11-02', '0020-11-02', '0202-11-02'].forEach((value) => {
+        fireEvent.change(from, { target: { value } });
+        expect(from).toHaveValue(value);
+      });
+      expect(window.location.search).toContain('start=2026-11-02');
+      fireEvent.change(from, { target: { value: '2025-11-02' } });
+      await waitFor(() =>
+        expect(window.location.search).toContain('start=2025-11-02')
+      );
+
+      fireEvent.change(from, { target: { value: '2026-11-09' } });
+      fireEvent.blur(from);
+      expect(from).toHaveValue('2025-11-02');
     });
 
     it('ends a custom period on the last day over on the platform', async () => {

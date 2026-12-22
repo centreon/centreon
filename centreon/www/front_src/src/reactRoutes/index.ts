@@ -76,6 +76,10 @@ const reactRoutes = [
     path: routeMap.commands
   },
   {
+    comp: lazy(() => import('../Reporting/Availability')),
+    path: routeMap.availability
+  },
+  {
     comp: lazy(() => import('../Reporting/Availability/Hosts')),
     path: routeMap.availabilityHosts
   },

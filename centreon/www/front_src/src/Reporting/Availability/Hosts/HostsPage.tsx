@@ -24,13 +24,11 @@ import {
   labelAverageService,
   labelAverageServiceOf,
   labelHost,
-  labelHostAvailability,
   labelSelectAHost,
   labelServices
 } from '../translatedLabels';
 
-// Reporting > Availability > Hosts: the availability of a host, and of each
-// of its services.
+// The availability of a host, and of each of its services.
 const HostsPage = (): ReactElement => {
   const { t } = useTranslation();
   const { getId, period, setIds } = useReportSearchParams();
@@ -51,14 +49,15 @@ const HostsPage = (): ReactElement => {
       pickers={
         <ResourcePicker
           getEndpoint={getPickerEndpoint(hostsEndpoint)}
+          id={hostId}
           label={labelHost}
           pick={(host) => setIds({ host: host?.id ?? null })}
           queryKey="availability-host-picker"
-          value={hostId === null ? null : (report.data ?? null)}
+          resource={report.data}
         />
       }
       platformTimezone={report.data?.period.timezone}
-      title={labelHostAvailability}
+      type="host"
     >
       {hostId === null ? (
         <Message message={t(labelSelectAHost)} />
@@ -88,7 +87,7 @@ const HostsPage = (): ReactElement => {
               <MembersListing
                 endpoint={getHostServicesEndpoint(host.id)}
                 getLink={(service) =>
-                  getLink('availabilityServices', {
+                  getLink('service', {
                     host: host.id,
                     service: service.id
                   })

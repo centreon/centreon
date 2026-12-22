@@ -1,9 +1,5 @@
 import type { StatusAvailability } from '../models';
-import {
-  getAvailability,
-  getKnownDuration,
-  getUnavailableDuration
-} from './getAvailability';
+import { getAvailability, getUnavailableDuration } from './getAvailability';
 
 const statuses = (
   up: number,
@@ -66,7 +62,6 @@ describe('availability', () => {
   });
 
   it('leaves downtimes and undetermined time out of the unavailable time', () => {
-    expect(getKnownDuration(statuses(75, 25, 50, 100))).toBe(100);
     expect(getUnavailableDuration(statuses(75, 25, 50, 100))).toBe(25);
     expect(getUnavailableDuration([])).toBe(0);
   });

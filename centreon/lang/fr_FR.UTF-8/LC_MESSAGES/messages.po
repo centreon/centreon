@@ -24806,22 +24806,6 @@ msgid "Open panel"
 msgstr "Ouvrir le panneau"
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Host availability"
-msgstr "Disponibilité de l'hôte"
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Service availability"
-msgstr "Disponibilité du service"
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Host group availability"
-msgstr "Disponibilité du groupe d'hôtes"
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Service group availability"
-msgstr "Disponibilité du groupe de services"
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
 msgid "Select a host to see its availability."
 msgstr "Sélectionnez un hôte pour voir sa disponibilité."
 
@@ -24902,8 +24886,8 @@ msgid "This resource does not exist, or you are not allowed to report on it."
 msgstr "Cette ressource n'existe pas, ou vous n'êtes pas autorisé à en voir le rapport."
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Back to the host"
-msgstr "Retour à l'hôte"
+msgid "Back to the host {{name}}"
+msgstr "Retour à l'hôte {{name}}"
 
 msgid "Availability of {{name}}"
 msgstr "Disponibilité de {{name}}"

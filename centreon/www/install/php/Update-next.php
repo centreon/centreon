@@ -109,8 +109,8 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
 };
 
 /**
- * Serves a menu entry with its React page. It keeps its topology_page, so the menu access rights granted on it still
- * apply, and whether the menu shows it. Idempotent: it only sets the row to what it must be.
+ * Serves a menu entry with its React page, shown in the menu or not. It keeps its topology_page, so the menu access
+ * rights granted on it still apply. Idempotent: it only sets the row to what it must be.
  */
 $switchPageToReact = function (int $page, string $url, string $label, bool $isShown = true) use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = "Unable to switch the {$label} menu to its React page";
@@ -180,6 +180,37 @@ $removeLegacyPageScripts = function (array $pages, string $label) use ($pearDB, 
     );
 
     LoggerUpgrade::create()->info($version, "Removed {$removedCount} legacy script(s) of the {$label} menu");
+};
+
+/**
+ * Opens a menu entry for the users whose default page is one it replaces: the menu no longer shows those, so the user
+ * forms, that only offer the pages shown, would drop the choice. Idempotent.
+ *
+ * @param non-empty-list<int> $replacedPages
+ */
+$moveDefaultPages = function (array $replacedPages, int $page, string $label) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to move the default pages of users to the {$label} menu";
+
+    $movedCount = $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('contact')
+            ->set('default_page', ':page')
+            ->where($pearDB->createExpressionBuilder()->in('default_page', array_map(
+                static fn (int $index): string => ":replaced{$index}",
+                array_keys($replacedPages),
+            )))
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::int('page', $page),
+            ...array_map(
+                static fn (int $replaced, int $index): QueryParameter => QueryParameter::int("replaced{$index}", $replaced),
+                $replacedPages,
+                array_keys($replacedPages),
+            ),
+        ])
+    );
+
+    LoggerUpgrade::create()->info($version, "Moved the default page of {$movedCount} user(s) to the {$label} menu");
 };
 
 $cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
@@ -373,10 +404,13 @@ try {
     $normalizeGeoCoords('servicegroup', 'sg_id');
     $normalizeGeoCoords('meta_service', 'meta_id');
     $cleanHostSnmpVersions();
-    $switchPageToReact(30701, '/reporting/availability/hosts', 'Reporting > Availability > Hosts');
+    // a single entry, whose page picks the type of report: the others keep the access rights to each type
+    $switchPageToReact(307, '/reporting/availability', 'Reporting > Availability');
+    $switchPageToReact(30701, '/reporting/availability/hosts', 'Reporting > Availability > Hosts', false);
     $switchPageToReact(30702, '/reporting/availability/services', 'Reporting > Availability > Services', false);
-    $switchPageToReact(30703, '/reporting/availability/host-groups', 'Reporting > Availability > Host Groups');
-    $switchPageToReact(30704, '/reporting/availability/service-groups', 'Reporting > Availability > Service Groups');
+    $switchPageToReact(30703, '/reporting/availability/host-groups', 'Reporting > Availability > Host Groups', false);
+    $switchPageToReact(30704, '/reporting/availability/service-groups', 'Reporting > Availability > Service Groups', false);
+    $moveDefaultPages([30701, 30703, 30704], 307, 'Reporting > Availability');
     $removeLegacyPageScripts([307, 30701, 30702, 30703, 30704], 'Reporting > Availability');
     $decodeContactPagerAndAddressHtmlEntities();
 

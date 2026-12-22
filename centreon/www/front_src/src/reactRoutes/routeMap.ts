@@ -6,6 +6,7 @@ const routeMap = {
   authentication: '/administration/authentication',
   authenticationDenied: '/authentication-denied',
   authTokens: '/administration/authentication-token',
+  availability: '/reporting/availability',
   availabilityHostGroups: '/reporting/availability/host-groups',
   availabilityHosts: '/reporting/availability/hosts',
   availabilityServiceGroups: '/reporting/availability/service-groups',

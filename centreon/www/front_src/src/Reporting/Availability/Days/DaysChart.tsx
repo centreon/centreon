@@ -38,7 +38,7 @@ interface Props {
 // The columns are a single tab stop: the arrow keys move from one to another.
 const DaysChart = ({ endpoint, period }: Props): ReactElement | null => {
   const { t } = useTranslation();
-  const { toDay } = useFormat();
+  const { toMonthDay } = useFormat();
   const { period: query, setPeriod } = useReportSearchParams();
   const periodDays = getPeriodDays(period);
   const isSingleDay = periodDays.length === 1;
@@ -81,6 +81,10 @@ const DaysChart = ({ endpoint, period }: Props): ReactElement | null => {
       ? focusedDate
       : days[0].date;
   const labelStep = Math.ceil(periodDays.length / maxDateLabels);
+  // a date starts below its column: the last one needs room on its right
+  const hasDateLabel = (index: number): boolean =>
+    index % labelStep === 0 &&
+    periodDays.length - index >= Math.ceil(labelStep / 2);
   const statuses = days[0].statuses
     .map(({ status }) => status)
     .filter((status) =>
@@ -92,6 +96,10 @@ const DaysChart = ({ endpoint, period }: Props): ReactElement | null => {
     );
 
   const moveFocus = (event: KeyboardEvent<HTMLUListElement>): void => {
+    // such as Alt+Left, back in the browser
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
     const index = days.findIndex(({ date }) => date === tabStop);
     const targets: Record<string, number> = {
       ArrowLeft: index - 1,
@@ -118,7 +126,7 @@ const DaysChart = ({ endpoint, period }: Props): ReactElement | null => {
       title={t(labelDays)}
     >
       <ul
-        className={`m-0 flex list-none justify-center overflow-hidden p-0 ${periodDays.length > maxSpacedDays ? 'gap-px' : 'gap-1'}`}
+        className={`m-0 flex list-none justify-center p-0 ${periodDays.length > maxSpacedDays ? 'gap-px' : 'gap-1'}`}
         onKeyDown={moveFocus}
         ref={listRef}
       >
@@ -128,7 +136,7 @@ const DaysChart = ({ endpoint, period }: Props): ReactElement | null => {
             day={dayByDate.get(date)}
             isTabStop={date === tabStop}
             key={date}
-            label={index % labelStep === 0 ? toDay(date, 'll') : undefined}
+            label={hasDateLabel(index) ? toMonthDay(date) : undefined}
             onFocus={() => setFocusedDate(date)}
             open={() => setPeriod({ end: date, start: date })}
             withAlerts={periodDays.length <= maxDaysWithAlerts}

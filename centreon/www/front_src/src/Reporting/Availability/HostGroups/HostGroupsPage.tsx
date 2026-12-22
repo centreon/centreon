@@ -21,13 +21,11 @@ import AvailabilitySummary from '../Summary/AvailabilitySummary';
 import {
   labelGroupAverageOf,
   labelHostGroup,
-  labelHostGroupAvailability,
   labelHosts,
   labelSelectAHostGroup
 } from '../translatedLabels';
 
-// Reporting > Availability > Host Groups: the availability of the average
-// host of a group, and of each of its hosts.
+// The availability of the average host of a group, and of each of its hosts.
 const HostGroupsPage = (): ReactElement => {
   const { t } = useTranslation();
   const { getId, period, setIds } = useReportSearchParams();
@@ -47,14 +45,15 @@ const HostGroupsPage = (): ReactElement => {
       pickers={
         <ResourcePicker
           getEndpoint={getPickerEndpoint(hostGroupsEndpoint)}
+          id={hostGroupId}
           label={labelHostGroup}
           pick={(hostGroup) => setIds({ hostGroup: hostGroup?.id ?? null })}
           queryKey="availability-host-group-picker"
-          value={hostGroupId === null ? null : (report.data ?? null)}
+          resource={report.data}
         />
       }
       platformTimezone={report.data?.period.timezone}
-      title={labelHostGroupAvailability}
+      type="hostGroup"
     >
       {endpoint === null ? (
         <Message message={t(labelSelectAHostGroup)} />
@@ -78,9 +77,7 @@ const HostGroupsPage = (): ReactElement => {
               <DaysChart endpoint={endpoint} period={hostGroup.period} />
               <MembersListing
                 endpoint={`${endpoint}/hosts`}
-                getLink={(host) =>
-                  getLink('availabilityHosts', { host: host.id })
-                }
+                getLink={(host) => getLink('host', { host: host.id })}
                 period={period}
                 title={t(labelHosts)}
                 type="host"

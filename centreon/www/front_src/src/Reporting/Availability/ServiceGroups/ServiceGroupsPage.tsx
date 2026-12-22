@@ -22,12 +22,11 @@ import {
   labelGroupAverageOf,
   labelSelectAServiceGroup,
   labelServiceGroup,
-  labelServiceGroupAvailability,
   labelServices
 } from '../translatedLabels';
 
-// Reporting > Availability > Service Groups: the availability of the average
-// service of a group, and of each of its services.
+// The availability of the average service of a group, and of each of its
+// services.
 const ServiceGroupsPage = (): ReactElement => {
   const { t } = useTranslation();
   const { getId, period, setIds } = useReportSearchParams();
@@ -47,16 +46,17 @@ const ServiceGroupsPage = (): ReactElement => {
       pickers={
         <ResourcePicker
           getEndpoint={getPickerEndpoint(serviceGroupsEndpoint)}
+          id={serviceGroupId}
           label={labelServiceGroup}
           pick={(serviceGroup) =>
             setIds({ serviceGroup: serviceGroup?.id ?? null })
           }
           queryKey="availability-service-group-picker"
-          value={serviceGroupId === null ? null : (report.data ?? null)}
+          resource={report.data}
         />
       }
       platformTimezone={report.data?.period.timezone}
-      title={labelServiceGroupAvailability}
+      type="serviceGroup"
     >
       {endpoint === null ? (
         <Message message={t(labelSelectAServiceGroup)} />
@@ -81,7 +81,7 @@ const ServiceGroupsPage = (): ReactElement => {
               <MembersListing
                 endpoint={`${endpoint}/services`}
                 getLink={(service) =>
-                  getLink('availabilityServices', {
+                  getLink('service', {
                     host: service.host?.id ?? 0,
                     service: service.id
                   })

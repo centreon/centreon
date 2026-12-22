@@ -5,14 +5,15 @@ import type { Page } from '../../../Navigation/models';
 import navigationAtom from '../../../Navigation/navigationAtoms';
 import routeMap from '../../../reactRoutes/routeMap';
 import { toQueryString } from '../api/endpoints';
-import type { PeriodQuery } from '../models';
+import type { PeriodQuery, ReportType } from '../models';
 import { toPeriodSearchParams } from '../Period/period';
 
-type ReportRoute =
-  | 'availabilityHosts'
-  | 'availabilityServices'
-  | 'availabilityHostGroups'
-  | 'availabilityServiceGroups';
+const reportRoutes: Record<ReportType, string> = {
+  host: routeMap.availabilityHosts,
+  hostGroup: routeMap.availabilityHostGroups,
+  service: routeMap.availabilityServices,
+  serviceGroup: routeMap.availabilityServiceGroups
+};
 
 const hasPage =
   (url: string) =>
@@ -27,8 +28,11 @@ const hasPage =
 
 interface ReportLinks {
   // the report on these resources, over the period; null when the user may
-  // not open the page
-  getLink: (route: ReportRoute, ids: Record<string, number>) => string | null;
+  // not open reports of this type
+  getLink: (
+    type: ReportType,
+    ids: Partial<Record<ReportType, number>>
+  ) => string | null;
 }
 
 // Links between the reports, keeping their period: from a group to its
@@ -37,8 +41,8 @@ export const useReportLinks = (period: PeriodQuery): ReportLinks => {
   const navigation = useAtomValue(navigationAtom);
 
   return {
-    getLink: (route, ids) => {
-      const url = routeMap[route];
+    getLink: (type, ids) => {
+      const url = reportRoutes[type];
       // the menu is loaded before any page shows
       if (!isNil(navigation) && !hasPage(url)(navigation.result)) {
         return null;

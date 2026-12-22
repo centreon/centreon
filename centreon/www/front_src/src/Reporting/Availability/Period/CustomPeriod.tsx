@@ -1,10 +1,8 @@
-import { TextField } from '@centreon/ui';
-
-import type { ChangeEvent, ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { labelFrom, labelTo } from '../translatedLabels';
-import { isDay } from './period';
+import DayField from './DayField';
 import { getYesterday } from './yesterday';
 
 interface Props {
@@ -15,8 +13,8 @@ interface Props {
   timezone: string;
 }
 
-// The first and the last day of a custom period, both included: the browser
-// offers its own calendar, and a day after the other bound is refused.
+// The first and the last day of a custom period, both included, up to
+// yesterday.
 const CustomPeriod = ({
   change,
   end,
@@ -26,42 +24,21 @@ const CustomPeriod = ({
   const { t } = useTranslation();
   const yesterday = getYesterday(timezone);
 
-  const changeStart = (event: ChangeEvent<HTMLInputElement>): void => {
-    const { value } = event.target;
-    if (isDay(value) && value <= end) {
-      change({ end, start: value });
-    }
-  };
-
-  const changeEnd = (event: ChangeEvent<HTMLInputElement>): void => {
-    const { value } = event.target;
-    if (isDay(value) && value >= start && value <= yesterday) {
-      change({ end: value, start });
-    }
-  };
-
   return (
     <div className="flex items-end gap-2">
-      <TextField
-        ariaLabel={t(labelFrom)}
+      <DayField
+        change={(day) => change({ end, start: day })}
         dataTestId={labelFrom}
         label={t(labelFrom)}
-        onChange={changeStart}
-        size="small"
-        textFieldSlotsAndSlotProps={{ slotProps: { htmlInput: { max: end } } }}
-        type="date"
+        max={end}
         value={start}
       />
-      <TextField
-        ariaLabel={t(labelTo)}
+      <DayField
+        change={(day) => change({ end: day, start })}
         dataTestId={labelTo}
         label={t(labelTo)}
-        onChange={changeEnd}
-        size="small"
-        textFieldSlotsAndSlotProps={{
-          slotProps: { htmlInput: { max: yesterday, min: start } }
-        }}
-        type="date"
+        max={yesterday}
+        min={start}
         value={end}
       />
     </div>

@@ -19,6 +19,7 @@ import {
 
 import navigationAtom from '../../../Navigation/navigationAtoms';
 import routeMap from '../../../reactRoutes/routeMap';
+import AvailabilityPage from '..';
 import HostGroupsPage from '../HostGroups';
 import HostsPage from '../Hosts';
 import ServiceGroupsPage from '../ServiceGroups';
@@ -39,11 +40,15 @@ import {
   serviceReport
 } from './utils';
 
-export type PageName = 'hosts' | 'services' | 'hostGroups' | 'serviceGroups';
+type ReportPage = 'hosts' | 'services' | 'hostGroups' | 'serviceGroups';
+
+// the reports, or the menu entry that leads to them
+export type PageName = ReportPage | 'menu';
 
 const pages: Record<PageName, () => ReactElement> = {
   hostGroups: HostGroupsPage,
   hosts: HostsPage,
+  menu: AvailabilityPage,
   serviceGroups: ServiceGroupsPage,
   services: ServicesPage
 };
@@ -51,6 +56,7 @@ const pages: Record<PageName, () => ReactElement> = {
 const routes: Record<PageName, string> = {
   hostGroups: routeMap.availabilityHostGroups,
   hosts: routeMap.availabilityHosts,
+  menu: routeMap.availability,
   serviceGroups: routeMap.availabilityServiceGroups,
   services: routeMap.availabilityServices
 };
@@ -65,8 +71,8 @@ export interface InitializeProps {
   partsStatus?: 200 | 500;
   // when the period of the host report ends
   periodEnd?: string;
-  // the pages of Reporting > Availability the menu holds for the user
-  allowedPages?: Array<PageName>;
+  // the types of reports the menu grants to the user
+  allowedPages?: Array<ReportPage>;
   // the time zone the reports name
   platformTimezone?: string;
 }
@@ -105,11 +111,25 @@ const initialize = ({
   store.set(navigationAtom, {
     result: [
       {
-        children: allowedPages.map((name) => ({
-          is_react: true,
-          label: name,
-          url: routes[name]
-        })),
+        // as the API nests them: the menu entry, then the group of the types
+        children: [
+          {
+            groups: [
+              {
+                children: allowedPages.map((name) => ({
+                  is_react: true,
+                  label: name,
+                  show: false,
+                  url: routes[name]
+                })),
+                label: 'Availability'
+              }
+            ],
+            is_react: true,
+            label: 'Availability',
+            url: routeMap.availability
+          }
+        ],
         label: 'Reporting'
       }
     ],
@@ -186,7 +206,6 @@ const initialize = ({
   const queryClient = new QueryClient({
     defaultOptions: { queries: { gcTime: 0, retry: false } }
   });
-  const Page = pages[page];
 
   // As the app's router mounts a page: on the path alone, memoized on it, so
   // the page sees neither the search of the URL nor its changes.
@@ -196,7 +215,13 @@ const initialize = ({
     return useMemo(
       () => (
         <Routes location={pathname}>
-          <Route element={<Page />} path={routes[page]} />
+          {Object.entries(pages).map(([name, Page]) => (
+            <Route
+              element={<Page />}
+              key={name}
+              path={routes[name as PageName]}
+            />
+          ))}
         </Routes>
       ),
       [pathname]

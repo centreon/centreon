@@ -1,8 +1,7 @@
-import { useFetchQuery } from '@centreon/ui';
-
 import { daysDecoder } from '../api/decoders';
-import { availabilityBaseEndpoint, withPeriod } from '../api/endpoints';
+import { withPeriod } from '../api/endpoints';
 import type { DayAvailability, PeriodQuery } from '../models';
+import { useAvailabilityQuery } from './useAvailabilityQuery';
 
 interface DaysState {
   days?: Array<DayAvailability>;
@@ -20,19 +19,12 @@ export const useDays = ({
   endpoint: string;
   period: PeriodQuery;
 }): DaysState => {
-  const { data, error, isFetching, refetch } = useFetchQuery({
-    baseEndpoint: availabilityBaseEndpoint,
+  const { data, hasFailed, refetch } = useAvailabilityQuery({
     decoder: daysDecoder,
-    getEndpoint: () => withPeriod({ endpoint: `${endpoint}/days`, period }),
-    getQueryKey: () => ['availability-days', endpoint, period],
-    queryOptions: { enabled, suspense: false }
+    endpoint: enabled
+      ? withPeriod({ endpoint: `${endpoint}/days`, period })
+      : null
   });
 
-  return {
-    days: data?.days,
-    hasFailed: !!error && !isFetching,
-    refetch: () => {
-      refetch();
-    }
-  };
+  return { days: data?.days, hasFailed, refetch };
 };

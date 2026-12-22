@@ -2,19 +2,13 @@ import { fromPairs } from 'ramda';
 import { useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 
-import type { PeriodQuery } from '../models';
+import type { PeriodQuery, ReportType } from '../models';
 import { parsePeriod, toPeriodSearchParams } from '../Period/period';
 
-export type ResourceParameter =
-  | 'host'
-  | 'service'
-  | 'hostGroup'
-  | 'serviceGroup';
-
 interface ReportSearchParams {
-  getId: (parameter: ResourceParameter) => number | null;
+  getId: (parameter: ReportType) => number | null;
   period: PeriodQuery;
-  setIds: (ids: Partial<Record<ResourceParameter, number | null>>) => void;
+  setIds: (ids: Partial<Record<ReportType, number | null>>) => void;
   setPeriod: (period: PeriodQuery) => void;
 }
 

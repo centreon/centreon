@@ -13,6 +13,8 @@ interface Format {
   // a calendar day of the platform, YYYY-MM-DD, as dayjs formats it: a date,
   // with no time zone to convert it from
   toDay: (day: string, format: 'll' | 'LL') => string;
+  // the month and the day only: Nov 2
+  toMonthDay: (day: string) => string;
   toNumber: (value: number) => string;
   toPercentage: (value: number) => string;
   // the two largest units of a duration in seconds: 2d 10h
@@ -24,12 +26,17 @@ export const useFormat = (): Format => {
   const { locale: userLocale } = useAtomValue(userAtom);
   const { toHumanizedDuration } = useLocaleDateTimeFormat();
   const locale = userLocale ?? 'en';
+  const languageTag = locale.replace('_', '-');
 
   return {
     toDay: (day, format) =>
       dayjs(day).locale(locale.substring(0, 2)).format(format),
-    toNumber: (value) =>
-      new Intl.NumberFormat(locale.replace('_', '-')).format(value),
+    toMonthDay: (day) =>
+      new Intl.DateTimeFormat(languageTag, {
+        day: 'numeric',
+        month: 'short'
+      }).format(dayjs(day).toDate()),
+    toNumber: (value) => new Intl.NumberFormat(languageTag).format(value),
     toPercentage: (value) => formatPercentage({ locale, value }),
     toShortDuration: (duration) =>
       duration > 0

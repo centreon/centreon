@@ -1,8 +1,7 @@
-import { useFetchQuery } from '@centreon/ui';
-
 import { reportDecoder } from '../api/decoders';
-import { availabilityBaseEndpoint, withPeriod } from '../api/endpoints';
+import { withPeriod } from '../api/endpoints';
 import type { PeriodQuery, Report } from '../models';
+import { useAvailabilityQuery } from './useAvailabilityQuery';
 
 interface ReportState {
   data?: Report;
@@ -20,22 +19,11 @@ export const useReport = ({
   endpoint: string | null;
   period: PeriodQuery;
 }): ReportState => {
-  const { data, error, isFetching, refetch } = useFetchQuery({
-    baseEndpoint: availabilityBaseEndpoint,
+  const { data, hasFailed, refetch, statusCode } = useAvailabilityQuery({
     decoder: reportDecoder,
-    getEndpoint: () => withPeriod({ endpoint: endpoint ?? '', period }),
-    getQueryKey: () => ['availability-report', endpoint, period],
-    // a resource not found is told on the page
-    httpCodesBypassErrorSnackbar: [404],
-    queryOptions: { enabled: endpoint !== null, suspense: false }
+    endpoint: endpoint === null ? null : withPeriod({ endpoint, period }),
+    handledStatusCodes: [404]
   });
 
-  return {
-    data,
-    hasFailed: !!error && !isFetching,
-    isNotFound: error?.statusCode === 404,
-    refetch: () => {
-      refetch();
-    }
-  };
+  return { data, hasFailed, isNotFound: statusCode === 404, refetch };
 };

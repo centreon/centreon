@@ -1,8 +1,4 @@
-export const labelHostAvailability = 'Host availability';
-export const labelServiceAvailability = 'Service availability';
-export const labelHostGroupAvailability = 'Host group availability';
-export const labelServiceGroupAvailability = 'Service group availability';
-
+export const labelResourceType = 'Resource type';
 export const labelHost = 'Host';
 export const labelService = 'Service';
 export const labelHostGroup = 'Host group';
@@ -82,4 +78,4 @@ export const labelMembersLoadFailed = 'The members could not be loaded.';
 export const labelRetry = 'Retry';
 export const labelResourceNotFound =
   'This resource does not exist, or you are not allowed to report on it.';
-export const labelBackToHost = 'Back to the host';
+export const labelBackToHost = 'Back to the host {{name}}';

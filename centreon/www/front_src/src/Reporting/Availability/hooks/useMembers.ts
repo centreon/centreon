@@ -1,11 +1,10 @@
-import { useFetchQuery } from '@centreon/ui';
-
 import { useAtomValue } from 'jotai';
 
 import { type MembersPage, membersPageDecoder } from '../api/decoders';
-import { availabilityBaseEndpoint, getMembersEndpoint } from '../api/endpoints';
+import { getMembersEndpoint, withPeriod } from '../api/endpoints';
 import { membersLimitAtom } from '../atoms';
 import type { PeriodQuery } from '../models';
+import { useAvailabilityQuery } from './useAvailabilityQuery';
 import { useMembersState } from './useMembersState';
 
 interface MembersState {
@@ -29,37 +28,25 @@ export const useMembers = ({
   } = useMembersState(endpoint);
   const limit = useAtomValue(membersLimitAtom);
 
-  const { data, error, isFetching, isLoading, refetch } = useFetchQuery({
-    baseEndpoint: availabilityBaseEndpoint,
+  const { data, hasFailed, isFetching, refetch } = useAvailabilityQuery({
     decoder: membersPageDecoder,
-    getEndpoint: () =>
-      getMembersEndpoint({
-        endpoint,
-        limit,
-        page,
-        period,
-        search,
-        sortField: sort.field,
-        sortOrder: sort.order
-      }),
-    getQueryKey: () => [
-      'availability-members',
+    endpoint: getMembersEndpoint({
       endpoint,
-      period,
-      sort,
-      page,
       limit,
-      search
-    ],
-    queryOptions: { placeholderData: (previous) => previous, suspense: false }
+      page,
+      period,
+      search,
+      sortField: sort.field,
+      sortOrder: sort.order
+    }),
+    // the rows stay while they are paged, sorted or filtered
+    scope: withPeriod({ endpoint, period })
   });
 
   return {
     data,
-    hasFailed: !!error && !isFetching,
-    isLoading,
-    refetch: () => {
-      refetch();
-    }
+    hasFailed,
+    isLoading: data === undefined && isFetching,
+    refetch
   };
 };

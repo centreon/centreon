@@ -27,7 +27,7 @@ interface Arc extends Pick<StatusAvailability, 'percentage' | 'status'> {
 // longer than they are: the others make room for them.
 const getArcs = (statuses: Array<StatusAvailability>): Array<Arc> => {
   const drawn = statuses
-    .filter(({ percentage }) => percentage > 0)
+    .filter(({ duration }) => duration > 0)
     .map(({ percentage, status }) => ({
       length: Math.max(percentage, minLength),
       percentage,

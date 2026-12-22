@@ -20442,22 +20442,6 @@ msgid "the community"
 msgstr "the community"
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Host availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Service availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Host group availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Service group availability"
-msgstr ""
-
-#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
 msgid "Select a host to see its availability."
 msgstr ""
 
@@ -20538,7 +20522,7 @@ msgid "This resource does not exist, or you are not allowed to report on it."
 msgstr ""
 
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
-msgid "Back to the host"
+msgid "Back to the host {{name}}"
 msgstr ""
 
 #: unknown
@@ -20570,34 +20554,34 @@ msgid "Service templates duplicated"
 msgstr ""
 
 msgid "Availability of {{name}}"
-msgstr "Availability of {{name}}"
+msgstr ""
 
 msgid "Unavailable time"
-msgstr "Unavailable time"
+msgstr ""
 
 msgid "{{percentage}} of the known time"
-msgstr "{{percentage}} of the known time"
+msgstr ""
 
 msgid "{{percentage}} of the period"
-msgstr "{{percentage}} of the period"
+msgstr ""
 
 msgid "Alerts: {{count}}"
-msgstr "Alerts: {{count}}"
+msgstr ""
 
 msgid "The time spent in each status, day by day. Select a day to report on it."
-msgstr "The time spent in each status, day by day. Select a day to report on it."
+msgstr ""
 
 msgid "{{date}}: availability {{availability}}, alerts: {{alerts}}"
-msgstr "{{date}}: availability {{availability}}, alerts: {{alerts}}"
+msgstr ""
 
 msgid "{{date}}: no known status, alerts: {{alerts}}"
-msgstr "{{date}}: no known status, alerts: {{alerts}}"
+msgstr ""
 
 msgid "{{date}}: not reported"
-msgstr "{{date}}: not reported"
+msgstr ""
 
 msgid "The days could not be loaded."
-msgstr "The days could not be loaded."
+msgstr ""
 
 msgid "The members could not be loaded."
-msgstr "The members could not be loaded."
+msgstr ""

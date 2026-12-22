@@ -49,26 +49,28 @@ final class SwitchAvailabilityPagesToReactUpgradeTest extends KernelTestCase
     }
 
     /**
-     * @return iterable<string, array{int, string, string, string}>
+     * @return iterable<string, array{int, string, string|null, string, string}>
      */
     public static function provideLegacyPages(): iterable
     {
         // the rows as the releases before the rewrite installed them, the services one hidden from the menu
-        yield 'hosts' => [30701, '/reporting/availability/hosts', './include/reporting/dashboard/viewHostLog.php', '1'];
+        yield 'the menu entry' => [307, '/reporting/availability', null, '1', '1'];
 
-        yield 'services' => [30702, '/reporting/availability/services', './include/reporting/dashboard/viewServicesLog.php', '0'];
+        yield 'hosts' => [30701, '/reporting/availability/hosts', './include/reporting/dashboard/viewHostLog.php', '1', '0'];
 
-        yield 'host groups' => [30703, '/reporting/availability/host-groups', './include/reporting/dashboard/viewHostGroupLog.php', '1'];
+        yield 'services' => [30702, '/reporting/availability/services', './include/reporting/dashboard/viewServicesLog.php', '0', '0'];
 
-        yield 'service groups' => [30704, '/reporting/availability/service-groups', './include/reporting/dashboard/viewServicesGroupLog.php', '1'];
+        yield 'host groups' => [30703, '/reporting/availability/host-groups', './include/reporting/dashboard/viewHostGroupLog.php', '1', '0'];
+
+        yield 'service groups' => [30704, '/reporting/availability/service-groups', './include/reporting/dashboard/viewServicesGroupLog.php', '1', '0'];
     }
 
     #[DataProvider('provideLegacyPages')]
-    public function testALegacyMenuIsServedByItsReactPageAndASecondRunChangesNothing(int $page, string $reactUrl, string $legacyUrl, string $shown): void
+    public function testALegacyMenuIsServedByItsReactPageAndASecondRunChangesNothing(int $page, string $reactUrl, ?string $legacyUrl, string $legacyShown, string $shown): void
     {
         $this->connection->update(
             'topology',
-            ['topology_url' => $legacyUrl, 'topology_url_opt' => '&o=x', 'is_react' => '0', 'topology_show' => $shown],
+            ['topology_url' => $legacyUrl, 'topology_url_opt' => '&o=x', 'is_react' => '0', 'topology_show' => $legacyShown],
             ['topology_page' => $page],
         );
         $before = $this->menu($page);
@@ -79,8 +81,8 @@ final class SwitchAvailabilityPagesToReactUpgradeTest extends KernelTestCase
 
         self::assertSame($reactUrl, $arguments[1]);
         $switched = $this->menu($page);
-        // the same row, so the menu access rights granted on its page still apply, shown or hidden as before
-        self::assertSame([...$before, 'topology_url' => $reactUrl, 'topology_url_opt' => null, 'is_react' => '1'], $switched);
+        // the same row, so the menu access rights granted on its page still apply; only the entry above the reports is shown
+        self::assertSame([...$before, 'topology_url' => $reactUrl, 'topology_url_opt' => null, 'is_react' => '1', 'topology_show' => $shown], $switched);
 
         $switchPageToReact(...$arguments);
 
@@ -114,6 +116,24 @@ final class SwitchAvailabilityPagesToReactUpgradeTest extends KernelTestCase
             [self::TIMELINE_SCRIPT],
         );
         self::assertEquals([3], $pages);
+    }
+
+    public function testTheUsersOfAPageTheMenuNoLongerShowsOpenItsEntry(): void
+    {
+        $pages = [30701 => 307, 30703 => 307, 30704 => 307, 307 => 307, 20301 => 20301];
+        foreach (array_keys($pages) as $page) {
+            $this->connection->insert('contact', ['contact_name' => "default-{$page}", 'contact_alias' => "default-{$page}", 'default_page' => $page]);
+        }
+        self::assertStringContainsString(
+            "\n    \$moveDefaultPages([30701, 30703, 30704], 307, 'Reporting > Availability');",
+            (string) file_get_contents(self::UPGRADE_SCRIPT),
+        );
+
+        $this->closure('$moveDefaultPages')([30701, 30703, 30704], 307, 'Reporting > Availability');
+
+        foreach ($pages as $before => $after) {
+            self::assertEquals($after, $this->connection->fetchOne('SELECT default_page FROM contact WHERE contact_name = ?', ["default-{$before}"]));
+        }
     }
 
     /**

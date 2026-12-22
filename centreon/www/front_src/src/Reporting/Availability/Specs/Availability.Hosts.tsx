@@ -1,5 +1,5 @@
-import { waitForRequest } from '@test-setup/api';
-import { act, screen, within } from '@testing-library/react';
+import { interceptAPIRequest, Method, waitForRequest } from '@test-setup/api';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -20,7 +20,7 @@ import {
   labelUnavailableTime
 } from '../translatedLabels';
 import initialize from './initialize';
-import { hostId, serviceId, xssName } from './utils';
+import { days, hostId, hostReport, serviceId, xssName } from './utils';
 
 const openHostReport = async (): Promise<void> => {
   initialize({ page: 'hosts', query: `?host=${hostId}` });
@@ -230,6 +230,119 @@ export default () => {
       await userEvent.keyboard('{Enter}');
       const { request } = await waitForRequest('@getReport');
       expect(request.url.search).toBe('?start=2026-11-03&end=2026-11-03');
+    });
+
+    it('never shows the figures of a resource for another one', async () => {
+      await openHostReport();
+      await screen.findByRole('link', { name: 'Ping' });
+      // the answer never comes
+      interceptAPIRequest({
+        alias: 'getOtherReport',
+        delay: 60_000,
+        method: Method.GET,
+        path: '**/api/reporting/availability/hosts/15',
+        response: {}
+      });
+
+      await userEvent.click(screen.getByRole('combobox', { name: labelHost }));
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'web-02' })
+      );
+
+      await waitFor(() =>
+        expect(screen.queryByRole('heading', { name: 'web-01' })).toBeNull()
+      );
+      expect(screen.queryByText('95.45%')).toBeNull();
+      expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
+        'web-02'
+      );
+    });
+
+    it('shows the days once a retry succeeds', async () => {
+      initialize({
+        page: 'hosts',
+        partsStatus: 500,
+        query: `?host=${hostId}`
+      });
+      await screen.findByText(labelDaysLoadFailed);
+      interceptAPIRequest({
+        alias: 'getDays',
+        method: Method.GET,
+        path: `**/api/reporting/availability/hosts/${hostId}/days`,
+        response: days
+      });
+
+      await userEvent.click(
+        screen.getAllByRole('button', { name: labelRetry })[0]
+      );
+
+      expect(
+        await screen.findByRole('button', { name: /^Nov 2, 2026/ })
+      ).toBeVisible();
+      expect(screen.queryByText(labelDaysLoadFailed)).toBeNull();
+    });
+
+    it('shows a status too short for its rounded share', async () => {
+      const lasted = (duration: number) => (status: { status: string }) =>
+        ['down', 'critical'].includes(status.status)
+          ? { ...status, duration, percentage: 0 }
+          : status;
+      initialize({ page: 'hosts', query: `?host=${hostId}` });
+      interceptAPIRequest({
+        alias: 'getReport',
+        method: Method.GET,
+        path: `**/api/reporting/availability/hosts/${hostId}`,
+        response: {
+          ...hostReport,
+          services: {
+            ...hostReport.services,
+            statuses: hostReport.services.statuses.map(lasted(60))
+          },
+          statuses: hostReport.statuses.map(lasted(60))
+        }
+      });
+
+      // in the ring, then in the bar
+      expect(
+        await screen.findByText('Down 0%', { selector: 'title' })
+      ).toBeInTheDocument();
+      expect(screen.getByTitle('Critical 0%')).toBeInTheDocument();
+    });
+
+    it('skips the days not archived, and stops at both ends', async () => {
+      const [monday, tuesday] = days.member;
+      initialize({ page: 'hosts', query: `?host=${hostId}` });
+      interceptAPIRequest({
+        alias: 'getDays',
+        method: Method.GET,
+        path: `**/api/reporting/availability/hosts/${hostId}/days`,
+        response: {
+          ...days,
+          member: [
+            monday,
+            { ...tuesday, date: '2026-11-05' },
+            { ...tuesday, date: '2026-11-07' }
+          ]
+        }
+      });
+      const first = await screen.findByRole('button', { name: /^Nov 2/ });
+      const middle = screen.getByRole('button', { name: /^Nov 5/ });
+      const last = screen.getByRole('button', { name: /^Nov 7/ });
+
+      act(() => first.focus());
+      await userEvent.keyboard('{ArrowLeft}');
+      expect(first).toHaveFocus();
+      await userEvent.keyboard('{ArrowRight}');
+      expect(middle).toHaveFocus();
+      // back in the browser, not to the previous day
+      await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+      expect(middle).toHaveFocus();
+      await userEvent.keyboard('{End}');
+      expect(last).toHaveFocus();
+      await userEvent.keyboard('{ArrowRight}');
+      expect(last).toHaveFocus();
+      await userEvent.keyboard('{Home}');
+      expect(first).toHaveFocus();
     });
 
     it('writes the time zone of the platform as is', async () => {
