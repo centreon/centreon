@@ -49,6 +49,20 @@ final class AiProviderResourceTest extends TestCase
         yield 'an endpoint without a top-level domain' => ['endpointUrl', 'http://ollama:11434'];
 
         yield 'the longest endpointUrl' => ['endpointUrl', str_pad('https://llm.example.org/', 2048, 'a')];
+
+        yield 'a currency code' => ['currency', 'USD'];
+
+        yield 'a free priceDefaultInput' => ['priceDefaultInput', 0.0];
+
+        yield 'a free priceDefaultOutput' => ['priceDefaultOutput', 0.0];
+
+        yield 'a free priceFastInput' => ['priceFastInput', 0.0];
+
+        yield 'a free priceFastOutput' => ['priceFastOutput', 0.0];
+
+        yield 'a limitDaily' => ['limitDaily', 0.5];
+
+        yield 'a limitMonthly' => ['limitMonthly', 0.5];
     }
 
     #[DataProvider('provideAcceptedValues')]
@@ -87,6 +101,22 @@ final class AiProviderResourceTest extends TestCase
         yield 'an empty endpointUrl' => ['endpointUrl', ''];
 
         yield 'a too long endpointUrl' => ['endpointUrl', str_pad('https://llm.example.org/', 2049, 'a')];
+
+        yield 'a too short currency' => ['currency', 'US'];
+
+        yield 'a too long currency' => ['currency', 'EURO'];
+
+        yield 'a negative priceDefaultInput' => ['priceDefaultInput', -0.5];
+
+        yield 'a negative priceDefaultOutput' => ['priceDefaultOutput', -0.5];
+
+        yield 'a negative priceFastInput' => ['priceFastInput', -0.5];
+
+        yield 'a negative priceFastOutput' => ['priceFastOutput', -0.5];
+
+        yield 'a zero limitDaily' => ['limitDaily', 0.0];
+
+        yield 'a zero limitMonthly' => ['limitMonthly', 0.0];
     }
 
     #[DataProvider('provideRefusedValues')]

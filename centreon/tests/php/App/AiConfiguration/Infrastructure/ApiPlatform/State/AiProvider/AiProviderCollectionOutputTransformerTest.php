@@ -28,9 +28,15 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
+use App\AiConfiguration\Domain\Usage\UsageSummary;
 use App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider\AiProviderCollectionOutputTransformer;
 use PHPUnit\Framework\TestCase;
 
@@ -48,9 +54,10 @@ final class AiProviderCollectionOutputTransformerTest extends TestCase
             fastModel: new ModelName('qwen3:0.6b'),
             description: new AiProviderDescription('For tests'),
             isActivated: true,
+            billing: new Billing(new Currency('EUR'), new Pricing(new TierPricing(3.0, 15.0)), new SpendLimit(10.0, 200.0)),
         );
 
-        $output = new AiProviderCollectionOutputTransformer()->transform($aiProvider);
+        $output = new AiProviderCollectionOutputTransformer()->transformWithUsage($aiProvider, new UsageSummary(1.5, 42.0));
 
         self::assertSame(7, $output->id);
         self::assertSame('Local Ollama', $output->name);
@@ -60,5 +67,10 @@ final class AiProviderCollectionOutputTransformerTest extends TestCase
         self::assertSame('qwen3:0.6b', $output->fastModel);
         self::assertSame('For tests', $output->description);
         self::assertTrue($output->isActivated);
+        self::assertSame('EUR', $output->currency);
+        self::assertSame(10.0, $output->limitDaily);
+        self::assertSame(200.0, $output->limitMonthly);
+        self::assertSame(1.5, $output->usedDaily);
+        self::assertSame(42.0, $output->usedMonthly);
     }
 }
