@@ -1,6 +1,6 @@
 import { JsonDecoder } from 'ts.data.json';
 
-import type { FieldBlock } from '../../../ResourceForm/models';
+import type { FieldBlock } from '../models';
 
 interface LockedDetail {
   isLocked: boolean;

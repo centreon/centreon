@@ -1,3 +1,19 @@
+import { mergeDeepRight } from 'ramda';
+
+import {
+  serviceTemplateFormCommandsEndpoint,
+  serviceTemplateFormContactGroupsEndpoint,
+  serviceTemplateFormContactsEndpoint,
+  serviceTemplateFormGraphTemplatesEndpoint,
+  serviceTemplateFormHostTemplatesEndpoint,
+  serviceTemplateFormMediasEndpoint,
+  serviceTemplateFormServiceCategoriesEndpoint,
+  serviceTemplateFormServiceSeveritiesEndpoint,
+  serviceTemplateFormServiceTemplatesEndpoint,
+  serviceTemplateFormTimePeriodsEndpoint,
+  serviceTemplateFormTrapsEndpoint
+} from '../api/endpoints';
+
 // Inline PNG: `useLoadImage` only needs `onload` to fire.
 export const serviceTemplateIcon =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFUlEQVR42mNg6O4mDY1qGNUwfDUAAED3FhAEZJ4nAAAAAElFTkSuQmCC';
@@ -69,3 +85,78 @@ export const emptyListingResponse = {
   member: [],
   totalItems: 0
 };
+
+// The detail of each template the listing names: 1 full, 2 without alias
+// (`skip_null_values`), 3 locked, 4 the parent of 3. One fragment per section
+// of the form, merged deeply: each section fills in its own fragment only.
+type Detail = Record<string, unknown>;
+
+const listedTemplates: Record<number, { alias?: string; name: string }> = {
+  1: { alias: 'Generic service', name: 'generic-service-custom' },
+  2: { name: 'generic-service' },
+  3: { alias: 'Cpu', name: 'OS-Linux-SNMP-cpu-custom' },
+  4: { alias: 'Cpu', name: 'OS-Linux-SNMP-cpu' }
+};
+
+// General information.
+const getGeneralInformationDetail = (id: number): Detail => ({
+  ...listedTemplates[id],
+  id,
+  is_locked: id === 3
+});
+
+// Service monitoring properties.
+const getMonitoringPropertiesDetail = (_id: number): Detail => ({});
+
+// Relations.
+const getRelationsDetail = (_id: number): Detail => ({});
+
+// Monitoring engine / Scheduling options.
+const getSchedulingDetail = (_id: number): Detail => ({});
+
+// Notifications.
+const getNotificationsDetail = (_id: number): Detail => ({});
+
+// Advanced.
+const getAdvancedDetail = (_id: number): Detail => ({});
+
+export const getServiceTemplateResponse = (id: number): Detail =>
+  [
+    getGeneralInformationDetail,
+    getMonitoringPropertiesDetail,
+    getRelationsDetail,
+    getSchedulingDetail,
+    getNotificationsDetail,
+    getAdvancedDetail
+  ].reduce<Detail>(
+    (detail, getFragment) => mergeDeepRight(detail, getFragment(id)),
+    {
+      '@context': '/centreon/api/contexts/ServiceTemplate',
+      '@id': `/centreon/api/configuration/service_templates/${id}`,
+      '@type': 'ServiceTemplate'
+    }
+  );
+
+const getSelectorResponse = (
+  member: Array<Record<string, unknown>> = []
+): Detail => ({
+  ...emptyListingResponse,
+  member,
+  totalItems: member.length
+});
+
+// What each selector of the form answers, by endpoint. Each section fills in
+// its own lines.
+export const getFormSelectorResponses = (): Record<string, Detail> => ({
+  [serviceTemplateFormCommandsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormServiceTemplatesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormHostTemplatesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormServiceCategoriesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormServiceSeveritiesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormGraphTemplatesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormTrapsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormContactsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormMediasEndpoint]: getSelectorResponse()
+});
