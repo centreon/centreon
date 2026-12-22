@@ -6,6 +6,8 @@ includes:
     - ../../vendor/phpstan/phpstan-webmozart-assert/extension.neon
 
 rules:
+    - Tools\PhpStan\CustomRules\MiscRules\NoErrorSuppressionRule
+    - Tools\PhpStan\CustomRules\MiscRules\NoInlinePhpstanIgnoreRule
     - Tools\PhpStan\CustomRules\MiscRules\VariableLengthCustomRule
 
 services:

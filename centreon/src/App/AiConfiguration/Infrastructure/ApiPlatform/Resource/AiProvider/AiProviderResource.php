@@ -117,6 +117,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                     ),
                 ],
             ),
+            security: "is_granted('" . AiProviderActionEnum::Read->value . "')",
+            securityMessage: 'You are not allowed to access AI provider configurations',
         ),
         new Get(
             uriTemplate: '/administration/ai-providers/{id}',

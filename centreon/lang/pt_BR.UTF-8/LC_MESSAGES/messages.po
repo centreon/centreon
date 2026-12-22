@@ -24114,6 +24114,58 @@ msgstr "período de tempo"
 msgid "topology_name"
 msgstr "Nome da Topologia"
 
+#: unknown
+msgid "Service templates"
+msgstr ""
+
+#: unknown
+msgid "Welcome to the Service templates interface!"
+msgstr ""
+
+#: unknown
+msgid "Create a service template"
+msgstr ""
+
+#: unknown
+msgid "Service template deleted"
+msgstr ""
+
+#: unknown
+msgid "Service templates deleted"
+msgstr ""
+
+#: unknown
+msgid "Service template duplicated"
+msgstr ""
+
+#: unknown
+msgid "Service templates duplicated"
+msgstr ""
+
+#: unknown
+msgid "Service template basic information"
+msgstr ""
+
+#: unknown
+msgid "Add a service template"
+msgstr ""
+
+#: unknown
+msgid "Modify a service template"
+msgstr ""
+
+#: unknown
+msgid "View a service template"
+msgstr ""
+
+#: unknown
+msgid "Service template created"
+msgstr ""
+
+#: unknown
+msgid "Service template updated"
+msgstr ""
+
 #: centreon/www/install/front_translate.php
 msgid "Explain"
 msgstr ""
