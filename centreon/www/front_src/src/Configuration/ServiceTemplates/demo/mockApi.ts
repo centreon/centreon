@@ -10,7 +10,6 @@ import { mergeDeepRight } from 'ramda';
 import { serviceTemplatesListEndpoint } from '../api/endpoints';
 import {
   getFormSelectorResponses,
-  getNotificationsResponse,
   getParentTemplateMacrosResponse,
   getServiceTemplateResponse,
   serviceTemplateIcon
@@ -259,7 +258,7 @@ const extraTemplates: Array<
         { id: 11, name: 'OS-Linux-SNMP' },
         { id: 14, name: 'App-Web-Apache' }
       ],
-      notifications: getNotificationsResponse(),
+      notifications: getServiceTemplateResponse(1).notifications,
       severity: { id: 1, level: 2, name: 'Major' },
       traps: [
         { id: 21, name: 'linkDown', vendor: { id: 3, name: 'Generic' } },
