@@ -44,6 +44,20 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 #[Group('integration')]
 final class ChannelFilterIntegrationTest extends KernelTestCase
 {
+    use RestoresUpgradeRunId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->saveUpgradeRunId();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->restoreUpgradeRunId();
+        parent::tearDown();
+    }
+
     /**
      * Channels we want to land in prod.web.log — everything Symfony emits
      * by default that does not have a dedicated file. `app`
@@ -282,17 +296,11 @@ final class ChannelFilterIntegrationTest extends KernelTestCase
         $appHandler = new TestHandler();
         $appLogger->pushHandler($appHandler);
 
-        try {
-            $upgradeLogger->info('from the upgrade channel');
-            $appLogger->info('from the app channel');
+        $upgradeLogger->info('from the upgrade channel');
+        $appLogger->info('from the app channel');
 
-            self::assertSame(UpgradeRunIdProcessor::runId(), $upgradeHandler->getRecords()[0]->extra['run_id'] ?? null);
-            self::assertArrayNotHasKey('run_id', $appHandler->getRecords()[0]->extra);
-        } finally {
-            // The run id is adopted process-wide: the next tests and their child processes must not inherit it.
-            putenv(UpgradeRunIdProcessor::ENV);
-            unset($_ENV[UpgradeRunIdProcessor::ENV], $_SERVER[UpgradeRunIdProcessor::ENV]);
-        }
+        self::assertSame(UpgradeRunIdProcessor::runId(), $upgradeHandler->getRecords()[0]->extra['run_id'] ?? null);
+        self::assertArrayNotHasKey('run_id', $appHandler->getRecords()[0]->extra);
     }
 
     public function testWebFingerCrossedExcludesHttp404And405(): void

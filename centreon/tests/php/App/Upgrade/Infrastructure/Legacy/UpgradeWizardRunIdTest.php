@@ -50,14 +50,16 @@ final class UpgradeWizardRunIdTest extends TestCase
         $adoption = mb_strpos($code, 'adoptUpgradeRunId();');
         $firstLog = preg_match('/LoggerUpgrade::|getUpgradeTargetVersion\(|runDatabaseMigrations\(/', $code, $matches, PREG_OFFSET_CAPTURE) === 1 ? $matches[0][1] : null;
 
+        $sessionStart = mb_strpos($code, 'session_start();');
         self::assertIsInt($adoption);
-        self::assertGreaterThan(mb_strpos($code, 'session_start();'), $adoption, 'The run is read from the session');
+        self::assertIsInt($sessionStart);
+        self::assertGreaterThan($sessionStart, $adoption, 'The run is read from the session');
         self::assertIsInt($firstLog);
         self::assertLessThan($firstLog, $adoption);
     }
 
-    public function testTheWizardStartsItsRunAtItsFirstStep(): void
+    public function testTheWizardStartsItsRunAtItsFirstStepAndKeepsItUntilTheUpdateEnds(): void
     {
-        self::assertStringContainsString('$_SESSION[\'UPGRADE_RUN_ID\'] = ', (string) file_get_contents(self::WIZARD . '/step1.php'));
+        self::assertStringContainsString('$_SESSION[\'UPGRADE_RUN_ID\'] ??= ', (string) file_get_contents(self::WIZARD . '/step1.php'));
     }
 }

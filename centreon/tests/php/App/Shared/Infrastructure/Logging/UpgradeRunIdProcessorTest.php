@@ -30,10 +30,16 @@ use PHPUnit\Framework\TestCase;
 
 final class UpgradeRunIdProcessorTest extends TestCase
 {
+    use RestoresUpgradeRunId;
+
+    protected function setUp(): void
+    {
+        $this->saveUpgradeRunId();
+    }
+
     protected function tearDown(): void
     {
-        putenv(UpgradeRunIdProcessor::ENV);
-        unset($_ENV[UpgradeRunIdProcessor::ENV], $_SERVER[UpgradeRunIdProcessor::ENV]);
+        $this->restoreUpgradeRunId();
     }
 
     public function testStampsTheRunAProcessAdopted(): void
