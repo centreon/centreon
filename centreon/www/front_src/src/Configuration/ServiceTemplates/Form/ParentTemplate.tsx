@@ -20,9 +20,7 @@ import {
 const isSameTemplate = (option: SelectEntry, value: SelectEntry): boolean =>
   option.id === value.id;
 
-// The template this one inherits from. Unlike the service's template
-// selector, it offers neither the edited template nor its descendants: the
-// route leaves them out given `exclude_template_id`.
+// Parent-template selector: the route excludes the edited template and its descendants (exclude_template_id).
 const ParentTemplate = ({
   dataTestId,
   fieldName,

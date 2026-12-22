@@ -14,16 +14,14 @@ import { serviceTemplateResource as resource } from './resource';
 // Service monitoring properties: the check command and its arguments, the
 // parent template and the custom macros.
 export const monitoringPropertiesBlocks = [
-  // Never required, unlike a service's: a template may be partial. The
-  // arguments go with a command, the template's own or its parent's.
+  // Never required: a template may be partial; args come with a command, own or inherited.
   getCheckCommandBlock({
     endpoint: serviceTemplateFormCommandsEndpoint,
     hasInheritedCommand: hasParentTemplate,
     resource,
     validateArguments: true
   }),
-  // Optional, on a cloud platform too. Leaves the edited template and its
-  // descendants out of the choices.
+  // Optional (cloud too); excludes the edited template and its descendants.
   getTemplateBlock({
     Component: ParentTemplate,
     endpoint: serviceTemplateFormServiceTemplatesEndpoint,
@@ -31,8 +29,7 @@ export const monitoringPropertiesBlocks = [
     payloadKey: 'service_template_id',
     resource
   }),
-  // No value required, as the legacy form: a template often declares a macro
-  // its services fill in.
+  // No value required: a template often declares a macro its services fill in.
   getMacrosBlock({
     Component: ServiceTemplateMacros,
     prefix: '$_SERVICE',
