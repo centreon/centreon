@@ -74,7 +74,7 @@ final readonly class MarkedClassesAreOnlyInvokableRule implements Rule
 
         $extraPublicMethods = array_filter(
             $reflection->getNativeReflection()->getMethods(\ReflectionMethod::IS_PUBLIC),
-            static fn (\ReflectionMethod $method): bool => ! \in_array($method->getName(), ['__construct', '__invoke'], true),
+            static fn (\ReflectionMethod $method): bool => ! \in_array(mb_strtolower($method->getName()), ['__construct', '__invoke'], true),
         );
 
         if ($extraPublicMethods !== []) {

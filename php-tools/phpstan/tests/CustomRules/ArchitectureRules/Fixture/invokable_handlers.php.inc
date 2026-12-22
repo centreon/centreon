@@ -81,6 +81,23 @@ final class TraitResetHandler
     use InvokesAndResets;
 }
 
+trait InvokesInUpperCase
+{
+    public function __INVOKE(): void
+    {
+    }
+}
+
+#[AsHandler]
+final class UpperCaseInvokedHandler
+{
+    use InvokesInUpperCase;
+
+    public function __construct()
+    {
+    }
+}
+
 final class UnmarkedService
 {
     public function run(): void
