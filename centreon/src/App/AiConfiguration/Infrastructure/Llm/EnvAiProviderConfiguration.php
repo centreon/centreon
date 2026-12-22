@@ -60,9 +60,9 @@ final readonly class EnvAiProviderConfiguration
      * reason, never its value: the token must not appear in the logs, nor the
      * URL, which may hold credentials.
      *
-     * @return array{EndpointUrl, ModelName, ApiToken}|null null when a value is missing or invalid
+     * @return EnvAiProviderConnection|null null when a value is missing or invalid
      */
-    public function connection(): ?array
+    public function connection(): ?EnvAiProviderConnection
     {
         $endpointUrl = $this->valid(
             'AI_PROVIDER_ENDPOINT_URL',
@@ -87,7 +87,7 @@ final readonly class EnvAiProviderConfiguration
             return null;
         }
 
-        return [$endpointUrl, $model, $apiToken];
+        return new EnvAiProviderConnection($endpointUrl, $model, $apiToken);
     }
 
     public function isConfigured(): bool
