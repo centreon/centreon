@@ -22,6 +22,16 @@ contents:
       group: centreon
       mode: 0775
 
+overrides:
+  rpm:
+    depends:
+      - centreon-perl-libs >= ${MAJOR_VERSION}
+      - centreon-perl-libs < ${NEXT_MAJOR_VERSION}
+  deb:
+    depends:
+      - "centreon-perl-libs (>= ${MAJOR_VERSION}~)"
+      - "centreon-perl-libs (<< ${NEXT_MAJOR_VERSION}~)"
+
 rpm:
   summary: Centreon-dsm client
   signature:

@@ -307,6 +307,7 @@ jobs:
           working_directory: ${{ inputs.module_name }}/tests/e2e
           feature: ${{ matrix.feature }}
           artifact_prefix: ${{ inputs.name }}-${{ inputs.os }}-${{ needs.cypress-e2e-test-list.outputs.db_id }}
+          browser: chrome
           test_tags: ${{ inputs.test_tags }}
           # the longest feature runs about 37 minutes
           timeout_minutes: "60"

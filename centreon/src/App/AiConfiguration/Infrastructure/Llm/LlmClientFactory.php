@@ -52,14 +52,14 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
      */
     public function forActivatedProvider(): LlmClientInterface
     {
-        [$endpointUrl, $model, $apiToken] = $this->configuration->connection()
+        $connection = $this->configuration->connection()
             ?? throw LlmConfigurationException::noActivatedProvider();
 
         return new OpenAiCompatibleLlmClient(
-            httpClient: $this->httpClientFor($endpointUrl),
-            endpointUrl: $endpointUrl,
-            apiToken: $apiToken,
-            defaultModel: $model,
+            httpClient: $this->httpClientFor($connection->endpointUrl),
+            endpointUrl: $connection->endpointUrl,
+            apiToken: $connection->apiToken,
+            defaultModel: $connection->model,
             logger: $this->logger,
         );
     }

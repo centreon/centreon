@@ -73,10 +73,9 @@ final class EnvAiProviderConfigurationTest extends TestCase
 
         $connection = $configuration->connection();
         self::assertNotNull($connection);
-        [$endpointUrl, $model, $apiToken] = $connection;
-        self::assertSame('https://llm.example.org', $endpointUrl->value);
-        self::assertSame('a-model', $model->value);
-        self::assertSame('a-token', $apiToken->value);
+        self::assertSame('https://llm.example.org', $connection->endpointUrl->value);
+        self::assertSame('a-model', $connection->model->value);
+        self::assertSame('a-token', $connection->apiToken->value);
     }
 
     public function testAnUnsetOrEmptyVariableIsNotLogged(): void
