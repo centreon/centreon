@@ -1,4 +1,9 @@
-import { isDay, parsePeriod, toPeriodSearchParams } from './period';
+import {
+  getPeriodDays,
+  isDay,
+  parsePeriod,
+  toPeriodSearchParams
+} from './period';
 
 describe('period', () => {
   it('reads whole days when both are real days', () => {
@@ -33,6 +38,22 @@ describe('period', () => {
     expect(isDay('2026-02-29')).toBe(false);
     expect(isDay('2026-1-02')).toBe(false);
     expect(isDay(null)).toBe(false);
+  });
+
+  it('lists the calendar days of the platform, whatever the clock changes', () => {
+    // 2026-10-25 lasts 25 hours in Paris
+    expect(
+      getPeriodDays({
+        end: '2026-10-27T00:00:00+01:00',
+        start: '2026-10-24T00:00:00+02:00'
+      })
+    ).toEqual(['2026-10-24', '2026-10-25', '2026-10-26']);
+    expect(
+      getPeriodDays({
+        end: '2027-01-01T00:00:00+01:00',
+        start: '2026-01-01T00:00:00+01:00'
+      })
+    ).toHaveLength(365);
   });
 
   it('clears the parameters of the other kind of period', () => {

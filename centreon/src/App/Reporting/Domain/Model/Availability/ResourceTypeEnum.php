@@ -74,4 +74,15 @@ enum ResourceTypeEnum: string
 
         return $known;
     }
+
+    /**
+     * The known status the resource is available in: the only one.
+     */
+    public function availableStatus(): AvailabilityStatusEnum
+    {
+        return match ($this) {
+            self::Host => AvailabilityStatusEnum::Up,
+            self::Service => AvailabilityStatusEnum::Ok,
+        };
+    }
 }

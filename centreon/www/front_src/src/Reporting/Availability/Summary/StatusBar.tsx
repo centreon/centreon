@@ -1,13 +1,13 @@
-import { Box } from '@mui/material';
-
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useStatusColors } from '../hooks/useStatusColors';
+import { useFormat } from '../hooks/useFormat';
 import type { StatusAvailability } from '../models';
 import { statusLabels } from '../statusLabels';
+import { statusClasses } from './statusClasses';
 
-// The share of the period of each status, as one bar.
+// The share of the period of each status, as one bar. A status that lasted
+// shows, however short.
 const StatusBar = ({
   label,
   statuses
@@ -16,21 +16,22 @@ const StatusBar = ({
   statuses: Array<StatusAvailability>;
 }): ReactElement => {
   const { t } = useTranslation();
-  const colors = useStatusColors();
+  const { toPercentage } = useFormat();
 
   return (
     <div
       aria-label={label}
-      className="flex h-3 w-full min-w-24 overflow-hidden rounded-sm"
+      className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full"
       role="img"
     >
       {statuses
         .filter(({ percentage }) => percentage > 0)
         .map(({ percentage, status }) => (
-          <Box
+          <div
+            className={`min-w-0.5 basis-0 ${statusClasses[status].background}`}
             key={status}
-            sx={{ backgroundColor: colors[status], flexGrow: percentage }}
-            title={`${t(statusLabels[status])}: ${percentage}%`}
+            style={{ flexGrow: percentage }}
+            title={`${t(statusLabels[status])} ${toPercentage(percentage)}`}
           />
         ))}
     </div>

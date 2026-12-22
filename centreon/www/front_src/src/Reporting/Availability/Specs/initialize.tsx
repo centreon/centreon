@@ -61,6 +61,10 @@ export interface InitializeProps {
   query?: string;
   // how the report answers: found, not found, or a failure
   reportStatus?: 200 | 404 | 500;
+  // how the days and the members of the report answer
+  partsStatus?: 200 | 500;
+  // when the period of the host report ends
+  periodEnd?: string;
   // the pages of Reporting > Availability the menu holds for the user
   allowedPages?: Array<PageName>;
   // the time zone the reports name
@@ -84,6 +88,8 @@ const report = (path: string, response: object, statusCode: number): void => {
 const initialize = ({
   allowedPages = ['hosts', 'services', 'hostGroups', 'serviceGroups'],
   page,
+  partsStatus = 200,
+  periodEnd = hostReport.period.end,
   platformTimezone = 'UTC',
   query = '',
   reportStatus = 200
@@ -111,7 +117,11 @@ const initialize = ({
   });
 
   const base = '**/api/reporting/availability';
-  const period = { ...hostReport.period, timezone: platformTimezone };
+  const period = {
+    ...hostReport.period,
+    end: periodEnd,
+    timezone: platformTimezone
+  };
   report(`${base}/hosts/${hostId}`, { ...hostReport, period }, reportStatus);
   report(
     `${base}/hosts/${hostId}/services/${serviceId}`,
@@ -125,7 +135,7 @@ const initialize = ({
     reportStatus
   );
 
-  [
+  const parts = [
     ['getHostServices', `${base}/hosts/${hostId}/services`, hostServices],
     [
       'getHostGroupHosts',
@@ -140,7 +150,9 @@ const initialize = ({
     ['getDays', `${base}/hosts/${hostId}/days`, days],
     ['getDays', `${base}/hosts/${hostId}/services/${serviceId}/days`, days],
     ['getDays', `${base}/host_groups/${hostGroupId}/days`, days],
-    ['getDays', `${base}/service_groups/${serviceGroupId}/days`, days],
+    ['getDays', `${base}/service_groups/${serviceGroupId}/days`, days]
+  ];
+  const pickers = [
     [
       'getHostPicker',
       `${base}/hosts`,
@@ -159,12 +171,14 @@ const initialize = ({
       `${base}/service_groups`,
       pickerOptions([[serviceGroupId, 'sg-main']])
     ]
-  ].forEach(([alias, path, response]) => {
+  ];
+  [...parts, ...pickers].forEach(([alias, path, response], index) => {
     interceptAPIRequest({
       alias: alias as string,
       method: Method.GET,
       path: path as string,
-      response
+      response,
+      statusCode: index < parts.length ? partsStatus : 200
     });
   });
 

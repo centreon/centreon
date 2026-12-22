@@ -1,11 +1,11 @@
-import { Typography } from '@mui/material';
-
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { StatusAvailability } from '../models';
+import Section from '../Report/Section';
 import { labelStatusBreakdown } from '../translatedLabels';
-import StatusDonut from './StatusDonut';
+import AvailabilityRing from './AvailabilityRing';
+import KeyFigures from './KeyFigures';
 import StatusTable from './StatusTable';
 
 interface Props {
@@ -16,8 +16,8 @@ interface Props {
   totalAlerts: number;
 }
 
-// The time a resource spent in each status over the period: a donut, and
-// the figures of the legacy pages.
+// The availability of a resource over the period, its key figures, then the
+// detailed ones, those of the legacy pages.
 const AvailabilitySummary = ({
   description,
   statuses,
@@ -27,19 +27,11 @@ const AvailabilitySummary = ({
   const { t } = useTranslation();
 
   return (
-    <section
-      aria-label={title}
-      className="flex flex-col gap-3 rounded-sm border border-solid border-divider bg-background-paper p-4"
-    >
-      <div>
-        <Typography component="h2" variant="h6">
-          {title}
-        </Typography>
-        {description}
-      </div>
+    <Section description={description} title={title}>
       <div className="flex flex-wrap items-center gap-8">
-        <StatusDonut statuses={statuses} title={t(labelStatusBreakdown)} />
-        <div className="min-w-96 flex-1">
+        <AvailabilityRing statuses={statuses} />
+        <KeyFigures statuses={statuses} totalAlerts={totalAlerts} />
+        <div className="min-w-96 flex-2">
           <StatusTable
             caption={t(labelStatusBreakdown)}
             statuses={statuses}
@@ -47,7 +39,7 @@ const AvailabilitySummary = ({
           />
         </div>
       </div>
-    </section>
+    </Section>
   );
 };
 

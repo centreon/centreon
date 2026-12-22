@@ -46,6 +46,7 @@ final class AvailabilityMemberCriteria implements SortableCriteria, PaginableCri
     use SortableCriteriaTrait;
     public const SORT_NAME = 'name';
     public const SORT_HOST_NAME = 'host.name';
+    public const SORT_AVAILABILITY = 'availability';
     public const SORT_TOTAL_ALERTS = 'total_alerts';
 
     private ?string $name = null;
@@ -95,8 +96,9 @@ final class AvailabilityMemberCriteria implements SortableCriteria, PaginableCri
     }
 
     /**
-     * The sortable fields: the name, the time spent in each status, which sorts as its percentage since every
-     * member reports on the same period, and the alerts.
+     * The sortable fields: the name, the availability, that is the share of the known time spent up or OK, the time
+     * spent in each status, which sorts as its percentage since every member reports on the same period, and the
+     * alerts.
      *
      * @return array<string, string>
      */
@@ -106,6 +108,7 @@ final class AvailabilityMemberCriteria implements SortableCriteria, PaginableCri
         if ($this->type === ResourceTypeEnum::Service) {
             $mapping[self::SORT_HOST_NAME] = 'host_name';
         }
+        $mapping[self::SORT_AVAILABILITY] = 'availability';
         foreach ($this->type->statuses() as $status) {
             $mapping[$status->value] = $status->value;
         }

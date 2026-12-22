@@ -6,7 +6,7 @@ import {
   getPickerEndpoint,
   hostGroupsEndpoint
 } from '../api/endpoints';
-import DaysStrip from '../Days/DaysStrip';
+import DaysChart from '../Days/DaysChart';
 import { useReport } from '../hooks/useReport';
 import { useReportLinks } from '../hooks/useReportLinks';
 import { useReportSearchParams } from '../hooks/useReportSearchParams';
@@ -75,6 +75,7 @@ const HostGroupsPage = (): ReactElement => {
                 title={hostGroup.name}
                 totalAlerts={hostGroup.totalAlerts}
               />
+              <DaysChart endpoint={endpoint} period={hostGroup.period} />
               <MembersListing
                 endpoint={`${endpoint}/hosts`}
                 getLink={(host) =>
@@ -84,7 +85,6 @@ const HostGroupsPage = (): ReactElement => {
                 title={t(labelHosts)}
                 type="host"
               />
-              <DaysStrip endpoint={endpoint} period={period} />
             </>
           )}
         </ReportState>

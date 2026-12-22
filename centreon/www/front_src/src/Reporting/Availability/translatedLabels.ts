@@ -42,6 +42,11 @@ export const labelPercentageOfKnownTime = 'Share of the known time';
 export const labelAlerts = 'Alerts';
 export const labelTotal = 'Total';
 export const labelAvailability = 'Availability';
+export const labelAvailabilityOf = 'Availability of {{name}}';
+export const labelUnavailableTime = 'Unavailable time';
+export const labelShareOfKnownTime = '{{percentage}} of the known time';
+export const labelShareOfPeriod = '{{percentage}} of the period';
+export const labelAlertCount = 'Alerts: {{count}}';
 export const labelStatusBreakdown = 'Time spent in each status';
 
 export const labelUp = 'Up';
@@ -62,9 +67,18 @@ export const labelNoMember = 'No member to report on';
 export const labelSearchByName = 'Search by name';
 
 export const labelDays = 'Day by day';
+export const labelDaysHint =
+  'The time spent in each status, day by day. Select a day to report on it.';
+export const labelDayFigures =
+  '{{date}}: availability {{availability}}, alerts: {{alerts}}';
+export const labelDayUndetermined =
+  '{{date}}: no known status, alerts: {{alerts}}';
+export const labelDayNotReported = '{{date}}: not reported';
 export const labelNoDay = 'No reporting day archived over the period';
 
 export const labelReportLoadFailed = 'The report could not be loaded.';
+export const labelDaysLoadFailed = 'The days could not be loaded.';
+export const labelMembersLoadFailed = 'The members could not be loaded.';
 export const labelRetry = 'Retry';
 export const labelResourceNotFound =
   'This resource does not exist, or you are not allowed to report on it.';

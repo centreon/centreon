@@ -1,6 +1,12 @@
-import { includes } from 'ramda';
+import dayjs from 'dayjs';
+import { includes, times } from 'ramda';
 
-import { type PeriodPreset, type PeriodQuery, periodPresets } from '../models';
+import {
+  type PeriodPreset,
+  type PeriodQuery,
+  periodPresets,
+  type ReportingPeriod
+} from '../models';
 
 export const defaultPeriod: PeriodQuery = { preset: 'yesterday' };
 
@@ -45,3 +51,18 @@ export const toPeriodSearchParams = (
 export const isCustomPeriod = (
   period: PeriodQuery
 ): period is { end: string; start: string } => !('preset' in period);
+
+// The calendar days of a period, YYYY-MM-DD, oldest first. The API dates its
+// bounds in the time zone of the platform, the end one after the last day.
+export const getPeriodDays = ({
+  end,
+  start
+}: Pick<ReportingPeriod, 'end' | 'start'>): Array<string> => {
+  const first = dayjs(start.substring(0, 10));
+  const count = dayjs(end.substring(0, 10)).diff(first, 'day', true);
+
+  return times(
+    (index) => first.add(index, 'day').format('YYYY-MM-DD'),
+    Math.round(count)
+  );
+};

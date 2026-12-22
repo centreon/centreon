@@ -1,17 +1,13 @@
-import { Typography } from '@mui/material';
-
-import { userAtom } from '@centreon/ui-context';
-
-import { useAtomValue } from 'jotai';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useFormat } from '../hooks/useFormat';
 import type { MembersAvailability } from '../models';
-import { statusLabels } from '../statusLabels';
-import { labelAlerts } from '../translatedLabels';
-import { formatPercentage } from './formatPercentage';
+import Section from '../Report/Section';
+import { labelAlertCount } from '../translatedLabels';
+import { getAvailability } from './getAvailability';
 import StatusBar from './StatusBar';
-import StatusDot from './StatusDot';
+import StatusLegend from './StatusLegend';
 
 // The availability of the average member of a set, in one line: as the
 // legacy "Average" row of the services of a host.
@@ -25,35 +21,30 @@ const AverageMember = ({
   title: string;
 }): ReactElement => {
   const { t } = useTranslation();
-  const { locale } = useAtomValue(userAtom);
+  const { toPercentage } = useFormat();
+  const availability = getAvailability(members.statuses);
 
   return (
-    <section
-      aria-label={title}
-      className="flex flex-col gap-2 rounded-sm border border-solid border-divider bg-background-paper p-4"
+    <Section
+      actions={
+        <span className="text-xl font-medium">
+          {availability === null ? '-' : toPercentage(availability)}
+        </span>
+      }
+      description={description}
+      title={title}
     >
-      <div>
-        <Typography component="h2" variant="h6">
-          {title}
-        </Typography>
-        <Typography className="text-text-secondary" variant="body2">
-          {description}
-        </Typography>
-      </div>
       <StatusBar label={title} statuses={members.statuses} />
-      <ul className="m-0 flex list-none flex-wrap gap-4 p-0 text-sm">
-        {members.statuses.map(({ percentage, status }) => (
-          <li className="flex items-center gap-1" key={status}>
-            <StatusDot status={status} />
-            {t(statusLabels[status])}{' '}
-            {formatPercentage({ locale: locale ?? 'en', value: percentage })}
-          </li>
-        ))}
-        <li>
-          {t(labelAlerts)} {members.totalAlerts}
-        </li>
-      </ul>
-    </section>
+      <div className="flex flex-wrap items-center justify-between gap-4 text-sm">
+        <StatusLegend
+          items={members.statuses.map(({ percentage, status }) => ({
+            status,
+            value: toPercentage(percentage)
+          }))}
+        />
+        <span>{t(labelAlertCount, { count: members.totalAlerts })}</span>
+      </div>
+    </Section>
   );
 };
 

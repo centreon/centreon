@@ -157,14 +157,18 @@ final readonly class ArchiveSql
      */
     public static function accountedTime(ResourceTypeEnum $type, string $alias): string
     {
-        $terms = [];
-        foreach ($type->statuses() as $status) {
-            if ($status !== AvailabilityStatusEnum::Undetermined) {
-                $terms[] = "COALESCE({$alias}.{$status->value}, 0)";
-            }
-        }
+        return self::timeIn(array_filter(
+            $type->statuses(),
+            static fn (AvailabilityStatusEnum $status): bool => $status !== AvailabilityStatusEnum::Undetermined,
+        ), $alias);
+    }
 
-        return '(' . implode(' + ', $terms) . ')';
+    /**
+     * The expression of the time a member, read from the derived table `$alias`, spent in a known status.
+     */
+    public static function knownTime(ResourceTypeEnum $type, string $alias): string
+    {
+        return self::timeIn($type->knownStatuses(), $alias);
     }
 
     /**
@@ -283,5 +287,16 @@ final readonly class ArchiveSql
     public static function contains(string $text): string
     {
         return '%' . addcslashes($text, '%_\\') . '%';
+    }
+
+    /**
+     * @param array<AvailabilityStatusEnum> $statuses
+     */
+    private static function timeIn(array $statuses, string $alias): string
+    {
+        return '(' . implode(' + ', array_map(
+            static fn (AvailabilityStatusEnum $status): string => "COALESCE({$alias}.{$status->value}, 0)",
+            $statuses,
+        )) . ')';
     }
 }

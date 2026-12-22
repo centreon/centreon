@@ -150,6 +150,16 @@ trait MemberListingTrait
                 continue;
             }
 
+            if ($field === AvailabilityMemberCriteria::SORT_AVAILABILITY) {
+                // a member whose status is never known has no availability: last, whatever the direction
+                $known = ArchiveSql::knownTime($type, 'a');
+                $listing
+                    ->addOrderBy("{$known} = 0", 'ASC')
+                    ->addOrderBy("COALESCE(a.{$type->availableStatus()->value}, 0) / {$known}", $descending ? 'DESC' : 'ASC');
+
+                continue;
+            }
+
             $expression = match (true) {
                 $status instanceof AvailabilityStatusEnum => "COALESCE(a.{$status->value}, 0)",
                 $field === AvailabilityMemberCriteria::SORT_NAME => $columns['name'],

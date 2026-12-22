@@ -20,7 +20,7 @@ import {
   labelHost,
   labelService
 } from '../translatedLabels';
-import AvailabilityBarCell from './AvailabilityBarCell';
+import AvailabilityCell from './AvailabilityCell';
 import MemberNameCell from './MemberNameCell';
 import StatusShareCell from './StatusShareCell';
 
@@ -36,9 +36,9 @@ interface Props {
   type: ResourceType;
 }
 
-// The members of a report: their name, linking to their own report, a bar of
-// their statuses, the share of each status, and their alerts. Every column but
-// the bar sorts in the API.
+// The members of a report: their name, linking to their own report, their
+// availability, the share of each status, and their alerts. The API sorts them
+// on any column.
 export const useMemberColumns = ({
   getLink,
   type,
@@ -76,12 +76,14 @@ export const useMemberColumns = ({
       type: ColumnType.component
     },
     {
-      Component: AvailabilityBarCell,
+      Component: AvailabilityCell,
       getRenderComponentOnRowUpdateCondition: T,
       id: 'availability',
       label: t(labelAvailability),
+      sortable: true,
+      sortField: 'availability',
       type: ColumnType.component,
-      width: 'minmax(120px, 1fr)'
+      width: 'minmax(180px, 1fr)'
     },
     ...statusesOf[type].map((status) => ({
       Component: (props: ComponentColumnProps): ReactElement => (

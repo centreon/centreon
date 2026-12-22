@@ -8061,6 +8061,19 @@ paths:
           style: form
           explode: true
         -
+          name: 'sort[availability]'
+          in: query
+          description: 'Sort on the share of the known time spent up or OK, the members without known time last.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
           name: 'sort[up]'
           in: query
           description: 'Sort on the time spent up, which sorts as its percentage.'
@@ -8502,6 +8515,19 @@ paths:
           name: 'sort[host.name]'
           in: query
           description: 'Sort on host.name.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[availability]'
+          in: query
+          description: 'Sort on the share of the known time spent up or OK, the members without known time last.'
           required: false
           deprecated: false
           schema:
@@ -9230,6 +9256,19 @@ paths:
           name: 'sort[host.name]'
           in: query
           description: 'Sort on host.name.'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[availability]'
+          in: query
+          description: 'Sort on the share of the known time spent up or OK, the members without known time last.'
           required: false
           deprecated: false
           schema:

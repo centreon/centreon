@@ -1,10 +1,9 @@
 import { useLocaleDateTimeFormat } from '@centreon/ui';
-import { userAtom } from '@centreon/ui-context';
 
-import { useAtomValue } from 'jotai';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useFormat } from '../hooks/useFormat';
 import type { StatusAvailability } from '../models';
 import { statusLabels } from '../statusLabels';
 import {
@@ -15,7 +14,6 @@ import {
   labelStatus,
   labelTotal
 } from '../translatedLabels';
-import { formatPercentage } from './formatPercentage';
 import StatusDot from './StatusDot';
 
 interface Props {
@@ -32,10 +30,8 @@ const StatusTable = ({
   totalAlerts
 }: Props): ReactElement => {
   const { t } = useTranslation();
-  const { locale } = useAtomValue(userAtom);
   const { toHumanizedDuration } = useLocaleDateTimeFormat();
-  const toPercentage = (value: number): string =>
-    formatPercentage({ locale: locale ?? 'en', value });
+  const { toPercentage } = useFormat();
   const totalDuration = statuses.reduce(
     (total, { duration }) => total + duration,
     0
@@ -52,13 +48,13 @@ const StatusTable = ({
           <th className="py-2 font-medium" scope="col">
             {t(labelDuration)}
           </th>
-          <th className="py-2 text-right font-medium" scope="col">
+          <th className="py-2 pl-4 text-right font-medium" scope="col">
             {t(labelPercentage)}
           </th>
-          <th className="py-2 text-right font-medium" scope="col">
+          <th className="py-2 pl-4 text-right font-medium" scope="col">
             {t(labelPercentageOfKnownTime)}
           </th>
-          <th className="py-2 text-right font-medium" scope="col">
+          <th className="py-2 pl-4 text-right font-medium" scope="col">
             {t(labelAlerts)}
           </th>
         </tr>
@@ -79,13 +75,15 @@ const StatusTable = ({
               <td className="py-2">
                 {duration > 0 ? toHumanizedDuration(duration) : '-'}
               </td>
-              <td className="py-2 text-right">{toPercentage(percentage)}</td>
-              <td className="py-2 text-right">
+              <td className="py-2 pl-4 text-right">
+                {toPercentage(percentage)}
+              </td>
+              <td className="py-2 pl-4 text-right">
                 {percentageOfKnownTime === null
                   ? ''
                   : toPercentage(percentageOfKnownTime)}
               </td>
-              <td className="py-2 text-right">{alerts ?? ''}</td>
+              <td className="py-2 pl-4 text-right">{alerts ?? ''}</td>
             </tr>
           )
         )}
@@ -100,7 +98,7 @@ const StatusTable = ({
           </td>
           <td className="py-2" />
           <td className="py-2" />
-          <td className="py-2 text-right">{totalAlerts}</td>
+          <td className="py-2 pl-4 text-right">{totalAlerts}</td>
         </tr>
       </tfoot>
     </table>

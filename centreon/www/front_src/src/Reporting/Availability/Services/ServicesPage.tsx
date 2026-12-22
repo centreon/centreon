@@ -9,7 +9,7 @@ import {
   getServiceEndpoint,
   hostsEndpoint
 } from '../api/endpoints';
-import DaysStrip from '../Days/DaysStrip';
+import DaysChart from '../Days/DaysChart';
 import { useReport } from '../hooks/useReport';
 import { useReportLinks } from '../hooks/useReportLinks';
 import { useReportSearchParams } from '../hooks/useReportSearchParams';
@@ -108,9 +108,7 @@ const ServicesPage = (): ReactElement => {
                 title={`${service.host?.name ?? ''} / ${service.name}`}
                 totalAlerts={service.totalAlerts}
               />
-              {endpoint !== null && (
-                <DaysStrip endpoint={endpoint} period={period} />
-              )}
+              <DaysChart endpoint={endpoint} period={service.period} />
             </>
           )}
         </ReportState>

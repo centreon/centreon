@@ -121,6 +121,28 @@ final class DbalHostGroupAvailabilityRepositoryTest extends KernelTestCase
         self::assertSame(['repo-z', 'repo-w', 'repo-x', 'repo-y'], $byAlerts);
     }
 
+    public function testTheMembersSortOnTheirAvailabilityThoseWithoutKnownTimeLast(): void
+    {
+        $monday = self::day('2026-11-02');
+        // known for a short time only, but always up
+        $available = $this->insertHost('repo-a');
+        $degraded = $this->insertHost('repo-b');
+        $unavailable = $this->insertHost('repo-c');
+        $neverArchived = $this->insertHost('repo-d');
+        $inDowntime = $this->insertHost('repo-e');
+        $hostGroupId = new HostGroupId($this->insertHostGroup('repo-hg', [$available, $degraded, $unavailable, $neverArchived, $inDowntime]));
+        $this->archiveHostDay($available, $monday, ['up' => 400, 'downtime' => 86_000]);
+        $this->archiveHostDay($degraded, $monday, ['up' => 86_000, 'unreachable' => 400]);
+        $this->archiveHostDay($unavailable, $monday, ['down' => 86_400]);
+        $this->archiveHostDay($inDowntime, $monday, ['downtime' => 86_400]);
+
+        $worstFirst = $this->names($this->repository->findMembers($hostGroupId, $this->criteria(self::admin())->withSort('availability', 'ASC')));
+        $bestFirst = $this->names($this->repository->findMembers($hostGroupId, $this->criteria(self::admin())->withSort('availability', 'DESC')));
+
+        self::assertSame(['repo-c', 'repo-b', 'repo-a', 'repo-d', 'repo-e'], $worstFirst);
+        self::assertSame(['repo-a', 'repo-b', 'repo-c', 'repo-d', 'repo-e'], $bestFirst);
+    }
+
     public function testTheMembersAreFilteredByNameLiterally(): void
     {
         $hostGroupId = $this->insertHostGroup('repo-hg', [$this->insertHost('repo_web'), $this->insertHost('repo-web')]);

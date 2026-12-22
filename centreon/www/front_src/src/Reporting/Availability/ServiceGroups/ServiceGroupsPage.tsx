@@ -6,7 +6,7 @@ import {
   getServiceGroupEndpoint,
   serviceGroupsEndpoint
 } from '../api/endpoints';
-import DaysStrip from '../Days/DaysStrip';
+import DaysChart from '../Days/DaysChart';
 import { useReport } from '../hooks/useReport';
 import { useReportLinks } from '../hooks/useReportLinks';
 import { useReportSearchParams } from '../hooks/useReportSearchParams';
@@ -77,6 +77,7 @@ const ServiceGroupsPage = (): ReactElement => {
                 title={serviceGroup.name}
                 totalAlerts={serviceGroup.totalAlerts}
               />
+              <DaysChart endpoint={endpoint} period={serviceGroup.period} />
               <MembersListing
                 endpoint={`${endpoint}/services`}
                 getLink={(service) =>
@@ -90,7 +91,6 @@ const ServiceGroupsPage = (): ReactElement => {
                 type="service"
                 withHost
               />
-              <DaysStrip endpoint={endpoint} period={period} />
             </>
           )}
         </ReportState>

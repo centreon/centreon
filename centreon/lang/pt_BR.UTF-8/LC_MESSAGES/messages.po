@@ -24241,3 +24241,36 @@ msgstr ""
 #: unknown
 msgid "Service templates duplicated"
 msgstr ""
+
+msgid "Availability of {{name}}"
+msgstr "Disponibilidade de {{name}}"
+
+msgid "Unavailable time"
+msgstr "Tempo de indisponibilidade"
+
+msgid "{{percentage}} of the known time"
+msgstr "{{percentage}} do tempo conhecido"
+
+msgid "{{percentage}} of the period"
+msgstr "{{percentage}} do período"
+
+msgid "Alerts: {{count}}"
+msgstr "Alertas: {{count}}"
+
+msgid "The time spent in each status, day by day. Select a day to report on it."
+msgstr "O tempo passado em cada status, dia a dia. Selecione um dia para ver seu relatório."
+
+msgid "{{date}}: availability {{availability}}, alerts: {{alerts}}"
+msgstr "{{date}}: disponibilidade {{availability}}, alertas: {{alerts}}"
+
+msgid "{{date}}: no known status, alerts: {{alerts}}"
+msgstr "{{date}}: nenhum status conhecido, alertas: {{alerts}}"
+
+msgid "{{date}}: not reported"
+msgstr "{{date}}: sem dados"
+
+msgid "The days could not be loaded."
+msgstr "Não foi possível carregar os dias."
+
+msgid "The members could not be loaded."
+msgstr "Não foi possível carregar os membros."

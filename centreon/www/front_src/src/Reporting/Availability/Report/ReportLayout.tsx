@@ -37,7 +37,7 @@ const ReportLayout = ({
       </PageLayout.Header>
       {/* a report is longer than the page: its body scrolls */}
       <PageLayout.Body className="overflow-y-auto">
-        <div className="flex flex-col gap-4 pt-4 pb-4">
+        <div className="flex min-w-0 flex-col gap-4 pt-4 pb-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-wrap items-end gap-4">
               {pickers}

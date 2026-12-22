@@ -1,19 +1,23 @@
 import { waitForRequest } from '@test-setup/api';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  labelAlerts,
   labelAverageService,
   labelDays,
+  labelDaysLoadFailed,
   labelExportCsv,
   labelHost,
+  labelMembersLoadFailed,
   labelReportLoadFailed,
   labelResourceNotFound,
   labelRetry,
   labelSearchByName,
   labelSelectAHost,
   labelServices,
-  labelStatusBreakdown
+  labelStatusBreakdown,
+  labelUnavailableTime
 } from '../translatedLabels';
 import initialize from './initialize';
 import { hostId, serviceId, xssName } from './utils';
@@ -126,7 +130,7 @@ export default () => {
       expect(
         within(average).getByText('The average of the 3 services of the host')
       ).toBeVisible();
-      expect(within(average).getByText(/OK\s*9\.17%/)).toBeVisible();
+      expect(within(average).getByText('9.17%')).toBeVisible();
     });
 
     it('lists the services, each linking to its report over the same period', async () => {
@@ -155,6 +159,15 @@ export default () => {
       expect(sorted.url.searchParams.get('sort[critical]')).toBe('desc');
       expect(sorted.url.searchParams.get('page')).toBe('1');
 
+      await userEvent.click(
+        within(services).getByLabelText('Column Availability')
+      );
+      const { request: byAvailability } =
+        await waitForRequest('@getHostServices');
+      expect(byAvailability.url.searchParams.get('sort[availability]')).toBe(
+        'desc'
+      );
+
       await userEvent.type(
         within(services).getByRole('textbox', { name: labelSearchByName }),
         'pi'
@@ -164,18 +177,106 @@ export default () => {
       expect(filtered.url.searchParams.get('period')).toBe('yesterday');
     });
 
-    it('shows each archived day with its availability and alerts', async () => {
+    it('leads with the availability and the key figures', async () => {
       await openHostReport();
 
-      const strip = screen.getByRole('region', { name: labelDays });
+      const summary = screen.getByRole('region', { name: 'web-01' });
+      // up for 95.45% of the known time, once in the ring, once in the table
+      expect(within(summary).getAllByText('95.45%')).toHaveLength(2);
+      const figureOf = (label: string): string | null | undefined =>
+        within(summary)
+          .getByText(label, { selector: 'dt' })
+          .parentElement?.textContent?.replace(label, '');
+      expect(figureOf(labelUnavailableTime)).toBe(
+        '2h 46m4.55% of the known time'
+      );
+      expect(figureOf(labelAlerts)).toBe('4');
+      expect(figureOf('Undetermined')).toBe('4d 1h57.74% of the period');
+    });
+
+    it('shows each day of the period, archived or not', async () => {
+      await openHostReport();
+
+      const days = await screen.findByRole('region', { name: labelDays });
       expect(
-        await within(strip).findByRole('img', {
-          name: /Nov 2, 2026: 92\.59%, Alerts 3/
+        await within(days).findByRole('button', {
+          name: 'Nov 2, 2026: availability 92.59%, alerts: 3'
         })
       ).toBeVisible();
       expect(
-        within(strip).getByRole('img', { name: /Nov 3, 2026: 100%, Alerts 0/ })
+        within(days).getByRole('button', {
+          name: 'Nov 3, 2026: availability 100%, alerts: 0'
+        })
       ).toBeVisible();
+      expect(within(days).getAllByRole('button')).toHaveLength(2);
+      expect(
+        within(days).getByRole('img', { name: 'Nov 8, 2026: not reported' })
+      ).toBeVisible();
+    });
+
+    it('moves from a day to another with the arrow keys, and reports on the one selected', async () => {
+      await openHostReport();
+      const days = await screen.findByRole('region', { name: labelDays });
+      const first = await within(days).findByRole('button', { name: /Nov 2/ });
+      const second = within(days).getByRole('button', { name: /Nov 3/ });
+      expect(second).toHaveAttribute('tabindex', '-1');
+
+      act(() => first.focus());
+      await userEvent.keyboard('{ArrowRight}');
+      expect(second).toHaveFocus();
+      expect(second).toHaveAttribute('tabindex', '0');
+      expect(first).toHaveAttribute('tabindex', '-1');
+
+      await userEvent.keyboard('{Enter}');
+      const { request } = await waitForRequest('@getReport');
+      expect(request.url.search).toBe('?start=2026-11-03&end=2026-11-03');
+    });
+
+    it('writes the time zone of the platform as is', async () => {
+      initialize({
+        page: 'hosts',
+        platformTimezone: 'Europe/Paris',
+        query: `?host=${hostId}`
+      });
+
+      expect(
+        await screen.findByText(/Days counted in the Europe\/Paris time zone/)
+      ).toBeVisible();
+    });
+
+    it('leaves the days out of the report of a single day', async () => {
+      initialize({
+        page: 'hosts',
+        periodEnd: '2026-11-03T00:00:00+00:00',
+        query: `?host=${hostId}`
+      });
+
+      expect(await screen.findByText(/^November 2, 2026 ·/)).toBeVisible();
+      await screen.findByRole('link', { name: 'Ping' });
+      expect(screen.queryByRole('region', { name: labelDays })).toBeNull();
+    });
+
+    it('offers to retry the days and the services that failed to load', async () => {
+      initialize({
+        page: 'hosts',
+        partsStatus: 500,
+        query: `?host=${hostId}`
+      });
+
+      expect(await screen.findByText(labelDaysLoadFailed)).toBeVisible();
+      expect(await screen.findByText(labelMembersLoadFailed)).toBeVisible();
+      await waitForRequest('@getDays');
+      await waitForRequest('@getHostServices');
+
+      const [retryDays, retryServices] = screen.getAllByRole('button', {
+        name: labelRetry
+      });
+      await userEvent.click(retryDays);
+      expect((await waitForRequest('@getDays')).request.method).toBe('GET');
+      await userEvent.click(retryServices);
+      expect((await waitForRequest('@getHostServices')).request.method).toBe(
+        'GET'
+      );
     });
 
     it('downloads the report as CSV over the same period', async () => {

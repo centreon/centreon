@@ -10,7 +10,9 @@ import { useMembersState } from './useMembersState';
 
 interface MembersState {
   data?: MembersPage;
+  hasFailed: boolean;
   isLoading: boolean;
+  refetch: () => void;
 }
 
 // A page of the members of a report: the services of a host, the hosts or
@@ -27,7 +29,7 @@ export const useMembers = ({
   } = useMembersState(endpoint);
   const limit = useAtomValue(membersLimitAtom);
 
-  const { data, isLoading } = useFetchQuery({
+  const { data, error, isFetching, isLoading, refetch } = useFetchQuery({
     baseEndpoint: availabilityBaseEndpoint,
     decoder: membersPageDecoder,
     getEndpoint: () =>
@@ -52,5 +54,12 @@ export const useMembers = ({
     queryOptions: { placeholderData: (previous) => previous, suspense: false }
   });
 
-  return { data, isLoading };
+  return {
+    data,
+    hasFailed: !!error && !isFetching,
+    isLoading,
+    refetch: () => {
+      refetch();
+    }
+  };
 };

@@ -70,7 +70,7 @@ export default () => {
       expect(
         await within(
           screen.getByRole('region', { name: labelDays })
-        ).findAllByRole('img')
+        ).findAllByRole('button')
       ).toHaveLength(2);
     });
 

@@ -28,7 +28,9 @@ export default () => {
         'href',
         `/reporting/availability/hosts?host=${hostId}&period=last_7_days`
       );
-      expect(within(hosts).getByLabelText('Availability web-02')).toBeVisible();
+      expect(
+        within(hosts).getByLabelText('Availability of web-02')
+      ).toBeVisible();
     });
 
     it('pages the hosts through the API', async () => {

@@ -22118,3 +22118,36 @@ msgstr ""
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
 msgid "Back to the host"
 msgstr ""
+
+msgid "Availability of {{name}}"
+msgstr ""
+
+msgid "Unavailable time"
+msgstr ""
+
+msgid "{{percentage}} of the known time"
+msgstr ""
+
+msgid "{{percentage}} of the period"
+msgstr ""
+
+msgid "Alerts: {{count}}"
+msgstr ""
+
+msgid "The time spent in each status, day by day. Select a day to report on it."
+msgstr ""
+
+msgid "{{date}}: availability {{availability}}, alerts: {{alerts}}"
+msgstr ""
+
+msgid "{{date}}: no known status, alerts: {{alerts}}"
+msgstr ""
+
+msgid "{{date}}: not reported"
+msgstr ""
+
+msgid "The days could not be loaded."
+msgstr ""
+
+msgid "The members could not be loaded."
+msgstr ""

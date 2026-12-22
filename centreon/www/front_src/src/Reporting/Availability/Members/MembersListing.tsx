@@ -1,5 +1,3 @@
-import { Typography } from '@mui/material';
-
 import { Listing } from '@centreon/ui';
 
 import { useAtom } from 'jotai';
@@ -15,7 +13,9 @@ import type {
   ResourceType,
   SortOrder
 } from '../models';
-import { labelNoMember } from '../translatedLabels';
+import LoadFailure from '../Report/LoadFailure';
+import Section from '../Report/Section';
+import { labelMembersLoadFailed, labelNoMember } from '../translatedLabels';
 import MembersSearch from './MembersSearch';
 import { useMemberColumns } from './useMemberColumns';
 
@@ -39,22 +39,20 @@ const MembersListing = ({
   withHost = false
 }: Props): ReactElement => {
   const { t } = useTranslation();
-  const { data, isLoading } = useMembers({ endpoint, period });
+  const { data, hasFailed, isLoading, refetch } = useMembers({
+    endpoint,
+    period
+  });
   const { change, state } = useMembersState(endpoint);
   const [limit, setLimit] = useAtom(membersLimitAtom);
   const columns = useMemberColumns({ getLink, type, withHost });
 
+  if (hasFailed) {
+    return <LoadFailure message={labelMembersLoadFailed} retry={refetch} />;
+  }
+
   return (
-    <section
-      aria-label={title}
-      className="flex flex-col gap-2 rounded-sm border border-solid border-divider bg-background-paper p-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Typography component="h2" variant="h6">
-          {title}
-        </Typography>
-        <MembersSearch endpoint={endpoint} />
-      </div>
+    <Section actions={<MembersSearch endpoint={endpoint} />} title={title}>
       <Listing<MemberAvailability>
         columns={columns}
         // the listing counts pages from 0, the API from 1
@@ -83,7 +81,7 @@ const MembersListing = ({
         sortOrder={state.sort.order}
         totalRows={data?.total ?? 0}
       />
-    </section>
+    </Section>
   );
 };
 

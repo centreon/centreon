@@ -39,10 +39,10 @@ use PHPUnit\Framework\TestCase;
 
 final class AvailabilityMemberCriteriaTest extends TestCase
 {
-    public function testHostsSortOnTheirNameTheirStatusesAndTheirAlerts(): void
+    public function testHostsSortOnTheirNameTheirAvailabilityTheirStatusesAndTheirAlerts(): void
     {
         self::assertSame(
-            ['name', 'up', 'down', 'unreachable', 'downtime', 'undetermined', 'total_alerts'],
+            ['name', 'availability', 'up', 'down', 'unreachable', 'downtime', 'undetermined', 'total_alerts'],
             array_keys($this->criteria(ResourceTypeEnum::Host)->getFieldMapping()),
         );
     }
@@ -50,7 +50,7 @@ final class AvailabilityMemberCriteriaTest extends TestCase
     public function testServicesAlsoSortOnTheNameOfTheirHost(): void
     {
         self::assertSame(
-            ['name', 'host.name', 'ok', 'warning', 'critical', 'unknown', 'downtime', 'undetermined', 'total_alerts'],
+            ['name', 'host.name', 'availability', 'ok', 'warning', 'critical', 'unknown', 'downtime', 'undetermined', 'total_alerts'],
             array_keys($this->criteria(ResourceTypeEnum::Service)->getFieldMapping()),
         );
     }

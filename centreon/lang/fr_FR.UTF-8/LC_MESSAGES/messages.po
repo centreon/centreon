@@ -24904,3 +24904,36 @@ msgstr "Cette ressource n'existe pas, ou vous n'êtes pas autorisé à en voir l
 #: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
 msgid "Back to the host"
 msgstr "Retour à l'hôte"
+
+msgid "Availability of {{name}}"
+msgstr "Disponibilité de {{name}}"
+
+msgid "Unavailable time"
+msgstr "Temps d'indisponibilité"
+
+msgid "{{percentage}} of the known time"
+msgstr "{{percentage}} du temps connu"
+
+msgid "{{percentage}} of the period"
+msgstr "{{percentage}} de la période"
+
+msgid "Alerts: {{count}}"
+msgstr "Alertes : {{count}}"
+
+msgid "The time spent in each status, day by day. Select a day to report on it."
+msgstr "Le temps passé dans chaque statut, jour par jour. Sélectionnez un jour pour en voir le rapport."
+
+msgid "{{date}}: availability {{availability}}, alerts: {{alerts}}"
+msgstr "{{date}} : disponibilité {{availability}}, alertes : {{alerts}}"
+
+msgid "{{date}}: no known status, alerts: {{alerts}}"
+msgstr "{{date}} : aucun statut connu, alertes : {{alerts}}"
+
+msgid "{{date}}: not reported"
+msgstr "{{date}} : aucune donnée"
+
+msgid "The days could not be loaded."
+msgstr "Les jours n'ont pas pu être chargés."
+
+msgid "The members could not be loaded."
+msgstr "Les membres n'ont pas pu être chargés."

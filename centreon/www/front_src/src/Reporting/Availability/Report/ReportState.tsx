@@ -1,5 +1,4 @@
 import { LoadingSkeleton } from '@centreon/ui';
-import { Button } from '@centreon/ui/components';
 
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,16 +6,15 @@ import { useTranslation } from 'react-i18next';
 import type { Report } from '../models';
 import {
   labelReportLoadFailed,
-  labelResourceNotFound,
-  labelRetry
+  labelResourceNotFound
 } from '../translatedLabels';
+import LoadFailure from './LoadFailure';
 import Message from './Message';
 
 interface Props {
   children: (report: Report) => ReactElement;
   data?: Report;
   hasFailed: boolean;
-  isFetching: boolean;
   isNotFound: boolean;
   refetch: () => void;
 }
@@ -26,7 +24,6 @@ const ReportState = ({
   children,
   data,
   hasFailed,
-  isFetching,
   isNotFound,
   refetch
 }: Props): ReactElement => {
@@ -36,18 +33,13 @@ const ReportState = ({
     return <Message isAlert message={t(labelResourceNotFound)} />;
   }
 
-  if (hasFailed && !isFetching) {
-    return (
-      <Message isAlert message={t(labelReportLoadFailed)}>
-        <Button onClick={refetch} size="small" variant="secondary">
-          {t(labelRetry)}
-        </Button>
-      </Message>
-    );
+  if (hasFailed) {
+    return <LoadFailure message={labelReportLoadFailed} retry={refetch} />;
   }
 
   if (data === undefined) {
-    return <LoadingSkeleton height={240} variant="rectangular" />;
+    // as tall as the summary, so that the page does not jump once it shows
+    return <LoadingSkeleton className="rounded-lg" height={330} />;
   }
 
   return children(data);

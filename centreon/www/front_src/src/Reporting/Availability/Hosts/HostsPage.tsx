@@ -7,7 +7,7 @@ import {
   getPickerEndpoint,
   hostsEndpoint
 } from '../api/endpoints';
-import DaysStrip from '../Days/DaysStrip';
+import DaysChart from '../Days/DaysChart';
 import { useReport } from '../hooks/useReport';
 import { useReportLinks } from '../hooks/useReportLinks';
 import { useReportSearchParams } from '../hooks/useReportSearchParams';
@@ -72,6 +72,10 @@ const HostsPage = (): ReactElement => {
                 title={host.name}
                 totalAlerts={host.totalAlerts}
               />
+              <DaysChart
+                endpoint={getHostEndpoint(host.id)}
+                period={host.period}
+              />
               {host.services && (
                 <AverageMember
                   description={t(labelAverageServiceOf, {
@@ -93,7 +97,6 @@ const HostsPage = (): ReactElement => {
                 title={t(labelServices)}
                 type="service"
               />
-              <DaysStrip endpoint={getHostEndpoint(host.id)} period={period} />
             </>
           )}
         </ReportState>

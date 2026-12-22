@@ -7,8 +7,6 @@ import type { PeriodQuery, Report } from '../models';
 interface ReportState {
   data?: Report;
   hasFailed: boolean;
-  isFetching: boolean;
-  isLoading: boolean;
   // unknown, or out of the user's access: the API answers both alike
   isNotFound: boolean;
   refetch: () => void;
@@ -22,7 +20,7 @@ export const useReport = ({
   endpoint: string | null;
   period: PeriodQuery;
 }): ReportState => {
-  const { data, error, isFetching, isLoading, refetch } = useFetchQuery({
+  const { data, error, isFetching, refetch } = useFetchQuery({
     baseEndpoint: availabilityBaseEndpoint,
     decoder: reportDecoder,
     getEndpoint: () => withPeriod({ endpoint: endpoint ?? '', period }),
@@ -34,9 +32,7 @@ export const useReport = ({
 
   return {
     data,
-    hasFailed: !!error,
-    isFetching,
-    isLoading,
+    hasFailed: !!error && !isFetching,
     isNotFound: error?.statusCode === 404,
     refetch: () => {
       refetch();

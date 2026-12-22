@@ -169,7 +169,7 @@ final readonly class AvailabilityOpenApiFactory implements OpenApiFactoryInterfa
         if (str_ends_with($path, '/services')) {
             $fields[] = AvailabilityMemberCriteria::SORT_HOST_NAME;
         }
-        $fields = [...$fields, ...$statuses, AvailabilityMemberCriteria::SORT_TOTAL_ALERTS];
+        $fields = [...$fields, AvailabilityMemberCriteria::SORT_AVAILABILITY, ...$statuses, AvailabilityMemberCriteria::SORT_TOTAL_ALERTS];
 
         $parameters = [
             new Parameter(
@@ -184,9 +184,11 @@ final readonly class AvailabilityOpenApiFactory implements OpenApiFactoryInterfa
             $parameters[] = new Parameter(
                 name: "sort[{$field}]",
                 in: 'query',
-                description: \in_array($field, $statuses, true)
-                    ? "Sort on the time spent {$field}, which sorts as its percentage."
-                    : "Sort on {$field}.",
+                description: match (true) {
+                    \in_array($field, $statuses, true) => "Sort on the time spent {$field}, which sorts as its percentage.",
+                    $field === AvailabilityMemberCriteria::SORT_AVAILABILITY => 'Sort on the share of the known time spent up or OK, the members without known time last.',
+                    default => "Sort on {$field}.",
+                },
                 required: false,
                 schema: ['type' => 'string', 'enum' => ['asc', 'desc']],
             );
