@@ -30,16 +30,16 @@ class Step1 extends AbstractStep
 
         $template = getTemplate($installDir . '/steps/templates');
 
+        $errorMessages = [];
         try {
             checkPhpPrerequisite();
             $this->setConfiguration();
         } catch (\Exception $e) {
-            $template->assign('errorMessage', $e->getMessage());
-            $template->assign('validate', false);
+            $errorMessages[] = $e->getMessage();
         }
 
-        $template->assign('title', _('Welcome to Centreon Setup'));
         $template->assign('step', 1);
+        $template->assign('errorMessages', $errorMessages);
 
         return $template->fetch('content.tpl');
     }

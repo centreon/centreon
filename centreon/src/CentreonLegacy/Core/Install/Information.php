@@ -79,7 +79,7 @@ class Information
 
     public function previousStepContent()
     {
-        $step = $this->getStep() - 1;
+        $step = $this->getStep() === '6Vault' ? 6 : $this->getStep() - 1;
         $this->setStep($step);
 
         return $this->getStepContent();

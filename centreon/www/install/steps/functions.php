@@ -54,7 +54,7 @@ function getTemplate($dir)
     $libDir = __DIR__ . '/../../../GPL_LIB';
 
     $template = new SmartyBC();
-    $template->setTemplateDir($dir);
+    $template->setTemplateDir([$dir, __DIR__ . '/../templates']);
     $template->setCompileDir($libDir . '/SmartyCache/compile');
     $template->setConfigDir($libDir . '/SmartyCache/config');
     $template->setCacheDir($libDir . '/SmartyCache/cache');

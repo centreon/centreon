@@ -1,79 +1,35 @@
-<form id='form_step6'>
-    <table cellpadding='0' cellspacing='0' border='0' width='100%' class='StyleDottedHr' align='center'>
-        <thead>
-        <tr>
-            <th colspan='2'>{t}VAULT INFORMATION{/t}</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr>
-            <td class='formlabel'>{t}Vault Address{/t} <span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='text' name='address' value='{$parameters.address}' size="35"/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}Vault Port (default: 443){/t} <span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='text' name='port' value='{$parameters.port}' size="35"/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}Centreon Storage Path{/t} <span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='text' name='root_path' value='{$parameters.root_path}' size="35"/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}Role Id{/t} <span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='text' name='role_id' value='{$parameters.role_id}' size="35"/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}Secret Id{/t}<span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='text' name='secret_id' value='{$parameters.secret_id}' size="35"/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        </tbody>
-    </table>
-</form>
+{capture assign='heading'}{t}Your secrets stay in your vault{/t}{/capture}
+{capture assign='lead'}{t}Centreon stores its credentials in your vault instead of in its files.{/t}{/capture}
+{capture assign='title'}{t}Vault{/t}{/capture}
+{capture assign='nextLabel'}{t}Install Centreon{/t}{/capture}
+{capture assign='body'}
+    <form class="wz-form">
+        <div class="wz-row">
+            {capture assign='label'}{t}Vault address{/t}{/capture}
+            {include file='field.tpl' name='address' value=$parameters.address required=true placeholder='vault.example.com'}
+            {capture assign='label'}{t}Port{/t}{/capture}
+            {include file='field.tpl' name='port' value=$parameters.port required=true narrow=true}
+        </div>
+        {capture assign='label'}{t}Centreon storage path{/t}{/capture}
+        {include file='field.tpl' name='root_path' value=$parameters.root_path required=true}
+        {capture assign='label'}{t}Role ID{/t}{/capture}
+        {include file='field.tpl' name='role_id' value=$parameters.role_id required=true}
+        {capture assign='label'}{t}Secret ID{/t}{/capture}
+        {include file='field.tpl' name='secret_id' value=$parameters.secret_id type='password' required=true}
+    </form>
+{/capture}
+{capture assign='script'}
+{literal}
+<script>
+    wizard.onNext = () => wizard.submit('./steps/process/process_step_vault.php', (result) => {
+        result.required.forEach((name) => wizard.fieldError(name, 'This field is required'));
+        if (result.connection_error !== '') {
+            wizard.fieldError('address', result.connection_error);
+        }
 
-<script type="text/javascript">
-
-    {literal}
-
-    function validation() {
-        jQuery('.field_msg').empty();
-
-        jQuery.ajax({
-            type: 'POST',
-            url: './steps/process/process_step_vault.php',
-            data: jQuery('#form_step6').serialize(),
-            success: (data) => {
-                var result = JSON.parse(data);
-                if (!result.required.length && result.connection_error === '') {
-                        loadStep("nextStep");
-                } else {
-                    result.required.forEach(function (element) {
-                        jQuery("input[name=" + element + "]").next().html("Parameter is required");
-                    });
-                    if (result.connection_error !== '') {
-                        jQuery('input[name="address"]').next().html(result.connection_error);
-                    }
-                }
-            }
-        });
-
-        return false;
-    }
-
-    {/literal}
-
+        return ! result.required.length && result.connection_error === '';
+    });
 </script>
+{/literal}
+{/capture}
+{include file='split.tpl'}

@@ -31,7 +31,6 @@ class Step6Vault extends AbstractStep
 
         $parameters = $this->getVaultConfiguration();
 
-        $template->assign('title', _('Vault information'));
         $template->assign('step', 6.1);
         $template->assign('parameters', $parameters);
 

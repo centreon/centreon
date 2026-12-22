@@ -1,0 +1,1 @@
+<svg class="wz-icon" aria-hidden="true"><use href="./img/icons.svg#{$name}"></use></svg>

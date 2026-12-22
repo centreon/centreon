@@ -62,3 +62,60 @@ function isAdminPasswordCompliant(string $password): bool
         && preg_match('/[0-9]/', $password) === 1
         && preg_match('/[' . preg_quote(SecurityPolicy::SPECIAL_CHARACTERS_LIST, '/') . ']/', $password) === 1;
 }
+
+/**
+ * The PHP modules that Centreon needs, and the timezone when it is not set.
+ *
+ * @return array{loaded: array<string, string>, unloaded: array<string, string>}
+ */
+function getPhpDependencies(): array
+{
+    $dependencies = ['loaded' => [], 'unloaded' => []];
+
+    foreach (file(__DIR__ . '/var/phplib', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+        [$name, $extension] = explode(':', $line);
+        $dependencies[extension_loaded($extension) ? 'loaded' : 'unloaded'][$name] = $extension . '.so';
+    }
+
+    if (! ini_get('date.timezone')) {
+        $dependencies['unloaded']['Timezone'] = _('Set the default timezone in php.ini file');
+    }
+
+    return $dependencies;
+}
+
+/**
+ * The versions with a legacy upgrade script after the given one, oldest first.
+ *
+ * @return list<string>
+ */
+function getPendingUpgradeVersions(string $currentVersion): array
+{
+    $versions = [];
+    foreach (glob(__DIR__ . '/php/Update-*.php') ?: [] as $script) {
+        if (
+            preg_match('/^Update-([a-zA-Z0-9\-.]+)\.php$/D', basename($script), $matches) === 1
+            && version_compare($currentVersion, $matches[1], '<')
+        ) {
+            $versions[] = $matches[1];
+        }
+    }
+    usort($versions, version_compare(...));
+
+    return $versions;
+}
+
+/**
+ * Whether an upgrade changes the major version: 25.10.4 to 26.10.0 does, 26.10.0 to 26.10.4 does not.
+ */
+function isMajorUpgrade(string $fromVersion, string $toVersion): bool
+{
+    $getMajorVersion = static fn (string $version): ?string => preg_match('/^\d+\.\d+/', $version, $matches) === 1
+        ? $matches[0]
+        : null;
+    $from = $getMajorVersion($fromVersion);
+    $to = $getMajorVersion($toVersion);
+
+    // Not known: nothing says that it is a major one.
+    return $from !== null && $to !== null && $from !== $to;
+}

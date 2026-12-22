@@ -31,8 +31,8 @@ class Step3 extends AbstractStep
 
         $parameters = $this->getEngineParameters();
 
-        $template->assign('title', _('Monitoring engine information'));
         $template->assign('step', 3);
+        $template->assign('process', 'process_step3.php');
         $template->assign('parameters', $parameters);
 
         return $template->fetch('content.tpl');

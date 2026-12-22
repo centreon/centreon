@@ -31,8 +31,8 @@ class Step4 extends AbstractStep
 
         $parameters = $this->getBrokerParameters();
 
-        $template->assign('title', _('Broker module information'));
         $template->assign('step', 4);
+        $template->assign('process', 'process_step4.php');
         $template->assign('parameters', $parameters);
 
         return $template->fetch('content.tpl');

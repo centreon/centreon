@@ -30,20 +30,7 @@ $kernel = App\Kernel::createForWeb();
 
 $updateWriteRepository = $kernel->getContainer()->get(WriteUpdateRepositoryInterface::class);
 
-$parameters = filter_input_array(INPUT_POST);
 $current = filter_var($_POST['current'] ?? 'step 5', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-
-if ($parameters) {
-    if ((int) $parameters['send_statistics'] === 1) {
-        $query = "INSERT INTO options (`key`, `value`) VALUES ('send_statistics', '1')";
-    } else {
-        $query = "INSERT INTO options (`key`, `value`) VALUES ('send_statistics', '0')";
-    }
-
-    $db = $dependencyInjector['configuration_db'];
-    $db->query("DELETE FROM options WHERE `key` = 'send_statistics'");
-    $db->query($query);
-}
 
 $currentVersion = $_SESSION['CURRENT_VERSION'] ?? 'unknown';
 $startedAt = microtime(true);

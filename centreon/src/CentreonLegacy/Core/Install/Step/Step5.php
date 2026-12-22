@@ -21,6 +21,8 @@
 
 namespace CentreonLegacy\Core\Install\Step;
 
+use Core\Security\ProviderConfiguration\Domain\Local\Model\SecurityPolicy;
+
 class Step5 extends AbstractStep
 {
     public function getContent()
@@ -31,8 +33,8 @@ class Step5 extends AbstractStep
 
         $parameters = $this->getAdminConfiguration();
 
-        $template->assign('title', _('Admin information'));
         $template->assign('step', 5);
+        $template->assign('specialCharacters', SecurityPolicy::SPECIAL_CHARACTERS_LIST);
         $template->assign('parameters', $parameters);
 
         return $template->fetch('content.tpl');
