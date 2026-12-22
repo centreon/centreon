@@ -56,3 +56,4 @@ A handler that must keep its write although the command fails (a billed LLM call
 
 - [logging-pipeline.md — Bus middleware](../guide/logging-pipeline.md#bus-middleware)
 - [vault.md — Vault writes in command handlers](../guide/vault.md)
+- [database.md — 4. Transactions](../guide/database.md#4-transactions)

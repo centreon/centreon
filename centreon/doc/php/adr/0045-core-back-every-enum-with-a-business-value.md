@@ -6,9 +6,7 @@
 
 ## Context
 
-Most `src/Core` enums are pure (`HostEvent`, `YesNoDefault`, `UserTheme`). Nothing states a convention. A pure enum has no value of its own, so every representation goes through a hand-written converter, and the copies drift: `YesNoDefault` has several `YesNoDefaultConverter` classes, whose copies throw different exceptions (`ValueError`, `AssertionException`), and the two `NotificationType` enums have several `NotificationTypeConverter` classes.
-
-A backed enum gives `from()` and `tryFrom()` for its business value, which leaves one converter per other representation, in the Infrastructure.
+Most `src/Core` enums are pure, and nothing states a convention. A pure enum has no value of its own, so every representation goes through a hand-written converter, and the copies drift: the `YesNoDefaultConverter` copies throw different exceptions. A backed enum gives `from()` and `tryFrom()` for its business value, which leaves one converter per other representation, in the Infrastructure.
 
 Two alternatives were weighed:
 
@@ -29,7 +27,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 - A new enum needs no converter for its business value: `from()`, `tryFrom()` and `->value` replace it.
 - The backing value of a case exposed by the API is part of its contract: renaming it is a breaking change, unless the presenter keeps the old value.
-- The existing pure enums keep their shape: the rule applies to new enums, and changing an existing one is a change of its own.
+- The existing pure enums keep their shape until a change of their own backs them.
 - The rule is enforced in review.
 
 ## When to Amend
