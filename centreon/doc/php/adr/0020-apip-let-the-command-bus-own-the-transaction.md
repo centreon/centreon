@@ -47,3 +47,4 @@ Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **o
 
 - [logging-pipeline.md — Bus middleware](../guide/logging-pipeline.md#bus-middleware)
 - [vault.md — Vault writes in command handlers](../guide/vault.md)
+- [database.md — 4. Transactions](../guide/database.md#4-transactions)
