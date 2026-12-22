@@ -44,7 +44,7 @@ Decisions: ADRs whose scope includes `Legacy` (files `NNNN-legacy-*.md`); `APIP`
 - [Logging](../doc/php/guide/logging.md): which logger, channel and level; upgrade scripts.
 - [Logging pipeline](../doc/php/guide/logging-pipeline.md): the `Adaptation\Log` bridge.
 - [Testing](../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
-- [Upgrade](../doc/php/guide/upgrade.md): shipping a schema or data change; legacy `Update-<version>.php` scripts.
+- [Upgrade](../doc/php/guide/upgrade.md): the legacy update scripts, the migrations and the upgrade wizard.
 
 ## Tests
 

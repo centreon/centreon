@@ -83,7 +83,7 @@ or an entity: the handler loads what it needs from the ID. Before a route goes a
 - [Logging](../../doc/php/guide/logging.md): which logger, channel and level; secrets.
 - [Logging pipeline](../../doc/php/guide/logging-pipeline.md): bus middleware, processors, masking.
 - [Testing](../../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
-- [Upgrade](../../doc/php/guide/upgrade.md): shipping a schema or data change (`App\Upgrade`, migrations).
+- [Upgrade](../../doc/php/guide/upgrade.md): the legacy update scripts, the migrations and how a platform update runs them.
 - [Vault](../../doc/php/guide/vault.md): ordering vault writes around the command-bus transaction.
 - [Host custom macros](../../doc/php/guide/host-macros-domain-rules.md): identity, inheritance, overrides and secrets of host macros.
 

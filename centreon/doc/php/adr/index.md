@@ -55,6 +55,12 @@ Decisions taken by the PHP team on the backend architecture, by topic. The terms
 | [0028](0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md) | Reach the database from legacy code only through `ConnectionInterface` and its builders    | Legacy | Accepted |
 | [0030](0030-legacy-make-legacy-repositories-throw-repository-exception.md)              | Make legacy repositories throw a `RepositoryException`, never log or swallow a failure     | Legacy | Accepted |
 
+## Upgrade
+
+| ADR                                                                                     | Decision                                                         | Scope  | Status   |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------ | -------- |
+| [0076](0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md) | Write a Doctrine migration the way the engine checks and logs it | Legacy | Accepted |
+
 ## API
 
 | ADR                                                     | Decision                                                                                            | Scope | Status   |
