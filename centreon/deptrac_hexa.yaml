@@ -40,7 +40,7 @@ parameters:
               - { type: classNameRegex, value: '#^Symfony\\Component\\DependencyInjection\\Attribute\\#' }
               - { type: classNameRegex, value: '#^Symfony\\Component\\Uid\\#' }
               - { type: classNameRegex, value: '#^Webmozart\\Assert\\Assert#' }
-              - { type: classNameRegex, value: '#TypeAlias$#' } # needed because deptrac does not parse phpstan type aliases
+              - { type: classNameRegex, value: '#TypeAlias$#' } # deptrac reads @phpstan-type names as classes: suffix every alias with TypeAlias
               - { type: classNameRegex, value: '#^Deprecated$#' } # PHP built-in attribute
 
         - name: Legacy

@@ -93,9 +93,6 @@ final class Kernel extends BaseKernel
             ->addTag(LegacyApiAliasOperationProviderInterface::TAG);
     }
 
-    /**
-     * @phpstan-ignore method.unused
-     */
     private function configureContainer(ContainerConfigurator $container): void
     {
         $configDir = $this->getConfigDir();

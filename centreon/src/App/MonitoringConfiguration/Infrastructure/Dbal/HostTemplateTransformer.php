@@ -85,7 +85,7 @@ final readonly class HostTemplateTransformer implements TransformerInterface
             isLocked: (bool) (int) ($from['host_locked'] ?? 0),
             parentTemplateIds: new Collection($this->ids($from['parent_template_ids'], HostTemplateId::class), HostTemplateId::class),
             snmpCommunity: $snmpCommunity !== null ? new SnmpCommunity($snmpCommunity) : null,
-            snmpVersion: $snmpVersion !== null ? SnmpVersionEnum::tryFrom($snmpVersion) : null,
+            snmpVersion: $snmpVersion !== null ? SnmpVersionEnum::from($snmpVersion) : null,
             // host_location defaults to 0, not NULL: 0 means no timezone too.
             timezoneId: (int) $from['timezone_id'] > 0 ? new TimezoneId((int) $from['timezone_id']) : null,
             severityId: $from['severity_id'] !== null ? new HostSeverityId($from['severity_id']) : null,
