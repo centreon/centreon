@@ -66,7 +66,7 @@ final class AiProviderActivityLogFactoryTest extends TestCase
         self::assertSame(42, $activityLog->target->id->value);
         self::assertSame('OpenAI production', $activityLog->target->name->value);
         self::assertSame(TargetTypeEnum::AiProvider, $activityLog->target->type);
-        self::assertSame(1, $activityLog->actor->id->value);
+        self::assertSame(1, $activityLog->actor?->id->value);
         self::assertSame($firedAt, $activityLog->performedAt);
         self::assertSame([
             'name' => 'OpenAI production',
