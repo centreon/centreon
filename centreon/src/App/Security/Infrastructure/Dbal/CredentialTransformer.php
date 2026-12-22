@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Dbal;
 
+use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
 use App\AiAssistance\Domain\Security\AiAssistancePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\CommandPermissionEnum;
@@ -98,6 +99,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_CONTACTS__USERS_RW' => NotificationContactPermissionEnum::CanReadAndWrite->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_R' => TimePeriodPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
+        'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
+        'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];
 
     /**
@@ -211,13 +214,13 @@ final readonly class CredentialTransformer implements TransformerInterface
 
         $roles = [];
         foreach ($legacyRoles as $legacyRole) {
-            if (! $roleString = (self::LEGACY_ROLE_MAP[$legacyRole] ?? null)) { // @phpstan-ignore-line (while LEGACY_ROLE_MAP is empty)
+            if (! $roleString = (self::LEGACY_ROLE_MAP[$legacyRole] ?? null)) {
                 @trigger_error(\sprintf('"%s" role is not mapped to any "%s", add it to "%s::LEGACY_ROLE_MAP".', $actionRule, Role::class, self::class), \E_USER_DEPRECATED);
 
                 continue;
             }
 
-            $roles[] = new Role($roleString); // @phpstan-ignore-line (while LEGACY_ROLE_MAP is empty)
+            $roles[] = new Role($roleString);
         }
 
         return $roles;
