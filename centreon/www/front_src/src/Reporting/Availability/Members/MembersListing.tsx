@@ -55,36 +55,39 @@ const MembersListing = ({
 
   return (
     <Section title={t(type === 'host' ? labelHosts : labelServices)}>
-      <Listing<MemberAvailability>
-        actions={<MembersSearch endpoint={endpoint} />}
-        actionsBarMemoProps={[endpoint]}
-        columns={columns}
-        // the listing counts pages from 0, the API from 1
-        currentPage={state.page - 1}
-        getId={(member) =>
-          member.host ? `${member.host.id}-${member.id}` : member.id
-        }
-        // the table grows with its rows: the page scrolls, not the table
-        innerScrollDisabled
-        labelNoResultFound={t(labelNoMember)}
-        limit={limit}
-        loading={isLoading}
-        onLimitChange={(updatedLimit) => {
-          setLimit(Number(updatedLimit));
-          change({ page: 1 });
-        }}
-        onPaginate={(updatedPage) => change({ page: updatedPage + 1 })}
-        onSort={({ sortField, sortOrder }) =>
-          change({
-            page: 1,
-            sort: { field: sortField, order: sortOrder as SortOrder }
-          })
-        }
-        rows={data?.members ?? []}
-        sortField={state.sort.field}
-        sortOrder={state.sort.order}
-        totalRows={data?.total ?? 0}
-      />
+      {/* the action bar of the listing brings its own space above it */}
+      <div className="-mt-4">
+        <Listing<MemberAvailability>
+          actions={<MembersSearch endpoint={endpoint} />}
+          actionsBarMemoProps={[endpoint]}
+          columns={columns}
+          // the listing counts pages from 0, the API from 1
+          currentPage={state.page - 1}
+          getId={(member) =>
+            member.host ? `${member.host.id}-${member.id}` : member.id
+          }
+          // the table grows with its rows: the page scrolls, not the table
+          innerScrollDisabled
+          labelNoResultFound={t(labelNoMember)}
+          limit={limit}
+          loading={isLoading}
+          onLimitChange={(updatedLimit) => {
+            setLimit(Number(updatedLimit));
+            change({ page: 1 });
+          }}
+          onPaginate={(updatedPage) => change({ page: updatedPage + 1 })}
+          onSort={({ sortField, sortOrder }) =>
+            change({
+              page: 1,
+              sort: { field: sortField, order: sortOrder as SortOrder }
+            })
+          }
+          rows={data?.members ?? []}
+          sortField={state.sort.field}
+          sortOrder={state.sort.order}
+          totalRows={data?.total ?? 0}
+        />
+      </div>
     </Section>
   );
 };
