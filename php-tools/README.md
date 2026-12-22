@@ -84,6 +84,34 @@ Identifier "none": the PHPStan rule reports a `[CENTREON-RULE]: (<Rule>)` messag
 | `EnumIsBackedRule`   | `enum.backed` | none   | an enum is backed by its business value     | [ADR-0044](../centreon/doc/php/adr/0044-apip-back-every-enum-with-a-business-value.md)                                |
 | `TestUsesNoMockRule` | `test.mock`   | none   | a test uses a hand-written fake, not a mock | [testing.md § Doubles](../centreon/doc/php/guide/testing.md#doubles); registered once the existing mocks are replaced |
 
+## Replaced ADRs
+
+The ADRs whose rule a tool now checks, with the pull request that removed them or added their rule.
+
+| ADR              | Decision                                                                                                    | Checked by                                           | Change                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 0003             | Name a Transformer after the object it produces                                                             | `TransformerNamedAfterOutputRule`                    | removed in [#13206](https://github.com/centreon/centreon/pull/13206)          |
+| 0005             | Isolate legacy code used from `src/App` in `Infrastructure/Legacy` adapters                                 | deptrac (`deptrac_hexa.yaml`)                        | removed in [#13216](https://github.com/centreon/centreon/pull/13216)          |
+| 0023, 0024, 0025 | Fix PHPStan findings in new and changed `src/App`, `src/Core` and legacy code, never suppress them          | `NoInlinePhpstanIgnoreRule`                          | removed in [#13205](https://github.com/centreon/centreon/pull/13205)          |
+| 0036             | Use hand-written fakes in `src/App` tests, and mocks only when a fake is impossible                         | `TestUsesNoMockRule` (not registered)                | removed in [#13173](https://github.com/centreon/centreon/pull/13173)          |
+| 0037, 0038       | Use hand-written fakes in `src/Core` and legacy tests, and mocks only as a last resort                      | `ForbiddenNamespaceRule` (`Centreon\Test\Mock` only) | removed in [#13173](https://github.com/centreon/centreon/pull/13173)          |
+| 0039             | Test both platforms of a block in its own test file                                                         | `TestClassIsNotSplitByPlatformRule`                  | removed in [#13173](https://github.com/centreon/centreon/pull/13173)          |
+| 0042             | Suffix every new `src/App` interface with `Interface`, except a repository interface                        | `InterfaceSuffixRule`                                | removed in [#13206](https://github.com/centreon/centreon/pull/13206)          |
+| 0043             | Suffix every new `src/Core` interface with `Interface`, repository interfaces included                      | `InterfaceSuffixRule`                                | removed in [#13206](https://github.com/centreon/centreon/pull/13206)          |
+| 0052             | Name a `src/Core` repository interface `Read*` or `Write*`, and its implementation after its storage        | `RepositoryInterfaceNameCustomRule`                  | removed in [#13206](https://github.com/centreon/centreon/pull/13206)          |
+| 0053, 0054       | Suffix every new `src/App` and `src/Core` enum with `Enum`                                                  | `EnumAreSuffixedRule`                                | removed in [#13174](https://github.com/centreon/centreon/pull/13174)          |
+| 0058             | Return a `Collection` for a set of objects, never an array of objects                                       | `SetOfObjectsIsACollectionRule`                      | removed in [#13206](https://github.com/centreon/centreon/pull/13206)          |
+| 0060, 0061       | Name a `src/App` and `src/Core` fetch `find*` when its result may be missing, and `get*` when it must exist | `RepositoryFetchNamingRule`                          | removed in [#13206](https://github.com/centreon/centreon/pull/13206)          |
+| 0062, 0063, 0064 | Never silence an error with the `@` operator in `src/App`, `src/Core` and legacy code                       | `NoErrorSuppressionRule`                             | removed in [#13205](https://github.com/centreon/centreon/pull/13205)          |
+| 0068             | Keep `src/App` Transformers free of I/O                                                                     | `TransformerWithoutIoRule`                           | removed in [#13216](https://github.com/centreon/centreon/pull/13216)          |
+| 0069             | Suffix every `src/App` `@phpstan-type` alias with `TypeAlias`                                               | deptrac (`--fail-on-uncovered`)                      | removed in [#13205](https://github.com/centreon/centreon/pull/13205)          |
+| 0073             | Pass `JSON_THROW_ON_ERROR` to every `json_encode()` and `json_decode()` call in `src/App`                   | `JsonThrowOnErrorFlagRector`                         | removed in [#13205](https://github.com/centreon/centreon/pull/13205)          |
+| 0004             | Implement Transformers as dedicated classes behind `TransformerInterface`                                   | `TransformerImplementsInterfaceRule`                 | kept, rule added in [#13216](https://github.com/centreon/centreon/pull/13216) |
+| 0044, 0045       | Back every new `src/App` and `src/Core` enum with a business value, a string by default                     | `EnumIsBackedRule` (not registered)                  | kept, rule added in [#13216](https://github.com/centreon/centreon/pull/13216) |
+| 0055             | Log only from the `src/App` Infrastructure layer, never from the Application, the Domain or a repository    | `LoggerOnlyInInfrastructureRule`                     | kept, rule added in [#13176](https://github.com/centreon/centreon/pull/13176) |
+| 0056             | Keep only domain-typed ports and pure business rules in `Domain/Service`                                    | `PortsInServiceFoldersRule`                          | kept, rule added in [#13216](https://github.com/centreon/centreon/pull/13216) |
+| 0071             | Read the current time in `src/App` from an injected `ClockInterface`                                        | `CurrentTimeFromClockRule`                           | kept, rule added in [#13205](https://github.com/centreon/centreon/pull/13205) |
+
 ## Add a rule
 
 1. Put the class in the folder of its tool (`phpstan/src/CustomRules/<Family>/`, `rector/src/Rule/`,
