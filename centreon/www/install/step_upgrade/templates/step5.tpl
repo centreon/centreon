@@ -4,7 +4,7 @@
     document.getElementById('finish')?.addEventListener('click', () => wizard.finish(
         './step_upgrade/process/process_step5.php',
         // An empty response is a success.
-        (data) => (String(data?.result) === '1' ? data.msg || 'Unexpected response' : null)
+        (data) => (data ? data.msg || 'Unexpected response' : null)
     ));
 </script>
 {/literal}

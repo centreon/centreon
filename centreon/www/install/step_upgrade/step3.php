@@ -36,7 +36,7 @@ $row = $res->fetchRow();
 $current = $row['value'];
 
 $_SESSION['CURRENT_VERSION'] = $current;
-// CURRENT_VERSION follows the scripts: the last step needs the version before the first one, even after an interruption.
+// CURRENT_VERSION follows the scripts: the last step needs the version before the first one.
 $_SESSION['UPGRADE_FROM_VERSION'] ??= $current;
 
 $pendingVersions = getPendingUpgradeVersions($current);

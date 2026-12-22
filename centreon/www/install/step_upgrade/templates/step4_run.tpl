@@ -51,9 +51,6 @@
             });
         };
 
-        /** The server may still be working behind a request that got no answer. */
-        const isUnanswered = (status) => [0, 502, 504].includes(status);
-
         const upgrade = (from, to) => {
             const key = `upgrade-${to}`;
             addUpgrade(from, to);
@@ -66,7 +63,9 @@
                 }
                 wizard.setTask(key, 'done');
                 data.next ? upgrade(data.current, data.next) : migrate();
-            }, () => fail(key, 'Request failed'));
+            }, (status) => fail(key, wizard.isUnanswered(status)
+                ? 'No answer, the script may still be running: wait, then Refresh'
+                : 'Request failed'));
         };
 
         const migrate = () => {
@@ -79,7 +78,7 @@
                 }
                 wizard.setTask('migrations', 'done');
                 createEngineContext();
-            }, (status) => fail('migrations', isUnanswered(status)
+            }, (status) => fail('migrations', wizard.isUnanswered(status)
                 ? 'No answer, the migrations may still be running: wait, then Refresh'
                 : 'Request failed'));
         };
@@ -145,7 +144,7 @@
                 }
                 report('done');
             }, (status) => {
-                if (isUnanswered(status)) {
+                if (wizard.isUnanswered(status)) {
                     fail(key, 'No answer, the upgrade may still be running or waiting for another update: wait, then Refresh');
 
                     return;

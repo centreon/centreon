@@ -445,6 +445,11 @@ const installCentreon = (
     url: '/centreon/install/steps/process/generationCache.php'
   }).as('cacheGeneration');
 
+  cy.intercept({
+    method: 'POST',
+    url: '/centreon/install/steps/process/process_step9.php'
+  }).as('endOfInstallation');
+
   // Step 1
   cy.visit(PAGES.configuration.install);
   checkInstallStep(1);
@@ -501,7 +506,8 @@ const installCentreon = (
     const selectedExtensions = '.wz-items input:checked:enabled';
     if (body.find(selectedExtensions).length) {
       cy.get('#next').click();
-      cy.get(selectedExtensions, { timeout: 60000 }).should('not.exist');
+      cy.get('#next', { timeout: 60000 }).should('be.enabled');
+      cy.get('.wz-items .is-failed').should('not.exist');
     }
   });
   cy.wait('@nextStep').get('#next').click();
@@ -511,6 +517,10 @@ const installCentreon = (
   cy.wait('@nextStep');
   cy.get('#send_statistics').uncheck({ force: true });
   cy.get('#finish').click();
+  // The install folder is moved before the response.
+  cy.wait('@endOfInstallation', { timeout: 60000 })
+    .its('response.statusCode')
+    .should('eq', 200);
 
   cy.log(`Version ${version} installed using web wizard`);
 
@@ -798,17 +808,32 @@ When('administrator runs the update procedure', () => {
     cy.get('#next', { timeout: 15000 }).should('be.enabled').click();
 
     cy.wait('@generatingCache');
-    cy.contains('Your platform is upgraded', { timeout: 15000 });
+    cy.contains('Your platform is upgraded');
     cy.get('#step_contents .wz-task:not(.is-done)').should('not.exist');
     cy.get('#next').should('be.enabled').click();
 
     cy.wait('@getStep5');
     cy.get('.wizard-step[data-step="5"]').should('be.visible');
 
-    // the choice made at the installation is kept
+    cy.getWebVersion().then(({ major_version }) => {
+      cy.contains(
+        installedVersion.startsWith(`${major_version}.`)
+          ? 'You are up to date'
+          : 'the rest of Centreon'
+      );
+    });
+    // Asked at the installation only.
     cy.get('#send_statistics').should('not.exist');
 
+    cy.intercept({
+      method: 'POST',
+      url: '/centreon/install/step_upgrade/process/process_step5.php'
+    }).as('endOfUpgrade');
     cy.get('#finish').should('be.visible').click();
+    // An empty response is a success.
+    cy.wait('@endOfUpgrade', { timeout: 60000 })
+      .its('response.body')
+      .should('eq', '');
   });
 });
 

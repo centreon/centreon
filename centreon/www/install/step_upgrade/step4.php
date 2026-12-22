@@ -20,6 +20,12 @@
  */
 
 session_start();
+if (! isset($_SESSION['CURRENT_VERSION'])) {
+    // The session expired: this step reads the version again.
+    header('Location: step3.php');
+
+    exit;
+}
 define('STEP_NUMBER', 4);
 define('MINIMUM_VERSION', '2.8.0-beta1');
 

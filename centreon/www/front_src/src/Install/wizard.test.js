@@ -1,0 +1,232 @@
+// The wizard is a plain script, outside the bundle: it is evaluated as the browser does.
+const fs = require('node:fs');
+const path = require('node:path');
+
+const www = path.join(__dirname, '../../..');
+const read = (file) => fs.readFileSync(path.join(www, file), 'utf8');
+const wizardScript = read('install/wizard.js');
+const runScript = read('install/step_upgrade/templates/step4_run.tpl').match(
+  /\{literal\}([\s\S]*?)\{\/literal\}/
+)[1];
+
+const html = (body) => `
+  <main class="wizard-step" data-previous="previous" data-refresh="refresh" data-next="next">
+    <canvas class="wz-scene" data-scene="full"></canvas>${body}
+  </main>`;
+
+const form = html(`
+  <form><div class="wz-field"><input id="login" name="login"><p class="wz-field-error" id="login-error"></p></div></form>
+  <button id="previous"></button><button id="next"></button>`);
+
+const run = html(`
+  <span id="tasks_done"></span><span id="tasks_total"></span>
+  <h1 id="run_title" data-done="Done" data-failed="Paused"></h1><p id="run_lead"></p>
+  <div id="troubleshoot" hidden></div><ol id="step_contents"></ol>
+  <button id="refresh" hidden></button><button id="next" disabled></button>`);
+
+// The scripts of the repository, in the page.
+const execute = (script) => {
+  // biome-ignore lint/security/noGlobalEval: jsdom does not run the script elements of this configuration
+  window.eval(script);
+};
+
+const byId = (id) => document.getElementById(id);
+
+let requests;
+let respond;
+
+const setUp = (content) => {
+  document.body.innerHTML = `<div id="installationContent">${content}</div><div id="wizard-toast" hidden></div>`;
+  requests = [];
+  respond = () => '{}';
+  window.jQuery.ajax = ({ url, data, success, error }) => {
+    requests.push(
+      data?.action ? `${data.action} ${data.id ?? ''}`.trim() : url
+    );
+    const response = respond(url, data);
+    typeof response === 'number'
+      ? error({ status: response })
+      : success(response);
+  };
+};
+
+beforeAll(() => {
+  window.scrollTo = jest.fn();
+  Element.prototype.scrollIntoView = jest.fn();
+  HTMLCanvasElement.prototype.getContext = () => ({
+    arc: jest.fn(),
+    beginPath: jest.fn(),
+    fill: jest.fn(),
+    scale: jest.fn()
+  });
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  execute(read('include/common/javascript/jquery/jquery.min.js'));
+  execute(`${wizardScript}; window.wizard = wizard;`);
+});
+
+describe('Wizard form', () => {
+  beforeEach(() => setUp(form));
+
+  it('stays on the step and gives the buttons back when the form has an error', () => {
+    respond = () => '{"required":["login"]}';
+
+    window.wizard.submit('process', ({ required }) => {
+      required.forEach((name) => {
+        window.wizard.fieldError(name, 'Required');
+      });
+
+      return false;
+    });
+
+    expect(requests).toEqual(['process']);
+    expect(byId('login-error').textContent).toBe('Required');
+    expect(byId('next').disabled).toBe(false);
+  });
+
+  it.each([
+    ['<b>PHP Warning</b>', 'cannot be read'],
+    [500, 'returned an error (500)'],
+    [504, 'may still be working']
+  ])('tells what happened when the response is %s', (response, message) => {
+    respond = () => response;
+
+    window.wizard.submit('process', () => true);
+
+    expect(byId('wizard-toast').textContent).toContain(message);
+    expect(byId('next').disabled).toBe(false);
+  });
+
+  it('shows the step of the server, and skips none, when the next one could not be loaded', () => {
+    respond = (url) => (url === 'process' ? '{}' : 502);
+    window.wizard.submit('process', () => true);
+
+    expect(byId('next').disabled).toBe(false);
+
+    respond = () => form;
+    window.wizard.next();
+    window.wizard.next();
+
+    expect(requests).toEqual(['process', 'next', 'refresh', 'next']);
+  });
+
+  it('refuses a page that is not a step', () => {
+    respond = () => '';
+
+    window.wizard.next();
+
+    expect(byId('login')).not.toBeNull();
+    expect(byId('wizard-toast').hidden).toBe(false);
+  });
+});
+
+describe('Upgrade run', () => {
+  const answers = {
+    clearCache: '{"result":0}',
+    list: '{"result":0,"modules":["one","two"]}',
+    update: '{"result":0}'
+  };
+
+  const start = (overrides = {}) => {
+    setUp(run);
+    respond = (url, data) => {
+      const name = data?.action ?? url.match(/(\w+)\.php/)[1];
+      const key = data?.id ? `${name} ${data.id}` : name;
+
+      return (
+        overrides[key] ??
+        answers[name] ??
+        (name === 'process_step4' ? '{"result":"0"}' : '{"result":0}')
+      );
+    };
+    window.wizard.labels = [
+      ['upgrade', '%1 to %2'],
+      ['migrations', 'Migrations'],
+      ['engineContext', 'Engine'],
+      ['module', 'Module %1'],
+      ['modules', 'Modules'],
+      ['cache', 'Cache']
+    ];
+    window.wizard.versions = ['26.10.0', '26.10.1'];
+    execute(runScript);
+  };
+
+  const states = () =>
+    Object.fromEntries(
+      [...byId('step_contents').children].map(({ dataset, className }) => [
+        dataset.task,
+        className.replace('wz-task is-', '')
+      ])
+    );
+
+  it('ends when each task succeeds', () => {
+    start();
+
+    expect(Object.values(states())).toEqual(Array(6).fill('done'));
+    expect(byId('next').disabled).toBe(false);
+    expect(byId('run_title').textContent).toBe('Done');
+  });
+
+  it.each([['{"result":0,"warning":true,"msg":"<b>Kept</b>"}'], [500]])(
+    'goes on after a module failure (%s)',
+    (response) => {
+      start({ 'update one': response });
+
+      expect(states()).toMatchObject({
+        cache: 'done',
+        'module-one': 'warning',
+        'module-two': 'done'
+      });
+      expect(byId('next').disabled).toBe(false);
+    }
+  );
+
+  it.each([['{"result":1,"busy":true,"msg":"Busy"}'], [0], [504]])(
+    'stops when a module update may still run (%s)',
+    (response) => {
+      start({ 'update one': response });
+
+      expect(requests).not.toContain('update two');
+      expect(requests).not.toContain('clearCache');
+      expect(byId('next').disabled).toBe(true);
+      expect(byId('refresh').hidden).toBe(false);
+    }
+  );
+
+  it('runs the other tasks but holds Next back when the engine context fails', () => {
+    start({ createEngineContextConfiguration: '{"result":1,"msg":"No"}' });
+
+    expect(states()).toMatchObject({ cache: 'done', engineContext: 'failed' });
+    expect(byId('next').disabled).toBe(true);
+  });
+
+  it('stops at the first script or migration that fails', () => {
+    start({ process_step4: '{"result":"1","msg":"Broken"}' });
+    expect(states()).toMatchObject({
+      migrations: 'todo',
+      'upgrade-26.10.1': 'failed'
+    });
+
+    start({ process_migrations: '{"result":1,"msg":"Broken"}' });
+    expect(states()).toMatchObject({
+      engineContext: 'todo',
+      migrations: 'failed'
+    });
+    expect(byId('next').disabled).toBe(true);
+  });
+});
+
+describe('End of the upgrade', () => {
+  it.each([
+    ['', null],
+    ['not JSON', {}],
+    ['{"result":"1","msg":"Broken"}', { msg: 'Broken', result: '1' }]
+  ])('tells a success from a failure (%s)', (response, expected) => {
+    setUp(form);
+    respond = () => response;
+    const getError = jest.fn(() => 'Kept on the page');
+
+    window.wizard.finish('process', getError);
+
+    expect(getError).toHaveBeenCalledWith(expected);
+  });
+});

@@ -34,6 +34,12 @@
             box.closest('label').querySelector('small').textContent = note;
         };
 
+        // Some extensions may be installed: a retry on the same list would install them twice.
+        const showInstalled = () => {
+            button.disabled = false;
+            wizard.refresh('The result is not known. This list shows what is installed now.');
+        };
+
         const install = () => {
             const selection = selected();
             const pick = (type) => selection.filter((box) => box.dataset.type === type).map((box) => box.value);
@@ -50,7 +56,12 @@
                 data: { modules, widgets },
                 dataType: 'text',
                 success: (response) => {
-                    const result = wizard.parse(response) ?? {};
+                    const result = wizard.parse(response);
+                    if (! result) {
+                        showInstalled();
+
+                        return;
+                    }
                     // A module may come as the dependency of another one: every box is checked against the result.
                     boxes.forEach((box) => {
                         if (box.dataset.wasDisabled === 'true') {
@@ -64,15 +75,10 @@
                             setNote(box, isInstalled ? 'Installed' : 'Not installed. Select it again to retry, or do it later.', ! isInstalled);
                         }
                     });
-                },
-                error: () => {
-                    boxes.forEach((box) => { box.disabled = box.dataset.wasDisabled === 'true'; });
-                    wizard.alert('The server did not answer. Retry, or clear the selection to go on without these extensions.');
-                },
-                complete: () => {
                     button.disabled = false;
                     showState();
-                }
+                },
+                error: showInstalled
             });
         };
 

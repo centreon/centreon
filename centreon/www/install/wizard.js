@@ -5,19 +5,28 @@
  * (data-previous, data-refresh, data-next) and its script may set wizard.onNext to validate before moving on.
  */
 const wizard = (() => {
-  const LOAD_FAILED = 'The server did not answer. Check the logs of the web server, then reload the page.';
+  const UNREADABLE = 'The response of the server cannot be read. Check its logs, then reload the page.';
   const STATES = { todo: 'Waiting', running: 'In progress', done: 'Done', warning: 'Done with a warning', failed: 'Failed' };
   const MARKS = { done: 'check', warning: 'warn', failed: 'x' };
   const content = () => document.getElementById('installationContent');
   const byId = (id) => document.getElementById(id);
 
+  /** The server may still be working behind a request that got no answer. */
+  const isUnanswered = (status) => [0, 502, 504].includes(status);
+
+  const describe = (status) => (isUnanswered(status)
+    ? 'No answer. The server may still be working: wait a little, then reload the page.'
+    : `The server returned an error (${status}). Check its logs, then reload the page.`);
+
   /** Hold the buttons back during a request, then give them their state back: Next may already be disabled. */
   const setBusy = (isBusy) => {
     content().querySelectorAll('button').forEach((button) => {
-      if (isBusy) {
-        button.dataset.wasDisabled = button.disabled;
-      }
+      // A form then the next step make two requests in a row: only the first one sees the real state.
+      button.dataset.wasDisabled ??= button.disabled;
       button.disabled = isBusy || button.dataset.wasDisabled === 'true';
+      if (! isBusy) {
+        delete button.dataset.wasDisabled;
+      }
     });
   };
 
@@ -40,26 +49,42 @@ const wizard = (() => {
   /** The text of a message that the server formats as HTML. */
   const toText = (html) => new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent.trim();
 
-  const load = (url) => {
+  // The server may have changed step without this page: the next click shows the step it is at.
+  let isStepLost = false;
+
+  const load = (url, message = '') => {
+    const fail = (error) => {
+      isStepLost = true;
+      setBusy(false);
+      alert(error);
+    };
     alert('');
     // A second click would skip a step.
     setBusy(true);
     jQuery.ajax({
       url,
       success: (html) => {
+        if (! html.includes('wizard-step')) {
+          console.error(html);
+          fail(UNREADABLE);
+
+          return;
+        }
+        isStepLost = false;
         self.onNext = null;
         jQuery(content()).html(html);
+        alert(message);
         drawScenes();
         window.scrollTo(0, 0);
       },
-      error: () => {
-        setBusy(false);
-        alert(LOAD_FAILED);
-      }
+      error: ({ status }) => fail(describe(status))
     });
   };
 
-  const go = (direction) => load(content().firstElementChild.dataset[direction]);
+  const go = (direction, message) => load(
+    content().firstElementChild.dataset[isStepLost ? 'refresh' : direction],
+    message
+  );
 
   /**
    * Send the form of the step. The handler gets the response and returns true to go to the next step, or the URL of
@@ -85,13 +110,13 @@ const wizard = (() => {
         }
         setBusy(false);
         if (! result) {
-          alert(LOAD_FAILED);
+          alert(UNREADABLE);
         }
         content().querySelector('[aria-invalid]')?.focus();
       },
-      error: () => {
+      error: ({ status }) => {
         setBusy(false);
-        alert(LOAD_FAILED);
+        alert(describe(status));
       }
     });
   };
@@ -115,10 +140,11 @@ const wizard = (() => {
   };
 
   /**
-   * Last step: save the choice about the statistics, then open Centreon.
+   * Last step: close the wizard, with the choice about the statistics if it is asked, then open Centreon.
    *
    * @param {string} url
-   * @param {function(?Object): ?string} getError the message to show, or nothing when the wizard is over
+   * @param {function(?Object): ?string} getError gets null for an empty response, {} for an unreadable one;
+   *   returns the message to show, or nothing when the wizard is over
    */
   const finish = (url, getError) => {
     const statistics = byId('send_statistics');
@@ -130,7 +156,7 @@ const wizard = (() => {
       data: statistics ? { send_statistics: statistics.checked ? 1 : 0 } : {},
       dataType: 'text',
       success: (response) => {
-        const error = getError(response.trim() === '' ? null : parse(response));
+        const error = getError(response.trim() === '' ? null : parse(response) ?? {});
         if (! error) {
           window.location = '../index.html';
 
@@ -139,9 +165,9 @@ const wizard = (() => {
         setBusy(false);
         alert(error);
       },
-      error: () => {
+      error: ({ status }) => {
         setBusy(false);
-        alert(LOAD_FAILED);
+        alert(describe(status));
       }
     });
   };
@@ -280,13 +306,14 @@ const wizard = (() => {
     onNext: null,
     load,
     previous: () => go('previous'),
-    refresh: () => go('refresh'),
-    next: () => (self.onNext ? self.onNext() : go('next')),
+    refresh: (message) => go('refresh', message),
+    next: () => (self.onNext && ! isStepLost ? self.onNext() : go('next')),
     submit,
     finish,
     fieldError,
     checkPaths,
     alert,
+    isUnanswered,
     parse,
     toText,
     addTask,

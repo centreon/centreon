@@ -14,11 +14,11 @@
             {include file='field.tpl' name='confirm_password' type='password' required=true}
         </div>
         <ul class="wz-rules" aria-label="{t}Password rules{/t}">
-            <li data-rule="length">{t}12 characters{/t}</li>
-            <li data-rule="uppercase">{t}Uppercase{/t}</li>
-            <li data-rule="lowercase">{t}Lowercase{/t}</li>
-            <li data-rule="number">{t}Number{/t}</li>
-            <li data-rule="special" data-characters="{$specialCharacters|escape}">{t}Special character{/t} ({$specialCharacters|escape})</li>
+            <li data-rule="length">{t}12 characters{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="uppercase">{t}Uppercase{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="lowercase">{t}Lowercase{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="number">{t}Number{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="special" data-characters="{$specialCharacters|escape}">{t}Special character{/t} ({$specialCharacters|escape}) <span class="wz-hidden"></span></li>
         </ul>
         <div class="wz-row">
             {capture assign='label'}{t}First name{/t}{/capture}
@@ -45,7 +45,9 @@
         };
         document.getElementById('admin_password').addEventListener('input', ({ target }) => {
             document.querySelectorAll('[data-rule]').forEach((item) => {
-                item.classList.toggle('is-met', rules[item.dataset.rule](target.value));
+                const isMet = rules[item.dataset.rule](target.value);
+                item.classList.toggle('is-met', isMet);
+                item.querySelector('.wz-hidden').textContent = isMet ? 'Met' : 'Not met';
             });
         });
 
