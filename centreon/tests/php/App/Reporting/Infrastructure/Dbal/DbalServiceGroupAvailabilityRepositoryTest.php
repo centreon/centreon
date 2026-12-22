@@ -27,6 +27,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\Reporting\Domain\Model\Availability\AvailabilityStatusEnum;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
 use App\Reporting\Infrastructure\Dbal\DbalServiceGroupAvailabilityRepository;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -47,6 +48,7 @@ final class DbalServiceGroupAvailabilityRepositoryTest extends KernelTestCase
             $this->accessScopes(),
             $this->serviceArchiveTransformer(),
             $this->dailyArchiveTransformer(),
+            $this->membersArchiveTransformer(),
         );
     }
 
@@ -120,6 +122,23 @@ final class DbalServiceGroupAvailabilityRepositoryTest extends KernelTestCase
         self::assertSame(20.0, $adminDays[0]->archive->duration(AvailabilityStatusEnum::Critical));
         self::assertSame(2, $adminDays[0]->archive->alerts(AvailabilityStatusEnum::Critical));
         self::assertSame(300.0, $userDays[0]->archive->duration(AvailabilityStatusEnum::Ok));
+    }
+
+    public function testTheAverageServiceIsTheAverageOfTheListedPairs(): void
+    {
+        $monday = self::day('2026-11-02');
+        $first = $this->insertHost('repo-a');
+        $second = $this->insertHost('repo-b');
+        $shared = $this->insertHostGroupService('repo-memory', $this->insertHostGroup('repo-hg', [$first, $second]));
+        $serviceGroupId = new ServiceGroupId($this->insertServiceGroup('repo-sg', [[$first, $shared], [$second, $shared]]));
+        $this->archiveServiceDay($first, $shared, $monday, ['ok' => 80_000, 'warning' => 400, 'downtime' => 6_000], ['warning' => 3]);
+        $this->archiveServiceDay($second, $shared, $monday, ['critical' => 86_400], ['critical' => 1]);
+        $duration = new ReportingDuration(7 * self::DAY, 7 * self::DAY);
+
+        $archive = $this->repository->getMembersArchive($serviceGroupId, self::admin(), self::window('2026-11-02', '2026-11-08'), $duration);
+
+        self::assertAveragesTheMembers($this->repository->findMembers($serviceGroupId, $this->criteria(self::admin())), $archive, $duration);
+        self::assertSame(43_200.0, $archive->average->duration(AvailabilityStatusEnum::Critical));
     }
 
     private function criteria(ActingUser $actor): AvailabilityMemberCriteria

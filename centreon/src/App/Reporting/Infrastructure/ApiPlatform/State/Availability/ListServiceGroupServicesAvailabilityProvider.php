@@ -41,6 +41,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class ListServiceGroupServicesAvailabilityProvider implements ProviderInterface
 {
+    use MemberPageTrait;
+
     /**
      * @param TransformerInterface<ServiceRowToTransformTypeAlias, ServiceAvailabilityRowOutput> $rowTransformer
      */
@@ -63,7 +65,7 @@ final readonly class ListServiceGroupServicesAvailabilityProvider implements Pro
         $serviceGroup = $this->reports->getServiceGroup(UriVariables::id($uriVariables, 'serviceGroupId'), $request);
         $criteria = $this->criteriaResolver->resolve($this->reports->memberCriteria(ResourceTypeEnum::Service, $request), $operation, $context);
 
-        return MemberPage::of(
+        return $this->pageOf(
             $this->repository->findMembers($serviceGroup->id, $criteria),
             fn (ServiceArchive $member): ServiceAvailabilityRowOutput => $this->rowTransformer->transform([
                 'member' => $member,

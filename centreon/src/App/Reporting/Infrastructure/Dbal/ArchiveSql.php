@@ -125,6 +125,32 @@ final readonly class ArchiveSql
     }
 
     /**
+     * The select expressions of the average member of a set, over the members joined to the derived table `$alias`
+     * that {@see aggregates()} selected: the members as `member_count`, then the columns of {@see aggregates()}. A
+     * member without any archived day counts, and spends no time in the statuses the archive holds.
+     *
+     * The undetermined time is averaged over the members: for each, the time of the period, `$periodParameter`, that
+     * its archive does not account for.
+     *
+     * @return list<string>
+     */
+    public static function memberAverages(ResourceTypeEnum $type, string $alias, string $periodParameter): array
+    {
+        $expressions = ['COUNT(*) AS member_count'];
+        foreach ($type->statuses() as $status) {
+            $time = $status === AvailabilityStatusEnum::Undetermined
+                ? "GREATEST(0, {$periodParameter} - " . self::accountedTime($type, $alias) . ')'
+                : "COALESCE({$alias}.{$status->value}, 0)";
+            $expressions[] = "AVG({$time}) AS {$status->value}";
+            if ($status->isKnown()) {
+                $expressions[] = "SUM(COALESCE({$alias}.{$status->value}_alerts, 0)) AS {$status->value}_alerts";
+            }
+        }
+
+        return $expressions;
+    }
+
+    /**
      * The expression of the time a member, read from the derived table `$alias`, spent in a status or in every
      * status but the undetermined one. The undetermined time of a period is the time of its reporting days left
      * once the others are accounted for: it sorts as the reverse of this sum.

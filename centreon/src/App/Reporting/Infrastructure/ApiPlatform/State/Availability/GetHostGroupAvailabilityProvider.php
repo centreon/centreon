@@ -26,7 +26,7 @@ namespace App\Reporting\Infrastructure\ApiPlatform\State\Availability;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Reporting\Domain\Model\Availability\Availability;
-use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
+use App\Reporting\Domain\Model\Availability\StatusAvailability;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\HostGroupAvailabilityResource;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ReportingPeriodOutput;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\StatusAvailabilityOutput;
@@ -38,15 +38,17 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class GetHostGroupAvailabilityProvider implements ProviderInterface
 {
+    use StatusOutputsTrait;
+
     /**
-     * @param TransformerInterface<Availability, list<StatusAvailabilityOutput>> $statusesTransformer
+     * @param TransformerInterface<StatusAvailability, StatusAvailabilityOutput> $statusTransformer
      * @param TransformerInterface<ReportingRequest, ReportingPeriodOutput> $periodTransformer
      */
     public function __construct(
         private ReportingRequestResolver $requestResolver,
         private AvailabilityReports $reports,
         #[Autowire(service: StatusAvailabilityOutputTransformer::class)]
-        private TransformerInterface $statusesTransformer,
+        private TransformerInterface $statusTransformer,
         #[Autowire(service: ReportingPeriodOutputTransformer::class)]
         private TransformerInterface $periodTransformer,
     ) {
@@ -56,15 +58,15 @@ final readonly class GetHostGroupAvailabilityProvider implements ProviderInterfa
     {
         $request = $this->requestResolver->resolve($context);
         $hostGroup = $this->reports->getHostGroup(UriVariables::id($uriVariables, 'hostGroupId'), $request);
-        $hosts = $this->reports->hostsOfHostGroup($hostGroup, $request);
-        $availability = $this->reports->averageOf(ResourceTypeEnum::Host, $hosts, $request);
+        $hosts = $this->reports->averageHostOfHostGroup($hostGroup, $request);
+        $availability = Availability::ofAverageMember($hosts, $request->duration);
 
         return new HostGroupAvailabilityResource(
             id: $hostGroup->id->value,
             name: $hostGroup->name,
             period: $this->periodTransformer->transform($request),
-            memberCount: \count($hosts),
-            statuses: $this->statusesTransformer->transform($availability),
+            memberCount: $hosts->count,
+            statuses: $this->statusOutputs($availability),
             totalAlerts: $availability->totalAlerts,
         );
     }

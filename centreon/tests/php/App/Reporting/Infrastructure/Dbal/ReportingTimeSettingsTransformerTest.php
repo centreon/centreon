@@ -28,13 +28,16 @@ use PHPUnit\Framework\TestCase;
 
 final class ReportingTimeSettingsTransformerTest extends TestCase
 {
-    public function testADayIsReportedWhenItsParameterIsSetAndNotZero(): void
+    public function testADayIsReportedWhenItsParameterIsOne(): void
     {
         $settings = (new ReportingTimeSettingsTransformer())->transform([
             'report_Monday' => '1',
             'report_Tuesday' => '0',
             'report_Wednesday' => '',
+            'report_Thursday' => '2',
+            'report_Friday' => '0',
             'report_Saturday' => '1',
+            'report_Sunday' => '0',
             'report_hour_start' => '7',
             'report_minute_start' => '45',
             'report_hour_end' => '24',
@@ -46,11 +49,19 @@ final class ReportingTimeSettingsTransformerTest extends TestCase
         self::assertSame(86_400, $settings->dayEnd);
     }
 
-    public function testMissingHoursAreMidnightAndHoursAreKeptWithinTheDay(): void
+    public function testAMissingParameterTakesTheDefaultOfTheCron(): void
     {
-        $settings = (new ReportingTimeSettingsTransformer())->transform(['report_hour_end' => '25']);
+        $settings = (new ReportingTimeSettingsTransformer())->transform([]);
 
-        self::assertSame([], $settings->weekdays());
+        self::assertSame([1, 2, 3, 4, 5, 6, 7], $settings->weekdays());
+        self::assertSame(0, $settings->dayStart);
+        self::assertSame(86_400, $settings->dayEnd);
+    }
+
+    public function testHoursAreKeptWithinTheDay(): void
+    {
+        $settings = (new ReportingTimeSettingsTransformer())->transform(['report_hour_start' => '-1', 'report_hour_end' => '25']);
+
         self::assertSame(0, $settings->dayStart);
         self::assertSame(86_400, $settings->dayEnd);
     }

@@ -48,6 +48,7 @@ use Webmozart\Assert\Assert;
 final readonly class ListReportableResourcesProvider implements ProviderInterface
 {
     use FilterAwareProviderTrait;
+    use MemberPageTrait;
 
     public function __construct(
         private ReportedResourceRepository $repository,
@@ -83,9 +84,9 @@ final readonly class ListReportableResourcesProvider implements ProviderInterfac
         $path = $operation instanceof HttpOperation ? (string) $operation->getUriTemplate() : '';
 
         return match (true) {
-            str_ends_with($path, '/host_groups') => MemberPage::of($this->repository->findHostGroups($criteria), $toOutput),
-            str_ends_with($path, '/service_groups') => MemberPage::of($this->repository->findServiceGroups($criteria), $toOutput),
-            default => MemberPage::of($this->repository->findHosts($criteria), $toOutput),
+            str_ends_with($path, '/host_groups') => $this->pageOf($this->repository->findHostGroups($criteria), $toOutput),
+            str_ends_with($path, '/service_groups') => $this->pageOf($this->repository->findServiceGroups($criteria), $toOutput),
+            default => $this->pageOf($this->repository->findHosts($criteria), $toOutput),
         };
     }
 }

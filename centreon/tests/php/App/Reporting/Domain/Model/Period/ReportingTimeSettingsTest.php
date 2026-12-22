@@ -26,6 +26,7 @@ namespace Tests\App\Reporting\Domain\Model\Period;
 use App\Reporting\Domain\Model\Period\ReportingPeriod;
 use App\Reporting\Domain\Model\Period\ReportingTimeSettings;
 use App\Reporting\Domain\Model\Period\TimeRange;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ReportingTimeSettingsTest extends TestCase
@@ -63,22 +64,55 @@ final class ReportingTimeSettingsTest extends TestCase
     {
         $settings = new ReportingTimeSettings(self::EVERY_DAY, 64_800, 30_600);
 
-        self::assertSame(0, $settings->dayLength());
         self::assertSame(0, $settings->durationOf($this->twoWeeks('UTC'))->total);
     }
 
-    public function testTheDaysAreCountedEvery24HoursAsOnTheLegacyPages(): void
+    /**
+     * @return iterable<string, array{string, string, list<int>, int, int, int, int}>
+     */
+    public static function provideDaylightSavingTimeChanges(): iterable
     {
-        // 2026-10-25 lasts 25 hours in Paris: the fourth 24-hour day is the last hour, a Monday
+        // 2026-10-25, a Sunday, lasts 25 hours in Paris
+        yield 'autumn, whole days' => ['2026-10-24', '2026-10-26', self::EVERY_DAY, 0, self::DAY, 73 * 3_600, 73 * 3_600];
+
+        yield 'autumn, the days after the change keep their day of the week' => ['2026-10-24', '2026-10-30', self::WEEKDAYS, 0, self::DAY, 5 * self::DAY, 7 * self::DAY + 3_600];
+
+        yield 'autumn, the hours of the change' => ['2026-10-25', '2026-10-25', self::EVERY_DAY, 0, 6 * 3_600, 7 * 3_600, 7 * 3_600];
+
+        yield 'autumn, hours away from the change' => ['2026-10-25', '2026-10-25', self::EVERY_DAY, 8 * 3_600, 18 * 3_600, 10 * 3_600, 10 * 3_600];
+
+        // 2026-03-29, a Sunday, lasts 23 hours in Paris
+        yield 'spring, whole days' => ['2026-03-28', '2026-03-30', self::EVERY_DAY, 0, self::DAY, 71 * 3_600, 71 * 3_600];
+
+        yield 'spring, the days after the change keep their day of the week' => ['2026-03-28', '2026-04-03', self::WEEKDAYS, 0, self::DAY, 5 * self::DAY, 7 * self::DAY - 3_600];
+
+        yield 'spring, hours away from the change' => ['2026-03-29', '2026-03-29', self::EVERY_DAY, 8 * 3_600, 18 * 3_600, 10 * 3_600, 10 * 3_600];
+    }
+
+    /**
+     * @param list<int> $weekdays
+     */
+    #[DataProvider('provideDaylightSavingTimeChanges')]
+    public function testTheDaysAreThoseOfTheCalendarWhenTheClockChanges(
+        string $first,
+        string $last,
+        array $weekdays,
+        int $dayStart,
+        int $dayEnd,
+        int $reported,
+        int $total,
+    ): void {
         $timezone = new \DateTimeZone('Europe/Paris');
         $period = ReportingPeriod::fromDays(
-            new \DateTimeImmutable('2026-10-24', $timezone),
-            new \DateTimeImmutable('2026-10-26', $timezone),
+            new \DateTimeImmutable($first, $timezone),
+            new \DateTimeImmutable($last, $timezone),
             new \DateTimeImmutable('2026-12-16', $timezone),
         );
 
-        self::assertSame(3 * self::DAY + 3_600, (new ReportingTimeSettings(self::EVERY_DAY, 0, self::DAY))->durationOf($period)->reported);
-        self::assertSame(3_600, (new ReportingTimeSettings([1], 0, self::DAY))->durationOf($period)->reported);
+        $duration = (new ReportingTimeSettings($weekdays, $dayStart, $dayEnd))->durationOf($period);
+
+        self::assertSame($reported, $duration->reported);
+        self::assertSame($total, $duration->total);
     }
 
     public function testTheArchiveWindowHoldsTheReportingDaysAsRangesOfConsecutiveDays(): void

@@ -28,6 +28,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\Reporting\Domain\Model\Availability\AvailabilityStatusEnum;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
 use App\Reporting\Infrastructure\Dbal\DbalServiceAvailabilityRepository;
 use App\Shared\Domain\Repository\Pagination;
@@ -50,6 +51,7 @@ final class DbalServiceAvailabilityRepositoryTest extends KernelTestCase
             $this->archiveTotalsTransformer(),
             $this->dailyArchiveTransformer(),
             $this->serviceArchiveTransformer(),
+            $this->membersArchiveTransformer(),
         );
     }
 
@@ -164,6 +166,26 @@ final class DbalServiceAvailabilityRepositoryTest extends KernelTestCase
 
         self::assertCount(1, $services);
         self::assertSame(0.0, iterator_to_array($services, false)[0]->archive->totalDuration());
+    }
+
+    public function testTheAverageServiceIsTheAverageOfTheServicesOfTheHost(): void
+    {
+        $monday = self::day('2026-11-02');
+        $hostId = $this->insertHost('repo-host');
+        $otherHostId = $this->insertHost('repo-other');
+        $direct = $this->insertService('repo-direct', $hostId);
+        $inherited = $this->insertHostGroupService('repo-inherited', $this->insertHostGroup('repo-hg', [$hostId, $otherHostId]));
+        $this->insertService('repo-disabled', $hostId, enabled: false);
+        $this->archiveServiceDay($hostId, $direct, $monday, ['ok' => 86_400], ['ok' => 1]);
+        $this->archiveServiceDay($hostId, $inherited, $monday, ['unknown' => 400, 'critical' => 86_000], ['critical' => 2]);
+        // the same service on another host
+        $this->archiveServiceDay($otherHostId, $inherited, $monday, ['critical' => 86_400], ['critical' => 9]);
+        $duration = new ReportingDuration(7 * self::DAY, 7 * self::DAY);
+
+        $archive = $this->repository->getHostServicesArchive(new HostId($hostId), self::admin(), self::window('2026-11-02', '2026-11-08'), $duration);
+
+        self::assertAveragesTheMembers($this->repository->findHostServices(new HostId($hostId), $this->criteria()), $archive, $duration);
+        self::assertSame(2, $archive->average->alerts(AvailabilityStatusEnum::Critical));
     }
 
     private function criteria(): AvailabilityMemberCriteria

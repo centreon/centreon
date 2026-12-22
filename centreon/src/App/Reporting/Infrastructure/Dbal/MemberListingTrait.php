@@ -24,21 +24,47 @@ declare(strict_types=1);
 namespace App\Reporting\Infrastructure\Dbal;
 
 use App\Reporting\Domain\Model\Availability\AvailabilityStatusEnum;
+use App\Reporting\Domain\Model\Availability\MembersArchive;
+use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Domain\Repository\SortDirectionEnum;
 use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
+use App\Shared\Infrastructure\TransformerInterface;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Webmozart\Assert\Assert;
 
 /**
- * Sorts, pages and counts the members of a report in SQL, whatever their number: the archive of every member is
- * aggregated in a derived table `a`, joined to the members.
+ * Sorts, pages, counts and averages the members of a report in SQL, whatever their number: the archive of every
+ * member is aggregated in a derived table `a`, joined to the members.
+ *
+ * @phpstan-import-type ArchiveTotalsToTransformTypeAlias from ArchiveTotalsTransformer
  */
 trait MemberListingTrait
 {
+    /**
+     * The average member, computed in SQL whatever the number of members.
+     *
+     * @param QueryBuilder $members the members joined to their aggregates, selecting nothing yet
+     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, MembersArchive> $transformer
+     */
+    private function averageMembers(
+        QueryBuilder $members,
+        ResourceTypeEnum $type,
+        ReportingDuration $duration,
+        TransformerInterface $transformer,
+    ): MembersArchive {
+        $members
+            ->select(...ArchiveSql::memberAverages($type, 'a', ':average_period'))
+            ->setParameter('average_period', $duration->reported, ParameterType::INTEGER);
+
+        return $transformer->transform(['type' => $type->value, 'row' => ArchiveSql::fetchAggregate($members)]);
+    }
+
     /**
      * @template T of object
      *

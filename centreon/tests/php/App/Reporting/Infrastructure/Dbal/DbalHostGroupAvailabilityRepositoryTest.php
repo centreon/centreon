@@ -27,6 +27,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\Reporting\Domain\Model\Availability\AvailabilityStatusEnum;
 use App\Reporting\Domain\Model\Availability\HostArchive;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
 use App\Reporting\Infrastructure\Dbal\DbalHostGroupAvailabilityRepository;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -49,6 +50,7 @@ final class DbalHostGroupAvailabilityRepositoryTest extends KernelTestCase
             $this->accessScopes(),
             $this->hostArchiveTransformer(),
             $this->dailyArchiveTransformer(),
+            $this->membersArchiveTransformer(),
         );
     }
 
@@ -165,6 +167,68 @@ final class DbalHostGroupAvailabilityRepositoryTest extends KernelTestCase
 
         self::assertSame(100.0, $days[0]->archive->duration(AvailabilityStatusEnum::Up));
         self::assertSame(0, $days[0]->archive->alerts(AvailabilityStatusEnum::Down));
+    }
+
+    public function testTheAverageHostIsTheAverageOfTheListedHosts(): void
+    {
+        $monday = self::day('2026-11-02');
+        $archivedTooLong = $this->insertHost('repo-a');
+        $partlyArchived = $this->insertHost('repo-b');
+        $neverArchived = $this->insertHost('repo-c');
+        $disabled = $this->insertHost('repo-d', enabled: false);
+        $hostGroupId = new HostGroupId($this->insertHostGroup('repo-hg', [$archivedTooLong, $partlyArchived, $partlyArchived, $neverArchived, $disabled]));
+        // more than the week reported: this host misses no time, which must not make up for the others
+        $this->archiveHostDay($archivedTooLong, $monday, ['up' => 700_000], ['up' => 1]);
+        $this->archiveHostDay($partlyArchived, $monday, ['up' => 80_000, 'down' => 6_400], ['down' => 2]);
+        $this->archiveHostDay($partlyArchived, $monday + self::DAY, ['unreachable' => 86_000, 'undetermined' => 400], ['unreachable' => 1]);
+        $this->archiveHostDay($disabled, $monday, ['down' => 86_400], ['down' => 9]);
+        $duration = new ReportingDuration(7 * self::DAY, 7 * self::DAY);
+
+        $archive = $this->repository->getMembersArchive($hostGroupId, self::admin(), self::window('2026-11-02', '2026-11-08'), $duration);
+
+        self::assertAveragesTheMembers($this->repository->findMembers($hostGroupId, $this->criteria(self::admin())), $archive, $duration);
+        self::assertSame(3, $archive->count);
+        self::assertSame(260_000.0, $archive->average->duration(AvailabilityStatusEnum::Up));
+        self::assertEqualsWithDelta((604_800 - 172_400 + 604_800) / 3, $archive->average->duration(AvailabilityStatusEnum::Undetermined), 0.001);
+        self::assertSame(2, $archive->average->alerts(AvailabilityStatusEnum::Down));
+    }
+
+    public function testARestrictedUsersAverageLeavesOutTheHostsTheyMayNotSee(): void
+    {
+        $monday = self::day('2026-11-02');
+        $granted = $this->insertHost('repo-granted');
+        $hidden = $this->insertHost('repo-hidden');
+        $hostGroupId = new HostGroupId($this->insertHostGroup('repo-hg', [$granted, $hidden]));
+        $this->archiveHostDay($granted, $monday, ['up' => 100]);
+        $this->archiveHostDay($hidden, $monday, ['down' => 100], ['down' => 7]);
+        $user = $this->restrictedUser('repo-user');
+        $duration = new ReportingDuration(7 * self::DAY, 7 * self::DAY);
+
+        $withoutAccess = $this->repository->getMembersArchive($hostGroupId, $user, self::window('2026-11-02', '2026-11-08'), $duration);
+        $this->grantHost($this->insertAccessGroup($user->userId->value, 'repo-group'), $granted);
+        $withAccess = $this->repository->getMembersArchive($hostGroupId, $user, self::window('2026-11-02', '2026-11-08'), $duration);
+
+        self::assertSame(0, $withoutAccess->count);
+        self::assertSame(1, $withAccess->count);
+        self::assertSame(100.0, $withAccess->average->duration(AvailabilityStatusEnum::Up));
+        self::assertSame(0, $withAccess->average->alerts(AvailabilityStatusEnum::Down));
+    }
+
+    public function testAnEmptyGroupOrAWindowWithoutReportingDayAveragesNothing(): void
+    {
+        $host = $this->insertHost('repo-a');
+        $empty = new HostGroupId($this->insertHostGroup('repo-empty', []));
+        $hostGroupId = new HostGroupId($this->insertHostGroup('repo-hg', [$host]));
+        $this->archiveHostDay($host, self::day('2026-11-02'), ['up' => 100], ['up' => 1]);
+
+        $emptyArchive = $this->repository->getMembersArchive($empty, self::admin(), self::window('2026-11-02', '2026-11-08'), new ReportingDuration(self::DAY, self::DAY));
+        $noDayArchive = $this->repository->getMembersArchive($hostGroupId, self::admin(), self::window('2026-11-02', '2026-11-02', [7]), new ReportingDuration(0, self::DAY));
+
+        self::assertSame(0, $emptyArchive->count);
+        self::assertSame(0.0, $emptyArchive->average->totalDuration());
+        self::assertSame(1, $noDayArchive->count);
+        self::assertSame(0.0, $noDayArchive->average->totalDuration());
+        self::assertSame(0, $noDayArchive->average->alerts(AvailabilityStatusEnum::Up));
     }
 
     private function criteria(ActingUser $actor): AvailabilityMemberCriteria

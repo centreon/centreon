@@ -26,10 +26,10 @@ namespace Tests\App\Reporting\Domain\Model\Availability;
 use App\Reporting\Domain\Model\Availability\ArchiveTotals;
 use App\Reporting\Domain\Model\Availability\Availability;
 use App\Reporting\Domain\Model\Availability\AvailabilityStatusEnum;
+use App\Reporting\Domain\Model\Availability\MembersArchive;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Availability\StatusAvailability;
 use App\Reporting\Domain\Model\Period\ReportingDuration;
-use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 
 final class AvailabilityTest extends TestCase
@@ -97,15 +97,16 @@ final class AvailabilityTest extends TestCase
         );
     }
 
-    public function testTheAverageMemberLastsTheAverageOfTheMembersTimesAndAddsUpTheirAlerts(): void
+    public function testTheAverageMemberKeepsTheUndeterminedTimeAveragedOverTheMembers(): void
     {
-        $duration = new ReportingDuration(self::WEEK, self::WEEK);
-        $members = new Collection([
-            Availability::overPeriod($this->hostArchive(), $duration),
-            Availability::overPeriod(ArchiveTotals::none(ResourceTypeEnum::Host), $duration),
-        ], Availability::class);
+        // two members: one archived for the whole week, one never
+        $average = ArchiveTotals::of(
+            ResourceTypeEnum::Host,
+            ['up' => 200_000, 'down' => 25_000, 'unreachable' => 5_000, 'downtime' => 10_000, 'undetermined' => 364_800],
+            ['up' => 3, 'down' => 5, 'unreachable' => 1],
+        );
 
-        $average = Availability::averageOf(ResourceTypeEnum::Host, $members, $duration);
+        $availability = Availability::ofAverageMember(new MembersArchive(2, $average), new ReportingDuration(self::WEEK, self::WEEK));
 
         self::assertSame(
             [
@@ -115,18 +116,14 @@ final class AvailabilityTest extends TestCase
                 ['downtime', 10_000.0, 1.65, null, null],
                 ['undetermined', 364_800.0, 60.32, null, null],
             ],
-            $this->rows($average),
+            $this->rows($availability),
         );
-        self::assertSame(9, $average->totalAlerts);
+        self::assertSame(9, $availability->totalAlerts);
     }
 
-    public function testAGroupWithoutMemberIsUndeterminedAsOnTheLegacyPages(): void
+    public function testASetWithoutMemberIsUndeterminedAsOnTheLegacyPages(): void
     {
-        $average = Availability::averageOf(
-            ResourceTypeEnum::Service,
-            new Collection([], Availability::class),
-            new ReportingDuration(36_000, 86_400),
-        );
+        $availability = Availability::ofAverageMember(MembersArchive::none(ResourceTypeEnum::Service), new ReportingDuration(36_000, 86_400));
 
         self::assertSame(
             [
@@ -137,18 +134,19 @@ final class AvailabilityTest extends TestCase
                 ['downtime', 0.0, 0.0, null, null],
                 ['undetermined', 36_000.0, 100.0, null, null],
             ],
-            $this->rows($average),
+            $this->rows($availability),
         );
     }
 
-    public function testAGroupOnlyAveragesMembersOfItsType(): void
+    public function testTheAverageMemberIsUndeterminedForAPeriodWithoutReportingDay(): void
     {
-        $duration = new ReportingDuration(86_400, 86_400);
-        $hosts = new Collection([Availability::overPeriod(ArchiveTotals::none(ResourceTypeEnum::Host), $duration)], Availability::class);
+        $availability = Availability::ofAverageMember(
+            new MembersArchive(3, ArchiveTotals::none(ResourceTypeEnum::Host)),
+            new ReportingDuration(0, 172_800),
+        );
 
-        $this->expectException(\InvalidArgumentException::class);
-
-        Availability::averageOf(ResourceTypeEnum::Service, $hosts, $duration);
+        self::assertSame(172_800.0, $availability->status(AvailabilityStatusEnum::Undetermined)->duration);
+        self::assertSame(100.0, $availability->status(AvailabilityStatusEnum::Undetermined)->percentage);
     }
 
     public function testItRefusesAStatusOfAnotherType(): void

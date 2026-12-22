@@ -25,9 +25,11 @@ namespace App\Reporting\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\Reporting\Domain\Model\Availability\DailyArchive;
+use App\Reporting\Domain\Model\Availability\MembersArchive;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
 use App\Reporting\Domain\Model\Period\ArchiveWindow;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Model\Resource\ReportedServiceGroup;
 use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
 use App\Reporting\Domain\Repository\ServiceGroupAvailabilityRepository;
@@ -61,6 +63,7 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
     /**
      * @param TransformerInterface<ArchiveRowTypeAlias, ServiceArchive> $serviceArchiveTransformer
      * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, DailyArchive> $dailyArchiveTransformer
+     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, MembersArchive> $membersArchiveTransformer
      */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
@@ -71,6 +74,8 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
         private TransformerInterface $serviceArchiveTransformer,
         #[Autowire(service: DailyArchiveTransformer::class)]
         private TransformerInterface $dailyArchiveTransformer,
+        #[Autowire(service: MembersArchiveTransformer::class)]
+        private TransformerInterface $membersArchiveTransformer,
     ) {
     }
 
@@ -94,6 +99,19 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
         return $row === false ? null : new ReportedServiceGroup(new ServiceGroupId((int) $row['sg_id']), $row['sg_name']);
     }
 
+    public function getMembersArchive(ServiceGroupId $serviceGroupId, ActingUser $actor, ArchiveWindow $window, ReportingDuration $duration): MembersArchive
+    {
+        $scope = $this->accessScopes->serviceAccessGroups($actor);
+        if ($scope->allowsNothing()) {
+            return MembersArchive::none(ResourceTypeEnum::Service);
+        }
+
+        $members = $this->members($serviceGroupId, $scope, null);
+        $this->joinArchive($members, $serviceGroupId, $window);
+
+        return $this->averageMembers($members, ResourceTypeEnum::Service, $duration, $this->membersArchiveTransformer);
+    }
+
     public function findMembers(ServiceGroupId $serviceGroupId, AvailabilityMemberCriteria $criteria): Collection|Paginator
     {
         Assert::same($criteria->type, ResourceTypeEnum::Service);
@@ -105,23 +123,7 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
         $listing = $this->members($serviceGroupId, $scope, $criteria->getName());
         $counting = $this->members($serviceGroupId, $scope, $criteria->getName());
 
-        $archive = $this->connection->createQueryBuilder()
-            ->select('las.host_id', 'las.service_id', ...ArchiveSql::aggregates(ResourceTypeEnum::Service, 'las'))
-            ->from($this->sql->realTimeTable(ArchiveSql::SERVICE_ARCHIVE), 'las')
-            ->innerJoin(
-                'las',
-                $this->sql->realTimeTable('services_servicegroups'),
-                'ssg_a',
-                'ssg_a.host_id = las.host_id AND ssg_a.service_id = las.service_id AND ssg_a.servicegroup_id = :archive_serviceGroupId',
-            )
-            ->setParameter('archive_serviceGroupId', $serviceGroupId->value, ParameterType::INTEGER)
-            ->groupBy('las.host_id', 'las.service_id');
-        if ($criteria->window->isEmpty()) {
-            // no reporting day: nothing archived counts
-            $archive->andWhere('1 = 0');
-        } else {
-            $this->sql->applyWindow($archive, 'las', $criteria->window);
-        }
+        $this->joinArchive($listing, $serviceGroupId, $criteria->window);
         $listing
             ->addSelect(
                 's.service_id',
@@ -129,9 +131,7 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
                 'h.host_id',
                 'h.host_name',
                 ...ArchiveSql::joinedAggregates(ResourceTypeEnum::Service, 'a'),
-            )
-            ->leftJoin('ssg', '(' . $archive->getSQL() . ')', 'a', 'a.host_id = ssg.host_id AND a.service_id = ssg.service_id');
-        ArchiveSql::copyParameters($archive, $listing);
+            );
 
         return $this->listMembers(
             $listing,
@@ -170,6 +170,34 @@ final readonly class DbalServiceGroupAvailabilityRepository extends DbalReposito
             ),
             DailyArchive::class,
         );
+    }
+
+    /**
+     * Joins to the members, as `a`, what the archive holds for each over the window; nothing for a member without any
+     * archived day.
+     */
+    private function joinArchive(QueryBuilder $members, ServiceGroupId $serviceGroupId, ArchiveWindow $window): void
+    {
+        $archive = $this->connection->createQueryBuilder()
+            ->select('las.host_id', 'las.service_id', ...ArchiveSql::aggregates(ResourceTypeEnum::Service, 'las'))
+            ->from($this->sql->realTimeTable(ArchiveSql::SERVICE_ARCHIVE), 'las')
+            ->innerJoin(
+                'las',
+                $this->sql->realTimeTable('services_servicegroups'),
+                'ssg_a',
+                'ssg_a.host_id = las.host_id AND ssg_a.service_id = las.service_id AND ssg_a.servicegroup_id = :archive_serviceGroupId',
+            )
+            ->setParameter('archive_serviceGroupId', $serviceGroupId->value, ParameterType::INTEGER)
+            ->groupBy('las.host_id', 'las.service_id');
+        if ($window->isEmpty()) {
+            // no reporting day: nothing archived counts
+            $archive->andWhere('1 = 0');
+        } else {
+            $this->sql->applyWindow($archive, 'las', $window);
+        }
+
+        $members->leftJoin('ssg', '(' . $archive->getSQL() . ')', 'a', 'a.host_id = ssg.host_id AND a.service_id = ssg.service_id');
+        ArchiveSql::copyParameters($archive, $members);
     }
 
     /**

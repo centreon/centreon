@@ -28,6 +28,7 @@ use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Infrastructure\Dbal\ArchiveTotalsTransformer;
 use App\Reporting\Infrastructure\Dbal\DailyArchiveTransformer;
 use App\Reporting\Infrastructure\Dbal\HostArchiveTransformer;
+use App\Reporting\Infrastructure\Dbal\MembersArchiveTransformer;
 use App\Reporting\Infrastructure\Dbal\ServiceArchiveTransformer;
 use PHPUnit\Framework\TestCase;
 
@@ -83,5 +84,17 @@ final class ArchiveTransformersTest extends TestCase
         self::assertSame(1_762_041_600, $day->start);
         self::assertSame(1_762_128_000, $day->end);
         self::assertSame(60.0, $day->archive->totalDuration());
+    }
+
+    public function testTheMembersAreCountedWithTheirAverage(): void
+    {
+        $archive = (new MembersArchiveTransformer(new ArchiveTotalsTransformer()))->transform(['type' => ResourceTypeEnum::Host->value, 'row' => [
+            'member_count' => '3', 'up' => '100.3333', 'up_alerts' => '2', 'undetermined' => null,
+        ]]);
+
+        self::assertSame(3, $archive->count);
+        self::assertSame(100.3333, $archive->average->duration(AvailabilityStatusEnum::Up));
+        self::assertSame(2, $archive->average->alerts(AvailabilityStatusEnum::Up));
+        self::assertSame(0.0, $archive->average->duration(AvailabilityStatusEnum::Undetermined));
     }
 }

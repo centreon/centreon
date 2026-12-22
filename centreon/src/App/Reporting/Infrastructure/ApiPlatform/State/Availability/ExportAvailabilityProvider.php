@@ -63,7 +63,7 @@ final readonly class ExportAvailabilityProvider implements ProviderInterface
             $hostGroup = $this->reports->getHostGroup(UriVariables::id($uriVariables, 'hostGroupId'), $request);
             $hosts = $this->reports->hostsOfHostGroup($hostGroup, $request);
             $csv = (new AvailabilityCsv(['Host group'], [$hostGroup->name], $request))
-                ->addAvailability($this->reports->averageOf(ResourceTypeEnum::Host, $hosts, $request))
+                ->addAvailability(Availability::ofAverageMember($this->reports->averageHostOfHostGroup($hostGroup, $request), $request->duration))
                 ->addMembers(ResourceTypeEnum::Host, ['Host'], $this->hostRows($hosts, $request))
                 ->addDays(ResourceTypeEnum::Host, $this->hostGroups->findDailyArchives($hostGroup->id, $request->actor, $request->window), $timezone);
 
@@ -74,7 +74,7 @@ final readonly class ExportAvailabilityProvider implements ProviderInterface
             $serviceGroup = $this->reports->getServiceGroup(UriVariables::id($uriVariables, 'serviceGroupId'), $request);
             $services = $this->reports->servicesOfServiceGroup($serviceGroup, $request);
             $csv = (new AvailabilityCsv(['Service group'], [$serviceGroup->name], $request))
-                ->addAvailability($this->reports->averageOf(ResourceTypeEnum::Service, $services, $request))
+                ->addAvailability(Availability::ofAverageMember($this->reports->averageServiceOfServiceGroup($serviceGroup, $request), $request->duration))
                 ->addMembers(ResourceTypeEnum::Service, ['Host', 'Service'], $this->serviceRows($services, $request))
                 ->addDays(ResourceTypeEnum::Service, $this->serviceGroups->findDailyArchives($serviceGroup->id, $request->actor, $request->window), $timezone);
 

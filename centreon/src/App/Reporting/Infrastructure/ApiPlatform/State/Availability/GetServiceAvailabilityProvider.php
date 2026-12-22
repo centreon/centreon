@@ -25,7 +25,7 @@ namespace App\Reporting\Infrastructure\ApiPlatform\State\Availability;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use App\Reporting\Domain\Model\Availability\Availability;
+use App\Reporting\Domain\Model\Availability\StatusAvailability;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ReportingPeriodOutput;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ResourceReferenceOutput;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ServiceAvailabilityResource;
@@ -38,15 +38,17 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class GetServiceAvailabilityProvider implements ProviderInterface
 {
+    use StatusOutputsTrait;
+
     /**
-     * @param TransformerInterface<Availability, list<StatusAvailabilityOutput>> $statusesTransformer
+     * @param TransformerInterface<StatusAvailability, StatusAvailabilityOutput> $statusTransformer
      * @param TransformerInterface<ReportingRequest, ReportingPeriodOutput> $periodTransformer
      */
     public function __construct(
         private ReportingRequestResolver $requestResolver,
         private AvailabilityReports $reports,
         #[Autowire(service: StatusAvailabilityOutputTransformer::class)]
-        private TransformerInterface $statusesTransformer,
+        private TransformerInterface $statusTransformer,
         #[Autowire(service: ReportingPeriodOutputTransformer::class)]
         private TransformerInterface $periodTransformer,
     ) {
@@ -67,7 +69,7 @@ final readonly class GetServiceAvailabilityProvider implements ProviderInterface
             name: $service->name,
             host: new ResourceReferenceOutput($service->host->id->value, $service->host->name),
             period: $this->periodTransformer->transform($request),
-            statuses: $this->statusesTransformer->transform($availability),
+            statuses: $this->statusOutputs($availability),
             totalAlerts: $availability->totalAlerts,
             hostId: $service->host->id->value,
         );

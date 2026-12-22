@@ -27,8 +27,10 @@ use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\Reporting\Domain\Model\Availability\ArchiveTotals;
 use App\Reporting\Domain\Model\Availability\DailyArchive;
+use App\Reporting\Domain\Model\Availability\MembersArchive;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
 use App\Reporting\Domain\Model\Period\ArchiveWindow;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Model\Resource\ReportedService;
 use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -62,4 +64,11 @@ interface ServiceAvailabilityRepository
      * @return Collection<ServiceArchive>|Paginator<ServiceArchive>
      */
     public function findHostServices(HostId $hostId, AvailabilityMemberCriteria $criteria): Collection|Paginator;
+
+    /**
+     * What the archive holds over the window for the enabled services of the host, linked to it or to one of its host
+     * groups, that the actor may access, brought back to their average. The duration is the one of the reporting
+     * period the window comes from.
+     */
+    public function getHostServicesArchive(HostId $hostId, ActingUser $actor, ArchiveWindow $window, ReportingDuration $duration): MembersArchive;
 }

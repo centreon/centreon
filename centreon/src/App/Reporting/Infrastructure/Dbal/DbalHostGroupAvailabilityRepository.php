@@ -26,8 +26,10 @@ namespace App\Reporting\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\Reporting\Domain\Model\Availability\DailyArchive;
 use App\Reporting\Domain\Model\Availability\HostArchive;
+use App\Reporting\Domain\Model\Availability\MembersArchive;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Period\ArchiveWindow;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Model\Resource\ReportedHostGroup;
 use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
 use App\Reporting\Domain\Repository\HostGroupAvailabilityRepository;
@@ -59,6 +61,7 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
     /**
      * @param TransformerInterface<ArchiveRowTypeAlias, HostArchive> $hostArchiveTransformer
      * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, DailyArchive> $dailyArchiveTransformer
+     * @param TransformerInterface<ArchiveTotalsToTransformTypeAlias, MembersArchive> $membersArchiveTransformer
      */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
@@ -69,6 +72,8 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
         private TransformerInterface $hostArchiveTransformer,
         #[Autowire(service: DailyArchiveTransformer::class)]
         private TransformerInterface $dailyArchiveTransformer,
+        #[Autowire(service: MembersArchiveTransformer::class)]
+        private TransformerInterface $membersArchiveTransformer,
     ) {
     }
 
@@ -92,6 +97,19 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
         return $row === false ? null : new ReportedHostGroup(new HostGroupId((int) $row['hg_id']), $row['hg_name']);
     }
 
+    public function getMembersArchive(HostGroupId $hostGroupId, ActingUser $actor, ArchiveWindow $window, ReportingDuration $duration): MembersArchive
+    {
+        $scope = $this->accessScopes->serviceAccessGroups($actor);
+        if ($scope->allowsNothing()) {
+            return MembersArchive::none(ResourceTypeEnum::Host);
+        }
+
+        $members = $this->members($hostGroupId, $scope, null);
+        $this->joinArchive($members, $hostGroupId, $window);
+
+        return $this->averageMembers($members, ResourceTypeEnum::Host, $duration, $this->membersArchiveTransformer);
+    }
+
     public function findMembers(HostGroupId $hostGroupId, AvailabilityMemberCriteria $criteria): Collection|Paginator
     {
         Assert::same($criteria->type, ResourceTypeEnum::Host);
@@ -103,22 +121,9 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
         $listing = $this->members($hostGroupId, $scope, $criteria->getName());
         $counting = $this->members($hostGroupId, $scope, $criteria->getName());
 
-        $archive = $this->connection->createQueryBuilder()
-            ->select('lah.host_id', ...ArchiveSql::aggregates(ResourceTypeEnum::Host, 'lah'))
-            ->from($this->sql->realTimeTable(ArchiveSql::HOST_ARCHIVE), 'lah')
-            ->where('lah.host_id IN (SELECT hgr_a.host_host_id FROM hostgroup_relation hgr_a WHERE hgr_a.hostgroup_hg_id = :archive_hostGroupId)')
-            ->setParameter('archive_hostGroupId', $hostGroupId->value, ParameterType::INTEGER)
-            ->groupBy('lah.host_id');
-        if ($criteria->window->isEmpty()) {
-            // no reporting day: nothing archived counts
-            $archive->andWhere('1 = 0');
-        } else {
-            $this->sql->applyWindow($archive, 'lah', $criteria->window);
-        }
+        $this->joinArchive($listing, $hostGroupId, $criteria->window);
         $listing
-            ->addSelect('h.host_id', 'h.host_name', ...ArchiveSql::joinedAggregates(ResourceTypeEnum::Host, 'a'))
-            ->leftJoin('h', '(' . $archive->getSQL() . ')', 'a', 'a.host_id = h.host_id');
-        ArchiveSql::copyParameters($archive, $listing);
+            ->addSelect('h.host_id', 'h.host_name', ...ArchiveSql::joinedAggregates(ResourceTypeEnum::Host, 'a'));
 
         return $this->listMembers(
             $listing,
@@ -154,6 +159,29 @@ final readonly class DbalHostGroupAvailabilityRepository extends DbalRepository 
             ),
             DailyArchive::class,
         );
+    }
+
+    /**
+     * Joins to the members, as `a`, what the archive holds for each over the window; nothing for a member without any
+     * archived day.
+     */
+    private function joinArchive(QueryBuilder $members, HostGroupId $hostGroupId, ArchiveWindow $window): void
+    {
+        $archive = $this->connection->createQueryBuilder()
+            ->select('lah.host_id', ...ArchiveSql::aggregates(ResourceTypeEnum::Host, 'lah'))
+            ->from($this->sql->realTimeTable(ArchiveSql::HOST_ARCHIVE), 'lah')
+            ->where('lah.host_id IN (SELECT hgr_a.host_host_id FROM hostgroup_relation hgr_a WHERE hgr_a.hostgroup_hg_id = :archive_hostGroupId)')
+            ->setParameter('archive_hostGroupId', $hostGroupId->value, ParameterType::INTEGER)
+            ->groupBy('lah.host_id');
+        if ($window->isEmpty()) {
+            // no reporting day: nothing archived counts
+            $archive->andWhere('1 = 0');
+        } else {
+            $this->sql->applyWindow($archive, 'lah', $window);
+        }
+
+        $members->leftJoin('h', '(' . $archive->getSQL() . ')', 'a', 'a.host_id = h.host_id');
+        ArchiveSql::copyParameters($archive, $members);
     }
 
     /**

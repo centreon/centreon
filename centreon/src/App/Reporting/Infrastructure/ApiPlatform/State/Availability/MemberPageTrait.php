@@ -30,7 +30,7 @@ use App\Shared\Domain\Repository\Paginator;
 /**
  * Answers the members of a listing as API Platform pages them.
  */
-final class MemberPage
+trait MemberPageTrait
 {
     /**
      * @template TMember of object
@@ -41,7 +41,7 @@ final class MemberPage
      *
      * @return list<TOutput>|TraversablePaginator<TOutput>
      */
-    public static function of(Collection|Paginator $members, \Closure $transform): array|TraversablePaginator
+    private function pageOf(Collection|Paginator $members, \Closure $transform): array|TraversablePaginator
     {
         $outputs = [];
         foreach ($members as $member) {

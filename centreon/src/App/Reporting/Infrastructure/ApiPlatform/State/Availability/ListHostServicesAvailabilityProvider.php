@@ -41,6 +41,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class ListHostServicesAvailabilityProvider implements ProviderInterface
 {
+    use MemberPageTrait;
+
     /**
      * @param TransformerInterface<ServiceRowToTransformTypeAlias, ServiceAvailabilityRowOutput> $rowTransformer
      */
@@ -63,7 +65,7 @@ final readonly class ListHostServicesAvailabilityProvider implements ProviderInt
         $host = $this->reports->getHost(UriVariables::id($uriVariables, 'hostId'), $request);
         $criteria = $this->criteriaResolver->resolve($this->reports->memberCriteria(ResourceTypeEnum::Service, $request), $operation, $context);
 
-        return MemberPage::of(
+        return $this->pageOf(
             $this->repository->findHostServices($host->id, $criteria),
             fn (ServiceArchive $member): ServiceAvailabilityRowOutput => $this->rowTransformer->transform([
                 'member' => $member,

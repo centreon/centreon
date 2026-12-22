@@ -26,7 +26,7 @@ namespace App\Reporting\Infrastructure\ApiPlatform\State\Availability;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\Reporting\Domain\Model\Availability\Availability;
-use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
+use App\Reporting\Domain\Model\Availability\StatusAvailability;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\HostAvailabilityResource;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\MembersAvailabilityOutput;
 use App\Reporting\Infrastructure\ApiPlatform\Resource\Availability\ReportingPeriodOutput;
@@ -39,15 +39,17 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class GetHostAvailabilityProvider implements ProviderInterface
 {
+    use StatusOutputsTrait;
+
     /**
-     * @param TransformerInterface<Availability, list<StatusAvailabilityOutput>> $statusesTransformer
+     * @param TransformerInterface<StatusAvailability, StatusAvailabilityOutput> $statusTransformer
      * @param TransformerInterface<ReportingRequest, ReportingPeriodOutput> $periodTransformer
      */
     public function __construct(
         private ReportingRequestResolver $requestResolver,
         private AvailabilityReports $reports,
         #[Autowire(service: StatusAvailabilityOutputTransformer::class)]
-        private TransformerInterface $statusesTransformer,
+        private TransformerInterface $statusTransformer,
         #[Autowire(service: ReportingPeriodOutputTransformer::class)]
         private TransformerInterface $periodTransformer,
     ) {
@@ -58,18 +60,18 @@ final readonly class GetHostAvailabilityProvider implements ProviderInterface
         $request = $this->requestResolver->resolve($context);
         $host = $this->reports->getHost(UriVariables::id($uriVariables, 'hostId'), $request);
         $availability = $this->reports->ofHost($host, $request);
-        $services = $this->reports->servicesOfHost($host, $request);
-        $averageService = $this->reports->averageOf(ResourceTypeEnum::Service, $services, $request);
+        $services = $this->reports->averageServiceOfHost($host, $request);
+        $averageService = Availability::ofAverageMember($services, $request->duration);
 
         return new HostAvailabilityResource(
             id: $host->id->value,
             name: $host->name,
             period: $this->periodTransformer->transform($request),
-            statuses: $this->statusesTransformer->transform($availability),
+            statuses: $this->statusOutputs($availability),
             totalAlerts: $availability->totalAlerts,
             services: new MembersAvailabilityOutput(
-                count: \count($services),
-                statuses: $this->statusesTransformer->transform($averageService),
+                count: $services->count,
+                statuses: $this->statusOutputs($averageService),
                 totalAlerts: $averageService->totalAlerts,
             ),
         );

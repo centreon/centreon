@@ -23,13 +23,20 @@ declare(strict_types=1);
 
 namespace Tests\App\Reporting\Infrastructure\Dbal;
 
+use App\Reporting\Domain\Model\Availability\Availability;
+use App\Reporting\Domain\Model\Availability\AvailabilityStatusEnum;
+use App\Reporting\Domain\Model\Availability\HostArchive;
+use App\Reporting\Domain\Model\Availability\MembersArchive;
+use App\Reporting\Domain\Model\Availability\ServiceArchive;
 use App\Reporting\Domain\Model\Period\ArchiveWindow;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Model\Period\ReportingPeriod;
 use App\Reporting\Domain\Model\Period\ReportingTimeSettings;
 use App\Reporting\Infrastructure\Dbal\ArchiveSql;
 use App\Reporting\Infrastructure\Dbal\ArchiveTotalsTransformer;
 use App\Reporting\Infrastructure\Dbal\DailyArchiveTransformer;
 use App\Reporting\Infrastructure\Dbal\HostArchiveTransformer;
+use App\Reporting\Infrastructure\Dbal\MembersArchiveTransformer;
 use App\Reporting\Infrastructure\Dbal\ServiceArchiveTransformer;
 use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Aggregate\UserId;
@@ -88,6 +95,39 @@ trait DbalRepositoryTestTrait
     private function serviceArchiveTransformer(): ServiceArchiveTransformer
     {
         return new ServiceArchiveTransformer(new ArchiveTotalsTransformer());
+    }
+
+    private function membersArchiveTransformer(): MembersArchiveTransformer
+    {
+        return new MembersArchiveTransformer(new ArchiveTotalsTransformer());
+    }
+
+    /**
+     * The average the listing of the same members gives, worked out one member after the other.
+     *
+     * @param iterable<HostArchive|ServiceArchive> $members
+     */
+    private static function assertAveragesTheMembers(iterable $members, MembersArchive $archive, ReportingDuration $duration): void
+    {
+        $type = $archive->average->type;
+        $count = 0;
+        $durations = array_fill_keys(array_map(static fn (AvailabilityStatusEnum $status): string => $status->value, $type->statuses()), 0.0);
+        $alerts = 0;
+        foreach ($members as $member) {
+            $count++;
+            $availability = Availability::overPeriod($member->archive, $duration);
+            $alerts += $availability->totalAlerts;
+            foreach ($availability->statuses as $status) {
+                $durations[$status->status->value] += $status->duration;
+            }
+        }
+
+        self::assertGreaterThan(1, $count);
+        self::assertSame($count, $archive->count);
+        foreach ($type->statuses() as $status) {
+            self::assertEqualsWithDelta($durations[$status->value] / $count, $archive->average->duration($status), 0.001, $status->value);
+        }
+        self::assertSame($alerts, Availability::ofAverageMember($archive, $duration)->totalAlerts);
     }
 
     private static function admin(): ActingUser

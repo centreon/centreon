@@ -30,6 +30,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\Reporting\Domain\Exception\ReportedResourceNotFoundException;
 use App\Reporting\Domain\Model\Availability\Availability;
 use App\Reporting\Domain\Model\Availability\HostArchive;
+use App\Reporting\Domain\Model\Availability\MembersArchive;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
 use App\Reporting\Domain\Model\Resource\ReportedHost;
@@ -107,7 +108,7 @@ final readonly class AvailabilityReports
     }
 
     /**
-     * Every member of the set, unpaged, for an average or an export.
+     * Every member of the set, unpaged, for an export: a report reads their average.
      *
      * @return Collection<ServiceArchive>
      */
@@ -157,13 +158,27 @@ final readonly class AvailabilityReports
     }
 
     /**
-     * The availability of the average member.
-     *
-     * @param Collection<HostArchive>|Collection<ServiceArchive> $members
+     * The average of the services of the host.
      */
-    public function averageOf(ResourceTypeEnum $type, Collection $members, ReportingRequest $request): Availability
+    public function averageServiceOfHost(ReportedHost $host, ReportingRequest $request): MembersArchive
     {
-        return Availability::averageOf($type, $this->ofMembers($members, $request), $request->duration);
+        return $this->services->getHostServicesArchive($host->id, $request->actor, $request->window, $request->duration);
+    }
+
+    /**
+     * The average of the hosts of the host group.
+     */
+    public function averageHostOfHostGroup(ReportedHostGroup $hostGroup, ReportingRequest $request): MembersArchive
+    {
+        return $this->hostGroups->getMembersArchive($hostGroup->id, $request->actor, $request->window, $request->duration);
+    }
+
+    /**
+     * The average of the services of the service group.
+     */
+    public function averageServiceOfServiceGroup(ReportedServiceGroup $serviceGroup, ReportingRequest $request): MembersArchive
+    {
+        return $this->serviceGroups->getMembersArchive($serviceGroup->id, $request->actor, $request->window, $request->duration);
     }
 
     public function memberCriteria(ResourceTypeEnum $type, ReportingRequest $request): AvailabilityMemberCriteria

@@ -25,7 +25,6 @@ namespace App\Reporting\Domain\Model\Availability;
 
 use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Shared\Domain\Collection;
-use Webmozart\Assert\Assert;
 
 /**
  * The time a resource, or the average member of a group, spent in each of its statuses over a period, with the
@@ -84,41 +83,18 @@ final readonly class Availability
     }
 
     /**
-     * The availability of the average member of a group: each status lasts the average of the members' times, and
-     * the alerts add up. A group without any member is undetermined for the whole period, as on the legacy pages.
-     *
-     * @param Collection<Availability> $members
+     * The availability of the average member of a set over a reporting period: each status lasts the average of the
+     * members' times, and the alerts add up. A set without any member is undetermined for the whole period, as on
+     * the legacy pages.
      */
-    public static function averageOf(ResourceTypeEnum $type, Collection $members, ReportingDuration $duration): self
+    public static function ofAverageMember(MembersArchive $members, ReportingDuration $duration): self
     {
-        $count = \count($members);
-        $durations = [];
-        $alerts = [];
-        foreach ($type->statuses() as $status) {
-            $durations[$status->value] = 0.0;
-            if ($status->isKnown()) {
-                $alerts[$status->value] = 0;
-            }
-        }
-
-        if ($count === 0) {
-            $durations[AvailabilityStatusEnum::Undetermined->value] = (float) ($duration->reported > 0 ? $duration->reported : $duration->total);
-
-            return self::build($type, $durations, $alerts);
-        }
-
-        foreach ($members as $member) {
-            Assert::same($member->type, $type, 'Every member of a group is of the type of the group.');
-            foreach ($member->statuses as $statusAvailability) {
-                $status = $statusAvailability->status;
-                $durations[$status->value] += $statusAvailability->duration / $count;
-                if ($statusAvailability->alerts !== null) {
-                    $alerts[$status->value] += $statusAvailability->alerts;
-                }
-            }
-        }
-
-        return self::build($type, $durations, $alerts);
+        // Without any member or reporting day the whole period is undetermined, as for one resource. Otherwise the
+        // undetermined time is already the average one: working it out from the averages would let a member archived
+        // for more than the period hide the time another one misses.
+        return $members->count === 0 || $duration->reported === 0
+            ? self::overPeriod($members->average, $duration)
+            : self::asArchived($members->average);
     }
 
     public function status(AvailabilityStatusEnum $status): StatusAvailability

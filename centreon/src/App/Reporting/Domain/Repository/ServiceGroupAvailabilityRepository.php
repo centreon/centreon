@@ -25,8 +25,10 @@ namespace App\Reporting\Domain\Repository;
 
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\Reporting\Domain\Model\Availability\DailyArchive;
+use App\Reporting\Domain\Model\Availability\MembersArchive;
 use App\Reporting\Domain\Model\Availability\ServiceArchive;
 use App\Reporting\Domain\Model\Period\ArchiveWindow;
+use App\Reporting\Domain\Model\Period\ReportingDuration;
 use App\Reporting\Domain\Model\Resource\ReportedServiceGroup;
 use App\Reporting\Domain\Repository\Criteria\AvailabilityMemberCriteria;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -55,4 +57,11 @@ interface ServiceGroupAvailabilityRepository
      * @return Collection<DailyArchive>
      */
     public function findDailyArchives(ServiceGroupId $serviceGroupId, ActingUser $actor, ArchiveWindow $window): Collection;
+
+    /**
+     * What the archive holds over the window for the enabled services of the group, on enabled hosts, that the actor
+     * may access, brought back to their average. The duration is the one of the reporting period the window comes
+     * from.
+     */
+    public function getMembersArchive(ServiceGroupId $serviceGroupId, ActingUser $actor, ArchiveWindow $window, ReportingDuration $duration): MembersArchive;
 }

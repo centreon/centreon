@@ -68,32 +68,19 @@ final readonly class ReportingTimeSettings
     }
 
     /**
-     * The length of the reporting hours of a day; none when they end before they start.
-     */
-    public function dayLength(): int
-    {
-        return max(0, $this->dayEnd - $this->dayStart);
-    }
-
-    /**
-     * How long the period lasts, counting the reporting hours of each day, as the legacy pages counted it: a day
-     * every 24 hours from the start of the period, the last one cut at its end.
+     * How long the period lasts, counting the reporting hours of each of its calendar days as the reporting cron
+     * archives them: a day the daylight saving time changes lasts 23 or 25 hours, less the hours not reported.
      */
     public function durationOf(ReportingPeriod $period): ReportingDuration
     {
-        $timezone = $period->timezone();
-        $start = $period->start->getTimestamp();
-        $end = $period->end->getTimestamp();
-        $dayLength = $this->dayLength();
         $reported = 0;
         $total = 0;
-        for ($day = $start; $day < $end; $day += self::SECONDS_PER_DAY) {
-            // a day of 25 hours, when the daylight saving time ends, adds a last step of an hour
-            $dayLength = min($dayLength, $end - $day);
-            if ($this->isReportingDay((new \DateTimeImmutable('@' . $day))->setTimezone($timezone))) {
-                $reported += $dayLength;
+        foreach ($this->daysOf($period) as $day) {
+            $length = $this->reportingTimeOf($day);
+            $total += $length;
+            if ($this->isReportingDay($day)) {
+                $reported += $length;
             }
-            $total += $dayLength;
         }
 
         return new ReportingDuration($reported, $total);
@@ -107,8 +94,7 @@ final readonly class ReportingTimeSettings
         /** @var list<TimeRange> $ranges */
         $ranges = [];
         $from = null;
-        for ($day = $period->start; $day < $period->end; $day = $nextDay) {
-            $nextDay = $day->modify('+1 day');
+        foreach ($this->daysOf($period) as $day) {
             if (! $this->isReportingDay($day)) {
                 if ($from !== null) {
                     $ranges[] = new TimeRange($from, $day->getTimestamp());
@@ -133,5 +119,32 @@ final readonly class ReportingTimeSettings
     public function isReportingDay(\DateTimeImmutable $day): bool
     {
         return \in_array((int) $day->format('N'), $this->weekdays, true);
+    }
+
+    /**
+     * The start of each calendar day of the period, in its time zone.
+     *
+     * @return list<\DateTimeImmutable>
+     */
+    private function daysOf(ReportingPeriod $period): array
+    {
+        $days = [];
+        for ($day = $period->start; $day < $period->end; $day = $day->modify('+1 day')) {
+            $days[] = $day;
+        }
+
+        return $days;
+    }
+
+    /**
+     * The seconds between the start and the end of the reporting hours of a day, on the clock of its time zone; none
+     * when they end before they start.
+     */
+    private function reportingTimeOf(\DateTimeImmutable $day): int
+    {
+        $start = $day->setTime(0, 0, $this->dayStart)->getTimestamp();
+        $end = $day->setTime(0, 0, $this->dayEnd)->getTimestamp();
+
+        return max(0, $end - $start);
     }
 }

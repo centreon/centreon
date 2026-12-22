@@ -27,8 +27,9 @@ use App\Reporting\Domain\Model\Period\ReportingTimeSettings;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
- * Reads the reporting parameters as the legacy pages did: a day of the week is reported when its parameter is set
- * and not "0", and a missing hour or minute is 0.
+ * Reads the reporting parameters as the reporting cron does, so that a report counts the time the cron archives: a
+ * day of the week is reported when its parameter is 1, and a missing parameter takes the default of the cron, every
+ * day from midnight to midnight.
  *
  * @phpstan-type ReportingParametersTypeAlias = array<string, string>
  *
@@ -54,19 +55,25 @@ final readonly class ReportingTimeSettingsTransformer implements TransformerInte
     ];
     private const SECONDS_PER_DAY = 86_400;
 
+    /** The defaults of the cron: centreon::script::dashboardBuilder. */
+    private const DEFAULT_WEEKDAY = '1';
+    private const DEFAULT_HOUR_START = '0';
+    private const DEFAULT_HOUR_END = '24';
+    private const DEFAULT_MINUTE = '0';
+
     public function transform(mixed $from): ReportingTimeSettings
     {
         $weekdays = [];
         foreach (self::WEEKDAYS as $weekday => $key) {
-            if (($from[$key] ?? '') !== '' && ($from[$key] ?? '') !== '0') {
+            if ((int) ($from[$key] ?? self::DEFAULT_WEEKDAY) === 1) {
                 $weekdays[] = $weekday;
             }
         }
 
         return new ReportingTimeSettings(
             $weekdays,
-            $this->secondsAfterMidnight($from['report_hour_start'] ?? '', $from['report_minute_start'] ?? ''),
-            $this->secondsAfterMidnight($from['report_hour_end'] ?? '', $from['report_minute_end'] ?? ''),
+            $this->secondsAfterMidnight($from['report_hour_start'] ?? self::DEFAULT_HOUR_START, $from['report_minute_start'] ?? self::DEFAULT_MINUTE),
+            $this->secondsAfterMidnight($from['report_hour_end'] ?? self::DEFAULT_HOUR_END, $from['report_minute_end'] ?? self::DEFAULT_MINUTE),
         );
     }
 
