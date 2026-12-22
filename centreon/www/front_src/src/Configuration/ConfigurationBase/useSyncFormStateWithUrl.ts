@@ -7,7 +7,8 @@ import {
   formStateAtom,
   formStateOnDiscardAtom,
   isCloseConfirmationDialogOpenAtom,
-  isFormDirtyAtom
+  isFormDirtyAtom,
+  isMassChangeConfirmationDialogOpenAtom
 } from './atoms';
 import { FormState } from './models';
 
@@ -27,18 +28,21 @@ export const toSearchParams = ({
   return equals(mode, 'add') ? { mode } : {};
 };
 
-// Whether the query string already names this form.
+// Whether the query string already names this form. Ids compare as the
+// numbers the page opens, so `id=01` names record 1.
 export const isFormInUrl = (
   searchParams: URLSearchParams,
-  formState: FormState
-): boolean =>
-  equals(
-    {
-      id: searchParams.get('id') ?? undefined,
-      mode: searchParams.get('mode') ?? undefined
-    },
-    { id: undefined, mode: undefined, ...toSearchParams(formState) }
-  );
+  { id, mode }: FormState
+): boolean => {
+  const urlMode = searchParams.get('mode');
+  const urlId = searchParams.get('id');
+
+  if (equals(mode, 'edit')) {
+    return equals(urlMode, 'edit') && !!urlId && equals(Number(urlId), id);
+  }
+
+  return equals(mode, 'add') ? equals(urlMode, 'add') : !urlMode;
+};
 
 // Deep links (`?mode=`, `?id=`) are handled here rather than in the form: the
 // panel is mounted only while open, so it cannot react to the URL opening it.
@@ -51,6 +55,9 @@ const useSyncFormStateWithUrl = ({ hasFormAccess }: Props): void => {
   const setIsCloseConfirmationDialogOpen = useSetAtom(
     isCloseConfirmationDialogOpenAtom
   );
+  const setIsMassChangeConfirmationDialogOpen = useSetAtom(
+    isMassChangeConfirmationDialogOpenAtom
+  );
 
   // Read at call time, never depended on: waking on the state this effect
   // writes races react-router, which publishes the URL a commit later.
@@ -58,6 +65,8 @@ const useSyncFormStateWithUrl = ({ hasFormAccess }: Props): void => {
   formStateRef.current = formState;
   const isFormDirtyRef = useRef(isFormDirty);
   isFormDirtyRef.current = isFormDirty;
+  // A record Back or Forward moved to, waiting on the discard prompt.
+  const hasPendingHistoryTargetRef = useRef(false);
 
   useEffect(() => {
     const mode = searchParams.get('mode');
@@ -67,21 +76,29 @@ const useSyncFormStateWithUrl = ({ hasFormAccess }: Props): void => {
       return;
     }
 
-    const urlId = id ? Number(id) : null;
-
     const currentFormState = formStateRef.current;
 
-    const describesTheOpenForm =
+    if (
       currentFormState.isOpen &&
-      equals(currentFormState.mode, mode) &&
-      equals(currentFormState.id, urlId);
+      isFormInUrl(searchParams, currentFormState)
+    ) {
+      // Back to the form still open while its prompt waits: nothing is left
+      // to discard for.
+      if (hasPendingHistoryTargetRef.current) {
+        hasPendingHistoryTargetRef.current = false;
+        setFormStateOnDiscard(null);
+        setIsCloseConfirmationDialogOpen(false);
+      }
 
-    if (describesTheOpenForm) {
       return;
     }
 
+    // A bulk change waiting on its count is abandoned with the form it
+    // belongs to: confirming it later would submit another form.
+    setIsMassChangeConfirmationDialogOpen(false);
+
     const urlFormState: FormState = {
-      id: urlId,
+      id: id ? Number(id) : null,
       isOpen: true,
       mode: mode as 'add' | 'edit',
       resource: null
@@ -92,19 +109,22 @@ const useSyncFormStateWithUrl = ({ hasFormAccess }: Props): void => {
     // discarding opens that record, cancelling pushes the open form back on
     // top of it (see `CloseModal`), so Back can still reach it.
     if (currentFormState.isOpen && isFormDirtyRef.current) {
+      hasPendingHistoryTargetRef.current = true;
       setFormStateOnDiscard(urlFormState);
       setIsCloseConfirmationDialogOpen(true);
 
       return;
     }
 
+    hasPendingHistoryTargetRef.current = false;
     setFormState(urlFormState);
   }, [
     searchParams,
     setFormState,
     hasFormAccess,
     setFormStateOnDiscard,
-    setIsCloseConfirmationDialogOpen
+    setIsCloseConfirmationDialogOpen,
+    setIsMassChangeConfirmationDialogOpen
   ]);
 };
 
