@@ -14,6 +14,7 @@ on:
       - "centreon-dsm/phpstan.*.neon"
       - "centreon-open-tickets/phpstan.*.neon"
       - "centreon/doc/php/adr/**"
+      - "!**/phpstan.*.baseline.neon"
   push:
     branches:
       - develop
@@ -27,6 +28,7 @@ on:
       - "centreon-dsm/phpstan.*.neon"
       - "centreon-open-tickets/phpstan.*.neon"
       - "centreon/doc/php/adr/**"
+      - "!**/phpstan.*.baseline.neon"
 
 jobs:
   dependency-scan:
