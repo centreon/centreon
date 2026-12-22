@@ -4,7 +4,10 @@ This document describes how to escape a user-controlled or database-sourced valu
 
 ## PHP output
 
-Escape the value with `HtmlSanitizer` where the markup is built, such as the template names that `listHost.php` links to. Keep the value out of a translated string: pass it through a `%s` placeholder.
+Escape the value with [`HtmlSanitizer`](../../../www/class/utils/HtmlSanitizer.php) where the markup is built, such as the template names that `listHost.php` links to. Keep the value out of a translated string: pass it through a `%s` placeholder, so the translation key does not change.
+
+- `HtmlSanitizer::createFromString($value)->sanitize()->getString()` escapes: `htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`.
+- To strip tags as well, call `->removeTags($allowedTags)` **before** `->sanitize()`. `removeTags()` alone does not encode, and `$allowedTags` is a tag filter, not an XSS-safe allowlist.
 
 ```php
 // Instead of:
@@ -16,7 +19,11 @@ $value = HtmlSanitizer::createFromString($value)->sanitize()->getString();
 $tplStr .= "<a href='main.php?p=60103&o=c&host_id=" . (int) $key . "'>{$value}</a>";
 ```
 
-## Smarty templates outside HTML text
+## Smarty templates
+
+`SmartyBC::createSmartyTemplate` turns on no global auto-escape: apply `|escape:'html'` per variable, and pass the raw value from PHP. A value pre-escaped with `HtmlSanitizer` is escaped twice.
+
+### Outside HTML text
 
 - **Inline `<script>` block:** use `|escape:'javascript'` within a quoted JavaScript string, or `json_encode()` with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`.
 - **Event-handler attribute (`on*`):** chain `|escape:'javascript'|escape:'html'`. `|escape:'javascript'` alone does not stop the value from closing the attribute.
