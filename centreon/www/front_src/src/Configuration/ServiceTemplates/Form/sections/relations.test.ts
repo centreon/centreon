@@ -49,6 +49,18 @@ describe('Service template relations', () => {
     });
   });
 
+  it('opens a detail with empty lists and null relations on none', () => {
+    const result = decode(2);
+
+    expect(result.isOk() && result.value).toEqual({
+      categories: [],
+      graphTemplate: null,
+      linkedHostTemplates: [],
+      severity: null,
+      snmpTraps: []
+    });
+  });
+
   it('sends every relation on-premise, as ids', () => {
     expect(
       getPayload(relationsBlocks, values, { isCloudPlatform: false })
