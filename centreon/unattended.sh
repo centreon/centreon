@@ -116,7 +116,8 @@ CENTREON_DOC_URL=
 ############### ALL INTERNAL FUNCTIONS ##################
 
 #========= begin of function usage()
-# display help usage
+# display help usage, then exit with $1 (default 1: usage shown after an argument error;
+# 'usage 0' for an explicit -h request)
 #
 function usage() {
 
@@ -138,7 +139,7 @@ function usage() {
 	echo " 0 == success, every required service is running"
 	echo " 1 == the run was aborted (see the error and the log file)"
 	echo " 2 == the run completed but some required services are not running (see the platform healthcheck)"
-	exit 1
+	exit "${1:-1}"
 }
 #======== end of function usage()
 
@@ -323,8 +324,7 @@ function parse_subcommand_options() {
 			;;
 
 		h)
-			usage
-			exit 0
+			usage 0
 			;;
 
 		:)
@@ -1620,6 +1620,48 @@ function test_api_connection () {
 }
 #========= end of function test_api_connection()
 
+#========= begin of function export_central_configuration()
+# Generate and move the configuration of the monitoring servers (no reload), so that the
+# restart that follows loads the exported Broker module configuration. Best-effort.
+#
+function export_central_configuration() {
+	log "INFO" "Export the initial monitoring configuration"
+
+	local schemes="http" scheme api_body http_code="000" token=""
+	local -a curl_opts=(--silent --insecure --connect-timeout 10 --max-time 300)
+	# HTTPS first when requested; HTTP stays the fallback when the HTTPS setup was skipped.
+	[[ "$tls" == "enabled" ]] && schemes="https http"
+	api_body=$(mktemp)
+
+	for scheme in $schemes; do
+		http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
+			"${scheme}://${central_ip}/centreon/api/latest/login" \
+			--request POST \
+			--header 'Content-Type: application/json' \
+			--data "{\"security\": {\"credentials\": {\"login\": \"admin\",\"password\": \"${centreon_admin_password}\"}}}") || http_code="000"
+		[ "$http_code" != "000" ] && break
+	done
+	if [ "$http_code" = "200" ]; then
+		token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$api_body")
+	fi
+	if [ -z "$token" ]; then
+		rm -f "$api_body"
+		log "WARN" "Could not log in to the Centreon API (HTTP ${http_code}): initial configuration not exported, export it from the web interface with the Restart method"
+		return 0
+	fi
+
+	# Empty the login response (it holds the token): a transport failure leaves the file untouched.
+	: > "$api_body"
+	http_code=$(curl "${curl_opts[@]}" --output "$api_body" --write-out '%{http_code}' \
+		"${scheme}://${central_ip}/centreon/api/latest/configuration/monitoring-servers/generate" \
+		--header "X-AUTH-TOKEN: ${token}") || http_code="000"
+	if [ "$http_code" != "204" ]; then
+		log "WARN" "Initial configuration export failed (HTTP ${http_code}: $(head -c 400 "$api_body" 2>/dev/null | tr -d '\n')), export it from the web interface with the Restart method"
+	fi
+	rm -f "$api_body"
+}
+#========= end of function export_central_configuration()
+
 #========= begin of function play_update_api()
 function play_update_api () {
 	log "INFO" "Install jq binary"
@@ -2066,16 +2108,13 @@ function display_services_recap() {
 #####################################################
 ################ MAIN SCRIPT EXECUTION ##############
 
-if [ $EUID -ne 0 ]; then
-	error_and_exit "This script must be run as root"
-fi
-
 ## Process the provided arguments in line
+# Parsed before the root check so that '-h' shows the help to any user; parsing only
+# sets variables and never touches the system.
 case "$1" in
 
 -h)
-    usage
-	exit 0
+	usage 0
 	;;
 
 update)
@@ -2096,6 +2135,10 @@ install)
 	;;
 
 esac
+
+if [ $EUID -ne 0 ]; then
+	error_and_exit "This script must be run as root"
+fi
 
 # Keep a handle to the original console (fd 3) for the credentials recap and the
 # start/finish/failure notices, so they remain visible even when all other output
@@ -2257,6 +2300,8 @@ install)
 	if [ "$topology" == "central" ] && [ "$wizard_autoplay" == "true" ]; then
 		# Services started during the package install never read the conf.pm and gorgone
 		# files the wizard wrote; restart the centreon target (cbd, centengine, gorgoned, centreontrapd).
+		# The first export goes before it: an engine reload does not load the Broker module configuration.
+		export_central_configuration
 		restart_centreon_process
 		if [[ "$tls" == "enabled" ]]; then
 			log "INFO" "Log in to Centreon web interface via the URL: https://$central_ip/centreon"
