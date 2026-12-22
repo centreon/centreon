@@ -1,6 +1,6 @@
 import { capitalize } from '@mui/material';
 
-import { waitForRequest } from '@test-setup/api';
+import { interceptAPIRequest, Method, waitForRequest } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -18,7 +18,7 @@ import initialize, {
   mockModalRequests,
   toResource
 } from './initialize';
-import { groups, inputs } from './utils';
+import { getEndpoints, groups, inputs } from './utils';
 
 const getByTestIdInDocument = (dataTestId: string): HTMLElement | null =>
   document.querySelector(`[data-testid="${dataTestId}"]`);
@@ -520,6 +520,133 @@ export default (resourceType: string): void => {
         expect(screen.getByTestId(panelDataTestIds.header)).toHaveTextContent(
           new RegExp(`^${resourceName}$`)
         );
+      });
+
+      const otherResource = `${resource} 3`;
+
+      const expectHeader = async (name: string): Promise<void> => {
+        await waitFor(() =>
+          expect(screen.getByTestId(panelDataTestIds.header)).toHaveTextContent(
+            new RegExp(`^${name}$`)
+          )
+        );
+      };
+
+      const expectSearch = async (search: string): Promise<void> => {
+        await waitFor(() => expect(window.location.search).toContain(search));
+      };
+
+      // From row 1 to row 3, with an edit on row 3.
+      const editOtherResource = async (): Promise<void> => {
+        interceptAPIRequest({
+          alias: 'getOtherDetails',
+          method: Method.GET,
+          path: `**${getEndpoints(resource).getOne?.({ id: 3 })}`,
+          response: { ...getDetailsResponse(resource), name: otherResource }
+        });
+
+        await openForEdition();
+
+        await userEvent.click(screen.getByText(otherResource));
+        await expectSearch('id=3');
+        await expectHeader(otherResource);
+
+        // Edited once loaded: details landing later would reset the edit.
+        await waitForRequest('@getOtherDetails');
+        await waitFor(() =>
+          expect(getField('Name')).toHaveValue(otherResource)
+        );
+
+        await userEvent.clear(getField('Name'));
+        await userEvent.type(getField('Name'), 'edited');
+      };
+
+      it('asks before the browser history takes the panel away from unsaved edits', async () => {
+        mount();
+
+        await editOtherResource();
+
+        window.history.back();
+
+        const dialog = await screen.findByRole('dialog');
+
+        expect(dialog).toBeVisible();
+        await expectHeader(otherResource);
+        expect(getField('Name')).toHaveValue('edited');
+
+        // Cancelling keeps the edits and puts the URL back on them, on a new
+        // entry: the record Back moved to stays one Back away.
+        await userEvent.click(within(dialog).getByLabelText('close'));
+
+        await waitFor(() =>
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        );
+        await expectHeader(otherResource);
+        expect(getField('Name')).toHaveValue('edited');
+        await expectSearch('id=3');
+
+        window.history.back();
+
+        await expectSearch('id=1');
+        await userEvent.click(
+          within(await screen.findByRole('dialog')).getByRole('button', {
+            name: 'Discard'
+          })
+        );
+
+        await expectHeader(resourceName);
+        expect(window.location.search).toContain('id=1');
+
+        // Discarding added no entry of its own.
+        window.history.back();
+
+        await waitFor(() => expect(window.location.search).toBe(''));
+      });
+
+      it('drops the discard prompt when the browser history comes back to the open form', async () => {
+        mount();
+
+        await editOtherResource();
+
+        window.history.back();
+
+        expect(await screen.findByRole('dialog')).toBeVisible();
+
+        window.history.forward();
+
+        await expectSearch('id=3');
+        await waitFor(() =>
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        );
+        await expectHeader(otherResource);
+        expect(getField('Name')).toHaveValue('edited');
+      });
+
+      it('closes the panel on discard when the browser history goes on to the listing', async () => {
+        mount();
+
+        await editOtherResource();
+
+        window.history.back();
+
+        expect(await screen.findByRole('dialog')).toBeVisible();
+
+        window.history.back();
+
+        await waitFor(() => expect(window.location.search).toBe(''));
+
+        await userEvent.click(
+          within(screen.getByRole('dialog')).getByRole('button', {
+            name: 'Discard'
+          })
+        );
+
+        await waitFor(() =>
+          expect(
+            screen.queryByTestId(panelDataTestIds.content)
+          ).not.toBeInTheDocument()
+        );
+        expect(window.location.search).toBe('');
       });
 
       it('closes the panel and clears the URL when the open resource is deleted', async () => {

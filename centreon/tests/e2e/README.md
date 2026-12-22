@@ -26,6 +26,8 @@ Assuming you are in the base root of the project "centreon".
 
 > pnpm install --frozen-lockfile
 
+The shared Cypress configuration, commands and tasks come from the `@centreon/e2e-config` package in `centreon/tests/e2e-config`, installed as a local dependency (`file:../e2e-config`). pnpm installs a copy of it: after changing a file in `centreon/tests/e2e-config`, run `pnpm install` again in `centreon/tests/e2e` so the tests use the change.
+
 ### Running the tests
 
 After the dependencies has been installed, to be able to run cypress in GUI mode:

@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "testing_tag_builds": true,
+  "components": {
+    "centreon": {
+      "workflow": "web.yml",
+      "bundle_component": "centreon-web",
+      "paths": [
+        "centreon",
+        ".version.centreon-web",
+        ".version",
+        ".github/docker/centreon-trapd",
+        ".github/scripts/centreon-trapd-docker-boot-test.sh",
+        ".github/scripts/centreon-trapd-docker-config-wiring-test.sh",
+        ".github/scripts/lib/centreon-trapd-common.sh"
+      ],
+      "exclude": [
+        "centreon/tests",
+        "centreon/cypress",
+        "centreon/test-setup",
+        "centreon/packages/*/cypress",
+        "centreon/packages/ui/test",
+        "centreon/packages/*/__mocks__",
+        "centreon/packages/*.cypress.spec.tsx",
+        "centreon/packages/*.test.ts",
+        "centreon/packages/*.test.tsx",
+        "centreon/www/front_src/*/__mocks__",
+        "centreon/www/front_src/*/Specs",
+        "centreon/www/front_src/*/specs",
+        "centreon/www/front_src/*/spec",
+        "centreon/www/front_src/*/tests",
+        "centreon/www/front_src/*/Tests",
+        "centreon/www/front_src/*.cypress.spec.tsx",
+        "centreon/www/front_src/*.test.ts",
+        "centreon/www/front_src/*.test.tsx"
+      ]
+    },
+    "centreon-awie": {
+      "workflow": "awie.yml",
+      "bundle_component": "centreon-awie",
+      "paths": [
+        "centreon-awie",
+        ".version.centreon-awie",
+        ".version"
+      ],
+      "exclude": [
+        "centreon-awie/tests"
+      ]
+    },
+    "centreon-dsm": {
+      "workflow": "dsm.yml",
+      "bundle_component": "centreon-dsm",
+      "paths": [
+        "centreon-dsm",
+        ".version.centreon-dsm",
+        ".version"
+      ]
+    },
+    "centreon-ha": {
+      "workflow": "ha.yml",
+      "bundle_component": "centreon-ha",
+      "paths": [
+        "centreon-ha",
+        ".version.centreon-ha",
+        ".version"
+      ],
+      "scopes": [
+        "onprem"
+      ]
+    },
+    "centreon-open-tickets": {
+      "workflow": "open-tickets.yml",
+      "bundle_component": "centreon-open-tickets",
+      "paths": [
+        "centreon-open-tickets",
+        ".version.centreon-open-tickets",
+        ".version"
+      ],
+      "exclude": [
+        "centreon-open-tickets/tests"
+      ]
+    },
+    "helm": {
+      "workflow": "helm.yml",
+      "bundle_component": null,
+      "paths": [
+        ".github/helm",
+        ".version",
+        ".github/scripts/helm-chart-images-check.sh",
+        ".github/scripts/helm-chart-line-tags.sh",
+        ".github/scripts/helm-chart-package.sh",
+        ".github/scripts/helm-chart-stable-candidate.sh",
+        ".github/scripts/helm-chart-version-check.sh",
+        ".github/scripts/helm-chart-version.sh"
+      ]
+    }
+  },
+  "full_extras": [
+    {
+      "workflow": "docker-web-dependencies.yml",
+      "bundle_component": null,
+      "regular": true
+    }
+  ],
+  "stages": [
+    ["docker-web-dependencies.yml"],
+    ["web.yml", "dsm.yml", "ha.yml"],
+    ["awie.yml", "open-tickets.yml"]
+  ]
+}

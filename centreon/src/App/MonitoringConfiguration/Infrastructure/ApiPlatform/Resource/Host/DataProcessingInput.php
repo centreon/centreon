@@ -26,6 +26,7 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host;
 use App\MonitoringConfiguration\Infrastructure\Validator\ValidCommandArguments;
 use App\MonitoringConfiguration\Infrastructure\Validator\ValidEventHandlerCommand;
 use App\Shared\Domain\Aggregate\TriStateEnum;
+use App\Shared\Domain\Logging\Attribute\Sensitive;
 use App\Shared\Infrastructure\Validator\Constraints\WhenPlatform;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -77,10 +78,11 @@ final readonly class DataProcessingInput
         public ?int $highFlapThreshold = null,
 
         #[WhenPlatform(forCloud: true, constraints: [
-            new Assert\Count(max: 0, maxMessage: 'event_handler_args is not available on a Cloud platform.'),
+            new Assert\Count(exactly: 0, exactMessage: 'event_handler_args is not available on a Cloud platform.'),
         ])]
         #[Assert\All([new Assert\Type('string')])]
         #[ValidCommandArguments('event handler')]
+        #[Sensitive]
         public array $eventHandlerArgs = [],
     ) {
     }

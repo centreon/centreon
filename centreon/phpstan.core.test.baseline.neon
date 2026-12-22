@@ -1,6 +1,18 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: tests/php/Adaptation/Log/Adapter/MonologAdapterTest.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
+			path: tests/php/Adaptation/Log/LoggerAuthenticationTest.php
+
+		-
 			message: '#^Call to protected method any\(\) of class PHPUnit\\Framework\\TestCase\.$#'
 			identifier: method.protected
 			count: 4
@@ -196,6 +208,12 @@ parameters:
 			message: '#^Call to protected method once\(\) of class PHPUnit\\Framework\\TestCase\.$#'
 			identifier: method.protected
 			count: 36
+			path: tests/php/Core/AgentConfiguration/Application/UseCase/CreateHostForAgentConfiguration/CreateHostForAgentConfigurationTest.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 1
 			path: tests/php/Core/AgentConfiguration/Application/UseCase/CreateHostForAgentConfiguration/CreateHostForAgentConfigurationTest.php
 
 		-
@@ -1683,13 +1701,13 @@ parameters:
 		-
 			message: '#^Call to protected method never\(\) of class PHPUnit\\Framework\\TestCase\.$#'
 			identifier: method.protected
-			count: 2
+			count: 3
 			path: tests/php/Core/Media/Application/UseCase/GetMedia/GetMediaTest.php
 
 		-
 			message: '#^Call to protected method once\(\) of class PHPUnit\\Framework\\TestCase\.$#'
 			identifier: method.protected
-			count: 19
+			count: 27
 			path: tests/php/Core/Media/Application/UseCase/GetMedia/GetMediaTest.php
 
 		-
@@ -1979,6 +1997,12 @@ parameters:
 			identifier: method.protected
 			count: 4
 			path: tests/php/Core/Platform/Application/UseCase/FindFeatures/FindFeaturesTest.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 3
+			path: tests/php/Core/Platform/Infrastructure/Repository/DbWriteUpdateRepositoryTest.php
 
 		-
 			message: '#^Call to protected method createMock\(\) of class PHPUnit\\Framework\\TestCase\.$#'
@@ -2427,13 +2451,13 @@ parameters:
 		-
 			message: '#^Call to protected method createMock\(\) of class PHPUnit\\Framework\\TestCase\.$#'
 			identifier: method.protected
-			count: 2
+			count: 3
 			path: tests/php/Core/Security/Token/Application/UseCase/GetToken/GetTokenTest.php
 
 		-
 			message: '#^Call to protected method once\(\) of class PHPUnit\\Framework\\TestCase\.$#'
 			identifier: method.protected
-			count: 4
+			count: 11
 			path: tests/php/Core/Security/Token/Application/UseCase/GetToken/GetTokenTest.php
 
 		-

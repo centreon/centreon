@@ -78,7 +78,7 @@ on:
 
 jobs:
   get-environment:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: write

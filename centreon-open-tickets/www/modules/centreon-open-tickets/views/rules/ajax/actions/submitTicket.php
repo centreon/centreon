@@ -172,6 +172,69 @@ function getTicketMacroId(string $type, string $macroName, int $objectId): ?int
 }
 
 /**
+ * Returns the description of the host's services that are in a problem state and that the user can access, so
+ * they can be acknowledged together with the host
+ *
+ * @param CentreonDB $dbStorage the real-time database
+ * @param int $hostId the id of the host
+ * @param list<int>|null $accessGroupIds the user's access groups, null for an admin who sees every service
+ * @throws RepositoryException
+ * @return list<string>
+ */
+function getHostProblemServiceDescriptions(CentreonDB $dbStorage, int $hostId, ?array $accessGroupIds): array
+{
+    // A user without any access group cannot see any service
+    if ($accessGroupIds === []) {
+        return [];
+    }
+
+    $query = <<<'SQL'
+            SELECT services.description
+            FROM services
+            WHERE services.host_id = :host_id AND services.enabled = 1 AND services.state <> 0
+        SQL;
+    $queryParameters = [QueryParameter::int('host_id', $hostId)];
+
+    // Access to the host does not grant access to all its services: filter them like the service ticket selection
+    if ($accessGroupIds !== null) {
+        $accessGroupPlaceholders = [];
+        foreach (array_values($accessGroupIds) as $index => $accessGroupId) {
+            $accessGroupPlaceholders[] = ':access_group_' . $index;
+            $queryParameters[] = QueryParameter::int('access_group_' . $index, (int) $accessGroupId);
+        }
+        $accessGroupList = implode(', ', $accessGroupPlaceholders);
+
+        $query .= <<<SQL
+                AND EXISTS (
+                    SELECT 1 FROM centreon_acl
+                    WHERE centreon_acl.group_id IN ({$accessGroupList})
+                    AND centreon_acl.host_id = services.host_id
+                    AND centreon_acl.service_id = services.service_id
+                )
+            SQL;
+    }
+
+    try {
+        $descriptions = $dbStorage->fetchFirstColumn($query, QueryParameters::create($queryParameters));
+    } catch (CollectionException|ConnectionException|ValueObjectException $e) {
+        CentreonLog::create()->error(
+            CentreonLog::TYPE_SQL,
+            'Error while fetching the problem services of a host: ' . $e->getMessage(),
+            ['host_id' => $hostId],
+            $e
+        );
+
+        throw new RepositoryException(
+            'Error while fetching the problem services of a host: ' . $e->getMessage(),
+            ['host_id' => $hostId],
+            $e
+        );
+    }
+
+    return array_map('strval', $descriptions);
+}
+
+/**
  * updateMacroValue when a ticket is created it needs to also be stored in the on_demand_macro_xxx table
  *
  * @param string $type the type of object (can be host or service)
@@ -424,11 +487,26 @@ $selected = $rule->loadSelection(
     (string) $get_information['form']['selection']
 );
 
-$sticky = ! empty($centreon->optGen['monitoring_ack_sticky']) ? 2 : 1;
+// Rules whose popup includes ack.ihtml send the user's choices; older rules keep the global defaults
+if (isset($get_information['form']['ack_options_displayed'])) {
+    $sticky = ! empty($get_information['form']['ack_sticky']) ? 2 : 1;
+    $notify = ! empty($get_information['form']['ack_notify']) ? 1 : 0;
+    $persistent = ! empty($get_information['form']['ack_persistent']) ? 1 : 0;
+    $ackHostServices = ! empty($get_information['form']['ack_host_services']);
+    $forceActiveChecks = ! empty($get_information['form']['ack_active_checks']);
+} else {
+    $sticky = ! empty($centreon->optGen['monitoring_ack_sticky']) ? 2 : 1;
+    $notify = ! empty($centreon->optGen['monitoring_ack_notify']) ? 1 : 0;
+    $persistent = ! empty($centreon->optGen['monitoring_ack_persistent']) ? 1 : 0;
+    // Older rules never acknowledged the services of a host: keep that behavior
+    $ackHostServices = false;
+    // Older rules only force a check through the rule's "Schedule check" option
+    $forceActiveChecks = false;
+}
 
-$notify = ! empty($centreon->optGen['monitoring_ack_notify']) ? 1 : 0;
-
-$persistent = ! empty($centreon->optGen['monitoring_ack_persistent']) ? 1 : 0;
+// The user can ask for a forced check with the acknowledgement, on top of the rule's "Schedule check" option
+$scheduleForcedCheck = $centreon_provider->doesScheduleCheck()
+    || ($centreon_provider->doAck() && $forceActiveChecks);
 $ownTransaction = false;
 
 try {
@@ -498,7 +576,66 @@ try {
                     ]
                 );
             }
-            if ($centreon_provider->doesScheduleCheck()) {
+            if ($centreon_provider->doAck() && $ackHostServices) {
+                $accessGroupIds = $centreon_bg->is_admin
+                    ? null
+                    : $centreon_bg->access->getAccessGroups()->getIds();
+
+                // The ticket already exists: a failed lookup must not cancel what follows, only skip these services
+                try {
+                    $serviceDescriptions = getHostProblemServiceDescriptions(
+                        $db_storage,
+                        (int) $value['host_id'],
+                        $accessGroupIds
+                    );
+                } catch (RepositoryException $e) {
+                    CentreonLog::create()->error(
+                        CentreonLog::TYPE_BUSINESS_LOG,
+                        'Services of the host not acknowledged after opening the ticket',
+                        [
+                            'host_id' => (int) $value['host_id'],
+                            'ticket_id' => $resultat['result']['ticket_id'],
+                        ],
+                        $e
+                    );
+                    $serviceDescriptions = [];
+                }
+
+                foreach ($serviceDescriptions as $serviceDescription) {
+                    $command = 'ACKNOWLEDGE_SVC_PROBLEM;%s;%s;%s;%s;%s;%s;%s';
+                    call_user_func_array(
+                        [$external_cmd, $method_external_name],
+                        [
+                            sprintf(
+                                $command,
+                                $value['name'],
+                                $serviceDescription,
+                                $sticky,
+                                $notify,
+                                $persistent,
+                                $contact_infos['alias'],
+                                'open ticket: ' . $resultat['result']['ticket_id']
+                            ),
+                            $value['instance_id'],
+                        ]
+                    );
+                    if ($forceActiveChecks) {
+                        call_user_func_array(
+                            [$external_cmd, $method_external_name],
+                            [
+                                sprintf(
+                                    'SCHEDULE_FORCED_SVC_CHECK;%s;%s;%d',
+                                    $value['name'],
+                                    $serviceDescription,
+                                    time()
+                                ),
+                                $value['instance_id'],
+                            ]
+                        );
+                    }
+                }
+            }
+            if ($scheduleForcedCheck) {
                 $command = 'SCHEDULE_FORCED_HOST_CHECK;%s;%d';
                 call_user_func_array(
                     [$external_cmd, $method_external_name],
@@ -559,7 +696,7 @@ try {
                     ]
                 );
             }
-            if ($centreon_provider->doesScheduleCheck()) {
+            if ($scheduleForcedCheck) {
                 $command = 'SCHEDULE_FORCED_SVC_CHECK;%s;%s;%d';
                 call_user_func_array(
                     [$external_cmd, $method_external_name],

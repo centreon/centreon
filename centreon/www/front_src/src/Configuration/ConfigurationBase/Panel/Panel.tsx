@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Form as FormType } from '../../models';
 import { MassChangeDialog, ResetDialog } from '../Dialogs';
+import { enableSwitchClassName } from '../enableSwitch';
 import { Form, useForm } from '../Form';
 import { labelClose } from '../translatedLabels';
 import { panelDataTestIds } from './dataTestIds';
@@ -50,25 +51,37 @@ const FormPanel = ({
 }: Props): ReactElement => {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { classes } = usePanelStyles();
+  const { classes, cx } = usePanelStyles();
 
-  const { labelHeader, submit, close, mode, id, initialValues, isLoading } =
-    useForm({
-      defaultValues: form.defaultValues,
-      hasWriteAccess,
-      massChangeForm: form.massChange
-    });
+  const {
+    labelHeader,
+    submit,
+    close,
+    mode,
+    id,
+    initialValues,
+    isLoading,
+    hasDetail
+  } = useForm({
+    defaultValues: form.defaultValues,
+    hasWriteAccess,
+    massChangeForm: form.massChange
+  });
 
   const displayedForm =
     equals(mode, 'massChange') && form.massChange ? form.massChange : form;
 
-  const loadedResource = equals(mode, 'edit')
+  // Only a detail that answered: the creation defaults it falls back on would
+  // tell the header what the record is not known to be, such as unlocked.
+  const loadedResource = hasDetail
     ? (initialValues as Record<string, unknown>)
     : undefined;
 
   return (
     <Panel
-      className={classes.panel}
+      // A shadow to stand out from the listing it opens over. The switches of
+      // its header and form look like the listing's.
+      className={cx(classes.panel, 'shadow-lg', enableSwitchClassName)}
       header={
         <Header fallbackTitle={labelHeader} loadedResource={loadedResource} />
       }

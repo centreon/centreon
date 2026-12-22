@@ -45,11 +45,18 @@ const useLoadData = ({ filtersAtom, filtersAtomKey }): LoadDataState => {
       return [];
     }
 
-    const filterName = configuration?.filtersConfiguration?.find((filter) =>
+    const filter = configuration?.filtersConfiguration?.find((filter) =>
       equals(filter.fieldType, FieldType.Checkbox)
-    )?.fieldName as string;
+    );
+    const filterName = filter?.fieldName as string;
 
     const filterValue = filters?.[filterName];
+
+    if (filter?.uncheckedQueryParameter) {
+      return filterValue
+        ? []
+        : [{ name: filter.uncheckedQueryParameter, value: true }];
+    }
 
     return filterValue
       ? [
@@ -171,12 +178,24 @@ const useLoadData = ({ filtersAtom, filtersAtomKey }): LoadDataState => {
         value: filters?.[filter.fieldName as string]
       }));
 
+  const getSearchQueries = () => {
+    const searchQueryParameter = configuration?.api?.searchQueryParameter;
+    const searchValue = searchQueryParameter
+      ? filters?.[searchQueryParameter]
+      : undefined;
+
+    return searchValue
+      ? [{ name: searchQueryParameter, value: searchValue }]
+      : [];
+  };
+
   const getCustomQueryParameters = (): Array<QueryParameter> => {
     if (!equals(apiFormat, 'JSON-LD')) {
       return [];
     }
 
     const customQueryParameters = [
+      ...getSearchQueries(),
       ...getTextQueries(),
       ...getStatusQueries(),
       ...getSingleConnectedAutocompleteQueries(),

@@ -24,6 +24,19 @@
       "Tools\\Rector\\": "rector/src/"
     }
   },
+  "autoload-dev": {
+    "psr-4": {
+      "Tools\\PhpStan\\Tests\\": "phpstan/tests/",
+      "Tools\\Rector\\Tests\\": "rector/tests/"
+    },
+    "classmap": [
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/transformer_names.php.inc",
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/set_of_objects.php.inc",
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/transformer_interface.php.inc",
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/transformer_io.php.inc",
+      "phpstan/tests/CustomRules/ArchitectureRules/Fixture/service_ports.php.inc"
+    ]
+  },
   "config": {
     "sort-packages": true,
     "platform": {
@@ -43,7 +56,12 @@
     "ci": [
       "@rector",
       "@cs",
-      "@stan"
-    ]
+      "@stan",
+      "@test"
+    ],
+    "test": "php -d auto_prepend_file=vendor/rector/rector/preload.php vendor/bin/phpunit"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "11.*"
   }
 }

@@ -31,11 +31,13 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostSeverity\HostSeverityId;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaDirectoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceCategory\ServiceCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceSeverity\ServiceSeverityId;
 use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ResourceAccessRule;
 use App\Security\Domain\Aggregate\UserId;
 use App\Shared\Domain\Aggregate\AclScopedInterface;
 use App\Shared\Domain\Aggregate\AggregateRoot;
@@ -61,6 +63,22 @@ interface ResourceAccessRepository
      * @param Collection<AccessGroupId> $accessGroupIds
      */
     public function grantResourceAccess(AggregateRoot&AclScopedInterface $resource, Collection $accessGroupIds): void;
+
+    /**
+     * {@see grantResourceAccess()} for a service known by its ids, on the host given.
+     *
+     * @param Collection<AccessGroupId> $accessGroupIds
+     */
+    public function grantServiceAccess(HostId $hostId, ServiceId $serviceId, Collection $accessGroupIds): void;
+
+    /**
+     * The Access Groups the `centreon_acl` real-time cache grants that service on one of those hosts, lowest id first.
+     *
+     * @param Collection<HostId> $hostIds
+     *
+     * @return Collection<AccessGroupId>
+     */
+    public function findAccessGroupIdsGrantingService(ServiceId $serviceId, Collection $hostIds): Collection;
 
     /**
      * Flags every Access Group's resource scoping as changed, so the `centAcl` cron fully
@@ -134,6 +152,9 @@ interface ResourceAccessRepository
     public function findServiceGroupAccessScope(UserId $userId): AccessScope;
 
     /**
+     * The image folders the user may read: those granted by their ACL resources, plus the system
+     * folders (MediaDirectory::SYSTEM_NAMES), which are readable even without any ACL resource.
+     *
      * @return AccessScope<MediaDirectoryId>
      */
     public function findImageFolderAccessScope(UserId $userId): AccessScope;
@@ -189,4 +210,49 @@ interface ResourceAccessRepository
      * @return AccessScope<HostId>
      */
     public function findHostAccessScope(UserId $userId, ?Collection $among = null): AccessScope;
+
+    /**
+     * Services follow the real-time ACL cache (`centreon_acl`) too, but are far too many to load as a list of
+     * ids: the scope is the user's active Access Groups, for a query to join the cache on. It is always
+     * restricted, and allows nothing for a user belonging to no active group.
+     *
+     * @return AccessScope<AccessGroupId>
+     */
+    public function findServiceAccessGroupScope(UserId $userId): AccessScope;
+
+    /**
+     * The resource access rules giving access to a service group: the Cloud Access Groups linked to an ACL resource
+     * that holds the group or grants all service groups, active or not, ordered by name. A rule without a name is left out.
+     *
+     * @return Collection<ResourceAccessRule>
+     */
+    public function findRulesByServiceGroup(ServiceGroupId $serviceGroupId): Collection;
+
+    /**
+     * The resource access rules the user is a member of: those applying to all contacts, those applying to all
+     * contact groups when the user belongs to one, and those listing the user or one of their contact groups,
+     * active or not.
+     *
+     * @return AccessScope<AccessGroupId>
+     */
+    public function findResourceAccessRuleScope(UserId $userId): AccessScope;
+
+    /**
+     * Those of the given ids that are resource access rules, active or not.
+     *
+     * @param Collection<AccessGroupId> $ids
+     *
+     * @return Collection<AccessGroupId>
+     */
+    public function findExistingRuleIds(Collection $ids): Collection;
+
+    /**
+     * Adds the service group to every active ACL resource of the given Access Groups and flags these resources, so
+     * the members of every Access Group using them see it once the `centAcl` cron recomputes them.
+     *
+     * @param Collection<AccessGroupId> $accessGroupIds
+     *
+     * @return int the number of ACL resources the group joined
+     */
+    public function grantServiceGroupAccess(ServiceGroupId $serviceGroupId, Collection $accessGroupIds): int;
 }

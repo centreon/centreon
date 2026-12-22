@@ -52,14 +52,22 @@ const setBrokerNotificationsOutput = ({
   name,
   configName
 }: Broker): Cypress.Chainable => {
-  // modify the content of the lua script
+  const luaScript =
+    '/usr/share/centreon-broker/lua/centreon-cloud-notifications.lua';
+  // Each edit is checked: a sed that no longer matches only surfaces as a distant timeout.
   const modifyLuaFileCommands = [
-    `sed -i 's/aws_region = "eu-west-1"/aws_region = "us-east-1"/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
-    `sed -i 's/log_file = "\\/tmp\\/log"/log_file = "\\/var\\/log\\/centreon-broker\\/centreon-cloud-notifications.log"/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
-    `sed -i 's/log_level = 0/log_level = 3/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
-    `sed -i 's/refresh_delay = 500/refresh_delay = 5/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
-    `sed -i 's/sender = "admin@centreon.com"/sender = "noreply@mycentreon.com"/' /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`,
-    `sed -i "s@mail_command = 'aws ses send-email --region {{AWS_REGION}} --from \\"{{SENDER}}\\" --bcc {{RECIPIENTS}} --subject \\"{{SUBJECT}}\\" --html \\"{{MESSAGE}}\\"'@mail_command = ''@" /usr/share/centreon-broker/lua/centreon-cloud-notifications.lua`
+    `sed -i 's/aws_region = "eu-west-1"/aws_region = "us-east-1"/' ${luaScript}`,
+    `grep -qwF 'aws_region = "us-east-1"' ${luaScript}`,
+    `sed -i 's/log_file = "\\/tmp\\/log"/log_file = "\\/var\\/log\\/centreon-broker\\/centreon-cloud-notifications.log"/' ${luaScript}`,
+    `grep -qwF 'log_file = "/var/log/centreon-broker/centreon-cloud-notifications.log"' ${luaScript}`,
+    `sed -i 's/log_level = 0/log_level = 3/' ${luaScript}`,
+    `grep -qwF 'log_level = 3' ${luaScript}`,
+    `sed -i 's/refresh_delay = 500/refresh_delay = 5/' ${luaScript}`,
+    `grep -qwF 'refresh_delay = 5' ${luaScript}`,
+    `sed -i 's/sender = "admin@centreon.com"/sender = "noreply@mycentreon.com"/' ${luaScript}`,
+    `grep -qwF 'sender = "noreply@mycentreon.com"' ${luaScript}`,
+    `sed -i "s@^\\( *mail_command = \\)'.*'@\\1''@" ${luaScript}`,
+    `grep -qF "mail_command = ''" ${luaScript}`
   ];
   modifyLuaFileCommands.forEach((command) => {
     cy.execInContainer({
@@ -174,7 +182,7 @@ const notificationSentCount = (count: number): void => {
         .task<ExecInContainerResult>(
           'execInContainer',
           {
-            command: `grep "Sending notification" ${cloudNotificationLogFile} 2> /dev/null | wc -l || echo 0`,
+            command: `grep "Notification sent" ${cloudNotificationLogFile} 2> /dev/null | wc -l || echo 0`,
             name: 'web'
           },
           { timeout: 40000 }
@@ -198,7 +206,8 @@ const notificationSentCount = (count: number): void => {
           return cy.wrap(currentLineCount >= count);
         });
     },
-    { errorMsg: () => errorMessage, interval: 5000, timeout: 400000 }
+    // The broker sends ~2 notifications/s, so 1000 take ~9 min to all land.
+    { errorMsg: () => errorMessage, interval: 5000, timeout: 720000 }
   );
 };
 
@@ -388,10 +397,15 @@ const initializeDataFiles = (): void => {
   cy.log('JSON file generated successfully.');
 };
 
+// Counts the seeded services (service_13..999) that reached a confirmed state.
+const getConfirmedServicesCountQuery = (): string =>
+  `SELECT COUNT(resource_id) AS count_services FROM resources WHERE enabled = 1 AND type = 0 AND name REGEXP '^service_[0-9]+$' AND CAST(SUBSTRING(name, 9) AS UNSIGNED) BETWEEN 13 AND 999 AND status = 0 AND status_confirmed = 1`;
+
 export {
   createNotification,
   editNotification,
   enableNotificationFeature,
+  getConfirmedServicesCountQuery,
   initializeDataFiles,
   notificationSentCheck,
   notificationSentCount,

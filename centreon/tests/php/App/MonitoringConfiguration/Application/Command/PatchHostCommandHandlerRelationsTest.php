@@ -34,18 +34,14 @@ use App\MonitoringConfiguration\Application\Service\HostMacrosUpdater;
 use App\MonitoringConfiguration\Application\Service\HostReferencesChecker;
 use App\MonitoringConfiguration\Application\Service\HostRelationsUpdater;
 use App\MonitoringConfiguration\Application\Service\HostTemplateLicenseGuard;
-use App\MonitoringConfiguration\Application\Service\HostTemplateServicesCleaner;
 use App\MonitoringConfiguration\Application\Service\UnlicensedHostTemplates;
 use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupName;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAddress;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostName;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\NotificationOptionEnum;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\Notifications;
+use App\MonitoringConfiguration\Domain\Aggregate\HostAlias;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
@@ -57,17 +53,21 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateName;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactName;
+use App\MonitoringConfiguration\Domain\Aggregate\NotificationOptionEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\Notifications;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceName;
 use App\MonitoringConfiguration\Domain\Event\HostMassChanged;
 use App\MonitoringConfiguration\Domain\Event\HostServicesDeploymentRequested;
+use App\MonitoringConfiguration\Domain\Event\HostTemplateServicesCleanupRequested;
 use App\MonitoringConfiguration\Domain\Event\ServiceDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceVaultPurgeRequested;
 use App\MonitoringConfiguration\Domain\Exception\CircularHostRelationException;
 use App\MonitoringConfiguration\Domain\Exception\ContactGroupNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\ExclusiveNotificationOptionException;
 use App\MonitoringConfiguration\Domain\Exception\HostCategoryNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\HostFieldsNotAvailableOnCloudException;
 use App\MonitoringConfiguration\Domain\Exception\HostGroupNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\HostNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\HostTemplateNotFoundException;
@@ -96,7 +96,6 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeHostTemplateRepo
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeMediaRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeModuleRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeNotificationContactRepository;
-use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeOptionRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakePollerRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeServiceRepository;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeStandardMacroRepository;
@@ -105,6 +104,7 @@ use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeTimezoneReposito
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 use Tests\App\Shared\Double\EventBusSpy;
+use Tests\App\Shared\Double\FakeOptionRepository;
 use Tests\App\Shared\Double\FakeVault;
 use Tests\App\Shared\Infrastructure\Messenger\Double\LoggerSpy;
 
@@ -133,6 +133,9 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
 
     private PatchHostCommandHandler $handler;
 
+    /** @var \Closure(bool): PatchHostCommandHandler */
+    private \Closure $handlerOnPlatform;
+
     protected function setUp(): void
     {
         $this->repository = new FakeHostRepository();
@@ -151,7 +154,7 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         $commandRepository = new FakeCommandRepository();
         $logger = new LoggerSpy();
 
-        $this->handler = new PatchHostCommandHandler(
+        $this->handlerOnPlatform = fn (bool $isCloudPlatform): PatchHostCommandHandler => new PatchHostCommandHandler(
             $this->repository,
             $commandRepository,
             new HostReferencesChecker(
@@ -176,7 +179,6 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
                     $this->hostTemplateRepository,
                 )),
             ),
-            new HostTemplateServicesCleaner($this->hostTemplateRepository, $this->serviceRepository, $this->eventBus),
             new HostMacrosUpdater(
                 new InheritedHostMacrosResolver($this->hostTemplateRepository, $commandRepository),
                 new HostMacroChangesResolver(),
@@ -189,11 +191,14 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
             new AdditiveInheritanceModeApplier(new FakeOptionRepository()),
             $this->eventBus,
             $logger,
+            new AccessScopeResolver($this->resourceAccessRepository),
+            isCloudPlatform: $isCloudPlatform,
         );
+        $this->handler = ($this->handlerOnPlatform)(false);
 
         foreach ([1, 2, 3] as $id) {
             $this->hostGroupRepository->hostGroups[$id] = new HostGroup(new HostGroupId($id), new HostGroupName('group-' . $id));
-            $this->hostTemplateRepository->hostTemplates[$id] = new HostTemplate(new HostTemplateId($id), new HostTemplateName('template-' . $id), new Collection([], HostMacro::class));
+            $this->hostTemplateRepository->hostTemplates[$id] = new HostTemplate(new HostTemplateId($id), new HostTemplateName('template-' . $id));
             $this->hostCategoryRepository->hostCategories[$id] = new HostCategory(new HostCategoryId($id), new HostCategoryName('category-' . $id));
             $this->contactRepository->names[$id] = new NotificationContactName('contact-' . $id);
             $this->contactGroupRepository->names[$id] = new ContactGroupName('contact-group-' . $id);
@@ -637,53 +642,56 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         self::assertSame([NotificationOptionEnum::Flapping], $this->optionsOf($removed));
     }
 
-    public function testRemovingATemplateDeletesTheServicesOnlyItProvides(): void
+    public function testRemovingATemplateRequestsTheCleanup(): void
+    {
+        $this->seedHost(templateIds: [1, 2]);
+
+        ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)]), actor: TestActingUsers::unrestricted(self::ACTOR_ID)));
+
+        $requests = $this->eventBus->getDispatchedEvents(HostTemplateServicesCleanupRequested::class);
+        self::assertCount(1, $requests);
+        self::assertSame(self::HOST_ID, $requests[0]->hostId->value);
+        self::assertSame([1, 2], $this->templateIdValues($requests[0]->previousTemplateIds));
+        self::assertSame([2], $this->templateIdValues($requests[0]->templateIds));
+        self::assertSame(self::ACTOR_ID, $requests[0]->requestedBy->value);
+    }
+
+    public function testAddingATemplateRequestsNoCleanup(): void
+    {
+        $this->seedHost(templateIds: [1]);
+
+        ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(2)])));
+
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostTemplateServicesCleanupRequested::class));
+    }
+
+    public function testTheCleanupIsRequestedBeforeTheDeployment(): void
+    {
+        $this->seedHost(templateIds: [1, 2]);
+
+        ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)]), deployServicesFromTemplates: true));
+
+        $requests = array_values(array_filter(
+            $this->eventBus->getDispatchedEventClasses(),
+            static fn (string $class): bool => in_array($class, [HostTemplateServicesCleanupRequested::class, HostServicesDeploymentRequested::class], true),
+        ));
+        self::assertSame([HostTemplateServicesCleanupRequested::class, HostServicesDeploymentRequested::class], $requests);
+    }
+
+    /**
+     * The services go after the commit, each on its own, so that no failing service can roll the PATCH back.
+     */
+    public function testThePatchDeletesNoServiceItself(): void
     {
         $this->seedHost(templateIds: [1, 2]);
         $this->hostTemplateRepository->serviceTemplateIdsByTemplate = [1 => [10], 2 => [20]];
-        $fromFirst = $this->seedService('ping', serviceTemplateId: 10);
-        $fromSecond = $this->seedService('disk', serviceTemplateId: 20);
-
-        ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)])));
-
-        self::assertArrayNotHasKey($fromFirst->id()->value, $this->serviceRepository->services);
-        self::assertArrayHasKey($fromSecond->id()->value, $this->serviceRepository->services);
-        self::assertTrue($this->eventBus->shouldHaveDispatched(ServiceDeleted::class, 1));
-        self::assertTrue($this->eventBus->shouldHaveDispatched(ServiceVaultPurgeRequested::class, 1));
-    }
-
-    public function testAServiceAKeptTemplateAlsoProvidesIsKept(): void
-    {
-        $this->seedHost(templateIds: [1, 2]);
-        $this->hostTemplateRepository->serviceTemplateIdsByTemplate = [1 => [10], 2 => [10]];
         $service = $this->seedService('ping', serviceTemplateId: 10);
 
         ($this->handler)($this->command(templateIds: ListChange::remove([new HostTemplateId(1)])));
 
         self::assertArrayHasKey($service->id()->value, $this->serviceRepository->services);
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceDeleted::class));
-    }
-
-    public function testReplacingTheTemplatesCleansTheServicesOfTheOnesLeft(): void
-    {
-        $this->seedHost(templateIds: [1]);
-        $this->hostTemplateRepository->serviceTemplateIdsByTemplate = [1 => [10], 2 => [20]];
-        $service = $this->seedService('ping', serviceTemplateId: 10);
-
-        ($this->handler)($this->command(templateIds: ListChange::replace([new HostTemplateId(2)])));
-
-        self::assertArrayNotHasKey($service->id()->value, $this->serviceRepository->services);
-    }
-
-    public function testAddingATemplateDeletesNothing(): void
-    {
-        $this->seedHost(templateIds: [1]);
-        $this->hostTemplateRepository->serviceTemplateIdsByTemplate = [1 => [10], 2 => [20]];
-        $service = $this->seedService('ping', serviceTemplateId: 10);
-
-        ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(2)])));
-
-        self::assertArrayHasKey($service->id()->value, $this->serviceRepository->services);
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(ServiceVaultPurgeRequested::class));
     }
 
     public function testTheServicesOfTheTemplatesCanBeCreatedOnceTheUpdateIsCommitted(): void
@@ -695,6 +703,20 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         self::assertTrue($this->eventBus->shouldHaveDispatched(HostServicesDeploymentRequested::class, 1));
     }
 
+    public function testTheServicesDeploymentIsRequestedForTheActingUser(): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $actor = TestActingUsers::unrestricted(9);
+
+        ($this->handler)($this->command(alias: new HostAlias('front'), deployServicesFromTemplates: true, actor: $actor));
+
+        /** @var list<HostServicesDeploymentRequested> $requests */
+        $requests = $this->eventBus->getDispatchedEvents(HostServicesDeploymentRequested::class);
+        self::assertCount(1, $requests);
+        self::assertSame(self::HOST_ID, $requests[0]->hostId->value);
+        self::assertSame($actor, $requests[0]->actor);
+    }
+
     public function testNothingIsDeployedUnlessAskedOrWithoutTemplates(): void
     {
         $this->seedHost(templateIds: [1]);
@@ -704,6 +726,91 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         ($this->handler)($this->command(alias: new HostAlias('back'), deployServicesFromTemplates: true));
 
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
+    }
+
+    public function testOnPremiseSendingTheTemplatesDoesNotCreateTheirServices(): void
+    {
+        $this->seedHost(templateIds: [1]);
+
+        ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(2)])));
+        ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(3)]), deployServicesFromTemplates: false));
+
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
+    }
+
+    /**
+     * @param ListChange<HostTemplateId> $templateIds
+     */
+    #[DataProvider('provideTemplateChanges')]
+    public function testOnCloudSendingTheTemplatesCreatesTheirServices(ListChange $templateIds): void
+    {
+        $this->seedHost(templateIds: [1, 2]);
+        $this->handler = ($this->handlerOnPlatform)(true);
+
+        ($this->handler)($this->command(templateIds: $templateIds));
+
+        self::assertTrue($this->eventBus->shouldHaveDispatched(HostServicesDeploymentRequested::class, 1));
+    }
+
+    /**
+     * @return iterable<string, array{ListChange<HostTemplateId>}>
+     */
+    public static function provideTemplateChanges(): iterable
+    {
+        yield 'replaced' => [ListChange::replace([new HostTemplateId(3)])];
+
+        yield 'added' => [ListChange::add([new HostTemplateId(3)])];
+
+        yield 'removed' => [ListChange::remove([new HostTemplateId(1)])];
+
+        yield 'sent unchanged' => [ListChange::replace([new HostTemplateId(1), new HostTemplateId(2)])];
+    }
+
+    public function testOnCloudAPatchLeavingTheTemplatesOutCreatesNoService(): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $this->handler = ($this->handlerOnPlatform)(true);
+
+        ($this->handler)($this->command(alias: new HostAlias('front')));
+
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
+    }
+
+    public function testOnCloudRemovingEveryTemplateCreatesNoService(): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $this->handler = ($this->handlerOnPlatform)(true);
+
+        ($this->handler)($this->command(templateIds: ListChange::replace([])));
+
+        self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostServicesDeploymentRequested::class));
+    }
+
+    #[DataProvider('provideFlagValues')]
+    public function testOnCloudTheServicesFlagIsRefusedBeforeAnythingIsSaved(bool $value): void
+    {
+        $this->seedHost(templateIds: [1]);
+        $this->handler = ($this->handlerOnPlatform)(true);
+
+        try {
+            ($this->handler)($this->command(templateIds: ListChange::add([new HostTemplateId(2)]), deployServicesFromTemplates: $value));
+            self::fail('The flag must be refused on Cloud.');
+        } catch (HostFieldsNotAvailableOnCloudException $exception) {
+            self::assertSame(['createServicesLinkedToTemplates' => true], $exception->criteria);
+        }
+
+        self::assertSame([], $this->repository->relationsReplacedHosts);
+        self::assertSame([], $this->eventBus->getDispatchedEventClasses());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideFlagValues(): iterable
+    {
+        yield 'asked' => [true];
+
+        yield 'declined' => [false];
     }
 
     public function testItKeepsTemplatesTheLicenseNoLongerAllows(): void
@@ -800,7 +907,7 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         NoValue|ListChange $contactGroupIds = new NoValue(),
         NoValue|NotificationsChanges $notifications = new NoValue(),
         NoValue|HostAlias $alias = new NoValue(),
-        bool $deployServicesFromTemplates = false,
+        NoValue|bool $deployServicesFromTemplates = new NoValue(),
         ActingUser $actor = new ActingUser(new UserId(1), unrestrictedResourceAccess: true),
     ): PatchHostCommand {
         return new PatchHostCommand(
@@ -890,9 +997,19 @@ final class PatchHostCommandHandlerRelationsTest extends TestCase
         ), self::HOST_ID);
     }
 
+    /**
+     * @param Collection<HostTemplateId> $ids
+     *
+     * @return list<int>
+     */
+    private function templateIdValues(Collection $ids): array
+    {
+        return array_values(array_map(static fn (HostTemplateId $id): int => $id->value, $ids->toArray()));
+    }
+
     private function seedService(string $name, int $serviceTemplateId): Service
     {
-        $service = new Service(null, new ServiceName($name), new HostId(self::HOST_ID));
+        $service = new Service(null, new ServiceName($name), new HostId(self::HOST_ID), hostActivated: true, hostPollerId: new PollerId(1));
         $this->serviceRepository->add($service);
         $this->serviceRepository->serviceTemplateIdOf[$service->id()->value] = $serviceTemplateId;
 

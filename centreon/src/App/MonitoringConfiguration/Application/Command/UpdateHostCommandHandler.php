@@ -26,20 +26,20 @@ namespace App\MonitoringConfiguration\Application\Command;
 use App\MonitoringConfiguration\Application\Service\AdditiveInheritanceModeApplier;
 use App\MonitoringConfiguration\Application\Service\HostMacroSecretsSynchronizer;
 use App\MonitoringConfiguration\Application\Service\HostTemplateLicenseGuard;
+use App\MonitoringConfiguration\Domain\Aggregate\CheckOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandId;
 use App\MonitoringConfiguration\Domain\Aggregate\ContactGroup\ContactGroupId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\CheckOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\Host;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\HostMacro;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\Notifications;
-use App\MonitoringConfiguration\Domain\Aggregate\Host\SnmpCommunity;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostMacro;
 use App\MonitoringConfiguration\Domain\Aggregate\HostSeverity\HostSeverityId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostSeverity\HostSeverityName;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\NotificationContact\NotificationContactId;
+use App\MonitoringConfiguration\Domain\Aggregate\Notifications;
+use App\MonitoringConfiguration\Domain\Aggregate\SnmpCommunity;
 use App\MonitoringConfiguration\Domain\Aggregate\Timezone\TimezoneId;
 use App\MonitoringConfiguration\Domain\Aggregate\Timezone\TimezoneName;
 use App\MonitoringConfiguration\Domain\Event\HostDisabled;
@@ -126,7 +126,7 @@ final readonly class UpdateHostCommandHandler
      * saves nothing (HTTP 502). The vault is outside the transaction: when the update fails after a
      * successful vault write, the database rolls back but the vault keeps the new values, which the
      * stored references may now resolve to (changed secret) or miss (cleared key). This divergence is
-     * logged as a warning rather than left silent. A failure of the commit itself, after this handler
+     * logged as an error rather than left silent. A failure of the commit itself, after this handler
      * returns, is not covered.
      */
     public function __invoke(UpdateHostCommand $command): Host
@@ -137,7 +137,7 @@ final readonly class UpdateHostCommandHandler
             return $this->update($command, $vaultWritten);
         } catch (\Throwable $exception) {
             if ($vaultWritten) {
-                $this->logger->warning(
+                $this->logger->error(
                     'A host update failed after writing to its vault entry: the vault may now diverge from the host stored in the database.',
                     ['host_id' => $command->id->value, 'exception' => $exception],
                 );
@@ -257,6 +257,8 @@ final readonly class UpdateHostCommandHandler
             $existingHost->severityId,
             $severityScope,
         );
+        // Extra legacy severities are dropped whatever the actor may see.
+        $extraSeverities = $this->repository->hasExtraSeverities($existingHost->id(), $severityId);
 
         $host = $existingHost->with(
             name: $command->name,
@@ -295,12 +297,15 @@ final readonly class UpdateHostCommandHandler
         $snmpCommunityRewritten = $this->isRewrittenInVault($command->snmpCommunity);
 
         $activationFlipped = $existingHost->activated !== $host->activated;
-        $loggedChange = $snmpCommunityRewritten || $this->hasLoggedChange($existingHost, $host);
-        // Macros and contacts are compared by hasSameConfigurationAs() but never logged by legacy, so
-        // they count among the unlogged changes, with the relations.
-        $unloggedChange = $passwordRewritten
+        // Any change but an activation flip, which gets its own line, is logged, the relations and the macros
+        // included.
+        $loggedChange = $snmpCommunityRewritten
+            || $passwordRewritten
             || ! $host->hasSameConfigurationAs($existingHost)
             || ! $host->hasSameRelationsAs($existingHost);
+        // Dropping the extra severities legacy left on the host changes no logged value: the severity
+        // the host keeps is the one already logged.
+        $unloggedChange = $extraSeverities;
 
         if (! $activationFlipped && ! $loggedChange && ! $unloggedChange) {
             return $host;
@@ -329,10 +334,9 @@ final readonly class UpdateHostCommandHandler
         if ($loggedChange) {
             $this->eventBus->fire(new HostUpdated($host, $command->actor->userId->value, $previousPollerId));
         } elseif ($unloggedChange && ! $activationFlipped) {
-            // Only properties legacy never logs changed (host groups, templates, categories, parent/
-            // child hosts, macros or notification contacts). The side effects (engine flag, ACL reload)
-            // must still run: fire a non-loggable event. (When activation also flipped, the
-            // enable/disable event above already runs them.)
+            // Only the extra severities were dropped. The side effects (engine flag, ACL reload) must
+            // still run: fire a non-loggable event. (When activation also flipped, the enable/disable
+            // event above already runs them.)
             $this->eventBus->fire(new HostUpdated($host, $command->actor->userId->value, $previousPollerId, loggable: false));
         }
 
@@ -360,44 +364,10 @@ final readonly class UpdateHostCommandHandler
         }
 
         if ($command->deployServicesFromTemplates && count($command->templateIds) > 0) {
-            $this->eventBus->fire(new HostServicesDeploymentRequested(
-                $host->id(),
-                $command->actor->userId,
-            ));
+            $this->eventBus->fire(new HostServicesDeploymentRequested($host->id(), $command->actor));
         }
 
         return $host;
-    }
-
-    /**
-     * Whether a property legacy records as a "change" line differs: everything
-     * {@see Host::hasSameConfigurationAs()} compares but the macros and the notification contacts,
-     * which legacy leaves out of that diff. Both are taken from $before on the compared copy.
-     */
-    private function hasLoggedChange(Host $before, Host $after): bool
-    {
-        $beforeNotifications = $before->notifications;
-        $afterNotifications = $after->notifications;
-
-        $comparable = $after->with(
-            checkOptions: $after->checkOptions->with(macros: $before->checkOptions->macros),
-            notifications: $afterNotifications instanceof Notifications
-                ? new Notifications(
-                    enabled: $afterNotifications->enabled,
-                    contactIds: $beforeNotifications->contactIds ?? new Collection([], NotificationContactId::class),
-                    contactGroupIds: $beforeNotifications->contactGroupIds ?? new Collection([], ContactGroupId::class),
-                    options: $afterNotifications->options,
-                    interval: $afterNotifications->interval,
-                    periodId: $afterNotifications->periodId,
-                    firstDelay: $afterNotifications->firstDelay,
-                    recoveryDelay: $afterNotifications->recoveryDelay,
-                    contactAdditiveInheritance: $afterNotifications->contactAdditiveInheritance,
-                    contactGroupAdditiveInheritance: $afterNotifications->contactGroupAdditiveInheritance,
-                )
-                : null,
-        );
-
-        return ! $comparable->hasSameConfigurationAs($before);
     }
 
     /**

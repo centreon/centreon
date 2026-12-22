@@ -6,7 +6,7 @@ import { ResponseError, useBulkResponse, useSnackbar } from '@centreon/ui';
 
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import pluralize from 'pluralize';
-import { equals, isEmpty } from 'ramda';
+import { equals, has, isEmpty, isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -17,6 +17,7 @@ import {
   useMassUpdate,
   useUpdate as useUpdateRequest
 } from '../api';
+import { isConflict } from '../api/conflict';
 import {
   configurationAtom,
   formStateAtom,
@@ -26,6 +27,7 @@ import {
 import { selectedRowsAtom } from '../Listing/atoms';
 import type { FormMode } from '../models';
 import {
+  labelAlreadyExists,
   labelFailedToUpdateResources,
   labelFailedToUpdateSomeResources,
   labelMassChange,
@@ -50,6 +52,9 @@ interface UseFormState {
   id: number;
   initialValues;
   isLoading: boolean;
+  // The detail of the record in edit has answered: `initialValues` describe
+  // it, not the creation defaults.
+  hasDetail: boolean;
 }
 
 interface Props {
@@ -80,6 +85,7 @@ const useForm = ({
 
   const resourceType = configuration?.resourceType;
   const adapter = configuration?.api?.adapter;
+  const conflictField = configuration?.api?.conflictField;
 
   const labelResourceType = capitalize(resourceType as string);
   const isAddMode = equals(formState.mode, 'add');
@@ -195,20 +201,35 @@ const useForm = ({
       });
   };
 
-  const submit = (values, { setSubmitting }): void => {
+  const submit = (values, { setFieldError, setSubmitting }): void => {
     if (isMassChangeMode) {
       submitMassChange(values, { setSubmitting });
 
       return;
     }
 
-    const payload = adapter(values);
+    // A form that reads the activation sends back the latest one, which the
+    // panel header may have changed since the detail loaded.
+    const activation = formState.resource?.isActivated;
+    const payload = adapter(
+      has('isActivated', values) && !isNil(activation)
+        ? { ...values, isActivated: activation }
+        : values
+    );
     const mutate = isAddMode
       ? createMutation
       : updateMutation(formState.id as number);
 
     mutate(payload)
-      .then(handleApiSuccess)
+      .then((response) => {
+        if (isConflict({ conflictField, response })) {
+          setFieldError(conflictField, t(labelAlreadyExists));
+
+          return;
+        }
+
+        handleApiSuccess(response);
+      })
       .finally(() => {
         setSubmitting(false);
       });
@@ -225,6 +246,7 @@ const useForm = ({
 
   return {
     close,
+    hasDetail: !!data && equals(formState.mode, 'edit'),
     id: formState.id,
     initialValues,
     isLoading,

@@ -24,6 +24,8 @@ collections:
     path: "collections/Service_Template"
   - name: "Service"
     path: "collections/Service"
+  - name: "Service_Duplication"
+    path: "collections/Service_Duplication"
   - name: "Service_Category"
     path: "collections/Service_Category"
   - name: "Service_Group"
@@ -114,8 +116,12 @@ collections:
     path: "collections/Monitoring_Timeline"
   - name: "Comment"
     path: "collections/Comment"
+  - name: "Downtime"
+    path: "collections/Downtime"
   - name: "Submit_Result"
     path: "collections/Submit_Result"
+  - name: "Search_Parameters"
+    path: "collections/Search_Parameters"
 
 specs:
 

@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.2.0
 info:
   title: 'Centreon Web RestAPI'
   description: |
@@ -83,6 +83,7 @@ tags:
     name: Proxy
   -
     name: Service
+    description: "Resource 'Service' operations."
   -
     name: 'Service group'
   -
@@ -158,6 +159,12 @@ tags:
   -
     name: HostAddressResolution
     description: "Resource 'HostAddressResolution' operations."
+  -
+    name: ActivityLog
+    description: "Resource 'ActivityLog' operations."
+  -
+    name: ServiceGroup
+    description: "Resource 'ServiceGroup' operations."
 security:
   -
     Token: []
@@ -4245,19 +4252,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
     post:
@@ -4597,19 +4604,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   '/api/configuration/connectors/{id}':
@@ -4736,19 +4743,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   '/api/configuration/plugins/{plugin_name}':
@@ -4806,7 +4813,7 @@ paths:
                 type: object
                 description: 'Plugins.jsonld collection.'
                 allOf:
-                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
                   - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/Plugins.jsonld' } } } }
             application/json:
               schema:
@@ -4815,31 +4822,7 @@ paths:
                   $ref: '#/components/schemas/Plugins'
       summary: 'Retrieves the collection of Plugins resources.'
       description: 'Retrieves the collection of Plugins resources.'
-      parameters:
-        -
-          name: page
-          in: query
-          description: 'The collection page number'
-          required: false
-          deprecated: false
-          schema:
-            type: integer
-            default: 1
-          style: form
-          explode: true
-        -
-          name: itemsPerPage
-          in: query
-          description: 'The number of items per page'
-          required: false
-          deprecated: false
-          schema:
-            type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
-          style: form
-          explode: true
+      parameters: []
   /api/configuration/pollers:
     post:
       operationId: api_configurationpollers_post
@@ -4967,19 +4950,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   '/api/configuration/pollers/installation-command/{id}':
@@ -5153,19 +5136,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/platform/updates:
@@ -5174,6 +5157,10 @@ paths:
       tags:
         - Upgrade
       responses:
+        '409':
+          description: 'An update is already in progress'
+        '500':
+          description: 'The update failed'
         '204':
           description: 'Upgrade resource created'
           content:
@@ -5183,32 +5170,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Upgrade'
-          links: {}
-        '400':
-          description: 'Invalid input'
-          content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/Error.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Error'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          links: {}
-        '422':
-          description: 'An error occurred'
-          content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
           links: {}
         '403':
           description: Forbidden
@@ -5324,19 +5285,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/configuration/host_templates:
@@ -5431,21 +5392,83 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
+            minimum: 1
             maximum: 100
           style: form
           explode: true
+    post:
+      operationId: api_configurationhost_templates_post
+      tags:
+        - HostTemplate
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create host templates'
+        '409':
+          description: 'A host or host template already uses this name'
+        '422':
+          description: 'Invalid value, or a reference that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '502':
+          description: 'The vault could not be reached'
+        '201':
+          description: 'HostTemplate resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/HostTemplate.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostTemplate'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create a host template'
+      description: 'Create a host template'
+      parameters: []
+      requestBody:
+        description: 'The new HostTemplate resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/HostTemplate.CreateHostTemplateInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostTemplate.CreateHostTemplateInput'
+        required: true
   /api/configuration/hosts:
     get:
       operationId: api_configurationhosts_get_collection
@@ -5573,19 +5596,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
     post:
@@ -5715,19 +5738,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/configuration/contacts:
@@ -5786,19 +5809,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/configuration/timezones:
@@ -5857,19 +5880,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/configuration/medias:
@@ -5928,19 +5951,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/configuration/timeperiods:
@@ -5999,19 +6022,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/configuration/host_severities:
@@ -6070,19 +6093,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/configuration/contact_groups:
@@ -6143,19 +6166,19 @@ paths:
           schema:
             type: integer
             default: 1
+            minimum: 1
           style: form
           explode: true
         -
           name: itemsPerPage
           in: query
-          description: 'The number of items per page'
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
           required: false
           deprecated: false
           schema:
             type: integer
-            default: 30
-            minimum: 0
-            maximum: 30
+            minimum: 1
+            maximum: 100
           style: form
           explode: true
   /api/configuration/hosts/_resolve:
@@ -6259,6 +6282,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConstraintViolation'
           links: {}
+        '502':
+          description: 'The vault could not be reached'
         '200':
           description: 'Host resource updated'
           content:
@@ -6447,7 +6472,7 @@ paths:
           description: 'Host duplicated'
           links: {}
         '403':
-          description: 'You are not allowed to duplicate hosts'
+          description: 'You are not allowed to duplicate hosts, or the license no longer allows one of its templates or the service template of one of its services'
         '404':
           description: 'Host not found'
         '409':
@@ -6455,15 +6480,12 @@ paths:
         '422':
           description: 'The generated host name would exceed the maximum length'
           content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ConstraintViolation'
             application/json:
               schema:
-                $ref: '#/components/schemas/ConstraintViolation'
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
           links: {}
         '400':
           description: 'Invalid input'
@@ -6501,14 +6523,44 @@ paths:
             schema:
               $ref: '#/components/schemas/Host'
         required: true
-  '/api/configuration/hosts/host_templates/{id}':
-    get:
-      operationId: api_configurationhostshost_templates_id_get
+  '/api/configuration/host_templates/{id}':
+    delete:
+      operationId: api_configurationhost_templates_id_delete
       tags:
         - HostTemplate
       responses:
+        '400':
+          description: 'The host template is locked'
         '403':
-          description: 'You are not allowed to access host templates'
+          description: 'You are not allowed to delete host templates'
+        '404':
+          description: 'Host template not found'
+        '502':
+          description: 'The host template was deleted but its vault entry could not be purged'
+        '204':
+          description: 'HostTemplate resource deleted'
+      summary: 'Delete a host template'
+      description: 'Delete a host template'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'HostTemplate identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    get:
+      operationId: api_configurationhost_templates_id_get
+      tags:
+        - HostTemplate
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view host templates'
         '404':
           description: 'Host template not found'
         '200':
@@ -6516,17 +6568,1129 @@ paths:
           content:
             application/ld+json:
               schema:
-                $ref: '#/components/schemas/HostTemplate.HostTemplateMacrosOutput.jsonld'
+                $ref: '#/components/schemas/HostTemplate.jsonld'
             application/json:
               schema:
-                $ref: '#/components/schemas/HostTemplate.HostTemplateMacrosOutput'
-      summary: "Get a host template's own and inherited macros, to prefill a new host"
-      description: "Get a host template's own and inherited macros, to prefill a new host"
+                $ref: '#/components/schemas/HostTemplate'
+      summary: 'Get a host template'
+      description: 'Get a host template'
       parameters:
         -
           name: id
           in: path
           description: 'HostTemplate identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_configurationhost_templates_id_patch
+      tags:
+        - HostTemplate
+      responses:
+        '204':
+          description: 'Host template updated'
+          links: {}
+        '400':
+          description: 'The host template is locked, or the body is not a JSON object'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update host templates'
+        '404':
+          description: 'Host template not found'
+        '409':
+          description: 'A host or host template already uses this name'
+        '415':
+          description: 'The body is not sent as application/merge-patch+json'
+        '422':
+          description: 'Invalid value, or a reference that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '502':
+          description: 'The vault could not be reached'
+      summary: 'Update a host template'
+      description: 'A key left out leaves its value untouched; a key sent as null clears its value where it can be cleared.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'HostTemplate identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated HostTemplate resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/HostTemplate.PatchHostTemplateInput.jsonMergePatch'
+        required: true
+  '/api/configuration/host_templates/{id}/_duplicate':
+    post:
+      operationId: api_configurationhost_templates_id_duplicate_post
+      tags:
+        - HostTemplate
+      responses:
+        '204':
+          description: 'Host template duplicated'
+          links: {}
+        '400':
+          description: 'The host template is locked, or the body is not a JSON object'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '403':
+          description: 'You are not allowed to duplicate host templates'
+        '404':
+          description: 'Host template not found'
+        '409':
+          description: 'A host or host template already uses this name'
+        '422':
+          description: 'Invalid name, or the generated name would exceed the maximum length'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
+          links: {}
+        '502':
+          description: 'The vault could not be reached'
+      summary: 'Duplicate a host template'
+      description: 'Duplicates a single host template. The copy takes the given name, or, when none is given, the source name with the first free "_<n>" suffix.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'HostTemplate identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'Optional: without a body, or without a name, the copy is named "<source name>_<n>".'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/HostTemplate.DuplicateHostTemplateInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostTemplate.DuplicateHostTemplateInput'
+        required: false
+  /api/configuration/services:
+    get:
+      operationId: api_configurationservices_get_collection
+      tags:
+        - Service
+      responses:
+        '200':
+          description: 'Service collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'Service.ServiceCollectionOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/Service.ServiceCollectionOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service.ServiceCollectionOutput'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'List the services'
+      description: 'Services linked to host groups are not listed. The check intervals and the icon are the effective ones, inherited from the service templates when the service has none of its own; intervals are in engine units.'
+      parameters:
+        -
+          name: 'host_name[lk]'
+          in: query
+          description: 'Filter by host name using "like" operator'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Filter by service name using "like" operator'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: template_id
+          in: query
+          description: 'Filter by direct service template id'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+          style: form
+          explode: true
+        -
+          name: activated
+          in: query
+          description: 'Filter by service activation status'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: host_activated
+          in: query
+          description: 'Filter by host activation status; all hosts when absent'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by one or several fields, in order of precedence (e.g. `sort[host_name]=asc`). Default: host name, then service name.'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              host_name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_configurationservices_post
+      tags:
+        - Service
+      responses:
+        '403':
+          description: 'You are not allowed to create services'
+        '404':
+          description: 'A nested reference (command, time period, icon, contact, contact group) no longer exists'
+        '409':
+          description: 'The name was taken on the host in the meantime'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '502':
+          description: 'The vault could not be reached'
+        '201':
+          description: 'Service resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Service.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create a service'
+      description: 'Creates a service linked directly to one host, enabled, and answers its form as a Get does. Its own macros are taken from `check_options.macros`; an inherited macro is resent, with its id and parent, only to override it. Password macros are written to the vault, when one is configured, before the service is saved.'
+      parameters: []
+      requestBody:
+        description: 'The new Service resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/Service.CreateServiceInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Service.CreateServiceInput'
+        required: true
+  '/api/configuration/services/{id}':
+    delete:
+      operationId: api_configurationservices_id_delete
+      tags:
+        - Service
+      responses:
+        '204':
+          description: 'Service resource deleted'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Removes the Service resource.'
+      description: 'Removes the Service resource.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Service identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_configurationservices_id_patch
+      tags:
+        - Service
+      responses:
+        '204':
+          description: 'Service updated (or left as it was when nothing changed)'
+          links: {}
+        '403':
+          description: 'You are not allowed to update services'
+        '404':
+          description: 'Service not found, or a nested reference (command, time period, icon, contact, contact group) that no longer exists'
+        '409':
+          description: 'The name is already used by another service on the host'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '502':
+          description: 'The vault could not be reached'
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Partially update a service'
+      description: 'Partially updates a service linked directly to one host: a key left out is left untouched, a key sent as null clears the value when it can be cleared. The service groups, categories, traps, contacts, contact groups, notification options and stalking options each have three keys, of which only one can be sent: the list is replaced, added to ("_to_add") or removed from ("_to_remove"); service groups, categories, contacts and contact groups the user cannot see stay linked. The custom macros (in "check_options") also have three keys, of which only one can be sent: "macros" replaces them, "macros_to_upsert" writes the macros given and keeps the other ones, and "macros_to_remove" removes macros by id. Password macros are written to the vault, when one is configured, before the service is saved. A saved update of a service linked to several hosts keeps only the host it is read with (the lowest id).'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Service identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated Service resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/Service.PatchServiceInput.jsonMergePatch'
+        required: true
+    get:
+      operationId: api_configurationservices_id_get
+      tags:
+        - Service
+      responses:
+        '403':
+          description: 'You are not allowed to view services'
+        '404':
+          description: 'Service not found'
+        '200':
+          description: 'Service resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Service.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+      summary: 'Get a service'
+      description: "Every field of the service form, as stored on the service itself: nothing inherited from its templates is resolved, except the macros, which are the effective ones (its own, then those it inherits, each with the id and parent to send back to override it). A password macro's value is never returned. Services linked to host groups are not found."
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Service identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    put:
+      operationId: api_configurationservices_id_put
+      tags:
+        - Service
+      responses:
+        '403':
+          description: 'You are not allowed to update services'
+        '404':
+          description: 'Service not found, or a nested reference (command, time period, icon, contact, contact group) that no longer exists'
+        '409':
+          description: 'The name is already used by another service on the host'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '502':
+          description: 'The vault could not be reached'
+        '200':
+          description: 'Service resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Service.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update a service'
+      description: 'Replaces the whole form of a service linked directly to one host, and answers it as a Get does. A field left out takes its default; `activated` is required. Service groups, categories, contacts and contact groups the user cannot see stay linked, and so does a severity they cannot see when none is given. Own macros are sent back with their id to keep them, inherited ones with their id and parent only to override them; a password macro sent without value keeps its stored one. Password macros are written to the vault, when one is configured, before the service is saved. On a Cloud platform, the stored notification settings are kept.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Service identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated Service resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/Service.UpdateServiceInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Service.UpdateServiceInput'
+        required: true
+  '/api/configuration/hosts/{hostId}/services/deploy':
+    post:
+      operationId: api_configurationhosts_hostIdservicesdeploy_post
+      tags:
+        - Service
+      responses:
+        '201':
+          description: 'The created services, each as a Get answers it'
+          content:
+            application/ld+json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service.jsonld'
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service'
+          links: {}
+        '204':
+          description: 'Nothing to deploy: no service template, or every name already on the host'
+        '403':
+          description: 'You are not allowed to deploy services'
+        '404':
+          description: 'Host not found'
+        '422':
+          description: 'A service template alias cannot name a service; nothing was deployed'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Deploy the services of a host from its templates'
+      description: 'Creates on the host one enabled service per service template of its host templates and their ancestors, named after the template alias, with the service groups of the template, unless a service of the host already has that name (case ignored). All or nothing: an invalid alias fails the whole deployment. Answers the created services, each as a Get does.'
+      parameters:
+        -
+          name: hostId
+          in: path
+          description: 'Host identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  /api/administration/activity-logs:
+    get:
+      operationId: api_administrationactivity-logs_get_collection
+      tags:
+        - ActivityLog
+      responses:
+        '200':
+          description: 'ActivityLog collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ActivityLog.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ActivityLog.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActivityLog'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Retrieves the collection of ActivityLog resources.'
+      description: 'Lists the configuration changes, most recent first. Pages are numbered and carry no total: a full page links to the next one.'
+      parameters:
+        -
+          name: 'target_name[lk]'
+          in: query
+          description: 'Logs whose object name contains this text, case-insensitive'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'actor_id[]'
+          in: query
+          description: 'Logs made by any of these contacts'
+          required: false
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+          style: form
+          explode: true
+        -
+          name: 'target_type[]'
+          in: query
+          description: 'Logs of objects of any of these types'
+          required: false
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - Command
+                - TimePeriod
+                - Contact
+                - ContactGroup
+                - Host
+                - HostGroup
+                - Service
+                - ServiceGroup
+                - Trap
+                - TrapGroup
+                - Escalation
+                - HostDependency
+                - HostGroupDependency
+                - ServiceDependency
+                - ServiceGroupDependency
+                - MetaServiceDependency
+                - Poller
+                - Engine
+                - Broker
+                - Resource
+                - MetaService
+                - AccessGroup
+                - MenuAccess
+                - ResourceAccess
+                - ActionAccess
+                - Manufacturer
+                - HostCategory
+                - ServiceCategory
+                - HostSeverity
+                - ServiceSeverity
+          style: form
+          explode: true
+        -
+          name: target_id
+          in: query
+          description: 'Logs of the objects with this id'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: 'action[]'
+          in: query
+          description: 'Logs of any of these actions'
+          required: false
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - Add
+                - Update
+                - Delete
+                - Enable
+                - Disable
+          style: form
+          explode: true
+        -
+          name: 'date[from]'
+          in: query
+          description: 'Logs recorded at or after this ISO 8601 date-time (server time zone when no offset is given)'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
+        -
+          name: 'date[to]'
+          in: query
+          description: 'Logs recorded at or before this ISO 8601 date-time (server time zone when no offset is given)'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by date (e.g. `sort[date]=asc`); most recent first by default'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              date:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+  '/api/administration/activity-logs/{id}/changes':
+    get:
+      operationId: api_administrationactivity-logs_idchanges_get
+      tags:
+        - ActivityLog
+      responses:
+        '200':
+          description: 'ActivityLog resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ActivityLog.ActivityLogChangesOutput.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLog.ActivityLogChangesOutput'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Retrieves a ActivityLog resource.'
+      description: 'Lists the fields one configuration change modified, in the order they were recorded, each with its value before and after. Secret values are masked, an empty value is absent. The target links to its configuration page while it still exists.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ActivityLog identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  '/api/configuration/services/{id}/_duplicate':
+    post:
+      operationId: api_configurationservices_id_duplicate_post
+      tags:
+        - Service
+      responses:
+        '204':
+          description: 'Service duplicated'
+          links: {}
+        '403':
+          description: 'You are not allowed to duplicate services, or the license no longer allows the service template'
+        '404':
+          description: 'Service not found'
+        '409':
+          description: 'Every generated name is already used by a service on the host'
+        '422':
+          description: 'The generated service name would exceed the maximum length'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: integer }
+                  message: { type: string }
+          links: {}
+        '502':
+          description: 'The vault could not be reached'
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate a service'
+      description: 'Duplicates a single service on its host. The copy takes the source name with the first free "_<n>" suffix among the services of that host. Unitary, not a bulk operation.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'Service identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  /api/configuration/service_groups:
+    get:
+      operationId: api_configurationservice_groups_get_collection
+      tags:
+        - ServiceGroup
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list service groups'
+        '200':
+          description: 'ServiceGroup collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ServiceGroup.ServiceGroupCollectionOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ServiceGroup.ServiceGroupCollectionOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceGroup.ServiceGroupCollectionOutput'
+      summary: 'List service groups'
+      description: 'List service groups'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the service groups whose name or alias contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Keeps the service groups whose name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'alias[lk]'
+          in: query
+          description: 'Keeps the service groups whose alias contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: activated
+          in: query
+          description: 'Keeps the enabled (true) or the disabled (false) service groups'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: 'sort[name]'
+          in: query
+          description: 'Sort by name (default: name ascending)'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[activated]'
+          in: query
+          description: 'Sort by status'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_configurationservice_groups_post
+      tags:
+        - ServiceGroup
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create service groups'
+        '409':
+          description: 'A service group took this name while the request was processed'
+        '422':
+          description: 'Invalid value, a name already used, or a reference that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'ServiceGroup resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroup.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroup'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create a service group'
+      description: 'Answers with the detail of the created group. On a Cloud platform, the group is given to the resource access rules through their datasets.'
+      parameters: []
+      requestBody:
+        description: 'The new ServiceGroup resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/ServiceGroup.CreateServiceGroupInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceGroup.CreateServiceGroupInput'
+        required: true
+  '/api/configuration/service_groups/{id}':
+    get:
+      operationId: api_configurationservice_groups_id_get
+      tags:
+        - ServiceGroup
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view service groups'
+        '404':
+          description: 'Service group not found'
+        '200':
+          description: 'ServiceGroup resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroup.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceGroup'
+      summary: 'Get a service group'
+      description: 'Services and resource access rules list only what the user can see. `resource_access_rules` is returned on Cloud only.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ServiceGroup identifier'
           required: true
           deprecated: false
           schema:
@@ -9389,7 +10553,7 @@ components:
               description: 'Scheduled date for the next check (ISO8601)'
             next_host_notification:
               type: integer
-              description: ...
+              description: '...'
             notification_interval:
               type: number
               format: float
@@ -11805,10 +12969,12 @@ components:
           default: 0
           type: integer
         parent_templates:
+          description: 'the direct parent templates, in inheritance order'
           type: array
           items:
             $ref: '#/components/schemas/HostTemplateOutput'
         icon:
+          description: "the template's own icon, otherwise the first one inherited, otherwise null"
           anyOf:
             -
               $ref: '#/components/schemas/HostIconOutput'
@@ -11835,10 +13001,12 @@ components:
               default: 0
               type: integer
             parent_templates:
+              description: 'the direct parent templates, in inheritance order'
               type: array
               items:
                 $ref: '#/components/schemas/HostTemplateOutput.jsonld'
             icon:
+              description: "the template's own icon, otherwise the first one inherited, otherwise null"
               anyOf:
                 -
                   $ref: '#/components/schemas/HostIconOutput.jsonld'
@@ -12142,6 +13310,7 @@ components:
             -
               type: 'null'
         notifications:
+          description: 'Not available on a Cloud platform, where notifications follow a different model.'
           anyOf:
             -
               $ref: '#/components/schemas/CreateHostNotificationsInput'
@@ -12394,6 +13563,7 @@ components:
           items:
             type: string
         macros:
+          description: "the host's own custom macros"
           type: array
           items:
             $ref: '#/components/schemas/HostMacroInput'
@@ -12734,6 +13904,7 @@ components:
       type: object
       properties:
         command:
+          description: 'the check command, null when none is set'
           anyOf:
             -
               $ref: '#/components/schemas/HostCheckCommandOutput'
@@ -12745,6 +13916,7 @@ components:
           items:
             type: string
         macros:
+          description: "the host's own custom macros (post inheritance strip)"
           type: array
           items:
             $ref: '#/components/schemas/HostMacroOutput'
@@ -12752,6 +13924,7 @@ components:
       type: object
       properties:
         command:
+          description: 'the check command, null when none is set'
           anyOf:
             -
               $ref: '#/components/schemas/HostCheckCommandOutput.jsonld'
@@ -12763,6 +13936,7 @@ components:
           items:
             type: string
         macros:
+          description: "the host's own custom macros (post inheritance strip)"
           type: array
           items:
             $ref: '#/components/schemas/HostMacroOutput.jsonld'
@@ -13114,6 +14288,8 @@ components:
           type: integer
         name:
           type: string
+        level:
+          type: integer
     HostSeverityOutput.jsonld:
       type: object
       properties:
@@ -13121,6 +14297,8 @@ components:
           type: integer
         name:
           type: string
+        level:
+          type: integer
     HostTimezoneOutput:
       type: object
       properties:
@@ -13338,7 +14516,7 @@ components:
           items:
             type: integer
         create_services_linked_to_templates:
-          description: 'Creates, once the host is saved, the services of the templates it has. Not stored.'
+          description: 'Creates, once the host is saved, the services of the templates it has. Not stored. Not available on a Cloud platform, where they are created whenever the templates are sent.'
           type:
             - boolean
             - 'null'
@@ -13367,6 +14545,7 @@ components:
             -
               type: 'null'
         notifications:
+          description: 'Not available on a Cloud platform, where notifications follow a different model.'
           anyOf:
             -
               $ref: '#/components/schemas/PatchHostNotificationsInput'
@@ -13479,37 +14658,12 @@ components:
             -
               type: 'null'
         notifications:
+          description: 'Not available on a Cloud platform, where notifications follow a different model.'
           anyOf:
             -
               $ref: '#/components/schemas/CreateHostNotificationsInput'
             -
               type: 'null'
-    HostTemplate.HostTemplateMacrosOutput:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-        macros:
-          type: array
-          items:
-            $ref: '#/components/schemas/HostMacroOutput'
-    HostTemplate.HostTemplateMacrosOutput.jsonld:
-      allOf:
-        -
-          $ref: '#/components/schemas/HydraItemBaseSchema'
-        -
-          type: object
-          properties:
-            id:
-              type: integer
-            name:
-              type: string
-            macros:
-              type: array
-              items:
-                $ref: '#/components/schemas/HostMacroOutput.jsonld'
     PatchHostCheckOptionsInput:
       type: object
       properties:
@@ -13526,10 +14680,12 @@ components:
           items:
             type: string
         macros:
+          description: 'Replaces the custom macros: the host''s own macros left out are removed. Each macro points to the macro it changes by id (and parent, for an inherited one), or is new without an id. A password macro without value keeps its stored value. Only one of this, "macros_to_upsert" and "macros_to_remove" can be sent.'
           type: array
           items:
             $ref: '#/components/schemas/HostMacroInput'
         macros_to_upsert:
+          description: 'Writes these macros and keeps the other ones. Same macros as above.'
           type: array
           items:
             $ref: '#/components/schemas/HostMacroInput'
@@ -13639,3 +14795,3090 @@ components:
         contact_group_additive_inheritance:
           description: "Ignored unless the platform's inheritance mode enables additive inheritance."
           type: boolean
+    HostTemplate.DuplicateHostTemplateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 'The name of the copy, its spaces turned into underscores. Left out, the copy is named "<source name>_<n>".'
+    Service.ServiceCollectionOutput:
+      type: object
+      properties:
+        host:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            icon:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                url:
+                  type: string
+        icon:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            url:
+              type: string
+        normal_check_interval:
+          description: 'Effective normal check interval, in engine interval units'
+          type:
+            - integer
+            - 'null'
+        retry_check_interval:
+          description: 'Effective retry check interval, in engine interval units'
+          type:
+            - integer
+            - 'null'
+        template:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        id:
+          type: integer
+        name:
+          type: string
+        activated:
+          type: boolean
+    Service.ServiceCollectionOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            host:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                icon:
+                  type: object
+                  properties: { id: { type: integer }, name: { type: string }, url: { type: string } }
+            icon:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                url:
+                  type: string
+            normal_check_interval:
+              description: 'Effective normal check interval, in engine interval units'
+              type:
+                - integer
+                - 'null'
+            retry_check_interval:
+              description: 'Effective retry check interval, in engine interval units'
+              type:
+                - integer
+                - 'null'
+            template:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+            id:
+              type: integer
+            name:
+              type: string
+            activated:
+              type: boolean
+    Service:
+      type: object
+      properties:
+        host:
+          $ref: '#/components/schemas/ServiceHostOutput'
+        template:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceTemplateOutput'
+            -
+              type: 'null'
+        check_options:
+          $ref: '#/components/schemas/ServiceCheckOptionsOutput'
+        monitoring_engine:
+          $ref: '#/components/schemas/ServiceMonitoringEngineOutput'
+        notifications:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceNotificationsOutput'
+            -
+              type: 'null'
+        advanced:
+          $ref: '#/components/schemas/ServiceAdvancedOutput'
+        service_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupOutput'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceCategoryOutput'
+        severity:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceSeverityOutput'
+            -
+              type: 'null'
+        graph_template:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceGraphTemplateOutput'
+            -
+              type: 'null'
+        traps:
+          description: 'null, and so left out, on a Cloud platform'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceTrapOutput'
+        id:
+          type: integer
+        name:
+          type: string
+        activated:
+          type: boolean
+    Service.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            host:
+              $ref: '#/components/schemas/ServiceHostOutput.jsonld'
+            template:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/ServiceTemplateOutput.jsonld'
+                -
+                  type: 'null'
+            check_options:
+              $ref: '#/components/schemas/ServiceCheckOptionsOutput.jsonld'
+            monitoring_engine:
+              $ref: '#/components/schemas/ServiceMonitoringEngineOutput.jsonld'
+            notifications:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/ServiceNotificationsOutput.jsonld'
+                -
+                  type: 'null'
+            advanced:
+              $ref: '#/components/schemas/ServiceAdvancedOutput.jsonld'
+            service_groups:
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceGroupOutput.jsonld'
+            categories:
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceCategoryOutput.jsonld'
+            severity:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/ServiceSeverityOutput.jsonld'
+                -
+                  type: 'null'
+            graph_template:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/ServiceGraphTemplateOutput.jsonld'
+                -
+                  type: 'null'
+            traps:
+              description: 'null, and so left out, on a Cloud platform'
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceTrapOutput.jsonld'
+            id:
+              type: integer
+            name:
+              type: string
+            activated:
+              type: boolean
+    Service.PatchServiceInput.jsonMergePatch:
+      type: object
+      properties:
+        activated:
+          description: 'Whether the service is enabled.'
+          type:
+            - boolean
+            - 'null'
+        name:
+          pattern: '^(((?![\x00-\x1F\x7F]).)*)$'
+          maxLength: 200
+          description: 'Trimmed, and its inner runs of spaces collapsed into one, before it is stored. Unique on the host the service ends up on.'
+          type:
+            - string
+            - 'null'
+        host_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Moves the service to this host: its other host links, if any, are dropped.'
+          type:
+            - integer
+            - 'null'
+        service_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Null removes the template, except on a Cloud platform.'
+          type:
+            - integer
+            - 'null'
+        severity_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        service_group_ids:
+          description: 'Replaces the service groups; an empty list removes them all. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        service_group_ids_to_add:
+          type: array
+          items:
+            type: integer
+        service_group_ids_to_remove:
+          type: array
+          items:
+            type: integer
+        category_ids:
+          description: 'Replaces the categories; an empty list removes them all. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        category_ids_to_add:
+          type: array
+          items:
+            type: integer
+        category_ids_to_remove:
+          type: array
+          items:
+            type: integer
+        trap_ids:
+          description: 'Replaces the traps; an empty list removes them all. Only one of this, the "_to_add" and the "_to_remove" keys can be sent. Not available on a Cloud platform.'
+          type: array
+          items:
+            type: integer
+        trap_ids_to_add:
+          type: array
+          items:
+            type: integer
+        trap_ids_to_remove:
+          type: array
+          items:
+            type: integer
+        graph_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Not available on a Cloud platform.'
+          type:
+            - integer
+            - 'null'
+        check_options:
+          anyOf:
+            -
+              $ref: '#/components/schemas/PatchServiceCheckOptionsInput'
+            -
+              type: 'null'
+        monitoring_engine:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceMonitoringEngineInput'
+            -
+              type: 'null'
+        notifications:
+          description: 'Not available on a Cloud platform, where notifications follow a different model.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/PatchServiceNotificationsInput'
+            -
+              type: 'null'
+        advanced:
+          anyOf:
+            -
+              $ref: '#/components/schemas/PatchServiceAdvancedInput'
+            -
+              type: 'null'
+    ServiceAdvancedOutput:
+      type: object
+      properties:
+        obsess_over_service:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        acknowledgment_timeout:
+          type:
+            - integer
+            - 'null'
+        check_freshness:
+          type: string
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+        freshness_threshold:
+          type:
+            - integer
+            - 'null'
+        flap_detection_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        low_flap_threshold:
+          type:
+            - integer
+            - 'null'
+        high_flap_threshold:
+          type:
+            - integer
+            - 'null'
+        retain_status_information:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        retain_non_status_information:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        stalking_options:
+          type: array
+          items:
+            type: string
+            enum:
+              - ok
+              - warning
+              - unknown
+              - critical
+        event_handler_enabled:
+          type: string
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+        event_handler:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceEventHandlerCommandOutput'
+            -
+              type: 'null'
+        event_handler_args:
+          type: array
+          items:
+            type: string
+        comment:
+          type:
+            - string
+            - 'null'
+    ServiceAdvancedOutput.jsonld:
+      type: object
+      properties:
+        obsess_over_service:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        acknowledgment_timeout:
+          type:
+            - integer
+            - 'null'
+        check_freshness:
+          type: string
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+        freshness_threshold:
+          type:
+            - integer
+            - 'null'
+        flap_detection_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        low_flap_threshold:
+          type:
+            - integer
+            - 'null'
+        high_flap_threshold:
+          type:
+            - integer
+            - 'null'
+        retain_status_information:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        retain_non_status_information:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        stalking_options:
+          type: array
+          items:
+            type: string
+            enum:
+              - ok
+              - warning
+              - unknown
+              - critical
+        event_handler_enabled:
+          type: string
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+        event_handler:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceEventHandlerCommandOutput.jsonld'
+            -
+              type: 'null'
+        event_handler_args:
+          type: array
+          items:
+            type: string
+        comment:
+          type:
+            - string
+            - 'null'
+    ServiceCategoryOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceCategoryOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceCheckCommandOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_centreon_monitoring_agent:
+          type: boolean
+    ServiceCheckCommandOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_centreon_monitoring_agent:
+          type: boolean
+    ServiceCheckOptionsOutput:
+      type: object
+      properties:
+        command:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceCheckCommandOutput'
+            -
+              type: 'null'
+        args:
+          description: 'ordered check-command arguments'
+          type: array
+          items:
+            type: string
+        macros:
+          description: |-
+            every macro the service effectively has: its own, then the ones it
+            inherits
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceMacroOutput'
+    ServiceCheckOptionsOutput.jsonld:
+      type: object
+      properties:
+        command:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceCheckCommandOutput.jsonld'
+            -
+              type: 'null'
+        args:
+          description: 'ordered check-command arguments'
+          type: array
+          items:
+            type: string
+        macros:
+          description: |-
+            every macro the service effectively has: its own, then the ones it
+            inherits
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceMacroOutput.jsonld'
+    ServiceEventHandlerCommandOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceEventHandlerCommandOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceGraphTemplateOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceGraphTemplateOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceGroupOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceGroupOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceHostOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceHostOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceIconOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        url:
+          type: string
+    ServiceIconOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        url:
+          type: string
+    ServiceMacroOutput:
+      type: object
+      properties:
+        id:
+          description: 'null for a command macro with no `on_demand_macro_command` row'
+          type:
+            - integer
+            - 'null'
+        name:
+          description: 'the short macro name (upper-cased), without the $_SERVICE…$ wrapper'
+          type: string
+        value:
+          description: 'null (omitted) for a password macro'
+          type:
+            - string
+            - 'null'
+        is_password:
+          type: boolean
+        parent:
+          description: '"template" or "command" for an inherited macro, null for the service''s own one'
+          type:
+            - string
+            - 'null'
+    ServiceMacroOutput.jsonld:
+      type: object
+      properties:
+        id:
+          description: 'null for a command macro with no `on_demand_macro_command` row'
+          type:
+            - integer
+            - 'null'
+        name:
+          description: 'the short macro name (upper-cased), without the $_SERVICE…$ wrapper'
+          type: string
+        value:
+          description: 'null (omitted) for a password macro'
+          type:
+            - string
+            - 'null'
+        is_password:
+          type: boolean
+        parent:
+          description: '"template" or "command" for an inherited macro, null for the service''s own one'
+          type:
+            - string
+            - 'null'
+    ServiceMonitoringEngineOutput:
+      type: object
+      properties:
+        check_period:
+          anyOf:
+            -
+              $ref: '#/components/schemas/TimePeriod'
+            -
+              type: 'null'
+        max_check_attempts:
+          type:
+            - integer
+            - 'null'
+        normal_check_interval:
+          type:
+            - integer
+            - 'null'
+        retry_check_interval:
+          type:
+            - integer
+            - 'null'
+        active_check_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        passive_check_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        is_volatile:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        note_url:
+          type:
+            - string
+            - 'null'
+        note:
+          type:
+            - string
+            - 'null'
+        action_url:
+          type:
+            - string
+            - 'null'
+        icon:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceIconOutput'
+            -
+              type: 'null'
+        alt_icon:
+          type:
+            - string
+            - 'null'
+        geo_coordinates:
+          type:
+            - string
+            - 'null'
+    ServiceMonitoringEngineOutput.jsonld:
+      type: object
+      properties:
+        check_period:
+          anyOf:
+            -
+              $ref: '#/components/schemas/TimePeriod.jsonld'
+            -
+              type: 'null'
+        max_check_attempts:
+          type:
+            - integer
+            - 'null'
+        normal_check_interval:
+          type:
+            - integer
+            - 'null'
+        retry_check_interval:
+          type:
+            - integer
+            - 'null'
+        active_check_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        passive_check_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        is_volatile:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        note_url:
+          type:
+            - string
+            - 'null'
+        note:
+          type:
+            - string
+            - 'null'
+        action_url:
+          type:
+            - string
+            - 'null'
+        icon:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceIconOutput.jsonld'
+            -
+              type: 'null'
+        alt_icon:
+          type:
+            - string
+            - 'null'
+        geo_coordinates:
+          type:
+            - string
+            - 'null'
+    ServiceNotificationsOutput:
+      type: object
+      properties:
+        enabled:
+          type: string
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+        use_only_contacts_from_host:
+          type: boolean
+        contact_additive_inheritance:
+          type: boolean
+        contact_group_additive_inheritance:
+          type: boolean
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationContact'
+        contact_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactGroup'
+        interval:
+          type:
+            - integer
+            - 'null'
+        timeperiod:
+          anyOf:
+            -
+              $ref: '#/components/schemas/TimePeriod'
+            -
+              type: 'null'
+        options:
+          type: array
+          items:
+            type: string
+            enum:
+              - warning
+              - unknown
+              - critical
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        first_delay:
+          type:
+            - integer
+            - 'null'
+        recovery_delay:
+          type:
+            - integer
+            - 'null'
+    ServiceNotificationsOutput.jsonld:
+      type: object
+      properties:
+        enabled:
+          type: string
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+        use_only_contacts_from_host:
+          type: boolean
+        contact_additive_inheritance:
+          type: boolean
+        contact_group_additive_inheritance:
+          type: boolean
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationContact.jsonld'
+        contact_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactGroup.jsonld'
+        interval:
+          type:
+            - integer
+            - 'null'
+        timeperiod:
+          anyOf:
+            -
+              $ref: '#/components/schemas/TimePeriod.jsonld'
+            -
+              type: 'null'
+        options:
+          type: array
+          items:
+            type: string
+            enum:
+              - warning
+              - unknown
+              - critical
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        first_delay:
+          type:
+            - integer
+            - 'null'
+        recovery_delay:
+          type:
+            - integer
+            - 'null'
+    ServiceSeverityOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        level:
+          type: integer
+    ServiceSeverityOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        level:
+          type: integer
+    ServiceTemplateOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceTemplateOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceTrapOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        vendor:
+          description: 'a plain array, so the vendor is `{id, name}` in every format'
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+    ServiceTrapOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        vendor:
+          description: 'a plain array, so the vendor is `{id, name}` in every format'
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+    Service.CreateServiceInput:
+      type: object
+      required:
+        - name
+        - host_id
+      properties:
+        name:
+          pattern: '^(((?![~!$%^&*"|''<>?,()=]).)*)$'
+          maxLength: 200
+          description: 'Trimmed, and its inner runs of spaces collapsed into one, before it is stored.'
+          type: string
+        host_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type: integer
+        service_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Mandatory on a Cloud platform, optional otherwise.'
+          type:
+            - integer
+            - 'null'
+        service_group_ids:
+          type: array
+          items:
+            type: integer
+        category_ids:
+          type: array
+          items:
+            type: integer
+        severity_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        trap_ids:
+          description: 'Not available on a Cloud platform.'
+          type: array
+          items:
+            type: integer
+        graph_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Not available on a Cloud platform.'
+          type:
+            - integer
+            - 'null'
+        check_options:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceCheckOptionsInput'
+            -
+              type: 'null'
+        monitoring_engine:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceMonitoringEngineInput'
+            -
+              type: 'null'
+        notifications:
+          description: 'Not available on a Cloud platform, where notifications follow a different model.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceNotificationsInput'
+            -
+              type: 'null'
+        advanced:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceAdvancedInput'
+            -
+              type: 'null'
+    ServiceAdvancedInput:
+      type: object
+      properties:
+        obsess_over_service:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        acknowledgment_timeout:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        check_freshness:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        freshness_threshold:
+          minimum: 0
+          type:
+            - integer
+            - 'null'
+        flap_detection_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        low_flap_threshold:
+          minimum: 0
+          maximum: 100
+          type:
+            - integer
+            - 'null'
+        high_flap_threshold:
+          minimum: 0
+          maximum: 100
+          type:
+            - integer
+            - 'null'
+        retain_status_information:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        retain_non_status_information:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        stalking_options:
+          type: array
+          items:
+            type: string
+            enum:
+              - ok
+              - warning
+              - unknown
+              - critical
+        event_handler_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        event_handler_command_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        event_handler_args:
+          type: array
+          items:
+            type: string
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+    ServiceCheckOptionsInput:
+      type: object
+      properties:
+        command_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'the check command, null to use the one of the template chain'
+          type:
+            - integer
+            - 'null'
+        args:
+          description: 'ordered check-command arguments'
+          type: array
+          items:
+            type: string
+        macros:
+          description: "the service's own custom macros, and the inherited ones it overrides"
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceMacroInput'
+    ServiceMonitoringEngineInput:
+      type: object
+      properties:
+        check_timeperiod_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        max_check_attempts:
+          minimum: 1
+          type:
+            - integer
+            - 'null'
+        normal_check_interval:
+          minimum: 1
+          type:
+            - integer
+            - 'null'
+        retry_check_interval:
+          minimum: 1
+          type:
+            - integer
+            - 'null'
+        active_check_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        passive_check_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        is_volatile:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        note_url:
+          maxLength: 2048
+          type:
+            - string
+            - 'null'
+        note:
+          maxLength: 512
+          type:
+            - string
+            - 'null'
+        action_url:
+          maxLength: 2048
+          type:
+            - string
+            - 'null'
+        icon_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        alt_icon:
+          maxLength: 200
+          type:
+            - string
+            - 'null'
+        geo_coordinates:
+          type:
+            - string
+            - 'null'
+    ServiceNotificationsInput:
+      type: object
+      properties:
+        enabled:
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+          description: 'Whether notifications are enabled; "use_default" leaves the directive to the template chain.'
+          type: string
+        use_only_contacts_from_host:
+          description: 'When true, the service notifies the contacts of its host only: its own contacts and contact groups are cleared, and both additive-inheritance flags switched off.'
+          type: boolean
+        contact_additive_inheritance:
+          description: "Ignored unless the platform's inheritance mode enables additive inheritance."
+          type: boolean
+        contact_group_additive_inheritance:
+          description: "Ignored unless the platform's inheritance mode enables additive inheritance."
+          type: boolean
+        contacts:
+          type: array
+          items:
+            type: integer
+        contact_groups:
+          description: 'imported LDAP groups included'
+          type: array
+          items:
+            type: integer
+        interval:
+          minimum: 0
+          type:
+            - integer
+            - 'null'
+        timeperiod_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        options:
+          description: 'State transitions triggering a notification. "none" is exclusive.'
+          type: array
+          items:
+            type: string
+            enum:
+              - warning
+              - unknown
+              - critical
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        first_delay:
+          minimum: 0
+          type:
+            - integer
+            - 'null'
+        recovery_delay:
+          minimum: 0
+          type:
+            - integer
+            - 'null'
+    HostTemplate:
+      type: object
+      properties:
+        timezone:
+          anyOf:
+            -
+              $ref: '#/components/schemas/HostTimezoneOutput'
+            -
+              type: 'null'
+        severity:
+          anyOf:
+            -
+              $ref: '#/components/schemas/HostSeverityOutput'
+            -
+              type: 'null'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostCategoryOutput'
+        templates:
+          description: 'in relation order'
+          type: array
+          items:
+            $ref: '#/components/schemas/HostTemplateOutput'
+        linked_service_templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostTemplateLinkedServiceTemplateOutput'
+        check_options:
+          $ref: '#/components/schemas/HostCheckOptionsOutput'
+        extended_informations:
+          anyOf:
+            -
+              $ref: '#/components/schemas/HostTemplateExtendedInformationsOutput'
+            -
+              type: 'null'
+        scheduling_options:
+          $ref: '#/components/schemas/HostSchedulingOptionsOutput'
+        data_processing:
+          $ref: '#/components/schemas/DataProcessingOutput'
+        notifications:
+          anyOf:
+            -
+              $ref: '#/components/schemas/HostNotificationsOutput'
+            -
+              type: 'null'
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type:
+            - string
+            - 'null'
+        is_locked:
+          type: boolean
+        snmp_version:
+          type:
+            - string
+            - 'null'
+          enum:
+            - '1'
+            - 2c
+            - '3'
+            - null
+        is_snmp_community_defined:
+          description: 'Whether an SNMP community is set. The community itself is never returned.'
+          type: boolean
+    HostTemplate.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            timezone:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/HostTimezoneOutput.jsonld'
+                -
+                  type: 'null'
+            severity:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/HostSeverityOutput.jsonld'
+                -
+                  type: 'null'
+            categories:
+              type: array
+              items:
+                $ref: '#/components/schemas/HostCategoryOutput.jsonld'
+            templates:
+              description: 'in relation order'
+              type: array
+              items:
+                $ref: '#/components/schemas/HostTemplateOutput.jsonld'
+            linked_service_templates:
+              type: array
+              items:
+                $ref: '#/components/schemas/HostTemplateLinkedServiceTemplateOutput.jsonld'
+            check_options:
+              $ref: '#/components/schemas/HostCheckOptionsOutput.jsonld'
+            extended_informations:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/HostTemplateExtendedInformationsOutput.jsonld'
+                -
+                  type: 'null'
+            scheduling_options:
+              $ref: '#/components/schemas/HostSchedulingOptionsOutput.jsonld'
+            data_processing:
+              $ref: '#/components/schemas/DataProcessingOutput.jsonld'
+            notifications:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/HostNotificationsOutput.jsonld'
+                -
+                  type: 'null'
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type:
+                - string
+                - 'null'
+            is_locked:
+              type: boolean
+            snmp_version:
+              type:
+                - string
+                - 'null'
+              enum:
+                - '1'
+                - 2c
+                - '3'
+                - null
+            is_snmp_community_defined:
+              description: 'Whether an SNMP community is set. The community itself is never returned.'
+              type: boolean
+    HostTemplateExtendedInformationsOutput:
+      type: object
+      properties:
+        note_url:
+          type:
+            - string
+            - 'null'
+        note:
+          type:
+            - string
+            - 'null'
+        action_url:
+          type:
+            - string
+            - 'null'
+        icon:
+          anyOf:
+            -
+              $ref: '#/components/schemas/HostIconOutput'
+            -
+              type: 'null'
+        alt_icon:
+          type:
+            - string
+            - 'null'
+        comment:
+          type:
+            - string
+            - 'null'
+    HostTemplateExtendedInformationsOutput.jsonld:
+      type: object
+      properties:
+        note_url:
+          type:
+            - string
+            - 'null'
+        note:
+          type:
+            - string
+            - 'null'
+        action_url:
+          type:
+            - string
+            - 'null'
+        icon:
+          anyOf:
+            -
+              $ref: '#/components/schemas/HostIconOutput.jsonld'
+            -
+              type: 'null'
+        alt_icon:
+          type:
+            - string
+            - 'null'
+        comment:
+          type:
+            - string
+            - 'null'
+    HostTemplateLinkedServiceTemplateOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    HostTemplateLinkedServiceTemplateOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceMacroInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 245
+          type: string
+        value:
+          maxLength: 4096
+          pattern: '^(((?!^secret::).)*)$'
+          type:
+            - string
+            - 'null'
+        is_password:
+          type: boolean
+        id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        parent:
+          enum:
+            - template
+            - command
+          type:
+            - string
+            - 'null'
+    Service.UpdateServiceInput:
+      type: object
+      required:
+        - name
+        - host_id
+        - activated
+      properties:
+        name:
+          pattern: '^(((?![\x00-\x1F\x7F]).)*)$'
+          maxLength: 200
+          description: 'Trimmed, and its inner runs of spaces collapsed into one, before it is stored.'
+          type: string
+        host_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type: integer
+        activated:
+          description: 'Required: send back the value read on Get to keep it.'
+          type: boolean
+        service_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Mandatory on a Cloud platform, optional otherwise.'
+          type:
+            - integer
+            - 'null'
+        service_group_ids:
+          type: array
+          items:
+            type: integer
+        category_ids:
+          type: array
+          items:
+            type: integer
+        severity_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        trap_ids:
+          description: 'Not available on a Cloud platform.'
+          type: array
+          items:
+            type: integer
+        graph_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Not available on a Cloud platform.'
+          type:
+            - integer
+            - 'null'
+        check_options:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceCheckOptionsInput'
+            -
+              type: 'null'
+        monitoring_engine:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceMonitoringEngineInput'
+            -
+              type: 'null'
+        notifications:
+          description: 'Not available on a Cloud platform, where notifications follow a different model.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceNotificationsInput'
+            -
+              type: 'null'
+        advanced:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ServiceAdvancedInput'
+            -
+              type: 'null'
+    PatchServiceAdvancedInput:
+      type: object
+      properties:
+        obsess_over_service:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        acknowledgment_timeout:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        check_freshness:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        freshness_threshold:
+          minimum: 0
+          type:
+            - integer
+            - 'null'
+        flap_detection_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        low_flap_threshold:
+          minimum: 0
+          maximum: 100
+          type:
+            - integer
+            - 'null'
+        high_flap_threshold:
+          minimum: 0
+          maximum: 100
+          type:
+            - integer
+            - 'null'
+        retain_status_information:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        retain_non_status_information:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        stalking_options:
+          description: 'Replaces the stalking options; an empty list removes them all. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: string
+            enum:
+              - ok
+              - warning
+              - unknown
+              - critical
+        stalking_options_to_add:
+          description: 'Added to the current stalking options.'
+          type: array
+          items:
+            type: string
+            enum:
+              - ok
+              - warning
+              - unknown
+              - critical
+        stalking_options_to_remove:
+          description: 'Removed from the current stalking options.'
+          type: array
+          items:
+            type: string
+            enum:
+              - ok
+              - warning
+              - unknown
+              - critical
+        event_handler_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        event_handler_command_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Null removes the event handler of the service; its arguments are kept, and need one from the template chain.'
+          type:
+            - integer
+            - 'null'
+        event_handler_args:
+          type: array
+          items:
+            type: string
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+    PatchServiceCheckOptionsInput:
+      type: object
+      properties:
+        command_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'Null removes the check command of the service, and its arguments unless "args" is sent too.'
+          type:
+            - integer
+            - 'null'
+        args:
+          description: 'ordered check-command arguments, an empty list clears them'
+          type: array
+          items:
+            type: string
+        macros:
+          description: 'Replaces the custom macros: the service''s own macros left out are removed. Each macro points to the macro it changes by id (and parent, for an inherited one), or is new without an id. A password macro without value keeps its stored value. Only one of this, "macros_to_upsert" and "macros_to_remove" can be sent.'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceMacroInput'
+        macros_to_upsert:
+          description: 'Writes these macros and keeps the other ones. Same macros as above.'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceMacroInput'
+        macros_to_remove:
+          description: "The ids of the service's own macros to remove."
+          type: array
+          items:
+            type: integer
+    PatchServiceNotificationsInput:
+      type: object
+      properties:
+        enabled:
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+          description: 'Whether notifications are enabled; "use_default" or null leaves the directive to the template chain.'
+          type:
+            - string
+            - 'null'
+        use_only_contacts_from_host:
+          description: 'When the service ends up with it on, it notifies the contacts of its host only: its own contacts and contact groups are cleared, contacts sent in the same request included, and both additive-inheritance flags switched off.'
+          type: boolean
+        contact_additive_inheritance:
+          description: "Ignored unless the platform's inheritance mode enables additive inheritance."
+          type: boolean
+        contact_group_additive_inheritance:
+          description: "Ignored unless the platform's inheritance mode enables additive inheritance."
+          type: boolean
+        contacts:
+          description: 'Replaces the contacts; an empty list removes them all. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        contacts_to_add:
+          type: array
+          items:
+            type: integer
+        contacts_to_remove:
+          type: array
+          items:
+            type: integer
+        contact_groups:
+          description: 'Replaces the contact groups; an empty list removes them all. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        contact_groups_to_add:
+          type: array
+          items:
+            type: integer
+        contact_groups_to_remove:
+          type: array
+          items:
+            type: integer
+        interval:
+          minimum: 0
+          type:
+            - integer
+            - 'null'
+        timeperiod_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        options:
+          description: 'State transitions triggering a notification, an empty list clears them. "none" is exclusive.'
+          type: array
+          items:
+            type: string
+            enum:
+              - warning
+              - unknown
+              - critical
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        options_to_add:
+          description: 'Added to the current options. "none" is exclusive.'
+          type: array
+          items:
+            type: string
+            enum:
+              - warning
+              - unknown
+              - critical
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        options_to_remove:
+          description: 'Removed from the current options.'
+          type: array
+          items:
+            type: string
+            enum:
+              - warning
+              - unknown
+              - critical
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        first_delay:
+          minimum: 0
+          type:
+            - integer
+            - 'null'
+        recovery_delay:
+          minimum: 0
+          type:
+            - integer
+            - 'null'
+    CreateHostTemplateCheckOptionsInput:
+      type: object
+      properties:
+        command_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        args:
+          description: 'kept without a check command: they apply to the command the parents set'
+          type: array
+          items:
+            type: string
+        macros:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostTemplateMacroInput'
+    CreateHostTemplateDataProcessingInput:
+      type: object
+      properties:
+        check_freshness:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        freshness_threshold:
+          minimum: 0
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        event_handler_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        event_handler_command_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        acknowledgment_timeout:
+          minimum: 1
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        flap_detection_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        low_flap_threshold:
+          minimum: 0
+          maximum: 100
+          type:
+            - integer
+            - 'null'
+        high_flap_threshold:
+          minimum: 0
+          maximum: 100
+          type:
+            - integer
+            - 'null'
+        event_handler_args:
+          type: array
+          items:
+            type: string
+    CreateHostTemplateExtendedInformationsInput:
+      type: object
+      properties:
+        note_url:
+          maxLength: 2048
+          type:
+            - string
+            - 'null'
+        note:
+          maxLength: 512
+          type:
+            - string
+            - 'null'
+        action_url:
+          maxLength: 2048
+          type:
+            - string
+            - 'null'
+        icon_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        alt_icon:
+          maxLength: 200
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+    CreateHostTemplateNotificationsInput:
+      type: object
+      properties:
+        enabled:
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+          type: string
+        contacts:
+          type: array
+          items:
+            type: integer
+        contact_groups:
+          type: array
+          items:
+            type: integer
+        options:
+          description: 'State transitions triggering a notification. "none" is exclusive.'
+          type: array
+          items:
+            type: string
+            enum:
+              - down
+              - unreachable
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        interval:
+          minimum: 0
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        timeperiod_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        first_delay:
+          minimum: 0
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        recovery_delay:
+          minimum: 0
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        contact_additive_inheritance:
+          description: "Ignored unless the platform's inheritance mode enables additive inheritance."
+          type: boolean
+        contact_group_additive_inheritance:
+          description: "Ignored unless the platform's inheritance mode enables additive inheritance."
+          type: boolean
+    CreateHostTemplateSchedulingOptionsInput:
+      type: object
+      properties:
+        check_timeperiod_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        max_check_attempts:
+          minimum: 1
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        normal_check_interval:
+          minimum: 1
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        retry_check_interval:
+          minimum: 1
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        active_check_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+        passive_check_enabled:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+    HostTemplate.CreateHostTemplateInput:
+      type: object
+      required:
+        - name
+        - alias
+      properties:
+        name:
+          maxLength: 200
+          description: 'Trimmed; inner spaces become underscores. Unique among hosts and host templates.'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 200
+          type:
+            - string
+            - 'null'
+        snmp_version:
+          type:
+            - string
+            - 'null'
+          enum:
+            - '1'
+            - 2c
+            - '3'
+            - null
+        snmp_community:
+          pattern: '^(((?![\x00-\x1F\x7F]).)*)$'
+          description: 'Write-only. Stored in the vault when one is configured, and never returned.'
+          type:
+            - string
+            - 'null'
+        timezone_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        severity_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        template_ids:
+          description: 'Ordered: the position of a parent template sets the inheritance order.'
+          type: array
+          items:
+            type: integer
+        category_ids:
+          type: array
+          items:
+            type: integer
+        linked_service_template_ids:
+          description: 'Ordered: the position of a service template sets the priority of its check command macros.'
+          type: array
+          items:
+            type: integer
+        check_options:
+          anyOf:
+            -
+              $ref: '#/components/schemas/CreateHostTemplateCheckOptionsInput'
+            -
+              type: 'null'
+        extended_informations:
+          anyOf:
+            -
+              $ref: '#/components/schemas/CreateHostTemplateExtendedInformationsInput'
+            -
+              type: 'null'
+        scheduling_options:
+          anyOf:
+            -
+              $ref: '#/components/schemas/CreateHostTemplateSchedulingOptionsInput'
+            -
+              type: 'null'
+        data_processing:
+          anyOf:
+            -
+              $ref: '#/components/schemas/CreateHostTemplateDataProcessingInput'
+            -
+              type: 'null'
+        notifications:
+          description: 'Not available on a Cloud platform, where notifications follow a different model.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/CreateHostTemplateNotificationsInput'
+            -
+              type: 'null'
+    HostTemplateMacroInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 248
+          type: string
+        value:
+          maxLength: 4096
+          pattern: '^(((?!^secret::).)*)$'
+          type:
+            - string
+            - 'null'
+        is_password:
+          type: boolean
+        id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        parent:
+          enum:
+            - template
+            - command
+          type:
+            - string
+            - 'null'
+    HostTemplate.PatchHostTemplateInput.jsonMergePatch:
+      type: object
+      properties:
+        name:
+          maxLength: 200
+          description: 'Trimmed; inner spaces become underscores.'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 200
+          type:
+            - string
+            - 'null'
+        snmp_version:
+          type:
+            - string
+            - 'null'
+          enum:
+            - '1'
+            - 2c
+            - '3'
+            - null
+        snmp_community:
+          pattern: '^(((?![\x00-\x1F\x7F]).)*)$'
+          description: 'Write-only, never returned. Left out keeps the community, null removes it.'
+          type:
+            - string
+            - 'null'
+        timezone_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        severity_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'null removes the severity, unless it is one the user cannot see.'
+          type:
+            - integer
+            - 'null'
+        template_ids:
+          description: 'Replaces the parents, in the order given: it sets the inheritance order. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        template_ids_to_add:
+          description: 'Added after the current parents.'
+          type: array
+          items:
+            type: integer
+        template_ids_to_remove:
+          type: array
+          items:
+            type: integer
+        category_ids:
+          description: 'Replaces the categories; an empty list removes them all. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        category_ids_to_add:
+          type: array
+          items:
+            type: integer
+        category_ids_to_remove:
+          type: array
+          items:
+            type: integer
+        linked_service_template_ids:
+          description: 'Replaces the linked service templates, in the order given. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        linked_service_template_ids_to_add:
+          description: 'Added after the current linked service templates.'
+          type: array
+          items:
+            type: integer
+        linked_service_template_ids_to_remove:
+          type: array
+          items:
+            type: integer
+        check_options:
+          anyOf:
+            -
+              $ref: '#/components/schemas/PatchHostTemplateCheckOptionsInput'
+            -
+              type: 'null'
+        extended_informations:
+          anyOf:
+            -
+              $ref: '#/components/schemas/CreateHostTemplateExtendedInformationsInput'
+            -
+              type: 'null'
+        scheduling_options:
+          anyOf:
+            -
+              $ref: '#/components/schemas/CreateHostTemplateSchedulingOptionsInput'
+            -
+              type: 'null'
+        data_processing:
+          anyOf:
+            -
+              $ref: '#/components/schemas/CreateHostTemplateDataProcessingInput'
+            -
+              type: 'null'
+        notifications:
+          description: 'Not available on a Cloud platform, where notifications follow a different model.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/PatchHostTemplateNotificationsInput'
+            -
+              type: 'null'
+    PatchHostTemplateCheckOptionsInput:
+      type: object
+      properties:
+        command_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'null removes the command; the arguments are kept unless sent'
+          type:
+            - integer
+            - 'null'
+        args:
+          description: 'an empty list clears the arguments; accepted without a command'
+          type: array
+          items:
+            type: string
+        macros:
+          description: 'Replaces the macros: the template''s own macros left out are removed. Each macro points to the macro it changes by id (and parent, for an inherited one), or is new without an id. A password macro without value keeps its stored value. Only one of this, "macros_to_upsert" and "macros_to_remove" can be sent.'
+          type: array
+          items:
+            $ref: '#/components/schemas/HostTemplateMacroInput'
+        macros_to_upsert:
+          description: 'Writes these macros and keeps the other ones. Same macros as above.'
+          type: array
+          items:
+            $ref: '#/components/schemas/HostTemplateMacroInput'
+        macros_to_remove:
+          description: "The ids of the template's own macros to remove."
+          type: array
+          items:
+            type: integer
+    PatchHostTemplateNotificationsInput:
+      type: object
+      properties:
+        enabled:
+          enum:
+            - 'false'
+            - 'true'
+            - use_default
+            - null
+          description: 'null means "use_default".'
+          type:
+            - string
+            - 'null'
+        options:
+          description: 'State transitions triggering a notification, an empty list clears them. "none" is exclusive. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: string
+            enum:
+              - down
+              - unreachable
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        options_to_add:
+          description: 'Added to the current options. "none" is exclusive.'
+          type: array
+          items:
+            type: string
+            enum:
+              - down
+              - unreachable
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        options_to_remove:
+          description: 'Removed from the current options.'
+          type: array
+          items:
+            type: string
+            enum:
+              - down
+              - unreachable
+              - recovery
+              - flapping
+              - downtime_scheduled
+              - none
+        contacts:
+          description: 'Replaces the contacts; an empty list removes them all, those the user cannot see stay. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        contacts_to_add:
+          type: array
+          items:
+            type: integer
+        contacts_to_remove:
+          type: array
+          items:
+            type: integer
+        contact_groups:
+          description: 'Replaces the contact groups; an empty list removes them all, those the user cannot see stay. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        contact_groups_to_add:
+          type: array
+          items:
+            type: integer
+        contact_groups_to_remove:
+          type: array
+          items:
+            type: integer
+        interval:
+          minimum: 0
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        timeperiod_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        first_delay:
+          minimum: 0
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        recovery_delay:
+          minimum: 0
+          maximum: 2147483647
+          type:
+            - integer
+            - 'null'
+        contact_additive_inheritance:
+          description: "Forced to false unless the platform's inheritance mode enables additive inheritance."
+          type:
+            - boolean
+            - 'null'
+        contact_group_additive_inheritance:
+          description: "Forced to false unless the platform's inheritance mode enables additive inheritance."
+          type:
+            - boolean
+            - 'null'
+    ActivityLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date-time
+        action:
+          type: string
+          enum:
+            - Add
+            - Update
+            - Delete
+            - Enable
+            - Disable
+        target:
+          $ref: '#/components/schemas/ActivityLogTargetOutput'
+        actor:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ActivityLogActorOutput'
+            -
+              type: 'null'
+    ActivityLog.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            date:
+              type: string
+              format: date-time
+            action:
+              type: string
+              enum:
+                - Add
+                - Update
+                - Delete
+                - Enable
+                - Disable
+            target:
+              $ref: '#/components/schemas/ActivityLogTargetOutput.jsonld'
+            actor:
+              anyOf:
+                -
+                  $ref: '#/components/schemas/ActivityLogActorOutput.jsonld'
+                -
+                  type: 'null'
+    ActivityLogActorOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type:
+            - string
+            - 'null'
+    ActivityLogActorOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type:
+            - string
+            - 'null'
+    ActivityLogTargetOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - Command
+            - TimePeriod
+            - Contact
+            - ContactGroup
+            - Host
+            - HostGroup
+            - Service
+            - ServiceGroup
+            - Trap
+            - TrapGroup
+            - Escalation
+            - HostDependency
+            - HostGroupDependency
+            - ServiceDependency
+            - ServiceGroupDependency
+            - MetaServiceDependency
+            - Poller
+            - Engine
+            - Broker
+            - Resource
+            - MetaService
+            - AccessGroup
+            - MenuAccess
+            - ResourceAccess
+            - ActionAccess
+            - Manufacturer
+            - HostCategory
+            - ServiceCategory
+            - HostSeverity
+            - ServiceSeverity
+        name:
+          type: string
+        parent:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ActivityLogTargetParentOutput'
+            -
+              type: 'null'
+    ActivityLogTargetOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - Command
+            - TimePeriod
+            - Contact
+            - ContactGroup
+            - Host
+            - HostGroup
+            - Service
+            - ServiceGroup
+            - Trap
+            - TrapGroup
+            - Escalation
+            - HostDependency
+            - HostGroupDependency
+            - ServiceDependency
+            - ServiceGroupDependency
+            - MetaServiceDependency
+            - Poller
+            - Engine
+            - Broker
+            - Resource
+            - MetaService
+            - AccessGroup
+            - MenuAccess
+            - ResourceAccess
+            - ActionAccess
+            - Manufacturer
+            - HostCategory
+            - ServiceCategory
+            - HostSeverity
+            - ServiceSeverity
+        name:
+          type: string
+        parent:
+          anyOf:
+            -
+              $ref: '#/components/schemas/ActivityLogTargetParentOutput.jsonld'
+            -
+              type: 'null'
+    ActivityLogTargetParentOutput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - Host
+            - HostGroup
+        names:
+          type: array
+          items:
+            type: string
+    ActivityLogTargetParentOutput.jsonld:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - Host
+            - HostGroup
+        names:
+          type: array
+          items:
+            type: string
+    ActivityLog.ActivityLogChangesOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date-time
+        action:
+          type: string
+          enum:
+            - Add
+            - Update
+            - Delete
+            - Enable
+            - Disable
+        target:
+          $ref: '#/components/schemas/ActivityLogChangesTargetOutput'
+        changes:
+          description: 'in the order the log recorded its fields'
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityLogFieldChangeOutput'
+    ActivityLog.ActivityLogChangesOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            date:
+              type: string
+              format: date-time
+            action:
+              type: string
+              enum:
+                - Add
+                - Update
+                - Delete
+                - Enable
+                - Disable
+            target:
+              $ref: '#/components/schemas/ActivityLogChangesTargetOutput.jsonld'
+            changes:
+              description: 'in the order the log recorded its fields'
+              type: array
+              items:
+                $ref: '#/components/schemas/ActivityLogFieldChangeOutput.jsonld'
+    ActivityLogChangesTargetOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - Command
+            - TimePeriod
+            - Contact
+            - ContactGroup
+            - Host
+            - HostGroup
+            - Service
+            - ServiceGroup
+            - Trap
+            - TrapGroup
+            - Escalation
+            - HostDependency
+            - HostGroupDependency
+            - ServiceDependency
+            - ServiceGroupDependency
+            - MetaServiceDependency
+            - Poller
+            - Engine
+            - Broker
+            - Resource
+            - MetaService
+            - AccessGroup
+            - MenuAccess
+            - ResourceAccess
+            - ActionAccess
+            - Manufacturer
+            - HostCategory
+            - ServiceCategory
+            - HostSeverity
+            - ServiceSeverity
+        configuration_url:
+          type:
+            - string
+            - 'null'
+    ActivityLogChangesTargetOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - Command
+            - TimePeriod
+            - Contact
+            - ContactGroup
+            - Host
+            - HostGroup
+            - Service
+            - ServiceGroup
+            - Trap
+            - TrapGroup
+            - Escalation
+            - HostDependency
+            - HostGroupDependency
+            - ServiceDependency
+            - ServiceGroupDependency
+            - MetaServiceDependency
+            - Poller
+            - Engine
+            - Broker
+            - Resource
+            - MetaService
+            - AccessGroup
+            - MenuAccess
+            - ResourceAccess
+            - ActionAccess
+            - Manufacturer
+            - HostCategory
+            - ServiceCategory
+            - HostSeverity
+            - ServiceSeverity
+        configuration_url:
+          type:
+            - string
+            - 'null'
+    ActivityLogFieldChangeOutput:
+      type: object
+      properties:
+        field:
+          type: string
+        before:
+          type:
+            - string
+            - 'null'
+        after:
+          type:
+            - string
+            - 'null'
+    ActivityLogFieldChangeOutput.jsonld:
+      type: object
+      properties:
+        field:
+          type: string
+        before:
+          type:
+            - string
+            - 'null'
+        after:
+          type:
+            - string
+            - 'null'
+    ServiceGroup:
+      type: object
+      properties:
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceOutput'
+        service_templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceTemplateOutput'
+        resource_access_rules:
+          description: 'Cloud only'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupResourceAccessRuleOutput'
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type:
+            - string
+            - 'null'
+        geo_coords:
+          type:
+            - string
+            - 'null'
+        comment:
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
+    ServiceGroup.ServiceGroupCollectionOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
+    ServiceGroup.ServiceGroupCollectionOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type:
+                - string
+                - 'null'
+            activated:
+              type: boolean
+    ServiceGroup.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            services:
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceGroupServiceOutput.jsonld'
+            service_templates:
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceGroupServiceTemplateOutput.jsonld'
+            resource_access_rules:
+              description: 'Cloud only'
+              type: array
+              items:
+                $ref: '#/components/schemas/ServiceGroupResourceAccessRuleOutput.jsonld'
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type:
+                - string
+                - 'null'
+            geo_coords:
+              type:
+                - string
+                - 'null'
+            comment:
+              type:
+                - string
+                - 'null'
+            activated:
+              type: boolean
+    ServiceGroupResourceAccessRuleOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceGroupResourceAccessRuleOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ServiceGroupServiceOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        host:
+          $ref: '#/components/schemas/ServiceHostOutput'
+    ServiceGroupServiceOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        host:
+          $ref: '#/components/schemas/ServiceHostOutput.jsonld'
+    ServiceGroupServiceTemplateOutput:
+      type: object
+      properties:
+        host_template:
+          $ref: '#/components/schemas/HostTemplateOutput'
+        service_template:
+          $ref: '#/components/schemas/ServiceTemplateOutput'
+    ServiceGroupServiceTemplateOutput.jsonld:
+      type: object
+      properties:
+        host_template:
+          $ref: '#/components/schemas/HostTemplateOutput.jsonld'
+        service_template:
+          $ref: '#/components/schemas/ServiceTemplateOutput.jsonld'
+    ServiceGroup.CreateServiceGroupInput:
+      type: object
+      required:
+        - name
+        - alias
+      properties:
+        name:
+          maxLength: 200
+          description: 'Trimmed; spaces become underscores. Unique among service groups, case-insensitively.'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 200
+          description: Trimmed.
+          type:
+            - string
+            - 'null'
+        geo_coords:
+          description: '"latitude,longitude"; each part is truncated to 6 decimals. Empty or null leaves it unset.'
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 65535
+          description: 'At most 65535 bytes. Empty or null leaves it unset.'
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
+        service_ids:
+          description: 'Services linked to a host the user can see; each is stored on the lowest such host id.'
+          type: array
+          items:
+            type: integer
+        service_templates:
+          description: 'Service templates, each with a host template it is linked to.'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceGroupServiceTemplateInput'
+        resource_access_rule_ids:
+          description: 'Mandatory on a Cloud platform, where the rules give access to the group; ignored otherwise.'
+          type: array
+          items:
+            type: integer
+    ServiceGroupServiceTemplateInput:
+      type: object
+      required:
+        - host_template_id
+        - service_template_id
+      properties:
+        host_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        service_template_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'

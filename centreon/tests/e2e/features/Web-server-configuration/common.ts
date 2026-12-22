@@ -1,5 +1,5 @@
 const reloadWebServer = (): Cypress.Chainable => {
-  if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+  if (Cypress.expose('WEB_IMAGE_OS').includes('alma')) {
     return cy.execInContainer({
       command: 'systemctl reload httpd',
       name: 'web'
@@ -13,7 +13,7 @@ const reloadWebServer = (): Cypress.Chainable => {
 };
 
 const updateWebServerConfig = (): Cypress.Chainable => {
-  if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+  if (Cypress.expose('WEB_IMAGE_OS').includes('alma')) {
     cy.execInContainer({
       command:
         'sed -i "0,/centreon/s//monitor/" /etc/httpd/conf.d/10-centreon.conf',
@@ -42,7 +42,7 @@ const replaceCustomUri = (url: string, uri = '/centreon'): string => {
 // configuration UI is served on a non-default port (MON-198741): the legacy
 // config save calls the REST API internally and must reach the right port.
 const updateWebServerPort = (port: number): Cypress.Chainable => {
-  if (Cypress.env('WEB_IMAGE_OS').includes('alma')) {
+  if (Cypress.expose('WEB_IMAGE_OS').includes('alma')) {
     cy.execInContainer({
       command: `sed -i "s/^Listen 80$/Listen ${port}/" /etc/httpd/conf/httpd.conf`,
       name: 'web'
@@ -67,9 +67,19 @@ const updateWebServerPort = (port: number): Cypress.Chainable => {
   return cy.execInContainer({ command: 'apachectl -t', name: 'web' });
 };
 
+const purgeScript = '/usr/share/centreon/cron/centstorage_purge.php';
+
+// Runs as the user of /etc/cron.d/centstorage; fails on a non-zero exit code.
+const runNightlyPurge = (): Cypress.Chainable =>
+  cy.execInContainer({
+    command: `su -s /bin/sh centreon -c "/usr/bin/php ${purgeScript}"`,
+    name: 'web'
+  });
+
 export {
   reloadWebServer,
   replaceCustomUri,
+  runNightlyPurge,
   updateWebServerConfig,
   updateWebServerPort
 };

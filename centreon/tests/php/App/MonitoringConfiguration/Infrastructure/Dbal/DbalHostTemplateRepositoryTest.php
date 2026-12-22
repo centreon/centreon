@@ -27,16 +27,20 @@ use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandId;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplate;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateName;
 use App\MonitoringConfiguration\Domain\Aggregate\Media\MediaId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostTemplateCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalHostTemplateRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalModuleRepository;
+use App\MonitoringConfiguration\Infrastructure\Dbal\HostTemplateListingTransformer;
 use App\MonitoringConfiguration\Infrastructure\Dbal\HostTemplateTransformer;
+use App\MonitoringConfiguration\Infrastructure\Dbal\NotificationsTransformer;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Security\Infrastructure\Dbal\DbalAccessGroupRepository;
 use App\Security\Infrastructure\Dbal\DbalResourceAccessRepository;
 use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Domain\Repository\SortDirectionEnum;
 use Doctrine\DBAL\Connection;
@@ -66,8 +70,10 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         $this->repository = new DbalHostTemplateRepository(
             $this->connection,
             new HostTemplateTransformer(),
+            new HostTemplateListingTransformer(),
             new AccessScopeResolver(new DbalResourceAccessRepository($this->connection, $realTimeConnection, new DbalAccessGroupRepository($this->connection))),
             new DbalModuleRepository($this->connection),
+            new NotificationsTransformer(),
         );
 
         // unique per test run so assertions are isolated from any pre-seeded host templates
@@ -141,7 +147,7 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         // scope to our own rows via the name filter so pre-seeded templates cannot skew the total.
         // page 2 @ 1 item/page proves the OFFSET arithmetic (a page-1 request cannot).
         $result = $this->repository->findAll(
-            HostTemplateCriteria::unscoped()->withName("pg-{$this->tag}-")->withPagination(2, 1)
+            HostTemplateCriteria::unscoped()->withName("pg-{$this->tag}-")->withPagination(new Pagination(2, 1))
         );
 
         self::assertInstanceOf(Paginator::class, $result);
@@ -264,7 +270,7 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         $this->insertListedTemplate("page-{$this->tag}-b");
 
         $result = $this->repository->findAll(
-            HostTemplateCriteria::unscoped()->withName("page-{$this->tag}-")->withSort('name', SortDirectionEnum::ASC)->withPagination(2, 2)
+            HostTemplateCriteria::unscoped()->withName("page-{$this->tag}-")->withSort('name', SortDirectionEnum::ASC)->withPagination(new Pagination(2, 2))
         );
 
         self::assertInstanceOf(Paginator::class, $result);
@@ -292,13 +298,13 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         $full = $templates[$templateId];
         self::assertSame('An alias', $full->alias?->value);
         self::assertTrue($full->isLocked);
-        self::assertSame($iconId, $full->iconId?->value);
+        self::assertSame($iconId, $full->extendedInformations?->iconId?->value);
         self::assertSame([$secondParentId, $firstParentId], $this->idValues($full->parentTemplateIds));
 
         $bare = $templates[$bareId];
         self::assertNull($bare->alias, 'A blank alias is read as no alias.');
         self::assertFalse($bare->isLocked);
-        self::assertNull($bare->iconId);
+        self::assertNull($bare->extendedInformations);
         self::assertSame([], $this->idValues($bare->parentTemplateIds));
     }
 
@@ -430,6 +436,26 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         self::assertCount(0, $names);
     }
 
+    public function testFindNamesByIdsReturnsTheTemplateNamesAsStoredAndLeavesOutTheNamelessOnes(): void
+    {
+        $templateId = $this->insertHostTemplate(" tpl {$this->tag}");
+        $emptyId = $this->insertHostTemplate('');
+        $this->connection->insert('host', ['host_name' => null, 'host_register' => '0', 'host_activate' => '1']);
+        $nullId = (int) $this->connection->lastInsertId();
+        $regularHostId = $this->insertRegularHost("host-{$this->tag}");
+
+        self::assertSame(
+            [$templateId => " tpl {$this->tag}"],
+            array_map(
+                static fn (HostTemplateName $name): string => $name->value,
+                $this->repository->findNamesByIds(new Collection(
+                    array_map(static fn (int $id): HostTemplateId => new HostTemplateId($id), [$templateId, $emptyId, $nullId, $regularHostId]),
+                    HostTemplateId::class,
+                ))->toArray(),
+            ),
+        );
+    }
+
     public function testFindAllRestrictsToAccessibleSeveritiesForARestrictedActor(): void
     {
         // legacy scopes restricted actors by host *severities* (categories with a level), not by
@@ -490,7 +516,7 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
 
         self::assertSame([], $this->names($this->repository->findAll($criteria)), 'An actor granted only regular categories sees no host template.');
 
-        $paginated = $this->repository->findAll($criteria->withPagination(1, 10));
+        $paginated = $this->repository->findAll($criteria->withPagination(new Pagination(1, 10)));
         self::assertInstanceOf(Paginator::class, $paginated, 'Pagination metadata must survive an empty ACL result.');
         self::assertSame(0, $paginated->getTotalItems());
         self::assertSame([], $this->names($paginated));
@@ -678,16 +704,15 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         $line = $this->inheritanceLine($templateId);
 
         self::assertSame([$templateId], array_keys($line));
-        $macros = $line[$templateId]->macros->toArray();
+        $macros = $line[$templateId]->checkOptions->macros;
         self::assertCount(2, $macros);
-        // With their own ids, as direct macros of the template.
+        // With their own ids.
         self::assertSame($passwordId, $macros[0]->id?->value);
         self::assertTrue($macros[0]->isPassword);
         self::assertSame('PLAIN', $macros[1]->name->value);
         self::assertSame($plainId, $macros[1]->id?->value);
         self::assertSame('value', $macros[1]->value);
         self::assertFalse($macros[1]->isPassword);
-        self::assertTrue($macros[1]->isDirect());
     }
 
     public function testFindInheritanceLineIsDepthFirstByRelationOrderNearestFirst(): void
@@ -765,8 +790,8 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
 
         $line = $this->inheritanceLine($withCommandId);
 
-        self::assertSame($commandId, $line[$withCommandId]->checkCommandId?->value);
-        self::assertNull($line[$withoutCommandId]->checkCommandId);
+        self::assertSame($commandId, $line[$withCommandId]->checkOptions->checkCommandId?->value);
+        self::assertNull($line[$withoutCommandId]->checkOptions->checkCommandId);
     }
 
     public function testFindInheritanceLineLoadsTheCheckCommandsOfTheLinkedServiceTemplates(): void
@@ -817,7 +842,7 @@ final class DbalHostTemplateRepositoryTest extends KernelTestCase
         $templateId = $this->insertHostTemplate("tpl-{$this->tag}");
         $this->insertMacro($templateId, 'NOT_A_HOST_MACRO', 'x', isPassword: false, order: 0);
 
-        self::assertSame([], $this->inheritanceLine($templateId)[$templateId]->macros->toArray());
+        self::assertSame([], $this->inheritanceLine($templateId)[$templateId]->checkOptions->macros);
     }
 
     public function testFindInheritanceLineReturnsAnEmptyCollectionForNoIds(): void

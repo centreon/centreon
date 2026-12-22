@@ -1,53 +1,88 @@
 # ADR index
 
-Decisions taken by the PHP team on the backend architecture, by topic. The terms they use are defined in the [glossary](../glossary.md). To write a new record, see the [README](README.md).
+Decisions taken by the PHP team on the backend architecture, by topic. The terms they use are defined in the [glossary](../glossary.md). To write a new record, see [`doc/adr.md`](../../adr.md) and the stack's [README](README.md).
 
 ## Validation
 
-| ADR | Decision | Status |
-|---|---|---|
-| [0001](0001-validate-in-input-and-handler.md) | Validate write requests in both input and handler | Accepted |
+| ADR                                                           | Decision                                                                                     | Scope | Status   |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----- | -------- |
+| [0001](0001-apip-validate-in-input-and-handler.md)            | Validate write requests in both input and handler                                            | APIP  | Accepted |
+| [0021](0021-apip-enforce-invariants-with-webmozart-assert.md) | Enforce invariants with `webmozart/assert`, not hand-rolled assertions and custom exceptions | APIP  | Accepted |
 
 ## Domain model
 
-| ADR | Decision | Status |
-|---|---|---|
-| [0002](0002-name-domain-folder-model.md) | Name the domain folder `Model`, not `Aggregate` | Accepted |
-| [0009](0009-aggregates-readonly-by-default.md) | Make aggregate properties `readonly` by default, and mutate them only through business methods | Accepted |
-| [0012](0012-change-aggregate-internals-through-the-root.md) | Change an aggregate's inner entities and value objects only through its aggregate root | Accepted |
+| ADR                                                        | Decision                                                                  | Scope | Status   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------- | ----- | -------- |
+| [0044](0044-apip-back-every-enum-with-a-business-value.md) | Back every new `src/App` enum with a business value, a string by default  | APIP  | Accepted |
+| [0071](0071-apip-read-the-current-time-from-the-clock.md)  | Read the current time in `src/App` from an injected `ClockInterface`      | APIP  | Accepted |
+| [0045](0045-core-back-every-enum-with-a-business-value.md) | Back every new `src/Core` enum with a business value, a string by default | Core  | Accepted |
+
+## Project structure
+
+| ADR                                                                                    | Decision                                                                             | Scope | Status   |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----- | -------- |
+| [0002](0002-apip-name-domain-folder-model.md)                                          | Name the domain folder `Model`, not `Aggregate`                                      | APIP  | Accepted |
+| [0019](0019-apip-group-per-aggregate-only-domain-model-and-apiplatform.md)             | Group classes per aggregate only in the Domain model and ApiPlatform layers          | APIP  | Accepted |
+| [0056](0056-apip-keep-only-domain-typed-ports-and-business-rules-in-domain-service.md) | Keep only domain-typed ports and pure business rules in `Domain/Service`             | APIP  | Accepted |
+| [0072](0072-apip-wire-services-with-autowiring-and-attributes.md)                      | Wire `src/App` services with autowiring and attributes, not with service definitions | APIP  | Accepted |
 
 ## Transformers
 
-| ADR | Decision | Status |
-|---|---|---|
-| [0003](0003-name-transformers-after-their-output.md) | Name a Transformer after the object it produces | Accepted |
-| [0004](0004-transformers-are-dedicated-classes.md) | Implement Transformers as dedicated classes behind `TransformerInterface` | Accepted |
+| ADR                                                     | Decision                                                                  | Scope | Status   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------- | ----- | -------- |
+| [0004](0004-apip-transformers-are-dedicated-classes.md) | Implement Transformers as dedicated classes behind `TransformerInterface` | APIP  | Accepted |
 
 ## Legacy boundaries
 
-| ADR | Decision | Status |
-|---|---|---|
-| [0005](0005-isolate-legacy-in-infrastructure-legacy.md) | Isolate legacy code used from `src/App` in `Infrastructure/Legacy` adapters | Accepted |
-| [0006](0006-expose-symfony-services-to-legacy-via-service-locator.md) | Give legacy code access to Symfony services through a dedicated service locator | Accepted |
+| ADR                                                                          | Decision                                                                        | Scope  | Status   |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------ | -------- |
+| [0006](0006-legacy-expose-symfony-services-to-legacy-via-service-locator.md) | Give legacy code access to Symfony services through a dedicated service locator | Legacy | Accepted |
+
+## Logging
+
+| ADR                                                                 | Decision                                                       | Scope  | Status   |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- | ------ | -------- |
+| [0055](0055-apip-log-only-from-the-src-app-infrastructure-layer.md) | Log a `src/App` failure once, from the Infrastructure          | APIP   | Accepted |
+| [0016](0016-core-log-src-core-through-adaptation-logger.md)         | Log from `src/Core` only through the `Adaptation\Log` loggers  | Core   | Accepted |
+| [0017](0017-legacy-log-legacy-code-through-adaptation-logger.md)    | Log from legacy code only through the `Adaptation\Log` loggers | Legacy | Accepted |
+
+## Database
+
+| ADR                                                                                     | Decision                                                                                   | Scope  | Status   |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------ | -------- |
+| [0027](0027-core-reach-the-database-from-src-core-through-connection-interface.md)      | Reach the database from `src/Core` only through `ConnectionInterface` and its builders     | Core   | Accepted |
+| [0029](0029-core-make-src-core-repositories-throw-repository-exception.md)              | Make `src/Core` repositories throw a `RepositoryException`, never log or swallow a failure | Core   | Accepted |
+| [0028](0028-legacy-reach-the-database-from-legacy-code-through-connection-interface.md) | Reach the database from legacy code only through `ConnectionInterface` and its builders    | Legacy | Accepted |
+| [0030](0030-legacy-make-legacy-repositories-throw-repository-exception.md)              | Make legacy repositories throw a `RepositoryException`, never log or swallow a failure     | Legacy | Accepted |
+
+## Upgrade
+
+| ADR                                                                                     | Decision                                                         | Scope  | Status   |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------ | -------- |
+| [0076](0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md) | Write a Doctrine migration the way the engine checks and logs it | Legacy | Accepted |
 
 ## API
 
-| ADR | Decision | Status |
-|---|---|---|
-| [0007](0007-serve-new-endpoints-under-api-only.md) | Run legacy and new endpoints side by side, and serve new endpoints under `/api` only | Accepted |
-| [0008](0008-one-resource-per-path.md) | Keep one API Platform resource as far as possible, and add Input or Output DTOs when formats differ | Accepted |
-| [0011](0011-keep-selector-endpoints-out-of-api-doc.md) | Keep selector endpoints out of the published API documentation | Accepted |
+| ADR                                                     | Decision                                                                                            | Scope | Status   |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----- | -------- |
+| [0007](0007-apip-serve-new-endpoints-under-api-only.md) | Run legacy and new endpoints side by side, and serve new endpoints under `/api` only                | APIP  | Accepted |
+| [0008](0008-apip-one-resource-per-path.md)              | Keep one API Platform resource as far as possible, and add Input or Output DTOs when formats differ | APIP  | Accepted |
 
 ## Messaging
 
-| ADR | Decision | Status |
-|---|---|---|
-| [0013](0013-messages-carry-serializable-values-only.md) | Make commands, queries and events carry serializable values only | Accepted |
-| [0014](0014-one-aggregate-per-command.md) | Change one aggregate per command, and let other aggregates react through events | Accepted |
+| ADR                                                          | Decision                                                                                  | Scope | Status   |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ----- | -------- |
+| [0014](0014-apip-one-aggregate-per-command.md)               | Change one aggregate per command, and let other aggregates react through events           | APIP  | Accepted |
+| [0020](0020-apip-let-the-command-bus-own-the-transaction.md) | Let the command bus own the transaction, and keep handlers free of transaction management | APIP  | Accepted |
 
 ## Security
 
-| ADR | Decision | Status |
-|---|---|---|
-| [0010](0010-parameterize-repository-queries.md) | Build repository SQL with the `QueryBuilder` and bound parameters, never string concatenation | Accepted |
-| [0015](0015-scope-resource-access-with-acting-user-and-access-scope.md) | Scope resource access with an acting user and an access scope | Accepted |
+| ADR                                                                                        | Decision                                                                                     | Scope  | Status   |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------ | -------- |
+| [0015](0015-apip-scope-resource-access-with-acting-user-and-access-scope.md)               | Scope resource access with an acting user and an access scope                                | APIP   | Accepted |
+| [0026](0026-apip-mark-every-secret-sensitive.md)                                           | Mark every secret a command or query carries `#[Sensitive]` so the logging pipeline masks it | APIP   | Accepted |
+| [0047](0047-apip-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md)   | Drop the driver exception when a repository write of a secret fails                          | APIP   | Accepted |
+| [0070](0070-apip-authorize-every-write-operation-through-a-voter.md)                       | Authorize every `src/App` write operation through a voter declared on the operation          | APIP   | Accepted |
+| [0048](0048-core-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md)   | Drop the driver exception when a `src/Core` repository write of a secret fails               | Core   | Accepted |
+| [0022](0022-legacy-escape-at-www-html-output.md)                                           | Escape user-controlled and database-sourced strings at the point of `www/` HTML output       | Legacy | Accepted |
+| [0049](0049-legacy-drop-the-driver-exception-when-a-repository-write-of-a-secret-fails.md) | Drop the driver exception when a legacy repository write of a secret fails                   | Legacy | Accepted |

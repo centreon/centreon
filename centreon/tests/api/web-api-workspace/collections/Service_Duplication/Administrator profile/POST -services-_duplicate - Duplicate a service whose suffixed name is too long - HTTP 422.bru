@@ -1,0 +1,20 @@
+meta {
+  name: POST /services/{serviceId}/_duplicate - Duplicate a service whose suffixed name is too long - HTTP 422
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUriCentreonApiWeb}}/configuration/services/{{LongServiceId}}/_duplicate
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 422
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
