@@ -16,10 +16,7 @@ import { serviceTemplateResource as resource } from './resource';
 // the extended informations, as the services API does.
 const monitoringEngineGroup = 'monitoring_engine';
 
-// Monitoring engine / Scheduling options: the note, its link, the icon and the
-// action URL, without the geographic coordinates a template never has; then
-// the check period, the check counts and intervals, and the Yes / No / Default
-// buttons a cloud platform leaves out.
+// As a service's monitoring engine, minus the geo coordinates a template never has; cloud drops the Yes/No/Default buttons.
 export const schedulingBlocks = [
   getNotesAndIconsBlock({
     apiGroup: monitoringEngineGroup,

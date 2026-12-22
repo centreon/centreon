@@ -3,6 +3,8 @@ import {
   getDetailDecoder,
   getPayload
 } from '../../../ResourceForm/blocks';
+import { mergeDeepRight } from 'ramda';
+
 import { getServiceTemplateResponse } from '../../Specs/utils';
 import { notificationsBlocks } from './notifications';
 
@@ -37,6 +39,30 @@ describe('Service template notifications', () => {
       options: ['warning', 'critical', 'recovery'],
       timeperiod_id: 20
     });
+  });
+
+  it('reads back every notify-on option the API spells', () => {
+    const readBack = (options: Array<string>): unknown =>
+      getPayload(
+        notificationsBlocks,
+        decode(
+          mergeDeepRight(getServiceTemplateResponse(1), {
+            notifications: { options }
+          })
+        ),
+        onPrem
+      ).notifications?.options;
+    const allButNone = [
+      'warning',
+      'unknown',
+      'critical',
+      'recovery',
+      'flapping',
+      'downtime_scheduled'
+    ];
+
+    expect(readBack(allButNone)).toEqual(allButNone);
+    expect(readBack(['none'])).toEqual(['none']);
   });
 
   it('opens a template without notifications on the defaults', () => {
