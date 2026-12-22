@@ -1494,6 +1494,10 @@ msgstr "Zeitraum anwenden"
 msgid "Apply resource access rules to the host group"
 msgstr ""
 
+#: centreon/www/install/smarty_translate.php
+msgid "Applying database migrations"
+msgstr ""
+
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Archives"
 msgstr "Archive"
