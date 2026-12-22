@@ -11,7 +11,7 @@ Which logger to use, on which channel, at which level, and how to keep secrets o
 - **A secret** a command or query carries is marked `#[Sensitive]` ([ADR-0026](../adr/0026-apip-mark-every-secret-sensitive.md)). A direct log call logs identifiers, never the object that carries a secret.
 - **The context** (second argument) carries identifiers and other non-secret scalars: never a secret, a raw form or request array, or a whole DTO.
 - **Pass an exception** under the `exception` key of the context, never in the message nor its `getMessage()`: the pipeline formats its whole `previous` chain. For a `BusinessLogicException`, such as a `RepositoryException`, also spread its `getBusinessContext()` into the context: the formatter does not log it.
-- **Never put a secret in an exception message**: the message chain is logged unmasked.
+- **Never put a secret in an exception message**: the message chain is logged unmasked. `Webmozart\Assert\Assert::*` puts the rejected value in its default message, and a `%s` in a custom message receives it too: on a secret, pass a message of your own without `%s`. A method added to `App\Shared\Domain\Assert\Assert` takes an optional `$message` for the same reason; `ipOrHostname()` has none, so never call it on a secret.
 
 ## Channels
 
@@ -48,11 +48,11 @@ How the providers work: [`auth-provider.md`](auth-provider.md).
 
 ## Upgrade scripts
 
-An `Update-<version>.php` script logs through [`LoggerUpgrade`](../../../src/Adaptation/Log/LoggerUpgrade.php) and follows [ADR-0041](../adr/0041-legacy-write-upgrade-scripts-as-logged-re-entrant-actions.md). Start from [`Update-next.php.tpl`](../../../www/install/php/Update-next.php.tpl).
+A legacy `Update-<version>.php` script logs through [`LoggerUpgrade`](../../../src/Adaptation/Log/LoggerUpgrade.php). How the script is written, and which change still goes there: [upgrade.md](upgrade.md).
 
 - One action, one `info($version, …)` before it and one after. A skip branch logs too: it proves the script is re-entrant.
-- Set `$errorMessage` before each action, including `startTransaction()` and `commitTransaction()`.
-- On failure, re-throw with the cause as `previous`. Never return silently.
 - The step bracket (`UpdateCommandHandler::runStep`, `DbWriteUpdateRepository::executeStep`) logs `step`, `stepCompleted` and the `php_script` `stepFailure`; the flow logs `start`, `success`, `failure`. A script only emits `stepFailure` for `php_script_rollback`.
 - `warning($version, …, $e)` for a degraded but non-fatal outcome, with the throwable when decided in a `catch`.
-- An action that writes a secret throws a generic message with no `previous` and logs no throwable.
+- An action that writes a [secret](../glossary.md#secret) wraps its own database calls in a local `try/catch` and throws a generic message with no `previous`, before the template's `catch` chains one, and logs no throwable: a driver message can quote the value, as a duplicate-key error does.
+
+A Doctrine migration logs through the engine, its lines read as one with `LoggerUpgrade`'s: see the [upgrade guide](upgrade.md#rules).

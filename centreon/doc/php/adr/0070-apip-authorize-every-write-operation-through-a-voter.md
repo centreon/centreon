@@ -6,7 +6,7 @@
 
 ## Context
 
-Every `src/App` write operation already declares its authorization on the ApiPlatform operation: `security: "is_granted(...)"`, or `securityPostValidation:` when the decision needs the deserialized object, with a permission enum value (`CommandActionEnum::Update`, `HostPermissionEnum::CanReadAndWrite`) that a voter of `Infrastructure/Security/` decides (`CommandPermissionVoter`). Handlers check no permission. No record says so, and an operation that declares nothing is open to every authenticated user.
+An operation that declares no authorization is open to every authenticated user. `src/App` write operations declare it on the ApiPlatform operation, with a permission enum value that a voter decides, and their handlers check no permission. No record said so.
 
 Two alternatives were weighed:
 
@@ -17,16 +17,16 @@ Settled in [#12663](https://github.com/centreon/centreon/pull/12663).
 
 ## Decision
 
-**Every write operation** (`Post`, `Put`, `Patch`, `Delete`) **declares its authorization on the operation**, with `security:` or, when the decision needs the deserialized object, `securityPostValidation:`, calling `is_granted()` with a permission enum value.
+**Every write operation** (`Post`, `Put`, `Patch`, `Delete`) **declares its authorization on the operation**: `security:`, or `securityPostValidation:` when the decision needs the deserialized object, calling `is_granted()` with a permission enum value.
 
-**A voter of the context's `Infrastructure/Security/` decides it.** A handler checks no permission. A provider or a processor that must decide per item, such as `ListCommandsProvider`, asks the same voter through `Security::isGranted()`.
+**A voter of the context's `Infrastructure/Security/` decides it.** A handler checks no permission. A provider or a processor that decides per item asks the same voter.
 
 Which resources a user may see or change is the access scope of [ADR-0015](0015-apip-scope-resource-access-with-acting-user-and-access-scope.md), not a permission.
 
 ## Consequences
 
 - The authorization of an operation is read on the resource.
-- A read operation declares one too, unless it is open to every authenticated user, which its pull request states. `PluginResource`, `ListPluginResource` and `StandardMacroResource` declare none today.
+- A read operation declares one too, unless it is open to every authenticated user, which its pull request states.
 - The rule is enforced in review.
 
 ## When to Amend
