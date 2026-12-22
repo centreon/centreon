@@ -112,6 +112,7 @@ final class OpenAiCompatibleLlmClientReasoningTest extends TestCase
             ['reasoning_effort: none', 'reasoning_effort: minimal', 'reasoning_effort: low'],
             array_map(static fn (array $record): mixed => $record['context']['setting'] ?? null, array_slice($records, 0, 3)),
         );
+        self::assertInstanceOf(LlmRequestFailedException::class, $records[0]['context']['exception'] ?? null);
     }
 
     public function testAnErrorNotAboutReasoningIsNotRetried(): void
