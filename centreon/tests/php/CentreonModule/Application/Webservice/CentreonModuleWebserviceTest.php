@@ -26,10 +26,12 @@ namespace CentreonModule\Application\Webservice;
 use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
+use CentreonModule\Application\DataRepresenter\UpdateAction;
 use CentreonModule\Infrastructure\Entity\Module;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
 use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\ServiceProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Pimple\Container;
@@ -271,15 +273,47 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
     }
 
-    public function testInstallingAWidgetLeavesTheUpdateLockAlone(): void
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function widgetChanges(): iterable
+    {
+        yield 'installation' => ['postInstall', 'install'];
+
+        yield 'update' => ['postUpdate', 'update'];
+
+        yield 'removal' => ['deleteRemove', 'remove'];
+    }
+
+    #[DataProvider('widgetChanges')]
+    public function testRefusesAWidgetChangeWhileAnotherUpdateRuns(string $action, string $serviceMethod): void
     {
         $_GET = ['id' => 'engine-status', 'type' => 'widget'];
         $runningUpdate = $this->lockFactory->createLock('update-centreon');
         $runningUpdate->acquire();
-        $this->moduleService->expects($this->once())->method('install')->willReturn($this->module('engine-status'));
+        $this->moduleService->expects($this->never())->method($serviceMethod);
 
-        $this->assertTrue($this->webservice->postInstall()->jsonSerialize()['status']);
-        $this->assertSame(0, $this->pauses);
+        $response = $this->webservice->{$action}()->jsonSerialize();
+
+        $this->assertFalse($response['status']);
+        $result = $response['result'];
+        $message = $result instanceof UpdateAction ? $result->jsonSerialize()['message'] : $result;
+        $this->assertSame('Another update is running: try again once it ends.', $message);
+    }
+
+    public function testAWidgetUpdateHoldsTheUpdateLockAndReleasesIt(): void
+    {
+        $_GET = ['id' => 'engine-status', 'type' => 'widget'];
+        $isHeld = null;
+        $this->moduleService->expects($this->once())->method('update')->willReturnCallback(function () use (&$isHeld): Module {
+            $isHeld = ! $this->lockFactory->createLock('update-centreon')->acquire();
+
+            return $this->module('engine-status');
+        });
+
+        $this->assertTrue($this->webservice->postUpdate()->jsonSerialize()['status']);
+        $this->assertTrue($isHeld, 'The platform update upgrades the widgets too');
+        $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
     }
 
     public function testUpdatingAWidgetDoesNotClearTheCaches(): void
