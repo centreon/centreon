@@ -6,6 +6,7 @@ import {
   labelBackToHost,
   labelBackToHostGroup,
   labelBackToServiceGroup,
+  labelHost,
   labelHostGroup,
   labelHosts,
   labelLastMonth,
@@ -100,6 +101,8 @@ export default () => {
       await userEvent.click(
         await screen.findByRole('link', { name: 'web-01' })
       );
+      const { request } = await waitForRequest('@getHostServices');
+      expect(request.url.searchParams.get('page')).toBe('1');
       await userEvent.click(await screen.findByRole('link', { name: 'Ping' }));
       await screen.findByRole('heading', { name: 'web-01 / Ping' });
       await userEvent.click(
@@ -130,6 +133,67 @@ export default () => {
       );
       // the listing is found on the page it was left on
       expect(await screen.findByLabelText('Previous page')).toBeEnabled();
+    });
+
+    it('returns to the first page of every listing once the page size changes', async () => {
+      initialize({
+        page: 'hostGroups',
+        query: `?hostGroup=${hostGroupId}`
+      });
+      await screen.findByRole('link', { name: 'web-01' });
+      await waitForRequest('@getHostGroupHosts');
+      await userEvent.click(screen.getByLabelText('Next page'));
+      const { request: second } = await waitForRequest('@getHostGroupHosts');
+      expect(second.url.searchParams.get('page')).toBe('2');
+      await userEvent.click(
+        await screen.findByRole('link', { name: 'web-01' })
+      );
+      await screen.findByRole('link', { name: 'Ping' });
+
+      await userEvent.click(
+        within(screen.getByTestId('Listing Pagination')).getByRole('combobox')
+      );
+      await userEvent.click(await screen.findByRole('option', { name: '50' }));
+      await userEvent.click(
+        screen.getByRole('link', { name: labelBackToHostGroup })
+      );
+
+      const { request: back } = await waitForRequest('@getHostGroupHosts');
+      expect(back.url.searchParams.get('itemsPerPage')).toBe('50');
+      expect(back.url.searchParams.get('page')).toBe('1');
+    });
+
+    it('forgets the group once another host is picked', async () => {
+      initialize({
+        page: 'hosts',
+        query: `?host=${hostId}&hostGroup=${hostGroupId}`
+      });
+      await screen.findByRole('link', { name: labelBackToHostGroup });
+
+      await userEvent.click(screen.getByRole('combobox', { name: labelHost }));
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'web-02' })
+      );
+
+      await waitFor(() => expect(window.location.search).toBe('?host=15'));
+      expect(
+        screen.queryByRole('link', { name: labelBackToHostGroup })
+      ).toBeNull();
+    });
+
+    it('forgets the group once the service of another host is picked', async () => {
+      initialize({
+        page: 'services',
+        query: `?host=${hostId}&service=${serviceId}&serviceGroup=${serviceGroupId}`
+      });
+      await screen.findByRole('link', { name: labelBackToServiceGroup });
+
+      await userEvent.click(screen.getByRole('combobox', { name: labelHost }));
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'web-02' })
+      );
+
+      await waitFor(() => expect(window.location.search).toBe('?host=15'));
     });
 
     it('goes back to the service group a service was opened from', async () => {

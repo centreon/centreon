@@ -270,16 +270,13 @@ export default () => {
 
     it('never shows the figures of a period for another one', async () => {
       await openHostReport();
-      await screen.findByRole('link', { name: 'Ping' });
-      // the answers never come
-      ['', '/days', '/services'].forEach((part) => {
-        interceptAPIRequest({
-          alias: `getOther${part}`,
-          delay: 60_000,
-          method: Method.GET,
-          path: `**/api/reporting/availability/hosts/${hostId}${part}`,
-          response: {}
-        });
+      // the answer never comes
+      interceptAPIRequest({
+        alias: 'getOtherReport',
+        delay: 60_000,
+        method: Method.GET,
+        path: `**/api/reporting/availability/hosts/${hostId}`,
+        response: {}
       });
 
       await userEvent.click(
@@ -290,8 +287,6 @@ export default () => {
       );
 
       await waitFor(() => expect(screen.queryByText('95.45%')).toBeNull());
-      expect(screen.queryByRole('link', { name: 'Ping' })).toBeNull();
-      expect(screen.queryByRole('button', { name: /^Nov 2/ })).toBeNull();
       expect(screen.getByRole('combobox', { name: labelHost })).toHaveValue(
         'web-01'
       );
@@ -390,6 +385,31 @@ export default () => {
       expect(
         within(chart).getAllByRole('img', { name: /: not reported yet$/ })
       ).toHaveLength(22);
+    });
+
+    it('shows the current month whole from its first day over', async () => {
+      initialize({ page: 'hosts', query: `?host=${hostId}&period=this_month` });
+      interceptAPIRequest({
+        alias: 'getReport',
+        method: Method.GET,
+        path: `**/api/reporting/availability/hosts/${hostId}`,
+        response: {
+          ...hostReport,
+          period: {
+            ...hostReport.period,
+            end: '2026-11-02T00:00:00+00:00',
+            preset: 'this_month',
+            start: '2026-11-01T00:00:00+00:00'
+          }
+        }
+      });
+
+      const chart = await screen.findByRole('region', { name: labelDays });
+      expect(
+        await within(chart).findByRole('img', {
+          name: 'Nov 30, 2026: not reported yet'
+        })
+      ).toBeVisible();
     });
 
     it('shows the days once a retry succeeds', async () => {

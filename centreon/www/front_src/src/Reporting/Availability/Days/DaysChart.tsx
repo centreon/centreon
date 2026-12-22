@@ -42,7 +42,8 @@ const DaysChart = ({ endpoint, period }: Props): ReactElement | null => {
   const { toMonthDay } = useFormat();
   const { period: query, setPeriod } = useReportSearchParams();
   const periodDays = getPeriodDays(period);
-  const isSingleDay = periodDays.length === 1;
+  const shownDays = [...periodDays, ...getDaysToCome(period)];
+  const isSingleDay = shownDays.length === 1;
   const { days, hasFailed, refetch } = useDays({
     enabled: !isSingleDay,
     endpoint,
@@ -81,7 +82,6 @@ const DaysChart = ({ endpoint, period }: Props): ReactElement | null => {
     focusedDate !== null && dayByDate.has(focusedDate)
       ? focusedDate
       : days[0].date;
-  const shownDays = [...periodDays, ...getDaysToCome(period)];
   const labelStep = Math.ceil(shownDays.length / maxDateLabels);
   // a date starts below its column: the last one needs room on its right
   const hasDateLabel = (index: number): boolean =>

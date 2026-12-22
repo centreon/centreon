@@ -38,7 +38,10 @@ const PickedReport = ({
           getEndpoint={getPickerEndpoint(collectionEndpoint)}
           id={id}
           label={reportTypeLabels[type]}
-          pick={(resource) => setIds({ [type]: resource?.id ?? null })}
+          pick={(resource) =>
+            // no longer the host opened from the group
+            setIds({ hostGroup: null, [type]: resource?.id ?? null })
+          }
           queryKey={`availability-${type}-picker`}
           resource={report.data}
         />

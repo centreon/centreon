@@ -41,7 +41,12 @@ const ServicesPage = (): ReactElement => {
             id={hostId}
             label={labelHost}
             pick={(picked) =>
-              setIds({ host: picked?.id ?? null, service: null })
+              setIds({
+                host: picked?.id ?? null,
+                hostGroup: null,
+                service: null,
+                serviceGroup: null
+              })
             }
             queryKey="availability-host-picker"
             resource={report.data?.host ?? host}
@@ -54,7 +59,10 @@ const ServicesPage = (): ReactElement => {
             )}
             id={serviceId}
             label={labelService}
-            pick={(service) => setIds({ service: service?.id ?? null })}
+            pick={(service) =>
+              // may lie out of the service group the previous one was opened from
+              setIds({ service: service?.id ?? null, serviceGroup: null })
+            }
             queryKey={`availability-service-picker-${hostId}`}
             resource={report.data}
           />

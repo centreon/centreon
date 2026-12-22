@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import {
   labelBackToHost,
+  labelBackToHostGroup,
   labelDays,
   labelExportCsv,
   labelHost,
@@ -12,7 +13,7 @@ import {
   labelService
 } from '../translatedLabels';
 import initialize from './initialize';
-import { hostId, serviceId } from './utils';
+import { hostGroupId, hostId, serviceId } from './utils';
 
 export default () => {
   describe('Services: ', () => {
@@ -132,6 +133,21 @@ export default () => {
           screen.getByRole('region', { name: labelDays })
         ).findAllByRole('button')
       ).toHaveLength(2);
+    });
+
+    it('goes back to the host group when the user may not open the host', async () => {
+      initialize({
+        allowedPages: ['services', 'hostGroups'],
+        page: 'services',
+        query: `?host=${hostId}&service=${serviceId}&hostGroup=${hostGroupId}`
+      });
+
+      expect(
+        await screen.findByRole('link', { name: labelBackToHostGroup })
+      ).toHaveAttribute(
+        'href',
+        `/reporting/availability/host-groups?hostGroup=${hostGroupId}&period=yesterday`
+      );
     });
 
     it('links back to the host only when the user may open its page', async () => {

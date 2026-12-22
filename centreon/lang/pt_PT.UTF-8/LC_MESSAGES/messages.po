@@ -10033,7 +10033,7 @@ msgstr ""
 
 #: centreon/www/include/reporting/dashboard/common-Func.php
 msgid "Last Month"
-msgstr ""
+msgstr "Mês passado"
 
 #: centreon/www/include/configuration/configObject/escalation/formEscalation.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
@@ -10067,7 +10067,7 @@ msgstr "Última Atualização"
 
 #: centreon/www/include/reporting/dashboard/common-Func.php
 msgid "Last Year"
-msgstr ""
+msgstr "Ano passado"
 
 #: centreon/www/include/Administration/parameters/general/form.php
 #: centreon/www/install/front_translate.php

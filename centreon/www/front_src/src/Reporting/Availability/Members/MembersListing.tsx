@@ -1,10 +1,8 @@
 import { Listing } from '@centreon/ui';
 
-import { useAtom } from 'jotai';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { membersLimitAtom } from '../atoms';
 import { useMembers } from '../hooks/useMembers';
 import { useMembersState } from '../hooks/useMembersState';
 import { useReportPath } from '../hooks/useReportPath';
@@ -41,8 +39,7 @@ const MembersListing = ({
     endpoint,
     period
   });
-  const { change, state } = useMembersState(endpoint);
-  const [limit, setLimit] = useAtom(membersLimitAtom);
+  const { change, changeLimit, limit, state } = useMembersState(endpoint);
   const columns = useMemberColumns({
     getLink: getMemberLink,
     type,
@@ -66,15 +63,13 @@ const MembersListing = ({
           getId={(member) =>
             member.host ? `${member.host.id}-${member.id}` : member.id
           }
+          headerMemoProps={[endpoint]}
           // the table grows with its rows: the page scrolls, not the table
           innerScrollDisabled
           labelNoResultFound={t(labelNoMember)}
           limit={limit}
           loading={isLoading}
-          onLimitChange={(updatedLimit) => {
-            setLimit(Number(updatedLimit));
-            change({ page: 1 });
-          }}
+          onLimitChange={(updatedLimit) => changeLimit(Number(updatedLimit))}
           onPaginate={(updatedPage) => change({ page: updatedPage + 1 })}
           onSort={({ sortField, sortOrder }) =>
             change({

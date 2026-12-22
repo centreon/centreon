@@ -23,9 +23,9 @@ export const labelThisWeek = 'This week';
 export const labelLast7Days = 'Last 7 days';
 export const labelThisMonth = 'This month';
 export const labelLast30Days = 'Last 30 days';
-export const labelLastMonth = 'Last month';
+export const labelLastMonth = 'Last Month';
 export const labelThisYear = 'This year';
-export const labelLastYear = 'Last year';
+export const labelLastYear = 'Last Year';
 export const labelPeriodRange = '{{start}} to {{end}}';
 export const labelDaysCountedIn = 'Days counted in the {{timezone}} time zone';
 
