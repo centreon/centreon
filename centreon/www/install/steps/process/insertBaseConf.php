@@ -80,9 +80,9 @@ if (! $baseConfigurationInserted) {
             getGorgoneApiCredentialMacros(_CENTREON_ETC_ . '/../centreon-gorgone'),
         );
 
+        $configurationDb = $dependencyInjector['configuration_db'];
         // One transaction: a failure leaves nothing for Refresh to replay.
         if ($link->query('SELECT 1 FROM `nagios_macro` LIMIT 1')->fetchColumn() === false) {
-            $configurationDb = $dependencyInjector['configuration_db'];
             $configurationDb->startTransaction();
             try {
                 $utils->executeSqlFile(__DIR__ . '/../../insertMacros.sql', $macros);
@@ -97,6 +97,7 @@ if (! $baseConfigurationInserted) {
                 if ($configurationDb->isTransactionActive()) {
                     $configurationDb->rollBackTransaction();
                 }
+                resetEmptyTablesAutoIncrement($link, $parameters['db_configuration']);
 
                 throw $exception;
             }
@@ -115,7 +116,18 @@ if (! $baseConfigurationInserted) {
         $widgets = $moduleService->getList(null, false, null, ['widget']);
         foreach ($widgets['widget'] as $widget) {
             if ($widget->isInternal() && ! $widget->isInstalled()) {
-                $moduleService->install($widget->getId(), 'widget');
+                // A widget left half installed would be taken as installed by Refresh.
+                $configurationDb->startTransaction();
+                try {
+                    $moduleService->install($widget->getId(), 'widget');
+                    $configurationDb->commitTransaction();
+                } catch (Throwable $exception) {
+                    if ($configurationDb->isTransactionActive()) {
+                        $configurationDb->rollBackTransaction();
+                    }
+
+                    throw $exception;
+                }
             }
         }
     } catch (Exception $e) {

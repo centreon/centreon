@@ -190,6 +190,23 @@ function splitQueries($file, $delimiter = ';', $connector = null, $tmpFile = '',
 }
 
 /**
+ * A rollback keeps the AUTO_INCREMENT counters: the seed rows referenced by their ids must get them back on a rerun.
+ */
+function resetEmptyTablesAutoIncrement(PDO $link, string $database): void
+{
+    $statement = $link->prepare(
+        "SELECT `TABLE_NAME` FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = :database AND `EXTRA` LIKE '%auto_increment%'"
+    );
+    $statement->execute(['database' => $database]);
+    foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $table) {
+        $quoted = '`' . str_replace('`', '``', (string) $table) . '`';
+        if ($link->query("SELECT 1 FROM {$quoted} LIMIT 1")->fetchColumn() === false) {
+            $link->exec("ALTER TABLE {$quoted} AUTO_INCREMENT = 1");
+        }
+    }
+}
+
+/**
  * Exit process
  *
  * @param string $id | name of the process
