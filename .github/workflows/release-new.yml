@@ -1,6 +1,6 @@
 ---
 name: release-new
-run-name: '${{ inputs.release_scope }} ${{ inputs.release_type }} of branch ${{ inputs.release_branch }} (release number ${{ inputs.release_number }})'
+run-name: "${{ inputs.dry_run && 'dry run of ' || '' }}${{ inputs.release_scope }} ${{ inputs.release_type }} of branch ${{ inputs.release_branch }} (release number ${{ inputs.release_number }})"
 
 on:
   workflow_dispatch:
@@ -29,6 +29,10 @@ on:
         options:
           - cloud
           - onprem
+      dry_run:
+        description: 'Dry run: run every check and list the writes without doing them. Untick to release.'
+        type: boolean
+        default: true
       skip_bundle_check:
         description: 'Skip the testing bundle check (only when the bundle was checked by hand)'
         type: boolean
@@ -59,6 +63,15 @@ jobs:
       RELEASE_TYPE: ${{ inputs.release_type }}
       RELEASE_SCOPE: ${{ inputs.release_scope }}
     steps:
+      # release-new is dispatched from develop only: every other ref carries an older copy of it
+      - name: Check the ref the workflow is dispatched from
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/develop" ]]; then
+            echo "::error::release-new must be dispatched from develop (Use workflow from: develop), got $GITHUB_REF"
+            exit 1
+          fi
+        shell: bash
+
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -210,21 +223,6 @@ jobs:
           echo "major_version=$MAJOR_VERSION" >> "$GITHUB_OUTPUT"
         shell: bash
 
-      - name: Check ref where release workflow is hosted
-        run: |
-          set -eu
-          # Check if github.ref is develop or dev-xxx branches where workflow and action are hosted
-          # This must never run on any other ref than develop or dev-xxx
-          if [[ "$GITHUB_REF_NAME" == 'develop' ]]; then
-            echo "[DEBUG] ref hosting release workflow is valid: $GITHUB_REF_NAME"
-          elif [[ "$GITHUB_REF_NAME" =~ ^dev-[2-9][0-9]\.[0-9][0-9]\.x$ ]]; then
-            echo "[DEBUG] ref hosting release workflow is valid: $GITHUB_REF_NAME"
-          else
-            echo "::error::ref hosting release workflow is not valid ($GITHUB_REF), please use develop or dev-xxx branch, exiting."
-            exit 1
-          fi
-        shell: bash
-
       - name: Release
         id: release
         uses: ./.github/actions/release-new
@@ -242,6 +240,7 @@ jobs:
           centreon_technique_pat: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
           major_version: ${{ steps.build_release_bundle_tag.outputs.major_version }}
           expected_head_sha: ${{ needs.check-testing-bundle.outputs.head_sha }}
+          dry_run: ${{ inputs.dry_run }}
 
   # Publishes this release's source tarballs to download.centreon.com.
   #
@@ -255,7 +254,8 @@ jobs:
     if: |
       !cancelled() &&
       github.repository == 'centreon/centreon' &&
-      needs.release.outputs.new_release_bundle_tag != ''
+      needs.release.outputs.new_release_bundle_tag != '' &&
+      inputs.dry_run == false
     # a called workflow can only narrow the caller's token, never widen it
     permissions:
       contents: read

@@ -32,11 +32,11 @@ $pearDB = new CentreonDB();
 
 try {
     // keep about 13 months so a year-over-year view stays available
-    $pearDB->executeStatement(
-        <<<'SQL'
-            DELETE FROM ai_provider_usage_log
-            WHERE requested_at < UNIX_TIMESTAMP(NOW() - INTERVAL 13 MONTH)
-            SQL
+    $pearDB->delete(
+        $pearDB->createQueryBuilder()
+            ->delete('ai_provider_usage_log')
+            ->where('requested_at < UNIX_TIMESTAMP(NOW() - INTERVAL 13 MONTH)')
+            ->getQuery()
     );
 
     echo '[' . date(DATE_RFC822) . "] AI provider usage purge completed\n";
