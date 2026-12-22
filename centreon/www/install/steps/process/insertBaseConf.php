@@ -33,8 +33,6 @@ use Godruoyi\Snowflake\Snowflake;
 
 $return = ['id' => 'baseconf', 'result' => 1, 'msg' => ''];
 
-$aclCounter = '../../tmp/insertACL';
-
 $factory = new CentreonLegacy\Core\Utils\Factory($dependencyInjector);
 $utils = $factory->newUtils();
 $step = new CentreonLegacy\Core\Install\Step\Step6($dependencyInjector);
@@ -54,7 +52,7 @@ try {
     exit;
 }
 
-// Inserted by an attempt that failed afterwards: Refresh skips the inserts, which cannot run twice, and resumes the ACL import.
+// Inserted by an attempt that failed afterwards: Refresh skips what is already there.
 $baseConfigurationInserted = false;
 try {
     $baseConfigurationInserted = $link->query('use `' . $parameters['db_configuration'] . '`') !== false
@@ -64,11 +62,6 @@ try {
 }
 
 if (! $baseConfigurationInserted) {
-    // A counter left by a database since recreated would skip the ACL statements.
-    if (is_file($aclCounter)) {
-        unlink($aclCounter);
-    }
-
     /**
      * Create tables
      */
@@ -87,10 +80,27 @@ if (! $baseConfigurationInserted) {
             getGorgoneApiCredentialMacros(_CENTREON_ETC_ . '/../centreon-gorgone'),
         );
 
-        $utils->executeSqlFile(__DIR__ . '/../../insertMacros.sql', $macros);
-        $utils->executeSqlFile(__DIR__ . '/../../insertCommands.sql', $macros);
-        $utils->executeSqlFile(__DIR__ . '/../../insertTimeperiods.sql', $macros);
-        $utils->executeSqlFile(__DIR__ . '/../../var/baseconf/centreon-engine.sql', $macros);
+        // One transaction: a failure leaves nothing for Refresh to replay.
+        if ($link->query('SELECT 1 FROM `nagios_macro` LIMIT 1')->fetchColumn() === false) {
+            $configurationDb = $dependencyInjector['configuration_db'];
+            $configurationDb->startTransaction();
+            try {
+                $utils->executeSqlFile(__DIR__ . '/../../insertMacros.sql', $macros);
+                $utils->executeSqlFile(__DIR__ . '/../../insertCommands.sql', $macros);
+                $utils->executeSqlFile(__DIR__ . '/../../insertTimeperiods.sql', $macros);
+                $utils->executeSqlFile(__DIR__ . '/../../var/baseconf/centreon-engine.sql', $macros);
+                $utils->executeSqlFile(__DIR__ . '/../../var/baseconf/centreon-broker.sql', $macros);
+                $utils->executeSqlFile(__DIR__ . '/../../insertTopology.sql', $macros);
+                $utils->executeSqlFile(__DIR__ . '/../../insertBaseConf.sql', $macros);
+                $configurationDb->commitTransaction();
+            } catch (Throwable $exception) {
+                if ($configurationDb->isTransactionActive()) {
+                    $configurationDb->rollBackTransaction();
+                }
+
+                throw $exception;
+            }
+        }
 
         $snowflake = new Snowflake(0, 0);
         $snowflake->setStartTimeStamp(SnowflakePollerUidGenerator::CUSTOM_EPOCH_MS);
@@ -98,17 +108,13 @@ if (! $baseConfigurationInserted) {
         $stmt->bindValue(':uid', (int) $snowflake->id(), PDO::PARAM_INT);
         $stmt->execute();
 
-        $utils->executeSqlFile(__DIR__ . '/../../var/baseconf/centreon-broker.sql', $macros);
-        $utils->executeSqlFile(__DIR__ . '/../../insertTopology.sql', $macros);
-        $utils->executeSqlFile(__DIR__ . '/../../insertBaseConf.sql', $macros);
-
         /**
          * @var CentreonModuleService
          */
         $moduleService = Centreon\LegacyContainer::getInstance()[ServiceProvider::CENTREON_MODULE];
         $widgets = $moduleService->getList(null, false, null, ['widget']);
         foreach ($widgets['widget'] as $widget) {
-            if ($widget->isInternal()) {
+            if ($widget->isInternal() && ! $widget->isInstalled()) {
                 $moduleService->install($widget->getId(), 'widget');
             }
         }
@@ -122,7 +128,8 @@ if (! $baseConfigurationInserted) {
     $hostName = gethostname() ?: null;
     // Insert Central to 'platform_topology' table, as first server and parent of all others.
     $centralServerQuery = $link->query("SELECT `id`, `name` FROM nagios_server WHERE localhost = '1'");
-    if ($row = $centralServerQuery->fetch()) {
+    $centralTopologyExists = $link->query("SELECT 1 FROM `platform_topology` WHERE `type` = 'central'")->fetchColumn() !== false;
+    if (! $centralTopologyExists && ($row = $centralServerQuery->fetch())) {
         $stmt = $link->prepare("
             INSERT INTO `platform_topology` (
                 `address`,
@@ -178,17 +185,19 @@ if (! $baseConfigurationInserted) {
 
     // Create default poller token
     try {
-        $tokenStatement = $link->prepare(
-            <<<'SQL'
-                INSERT INTO `authentication_tokens`
-                    (`token_string`, `token_name`, `creator_id`, `creator_name`, `encoding_key`, `is_revoked`, `creation_date`, `expiration_date`, `type`)
-                VALUES
-                    (:token_string, 'poller-default', 1, 'admin', NULL, 0, :creation_date, NULL, 'poller')
-                SQL
-        );
-        $tokenStatement->bindValue(':token_string', Security\Encryption::generateRandomString());
-        $tokenStatement->bindValue(':creation_date', time());
-        $tokenStatement->execute();
+        if ($link->query("SELECT 1 FROM `authentication_tokens` WHERE `token_name` = 'poller-default'")->fetchColumn() === false) {
+            $tokenStatement = $link->prepare(
+                <<<'SQL'
+                    INSERT INTO `authentication_tokens`
+                        (`token_string`, `token_name`, `creator_id`, `creator_name`, `encoding_key`, `is_revoked`, `creation_date`, `expiration_date`, `type`)
+                    VALUES
+                        (:token_string, 'poller-default', 1, 'admin', NULL, 0, :creation_date, NULL, 'poller')
+                    SQL
+            );
+            $tokenStatement->bindValue(':token_string', Security\Encryption::generateRandomString());
+            $tokenStatement->bindValue(':creation_date', time());
+            $tokenStatement->execute();
+        }
     } catch (Throwable $ex) {
         CentreonLog::create()->error(
             logTypeId: CentreonLog::TYPE_BUSINESS_LOG,
@@ -212,9 +221,11 @@ if (! $baseConfigurationInserted) {
     } else {
         $timezoneId = '334'; // Europe/London timezone
     }
-    $statement = $link->prepare("INSERT INTO `options` (`key`, `value`) VALUES ('gmt', :value)");
-    $statement->bindValue(':value', $timezoneId, PDO::PARAM_STR);
-    $statement->execute();
+    if ($link->query("SELECT 1 FROM `options` WHERE `key` = 'gmt'")->fetchColumn() === false) {
+        $statement = $link->prepare("INSERT INTO `options` (`key`, `value`) VALUES ('gmt', :value)");
+        $statement->bindValue(':value', $timezoneId, PDO::PARAM_STR);
+        $statement->execute();
+    }
 
     // Generate random key for this instance and set it to be not central and not remote
     $informationsTableInsert = "INSERT INTO `informations` (`key`,`value`) VALUES
@@ -224,12 +235,18 @@ if (! $baseConfigurationInserted) {
     $link->exec($informationsTableInsert);
 }
 
-$aclResult = splitQueries('../../insertACL.sql', ';', $link, $aclCounter);
-if ($aclResult !== '0') {
-    $return['msg'] = $aclResult;
-    echo json_encode($return, JSON_THROW_ON_ERROR);
+// One transaction: the relation tables have no key to refuse a replayed insert.
+if ($link->query('SELECT 1 FROM `acl_groups` WHERE `acl_group_id` = 1')->fetchColumn() === false) {
+    $link->beginTransaction();
+    $aclResult = splitQueries('../../insertACL.sql', ';', $link);
+    if ($aclResult !== '0') {
+        $link->rollBack();
+        $return['msg'] = $aclResult;
+        echo json_encode($return, JSON_THROW_ON_ERROR);
 
-    exit;
+        exit;
+    }
+    $link->commit();
 }
 
 // Get Centreon version
