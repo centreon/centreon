@@ -83,6 +83,7 @@ if (! $baseConfigurationInserted) {
         $configurationDb = $dependencyInjector['configuration_db'];
         // One transaction: a failure leaves nothing for Refresh to replay.
         if ($link->query('SELECT 1 FROM `nagios_macro` LIMIT 1')->fetchColumn() === false) {
+            resetEmptyTablesAutoIncrement($link, $parameters['db_configuration']);
             $configurationDb->startTransaction();
             try {
                 $utils->executeSqlFile(__DIR__ . '/../../insertMacros.sql', $macros);
@@ -97,7 +98,6 @@ if (! $baseConfigurationInserted) {
                 if ($configurationDb->isTransactionActive()) {
                     $configurationDb->rollBackTransaction();
                 }
-                resetEmptyTablesAutoIncrement($link, $parameters['db_configuration']);
 
                 throw $exception;
             }

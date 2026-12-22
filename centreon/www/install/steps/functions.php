@@ -190,7 +190,7 @@ function splitQueries($file, $delimiter = ';', $connector = null, $tmpFile = '',
 }
 
 /**
- * A rollback keeps the AUTO_INCREMENT counters: the seed rows referenced by their ids must get them back on a rerun.
+ * A rolled back import keeps the AUTO_INCREMENT counters: the seed rows referenced by their ids must get them back on a rerun.
  */
 function resetEmptyTablesAutoIncrement(PDO $link, string $database): void
 {
