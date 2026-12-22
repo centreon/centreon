@@ -8,17 +8,26 @@ interface UseValidationSchemaState {
   validationSchema: ObjectSchema<object>;
 }
 
+// Built from the same context as the inputs (`useFormInputs`), so a block
+// shown is a block validated.
 const useValidationSchema = ({
+  isAdditiveInheritanceEnabled,
   isCloudPlatform,
   isMassChange = false
 }: {
+  isAdditiveInheritanceEnabled: boolean;
   isCloudPlatform: boolean;
   isMassChange?: boolean;
 }): UseValidationSchemaState => {
   const { t } = useTranslation();
 
   const validationSchema = object(
-    getSchemaShape(blocks, { isCloudPlatform, isMassChange, t })
+    getSchemaShape(blocks, {
+      isAdditiveInheritanceEnabled,
+      isCloudPlatform,
+      isMassChange,
+      t
+    })
   );
 
   return { validationSchema };
