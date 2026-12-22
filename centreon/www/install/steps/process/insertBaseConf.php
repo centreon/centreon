@@ -140,35 +140,37 @@ if (! $baseConfigurationInserted) {
     $hostName = gethostname() ?: null;
     // Insert Central to 'platform_topology' table, as first server and parent of all others.
     $centralServerQuery = $link->query("SELECT `id`, `name` FROM nagios_server WHERE localhost = '1'");
-    $centralTopologyExists = $link->query("SELECT 1 FROM `platform_topology` WHERE `type` = 'central'")->fetchColumn() !== false;
-    if (! $centralTopologyExists && ($row = $centralServerQuery->fetch())) {
-        $stmt = $link->prepare("
-            INSERT INTO `platform_topology` (
-                `address`,
-                `central_address`,
-                `hostname`,
-                `name`,
-                `type`,
-                `parent_id`,
-                `server_id`,
-                `pending`
-            ) VALUES (
-                :centralAddress,
-                :centralAddress,
-                :hostname,
-                :name,
-                'central',
-                NULL,
-                :id,
-                '0'
-            )
-        ");
-        $stmt->bindValue(':centralAddress', $_SERVER['SERVER_ADDR'], PDO::PARAM_STR);
-        $stmt->bindValue(':hostname', $hostName, PDO::PARAM_STR);
-        $stmt->bindValue(':name', $row['name'], PDO::PARAM_STR);
-        $stmt->bindValue(':id', (int) $row['id'], PDO::PARAM_INT);
-        $stmt->execute();
+    if ($row = $centralServerQuery->fetch()) {
+        if ($link->query("SELECT 1 FROM `platform_topology` WHERE `type` = 'central'")->fetchColumn() === false) {
+            $stmt = $link->prepare("
+                INSERT INTO `platform_topology` (
+                    `address`,
+                    `central_address`,
+                    `hostname`,
+                    `name`,
+                    `type`,
+                    `parent_id`,
+                    `server_id`,
+                    `pending`
+                ) VALUES (
+                    :centralAddress,
+                    :centralAddress,
+                    :hostname,
+                    :name,
+                    'central',
+                    NULL,
+                    :id,
+                    '0'
+                )
+            ");
+            $stmt->bindValue(':centralAddress', $_SERVER['SERVER_ADDR'], PDO::PARAM_STR);
+            $stmt->bindValue(':hostname', $hostName, PDO::PARAM_STR);
+            $stmt->bindValue(':name', $row['name'], PDO::PARAM_STR);
+            $stmt->bindValue(':id', (int) $row['id'], PDO::PARAM_INT);
+            $stmt->execute();
+        }
 
+        // Skipped by the use case once the poller has an agent configuration.
         try {
             $kernel = Kernel::createForWeb();
             $deployAgentConfiguration = $kernel->getContainer()
