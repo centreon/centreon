@@ -374,8 +374,10 @@ Then(
         expect(
           statusOf(services.serviceWarning.name, services.serviceWarning.host)
         ).to.include('Warning');
+        // Every status is selected: the host only has to be listed, whether the
+        // engine has checked it yet or not.
         expect(statusOf(services.serviceCritical.host)).to.match(
-          /Pending|Unknown/
+          /Up|Down|Unreachable|Pending|Unknown/
         );
       });
   }

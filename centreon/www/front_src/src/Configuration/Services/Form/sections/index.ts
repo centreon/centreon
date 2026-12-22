@@ -19,6 +19,7 @@ import {
   getCommentBlock,
   getNotesAndIconsBlock
 } from '../../../ResourceForm/fieldBlocks/extendedInfos';
+import { getGraphTemplateBlock } from '../../../ResourceForm/fieldBlocks/graphTemplate';
 import { getMacrosBlock } from '../../../ResourceForm/fieldBlocks/macros';
 import {
   getNotificationDelaysBlock,
@@ -32,6 +33,8 @@ import {
   getCheckPeriodAndIntervalsBlock
 } from '../../../ResourceForm/fieldBlocks/scheduling';
 import { getSeverityBlock } from '../../../ResourceForm/fieldBlocks/severity';
+import { getSnmpTrapsBlock } from '../../../ResourceForm/fieldBlocks/snmpTraps';
+import { getTemplateBlock } from '../../../ResourceForm/fieldBlocks/template';
 import type {
   Blocks,
   DetailOfBlocks,
@@ -68,13 +71,13 @@ import {
   labelMustBeIntegerBetweenZeroAndOneHundred,
   labelRecovery,
   labelServiceCategories,
+  labelServiceGraphTemplate,
   labelServiceGroups,
-  labelServiceSeverity
+  labelServiceSeverity,
+  labelServiceTraps,
+  labelTemplate
 } from '../../translatedLabels';
-import { getGraphTemplateBlock } from '../blocks/graphTemplate';
 import { getServiceIdentityBlock } from '../blocks/serviceIdentity';
-import { getSnmpTrapsBlock } from '../blocks/snmpTraps';
-import { getTemplateBlock } from '../blocks/template';
 import { hasServiceTemplate } from '../inheritance';
 import ServiceMacros from '../ServiceMacros';
 
@@ -135,7 +138,14 @@ export const blocks = [
     resource,
     validateArguments: true
   }),
-  getTemplateBlock({ resource, serviceTemplatesEndpoint }),
+  // The API requires one on a cloud platform.
+  getTemplateBlock({
+    endpoint: serviceTemplatesEndpoint,
+    isRequired: ({ isCloudPlatform }) => isCloudPlatform,
+    label: labelTemplate,
+    payloadKey: 'service_template_id',
+    resource
+  }),
   getMacrosBlock({
     Component: ServiceMacros,
     getSchema: (schema, { t }) =>
@@ -167,7 +177,11 @@ export const blocks = [
     payloadKey: 'service_group_ids',
     resource
   }),
-  getSnmpTrapsBlock({ endpoint: serviceFormTrapsEndpoint, resource }),
+  getSnmpTrapsBlock({
+    endpoint: serviceFormTrapsEndpoint,
+    label: labelServiceTraps,
+    resource
+  }),
   // The user's visible categories only: the server keeps the others. A
   // detail without them opens on none, as the previous service form did.
   getRelationListBlock({
@@ -189,6 +203,7 @@ export const blocks = [
   }),
   getGraphTemplateBlock({
     endpoint: serviceFormGraphTemplatesEndpoint,
+    label: labelServiceGraphTemplate,
     resource
   }),
   getNotesAndIconsBlock({

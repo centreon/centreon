@@ -22,6 +22,7 @@
 session_start();
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once __DIR__ . '/../../../class/centreonAuth.class.php';
+require_once __DIR__ . '/../../functions.php';
 
 $err = ['required' => [], 'email' => true, 'password' => true, 'password_security_policy' => true];
 
@@ -47,12 +48,7 @@ if (
     $err['password'] = false;
 }
 
-if (
-    ! preg_match(
-        '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{12,}$/',
-        $parameters['admin_password']
-    )
-) {
+if (! isAdminPasswordCompliant((string) $parameters['admin_password'])) {
     $err['password_security_policy'] = false;
 } else {
     $parameters['admin_password'] = password_hash(
