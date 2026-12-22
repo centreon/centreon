@@ -21,8 +21,7 @@ import { serviceTemplateResource as resource } from './resource';
 // Relations: the host templates the template is linked to and its SNMP
 // traps, then what classifies it. No service group: a template has none.
 export const relationsBlocks = [
-  // The host templates that deploy a service from this template. Optional,
-  // on-premise and cloud alike. A detail without them opens on none.
+  // The host templates that deploy a service from this template. Optional, on-prem and cloud.
   getRelationListBlock({
     decoderNames: ['Host template', 'Host templates'],
     detailKey: 'host_templates',
