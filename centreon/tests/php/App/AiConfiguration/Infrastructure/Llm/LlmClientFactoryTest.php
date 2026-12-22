@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
+use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
@@ -451,16 +452,15 @@ final class LlmClientFactoryTest extends TestCase
 
         self::assertCount(1, $logger->records());
         self::assertSame('error', $logger->records()[0]['level']);
-        self::assertSame(
-            [
-                'ai_provider_id' => 7,
-                'type' => 'openai_compatible',
-                'reason' => 'The endpoint URL can not target a link-local address or a cloud instance metadata service.',
-            ],
-            $logger->records()[0]['context'],
-        );
-        self::assertStringNotContainsString('a-token', json_encode($logger->records(), \JSON_THROW_ON_ERROR));
-        self::assertStringNotContainsString('169.254', json_encode($logger->records(), \JSON_THROW_ON_ERROR));
+        $context = $logger->records()[0]['context'];
+        self::assertSame(7, $context['ai_provider_id'] ?? null);
+        self::assertSame('openai_compatible', $context['type'] ?? null);
+        self::assertInstanceOf(InvalidAiProviderConfigurationException::class, $context['exception'] ?? null);
+        // the pipeline logs the messages of the whole chain
+        for ($logged = $context['exception']; $logged instanceof \Throwable; $logged = $logged->getPrevious()) {
+            self::assertStringNotContainsString('a-token', $logged->getMessage());
+            self::assertStringNotContainsString('169.254', $logged->getMessage());
+        }
     }
 
     public function testALocalNetworkEndpointStillGetsAClient(): void

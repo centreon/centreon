@@ -95,7 +95,7 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
             $this->logger->error('The stored endpoint of an AI provider is no longer allowed.', [
                 'ai_provider_id' => $aiProvider->id()->value,
                 'type' => $aiProvider->type()->value,
-                'reason' => $exception->getMessage(),
+                'exception' => $exception,
             ]);
 
             throw LlmConfigurationException::endpointNotAllowed($exception);
