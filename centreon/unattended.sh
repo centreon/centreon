@@ -1961,7 +1961,7 @@ function install_poller() {
 function update_centreon_packages() {
 	log "INFO" "Update Centreon packages using ${CENTREON_REPO}"
 	if [[ "${detected_os_release}" =~ debian-release-.* ]]; then
-		$PKG_MGR upgrade centreon || error_and_exit "Could not update Centreon"
+		$PKG_MGR upgrade -y centreon || error_and_exit "Could not update Centreon"
 	else
 		if ! { $PKG_MGR -q clean all --enablerepo="*" && $PKG_MGR -q update -y centreon\* --enablerepo=$CENTREON_REPO; }; then
 			error_and_exit "Could not update Centreon"
