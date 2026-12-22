@@ -72,11 +72,27 @@ const useSyncFormStateWithUrl = ({ hasFormAccess }: Props): void => {
     const mode = searchParams.get('mode');
     const id = searchParams.get('id');
 
-    if (!mode || !hasFormAccess) {
+    if (!hasFormAccess) {
       return;
     }
 
     const currentFormState = formStateRef.current;
+
+    if (!mode) {
+      // Back or Forward to a URL naming no form while a prompt waits on a
+      // record: back to a mass change still open, nothing is left to discard
+      // for; back to the listing, discarding closes the form instead.
+      if (hasPendingHistoryTargetRef.current) {
+        hasPendingHistoryTargetRef.current = false;
+        setFormStateOnDiscard(null);
+
+        if (isFormInUrl(searchParams, currentFormState)) {
+          setIsCloseConfirmationDialogOpen(false);
+        }
+      }
+
+      return;
+    }
 
     if (
       currentFormState.isOpen &&
