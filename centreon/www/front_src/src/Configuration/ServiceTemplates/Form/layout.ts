@@ -101,8 +101,7 @@ export const layout: Array<LayoutSection> = [
     ]
   },
   {
-    // Absent on cloud, where no notification block is available. As the
-    // service form: recipients on the left, when to notify on the right.
+    // Absent on cloud (no notification block). As the service form.
     label: labelNotifications,
     nodes: [
       {

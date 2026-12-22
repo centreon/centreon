@@ -198,7 +198,7 @@ const getSchedulingDetail = (id: number): Detail => schedulingDetails[id] ?? {};
 // Notifications: template 1 carries them all but `recovery_delay` (left out,
 // as `skip_null_values` does), 2 and 4 none, 3 only an interval. Never
 // `use_only_contacts_from_host`: a template has no host.
-export const getNotificationsResponse = (): Detail => ({
+const getNotificationsResponse = (): Detail => ({
   contact_additive_inheritance: true,
   contact_group_additive_inheritance: false,
   contact_groups: [{ id: 3, name: 'Supervisors' }],
