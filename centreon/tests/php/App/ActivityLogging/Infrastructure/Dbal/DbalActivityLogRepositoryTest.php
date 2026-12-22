@@ -724,6 +724,7 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
             'servicecategories' => TargetTypeEnum::ServiceCategory,
             'hostseverity' => TargetTypeEnum::HostSeverity,
             'serviceseverity' => TargetTypeEnum::ServiceSeverity,
+            'ai_provider' => TargetTypeEnum::AiProvider,
         ];
     }
 

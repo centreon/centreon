@@ -85,6 +85,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         'servicecategories' => TargetTypeEnum::ServiceCategory,
         'hostseverity' => TargetTypeEnum::HostSeverity,
         'serviceseverity' => TargetTypeEnum::ServiceSeverity,
+        'ai_provider' => TargetTypeEnum::AiProvider,
     ];
     public const ACTION_VALUE_MAP = [
         ActionEnum::Add->value => 'a',

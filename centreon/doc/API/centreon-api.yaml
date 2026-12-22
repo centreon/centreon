@@ -7289,6 +7289,7 @@ paths:
                 - ServiceCategory
                 - HostSeverity
                 - ServiceSeverity
+                - AiProvider
           style: form
           explode: true
         -
@@ -17745,6 +17746,7 @@ components:
             - ServiceCategory
             - HostSeverity
             - ServiceSeverity
+            - AiProvider
         name:
           type: string
         parent:
@@ -17791,6 +17793,7 @@ components:
             - ServiceCategory
             - HostSeverity
             - ServiceSeverity
+            - AiProvider
         name:
           type: string
         parent:
@@ -17911,6 +17914,7 @@ components:
             - ServiceCategory
             - HostSeverity
             - ServiceSeverity
+            - AiProvider
         configuration_url:
           type:
             - string
@@ -17953,6 +17957,7 @@ components:
             - ServiceCategory
             - HostSeverity
             - ServiceSeverity
+            - AiProvider
         configuration_url:
           type:
             - string

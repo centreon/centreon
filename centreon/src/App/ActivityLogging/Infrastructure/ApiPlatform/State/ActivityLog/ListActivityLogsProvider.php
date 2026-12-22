@@ -72,6 +72,7 @@ final readonly class ListActivityLogsProvider implements ProviderInterface
         'TrapGroup', 'Escalation', 'HostDependency', 'HostGroupDependency', 'ServiceDependency', 'ServiceGroupDependency',
         'MetaServiceDependency', 'Poller', 'Engine', 'Broker', 'Resource', 'MetaService', 'AccessGroup', 'MenuAccess',
         'ResourceAccess', 'ActionAccess', 'Manufacturer', 'HostCategory', 'ServiceCategory', 'HostSeverity', 'ServiceSeverity',
+        'AiProvider',
     ];
 
     /**
