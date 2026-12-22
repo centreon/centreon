@@ -60,9 +60,6 @@ final readonly class ReasoningNegotiator
     private const REJECTION_STATUS_CODES = [400, 422];
     private const REJECTION_PATTERN = '/reasoning|thinking|effort/i';
 
-    /** A provider message is logged up to this length: the endpoint decides its size. */
-    private const LOGGED_MESSAGE_MAX_LENGTH = 1000;
-
     /**
      * @param string $scope what besides the model decides which candidates are accepted:
      *                      the client kind and its endpoint
@@ -269,9 +266,7 @@ final readonly class ReasoningNegotiator
             'model' => $model->value,
             'scope' => $this->scope,
             'setting' => $candidate->label,
-            'message' => mb_strlen($exception->getMessage()) > self::LOGGED_MESSAGE_MAX_LENGTH
-                ? mb_substr($exception->getMessage(), 0, self::LOGGED_MESSAGE_MAX_LENGTH) . '…'
-                : $exception->getMessage(),
+            'exception' => $exception,
         ]);
     }
 }
