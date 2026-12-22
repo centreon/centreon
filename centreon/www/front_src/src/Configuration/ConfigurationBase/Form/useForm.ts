@@ -52,6 +52,9 @@ interface UseFormState {
   id: number;
   initialValues;
   isLoading: boolean;
+  // The detail of the record in edit has answered: `initialValues` describe
+  // it, not the creation defaults.
+  hasDetail: boolean;
 }
 
 interface Props {
@@ -243,6 +246,7 @@ const useForm = ({
 
   return {
     close,
+    hasDetail: !!data && equals(formState.mode, 'edit'),
     id: formState.id,
     initialValues,
     isLoading,
