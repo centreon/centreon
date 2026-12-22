@@ -38,9 +38,13 @@ final readonly class DbalHttpProxyProvider extends DbalRepository implements Htt
     public function findProxyUrl(): ?ProxyUrl
     {
         /** @var array<string, string|null> $options */
-        $options = $this->connection->fetchAllKeyValue(
-            "SELECT `key`, `value` FROM options WHERE `key` LIKE 'proxy%'"
-        );
+        $options = $this->connection->createQueryBuilder()
+            ->select('`key`', '`value`')
+            ->from('options')
+            ->where('`key` LIKE :prefix')
+            ->setParameter('prefix', 'proxy%')
+            ->executeQuery()
+            ->fetchAllKeyValue();
 
         return ProxyUrl::fromOptions($options);
     }

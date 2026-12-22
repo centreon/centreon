@@ -76,6 +76,18 @@ parameters:
 			path: www/modules/centreon-open-tickets/providers/Jira/JiraProvider.class.php
 
 		-
+			message: '#^Offset ''name'' does not exist on string\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: www/modules/centreon-open-tickets/providers/Mail/MailProvider.class.php
+
+		-
+			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
+			identifier: errorSuppression.forbidden
+			count: 11
+			path: www/modules/centreon-open-tickets/providers/Mail/library/PHPMailer.php
+
+		-
 			message: '#^\[CENTREON\-RULE\]\: \(VariableLengthCustomRule\) LE must contain 3 or more characters\.$#'
 			count: 1
 			path: www/modules/centreon-open-tickets/providers/Mail/library/PHPMailer.php

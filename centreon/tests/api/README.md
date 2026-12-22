@@ -1,46 +1,44 @@
-# Bruno API for the Web API
+# Bruno API tests
 
-## Overview
-
-This documentation covers the Bruno CLI v3 implementation for the `web-api-workspace` collection used to test the Centreon Web API.
+How to run the Bruno collections of `web-api-workspace/` against a running Centreon Web. When to add a Bruno test: [`doc/php/guide/testing.md`](../../doc/php/guide/testing.md).
 
 ## Prerequisites
 
-- Bruno CLI v3 installed
-- Node.js 24 or later
-- A running Centreon instance exposing the Web API (typically a Centreon Web Docker container) reachable at the configured base URL
+- Node.js 24 and pnpm.
+- Docker, with access to `docker.centreon.com` for the Centreon Web image.
 
-## Installation
+## Install
+
+From `centreon/tests/api/`, install the pinned Bruno CLI:
 
 ```bash
 pnpm install --frozen-lockfile
 ```
 
-## Init the fixtures on containers
+## Start the platform
 
-Run the setup script from anywhere in the repository:
-
-```bash
-./centreon/tests/api/web-api-workspace/global-setup.sh
-```
-
-## Running Tests
-
-### Execute the Collection
+From `centreon/tests/api/web-api-workspace/`:
 
 ```bash
-# Navigate to the collection folder
-cd web-api-workspace
-
-# Run the collection with workspace configuration
-npx bru run ./[COLLECTION_FOLDER_NAME] --workspace-path ./../.. --global-env Web-global-environment
+docker compose --profile web -f ../../../../.github/docker/docker-compose.yml up -d --wait
+./global-setup.sh
 ```
 
-**Important**: You must navigate into the collection folder before executing the `bru run` command. The `--workspace-path` parameter points to the workspace root (two levels up), and `--global-env` specifies the global environment configuration file.
+`global-setup.sh` imports the shared fixtures into the `web` container. A collection may also ship a `setup-web.sh`, which CI runs in the container before the collection.
+
+## Run a collection
+
+From `centreon/tests/api/web-api-workspace/`, as CI does:
+
+```bash
+node ../../../../.github/scripts/bruno-test-api/bruno-collections-run-workspace.js <Collection>
+```
+
+`<Collection>` is a folder of `collections/`, such as `Host`. The script runs `npx bru run` in that folder with the global environment of `environments/` and the collection's own, skips requests tagged `ignore`, and writes its reports to `artifacts/<Collection>/`.
 
 ## Excluding a collection from CI
 
-To exclude a collection from the CI pipeline, add `tags: ignore` in its `collection.bru` meta block:
+Add `tags: ignore` to the `meta` block of its `collection.bru`:
 
 ```
 meta {
@@ -51,6 +49,6 @@ meta {
 
 ## Troubleshooting
 
-- Check environment variables are properly set in `environments/Web-global-environment.yml`
-- Ensure API endpoint is accessible
-- Review Bruno CLI logs for detailed error messages
+- Check the variables of `environments/Web-global-environment.yml` (server, port, credentials).
+- Check that the API answers at the configured base URL.
+- The full output of `bru run` is in the console; the reports in `artifacts/`.
