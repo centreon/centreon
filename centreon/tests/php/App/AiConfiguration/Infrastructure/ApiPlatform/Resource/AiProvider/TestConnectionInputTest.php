@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider;
 
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestConnectionInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -44,6 +45,8 @@ final class TestConnectionInputTest extends TestCase
         yield 'the longest endpointUrl' => ['endpointUrl', str_repeat('é', 2048)];
 
         yield 'a known type' => ['type', AiProviderTypeEnum::Bedrock->value];
+
+        yield 'a known defaultModelReasoning' => ['defaultModelReasoning', ReasoningModeEnum::Default->value];
     }
 
     #[DataProvider('provideAcceptedValues')]
@@ -70,6 +73,8 @@ final class TestConnectionInputTest extends TestCase
         yield 'an empty endpointUrl' => ['endpointUrl', ''];
 
         yield 'an unknown type' => ['type', 'unknown'];
+
+        yield 'an unknown defaultModelReasoning' => ['defaultModelReasoning', 'unknown'];
     }
 
     #[DataProvider('provideRefusedValues')]

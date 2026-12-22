@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider;
 
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,6 +46,10 @@ final class AiProviderResourceTest extends TestCase
         yield 'the longest description' => ['description', str_repeat('é', 65535)];
 
         yield 'the longest apiToken' => ['apiToken', str_repeat('é', 4096)];
+
+        yield 'a known defaultModelReasoning' => ['defaultModelReasoning', ReasoningModeEnum::Default->value];
+
+        yield 'a known fastModelReasoning' => ['fastModelReasoning', ReasoningModeEnum::Default->value];
 
         yield 'an endpoint without a top-level domain' => ['endpointUrl', 'http://ollama:11434'];
 
@@ -95,6 +100,10 @@ final class AiProviderResourceTest extends TestCase
         yield 'a too long apiToken' => ['apiToken', str_repeat('é', 4097)];
 
         yield 'an empty apiToken' => ['apiToken', ''];
+
+        yield 'an unknown defaultModelReasoning' => ['defaultModelReasoning', 'unknown'];
+
+        yield 'an unknown fastModelReasoning' => ['fastModelReasoning', 'unknown'];
 
         yield 'an endpoint that is not a URL' => ['endpointUrl', 'ollama'];
 

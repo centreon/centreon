@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider;
 
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -48,6 +49,10 @@ final class CreateAiProviderInputTest extends TestCase
         yield 'the longest apiToken' => ['apiToken', str_repeat('é', 4096)];
 
         yield 'a known type' => ['type', AiProviderTypeEnum::Bedrock->value];
+
+        yield 'a known defaultModelReasoning' => ['defaultModelReasoning', ReasoningModeEnum::Default->value];
+
+        yield 'a known fastModelReasoning' => ['fastModelReasoning', ReasoningModeEnum::Default->value];
 
         yield 'an endpoint without a top-level domain' => ['endpointUrl', 'http://ollama:11434'];
 
@@ -100,6 +105,10 @@ final class CreateAiProviderInputTest extends TestCase
         yield 'an empty apiToken' => ['apiToken', ''];
 
         yield 'an unknown type' => ['type', 'unknown'];
+
+        yield 'an unknown defaultModelReasoning' => ['defaultModelReasoning', 'unknown'];
+
+        yield 'an unknown fastModelReasoning' => ['fastModelReasoning', 'unknown'];
 
         yield 'an endpoint that is not a URL' => ['endpointUrl', 'ollama'];
 
