@@ -57,6 +57,7 @@ final class WizardStepsTest extends TestCase
     private const MODULE = 'centreon-wizard-fixture';
     private const MODULE_PATH = 'www/modules/' . self::MODULE;
     private const PROCESS_TIMEOUT = 120;
+    private const SHOW_ERRORS = "ini_set('display_errors', '1'); ini_set('html_errors', '0'); error_reporting(E_ALL); ";
     private const MISSING_MIGRATION = 'Centreon\\Migrations\\Configuration\\Version19700101000000';
 
     private mixed $platformVersion;
@@ -253,23 +254,30 @@ final class WizardStepsTest extends TestCase
     }
 
     #[DataProvider('installPages')]
-    public function testTheInstallWizardRendersEachStep(string $step, string $button): void
+    public function testTheInstallWizardRendersEachStep(string $step, ?string $button): void
     {
         $page = $this->runCode(
-            "require 'bootstrap.php'; echo (new CentreonLegacy\\Core\\Install\\Step\\Step{$step}(\$dependencyInjector))->getContent();",
+            self::SHOW_ERRORS . "require 'bootstrap.php'; echo (new CentreonLegacy\\Core\\Install\\Step\\Step{$step}(\$dependencyInjector))->getContent();",
         );
 
         self::assertStringContainsString(sprintf('data-step="%s"', $step === '6Vault' ? '6.1' : $step), $page);
-        self::assertStringContainsString(sprintf('id="%s"', $button), $page);
+        if ($button !== null) {
+            self::assertStringContainsString(sprintf('id="%s"', $button), $page);
+        }
         $this->assertNoPhpError($page);
     }
 
     /**
-     * @return iterable<string, array{string, string}>
+     * @return iterable<string, array{string, ?string}>
      */
     public static function installPages(): iterable
     {
-        foreach (['1', '2', '3', '4', '5', '6', '6Vault', '7', '8'] as $step) {
+        // Only a configured server can leave the first step.
+        yield 'step 1' => ['1', null];
+
+        yield 'step 2' => ['2', 'previous'];
+
+        foreach (['3', '4', '5', '6', '6Vault', '7', '8'] as $step) {
             yield "step {$step}" => [$step, 'next'];
         }
 
@@ -302,7 +310,7 @@ final class WizardStepsTest extends TestCase
     {
         $page = $this->renderUpgradeStep(4, '2.7.0', '2.7.0');
 
-        self::assertStringContainsString('One upgrade is missing in between', $page);
+        self::assertStringContainsString('Your version is too old for this upgrade', $page);
         self::assertStringNotContainsString('id="next"', $page);
     }
 
@@ -701,13 +709,13 @@ final class WizardStepsTest extends TestCase
 
     private function renderUpgradeStep(int $step, string $current, string $origin, ?string $varLib = null): string
     {
-        $varLib ??= sys_get_temp_dir() . '/centreon-wizard-varlib';
-        if ($varLib !== '/nonexistent') {
+        if ($varLib === null) {
+            $varLib = sys_get_temp_dir() . '/centreon-wizard-varlib';
             (new Filesystem())->mkdir($varLib . '/installs');
         }
 
         return $this->runCode(
-            sprintf("define('_CENTREON_VARLIB_', %s); ", var_export($varLib, true))
+            self::SHOW_ERRORS . sprintf("define('_CENTREON_VARLIB_', %s); ", var_export($varLib, true))
             . $this->openUpgradeSession($current, $origin)
             . " include 'step{$step}.php';",
         );

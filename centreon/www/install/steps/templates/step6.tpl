@@ -4,7 +4,7 @@
 {capture assign='nextLabel'}<span id="next_label" data-install="{t}Install Centreon{/t}" data-vault="{t}Next{/t}">{t}Install Centreon{/t}</span>{/capture}
 {capture assign='body'}
     <form class="wz-form">
-        <h3 class="wz-subtitle">{t}Connect to your server{/t}</h3>
+        <h3 class="wz-subtitle">{t}Connect to your database server{/t}</h3>
         <div class="wz-row">
             {capture assign='label'}{t}Host{/t}{/capture}
             {include file='field.tpl' name='address' value=$parameters.address placeholder='localhost'}
@@ -51,9 +51,8 @@
         });
 
         wizard.onNext = () => wizard.submit('./steps/process/process_step6.php', (result) => {
-            result.required.forEach((name) => wizard.fieldError(name, 'This field is required'));
             if (! result.password) {
-                wizard.fieldError('db_password_confirm', 'Password does not match');
+                wizard.fieldError('db_password_confirm', 'Passwords do not match');
             }
             if (result.connection !== '') {
                 // May hold a link to the documentation.

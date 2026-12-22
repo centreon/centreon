@@ -10,7 +10,7 @@
             {capture assign='label'}{t}Port{/t}{/capture}
             {include file='field.tpl' name='port' value=$parameters.port required=true narrow=true}
         </div>
-        {capture assign='label'}{t}Centreon storage path{/t}{/capture}
+        {capture assign='label'}{t}Root path{/t}{/capture}
         {include file='field.tpl' name='root_path' value=$parameters.root_path required=true}
         {capture assign='label'}{t}Role ID{/t}{/capture}
         {include file='field.tpl' name='role_id' value=$parameters.role_id required=true}
@@ -22,7 +22,6 @@
 {literal}
 <script>
     wizard.onNext = () => wizard.submit('./steps/process/process_step_vault.php', (result) => {
-        result.required.forEach((name) => wizard.fieldError(name, 'This field is required'));
         if (result.connection_error !== '') {
             wizard.fieldError('address', result.connection_error);
         }

@@ -29,10 +29,7 @@ class Step7 extends AbstractStep
         require_once $installDir . '/steps/functions.php';
         $template = getTemplate($installDir . '/steps/templates');
 
-        $parameters = $this->getDatabaseConfiguration();
-
         $template->assign('step', 7);
-        $template->assign('parameters', $parameters);
 
         return $template->fetch('content.tpl');
     }

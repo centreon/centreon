@@ -15,7 +15,6 @@
         {else}
             <button type="button" class="wz-button is-light is-large" id="next" onclick="wizard.next()">{$nextLabel|default:''}{include file='icon.tpl' name='arrow'}</button>
         {/if}
-        <span class="wz-fact">{include file='icon.tpl' name='clock'}{t}About ten minutes{/t}</span>
         {$facts|default:''}
     </div>
 </main>

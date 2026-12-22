@@ -116,6 +116,6 @@ function isMajorUpgrade(string $fromVersion, string $toVersion): bool
     $from = $getMajorVersion($fromVersion);
     $to = $getMajorVersion($toVersion);
 
-    // Not known: nothing says that it is a major one.
+    // An unknown version is never presented as a major upgrade.
     return $from !== null && $to !== null && $from !== $to;
 }

@@ -35,6 +35,12 @@ const wizard = (() => {
     byId('wizard-toast').hidden = ! message;
   };
 
+  /** The page is usable again, with a message. */
+  const giveBack = (message) => {
+    setBusy(false);
+    alert(message);
+  };
+
   const parse = (response) => {
     try {
       return JSON.parse(response);
@@ -55,8 +61,7 @@ const wizard = (() => {
   const load = (url, message = '') => {
     const fail = (error) => {
       isStepLost = true;
-      setBusy(false);
-      alert(error);
+      giveBack(error);
     };
     alert('');
     // A second click would skip a step.
@@ -102,6 +107,7 @@ const wizard = (() => {
       dataType: 'text',
       success: (response) => {
         const result = parse(response);
+        result?.required?.forEach((name) => fieldError(name, 'This field is required'));
         const target = result && handler(result);
         if (target) {
           target === true ? go('next') : load(target);
@@ -114,10 +120,7 @@ const wizard = (() => {
         }
         content().querySelector('[aria-invalid]')?.focus();
       },
-      error: ({ status }) => {
-        setBusy(false);
-        alert(describe(status));
-      }
+      error: ({ status }) => giveBack(describe(status))
     });
   };
 
@@ -132,7 +135,6 @@ const wizard = (() => {
 
   /** Show the errors of the path forms: true when there are none. */
   const checkPaths = (errors) => {
-    errors.required.forEach((name) => fieldError(name, 'This field is required'));
     errors.directory_not_found.forEach((name) => fieldError(name, 'Directory not found'));
     errors.file_not_found.forEach((name) => fieldError(name, 'File not found'));
 
@@ -162,13 +164,9 @@ const wizard = (() => {
 
           return;
         }
-        setBusy(false);
-        alert(error);
+        giveBack(error);
       },
-      error: ({ status }) => {
-        setBusy(false);
-        alert(describe(status));
-      }
+      error: ({ status }) => giveBack(describe(status))
     });
   };
 
@@ -221,6 +219,25 @@ const wizard = (() => {
     });
     byId('run_lead').hidden = true;
     byId('run_title').textContent = byId('run_title').dataset[isSuccess ? 'done' : 'failed'];
+  };
+
+  const failTask = (key, message) => {
+    setTask(key, 'failed', message);
+    endTasks(false);
+  };
+
+  /** POST for a task: onAnswer gets the parsed response, null if it cannot be read; onError a message and the status. */
+  const request = (url, data, onAnswer, onError) => {
+    jQuery.ajax({
+      type: 'POST',
+      url,
+      data,
+      dataType: 'text',
+      success: (response) => onAnswer(parse(response)),
+      error: ({ status }) => onError(isUnanswered(status)
+        ? 'No answer, the task may still be running: wait, then select Refresh'
+        : 'Request failed', status)
+    });
   };
 
   /* ---- Scene: a dot matrix that lights up from left to right with the progress ---- */
@@ -318,7 +335,9 @@ const wizard = (() => {
     toText,
     addTask,
     setTask,
-    endTasks
+    endTasks,
+    failTask,
+    request
   };
 
   return self;

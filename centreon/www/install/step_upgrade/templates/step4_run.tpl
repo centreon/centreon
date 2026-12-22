@@ -1,5 +1,5 @@
 {capture assign='heading'}<h1 id="run_title" data-done="{t}Your platform is upgraded{/t}" data-failed="{t}The upgrade is paused{/t}">{t}Upgrading your platform{/t}</h1>{/capture}
-{capture assign='lead'}{t}A module that fails does not stop the upgrade. Keep this page open until the end.{/t}{/capture}
+{capture assign='lead'}{t}If a module fails, you can retry it later from the Extension Manager. Keep this page open until the end.{/t}{/capture}
 {capture assign='troubleshoot'}
     <div class="wz-message is-error" id="troubleshoot" role="alert" hidden>
         {include file='icon.tpl' name='warn'}
@@ -34,53 +34,32 @@
             'migrations'
         );
 
-        const fail = (key, message) => {
-            wizard.setTask(key, 'failed', message);
-            wizard.endTasks(false);
-        };
-
-        /** Send a request: onAnswer gets the parsed response or null, onError the HTTP status. */
-        const request = (url, data, onAnswer, onError) => {
-            jQuery.ajax({
-                type: 'POST',
-                url,
-                data,
-                dataType: 'text',
-                success: (response) => onAnswer(wizard.parse(response)),
-                error: ({ status }) => onError(status)
-            });
-        };
-
         const upgrade = (from, to) => {
             const key = `upgrade-${to}`;
             addUpgrade(from, to);
             wizard.setTask(key, 'running');
-            request('./step_upgrade/process/process_step4.php', { current: from, next: to }, (data) => {
+            wizard.request('./step_upgrade/process/process_step4.php', { current: from, next: to }, (data) => {
                 if (data?.result !== '0') {
-                    fail(key, wizard.toText(data?.msg) || 'Unexpected response');
+                    wizard.failTask(key, wizard.toText(data?.msg) || 'Unexpected response');
 
                     return;
                 }
                 wizard.setTask(key, 'done');
                 data.next ? upgrade(data.current, data.next) : migrate();
-            }, (status) => fail(key, wizard.isUnanswered(status)
-                ? 'No answer, the script may still be running: wait, then Refresh'
-                : 'Request failed'));
+            }, (message) => wizard.failTask(key, message));
         };
 
         const migrate = () => {
             wizard.setTask('migrations', 'running');
-            request('./step_upgrade/process/process_migrations.php', null, (data) => {
+            wizard.request('./step_upgrade/process/process_migrations.php', null, (data) => {
                 if (data?.result !== 0) {
-                    fail('migrations', wizard.toText(data?.msg) || 'Unexpected response');
+                    wizard.failTask('migrations', wizard.toText(data?.msg) || 'Unexpected response');
 
                     return;
                 }
                 wizard.setTask('migrations', 'done');
                 createEngineContext();
-            }, (status) => fail('migrations', wizard.isUnanswered(status)
-                ? 'No answer, the migrations may still be running: wait, then Refresh'
-                : 'Request failed'));
+            }, (message) => wizard.failTask('migrations', message));
         };
 
         const createEngineContext = () => {
@@ -90,11 +69,11 @@
                 listModules();
             };
             wizard.setTask('engineContext', 'running');
-            request(
+            wizard.request(
                 './steps/process/createEngineContextConfiguration.php',
                 null,
                 (data) => end(data?.result === 0 ? null : wizard.toText(data?.msg) || 'Unexpected response'),
-                () => end('Request failed')
+                end
             );
         };
 
@@ -104,7 +83,7 @@
         };
 
         const listModules = () => {
-            request('./step_upgrade/process/process_modules.php', { action: 'list' }, (data) => {
+            wizard.request('./step_upgrade/process/process_modules.php', { action: 'list' }, (data) => {
                 if (! data || data.warning) {
                     warnAboutModules(wizard.toText(data?.msg) || RETRY_MODULE);
                 }
@@ -130,10 +109,10 @@
                 upgradeModule(modules, index + 1);
             };
             wizard.setTask(key, 'running');
-            request('./step_upgrade/process/process_modules.php', { action: 'update', id: modules[index] }, (data) => {
+            wizard.request('./step_upgrade/process/process_modules.php', { action: 'update', id: modules[index] }, (data) => {
                 if (data?.busy) {
                     // The next update and the cache clear would overlap the running one.
-                    fail(key, wizard.toText(data.msg));
+                    wizard.failTask(key, wizard.toText(data.msg));
 
                     return;
                 }
@@ -143,9 +122,9 @@
                     return;
                 }
                 report('done');
-            }, (status) => {
+            }, (message, status) => {
                 if (wizard.isUnanswered(status)) {
-                    fail(key, 'No answer, the upgrade may still be running or waiting for another update: wait, then Refresh');
+                    wizard.failTask(key, 'No answer, the upgrade may still be running or waiting for another update: wait, then select Refresh');
 
                     return;
                 }
@@ -155,15 +134,15 @@
 
         const clearCache = () => {
             wizard.setTask('cache', 'running');
-            request('./step_upgrade/process/process_modules.php', { action: 'clearCache' }, (data) => {
+            wizard.request('./step_upgrade/process/process_modules.php', { action: 'clearCache' }, (data) => {
                 if (data?.result !== 0) {
-                    fail('cache', wizard.toText(data?.msg) || 'Unexpected response');
+                    wizard.failTask('cache', wizard.toText(data?.msg) || 'Unexpected response');
 
                     return;
                 }
                 wizard.setTask('cache', 'done');
                 wizard.endTasks(! hasEngineContextFailed);
-            }, () => fail('cache', 'Request failed'));
+            }, (message) => wizard.failTask('cache', message));
         };
 
         ['migrations', 'engineContext', 'cache'].forEach((key) => wizard.addTask(key, labels[key]));

@@ -21,7 +21,7 @@
 
 session_start();
 if (! isset($_SESSION['CURRENT_VERSION'])) {
-    // The session expired: this step reads the version again.
+    // The session expired: go back to the step that reads the version.
     header('Location: step3.php');
 
     exit;

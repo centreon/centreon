@@ -19,11 +19,6 @@
     (() => {
         const { tasks } = wizard;
 
-        const fail = (key, message) => {
-            wizard.setTask(key, 'failed', message);
-            wizard.endTasks(false);
-        };
-
         const run = (index) => {
             if (index === tasks.length) {
                 wizard.endTasks(true);
@@ -32,22 +27,15 @@
             }
             const [key] = tasks[index];
             wizard.setTask(key, 'running');
-            jQuery.ajax({
-                type: 'POST',
-                url: `./steps/process/${key}.php`,
-                dataType: 'text',
-                success: (response) => {
-                    const data = wizard.parse(response);
-                    if (data?.result != 0) {
-                        fail(key, wizard.toText(data?.msg) || 'Unexpected response');
+            wizard.request(`./steps/process/${key}.php`, null, (data) => {
+                if (data?.result != 0) {
+                    wizard.failTask(key, wizard.toText(data?.msg) || 'Unexpected response');
 
-                        return;
-                    }
-                    wizard.setTask(key, 'done');
-                    run(index + 1);
-                },
-                error: () => fail(key, 'Request failed')
-            });
+                    return;
+                }
+                wizard.setTask(key, 'done');
+                run(index + 1);
+            }, (message) => wizard.failTask(key, message));
         };
 
         tasks.forEach(([key, label]) => wizard.addTask(key, label));

@@ -14,7 +14,7 @@
             {include file='field.tpl' name='confirm_password' type='password' required=true}
         </div>
         <ul class="wz-rules" aria-label="{t}Password rules{/t}">
-            <li data-rule="length">{t}12 characters{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="length">{t}At least 12 characters{/t} <span class="wz-hidden"></span></li>
             <li data-rule="uppercase">{t}Uppercase{/t} <span class="wz-hidden"></span></li>
             <li data-rule="lowercase">{t}Lowercase{/t} <span class="wz-hidden"></span></li>
             <li data-rule="number">{t}Number{/t} <span class="wz-hidden"></span></li>
@@ -52,12 +52,11 @@
         });
 
         wizard.onNext = () => wizard.submit('./steps/process/process_step5.php', (result) => {
-            result.required.forEach((name) => wizard.fieldError(name, 'This field is required'));
             if (! result.email) {
                 wizard.fieldError('email', 'Email address is not valid');
             }
             if (! result.password) {
-                wizard.fieldError('confirm_password', 'Password does not match');
+                wizard.fieldError('confirm_password', 'Passwords do not match');
             }
             if (! result.password_security_policy) {
                 wizard.fieldError('admin_password', 'The password does not follow all the rules below');

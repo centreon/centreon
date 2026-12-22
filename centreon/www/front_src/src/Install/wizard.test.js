@@ -70,16 +70,10 @@ describe('Wizard form', () => {
   it('stays on the step and gives the buttons back when the form has an error', () => {
     respond = () => '{"required":["login"]}';
 
-    window.wizard.submit('process', ({ required }) => {
-      required.forEach((name) => {
-        window.wizard.fieldError(name, 'Required');
-      });
-
-      return false;
-    });
+    window.wizard.submit('process', () => false);
 
     expect(requests).toEqual(['process']);
-    expect(byId('login-error').textContent).toBe('Required');
+    expect(byId('login-error').textContent).toBe('This field is required');
     expect(byId('next').disabled).toBe(false);
   });
 
@@ -121,9 +115,8 @@ describe('Wizard form', () => {
 
 describe('Upgrade run', () => {
   const answers = {
-    clearCache: '{"result":0}',
     list: '{"result":0,"modules":["one","two"]}',
-    update: '{"result":0}'
+    process_step4: '{"result":"0"}'
   };
 
   const start = (overrides = {}) => {
@@ -132,11 +125,7 @@ describe('Upgrade run', () => {
       const name = data?.action ?? url.match(/(\w+)\.php/)[1];
       const key = data?.id ? `${name} ${data.id}` : name;
 
-      return (
-        overrides[key] ??
-        answers[name] ??
-        (name === 'process_step4' ? '{"result":"0"}' : '{"result":0}')
-      );
+      return overrides[key] ?? answers[name] ?? '{"result":0}';
     };
     window.wizard.labels = [
       ['upgrade', '%1 to %2'],

@@ -34,10 +34,10 @@
             box.closest('label').querySelector('small').textContent = note;
         };
 
-        // Some extensions may be installed: a retry on the same list would install them twice.
-        const showInstalled = () => {
+        // Part of the selection may be installed: only the server knows, and a retry would install it twice.
+        const showInstalled = (message) => {
             button.disabled = false;
-            wizard.refresh('The result is not known. This list shows what is installed now.');
+            wizard.refresh(message);
         };
 
         const install = () => {
@@ -50,35 +50,35 @@
             setLabel(labels.installing);
             wizard.alert('');
 
-            jQuery.ajax({
-                type: 'POST',
-                url: './steps/process/process_step8.php',
-                data: { modules, widgets },
-                dataType: 'text',
-                success: (response) => {
-                    const result = wizard.parse(response);
-                    if (! result) {
-                        showInstalled();
+            wizard.request('./steps/process/process_step8.php', { modules, widgets }, (result) => {
+                if (! result) {
+                    showInstalled('The result cannot be read. Check the logs: this list shows what is installed now.');
 
+                    return;
+                }
+                // A module may come as the dependency of another one: every box is checked against the result.
+                boxes.forEach((box) => {
+                    if (box.dataset.wasDisabled === 'true') {
                         return;
                     }
-                    // A module may come as the dependency of another one: every box is checked against the result.
-                    boxes.forEach((box) => {
-                        if (box.dataset.wasDisabled === 'true') {
-                            return;
-                        }
-                        const isInstalled = result[box.dataset.type]?.[box.value]?.install === true;
-                        const isTried = selection.includes(box);
-                        box.checked = isInstalled;
-                        box.disabled = isInstalled;
-                        if (isInstalled || isTried) {
-                            setNote(box, isInstalled ? 'Installed' : 'Not installed. Select it again to retry, or do it later.', ! isInstalled);
-                        }
-                    });
-                    button.disabled = false;
-                    showState();
-                },
-                error: showInstalled
+                    const isInstalled = result[box.dataset.type]?.[box.value]?.install === true;
+                    const isTried = selection.includes(box);
+                    box.checked = isInstalled;
+                    box.disabled = isInstalled;
+                    if (isInstalled || isTried) {
+                        setNote(box, isInstalled ? 'Installed' : 'Not installed. Select it again to retry, or do it later.', ! isInstalled);
+                    }
+                });
+                button.disabled = false;
+                showState();
+            }, (message, status) => {
+                if (wizard.isUnanswered(status)) {
+                    // Nothing can be sent again while the server may still be working.
+                    wizard.alert('No answer, the installation may still be running: wait, then reload the page.');
+
+                    return;
+                }
+                showInstalled('An extension failed: check the logs. Clear the selection to go on without the others.');
             });
         };
 

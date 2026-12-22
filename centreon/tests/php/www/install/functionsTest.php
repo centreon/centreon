@@ -94,7 +94,7 @@ if (file_exists($fileInstallFunctions)) {
         $versions = getPendingUpgradeVersions('25.09.0');
 
         expect($versions)->toContain('25.09.1')
-            ->and(in_array('25.09.0', $versions, true))->toBeFalse()
+            ->and($versions)->not->toContain('25.09.0')
             ->and(getPendingUpgradeVersions('99.01.0'))->toBe([]);
     });
 
