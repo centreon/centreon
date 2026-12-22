@@ -517,6 +517,32 @@ export default (resourceType, { hasSnapshots }: Options): void => {
         cy.findAllByTestId('Name').eq(1).should('have.value', 'edited');
       });
 
+      it('closes the panel on discard when the browser history goes on to the listing', () => {
+        const otherResource = `${resourceType.replace(' ', '_')} 3`;
+
+        mount();
+
+        openForEdition();
+
+        cy.contains(otherResource).click();
+        cy.location('search').should('contain', 'id=3');
+
+        cy.findAllByTestId('Name').eq(1).clear().type('edited');
+
+        cy.go('back');
+        cy.get('[role="dialog"]').should('be.visible');
+
+        cy.go('back');
+        cy.location('search').should('eq', '');
+
+        cy.get('[role="dialog"]').contains('button', 'Discard').click();
+
+        cy.get(`[data-testid="${panelDataTestIds.content}"]`).should(
+          'not.exist'
+        );
+        cy.location('search').should('eq', '');
+      });
+
       it('closes the panel and clears the URL when the open resource is deleted', () => {
         mount();
 
