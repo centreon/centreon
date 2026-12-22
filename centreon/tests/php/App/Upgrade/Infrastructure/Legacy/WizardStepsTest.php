@@ -264,7 +264,33 @@ final class WizardStepsTest extends TestCase
         if ($button !== null) {
             self::assertStringContainsString(sprintf('id="%s"', $button), $page);
         }
+        if ($step !== '9') {
+            self::assertStringContainsString("action=nextStep&amp;from={$step}\"", $page, 'A repeated request does not move twice');
+        }
         $this->assertNoPhpError($page);
+    }
+
+    public function testTheVaultFormIsFilledInAgainExceptTheCredentials(): void
+    {
+        $file = dirname(__DIR__, 6) . '/www/install/tmp/vault.json';
+
+        try {
+            $page = $this->runCode(
+                "require 'bootstrap.php'; \$step = new CentreonLegacy\\Core\\Install\\Step\\Step6Vault(\$dependencyInjector);"
+                . " \$step->setVaultConfiguration(['address' => 'vault.example.com', 'port' => '8200', 'root_path' => 'centreon',"
+                . " 'role_id' => 'fixture-role', 'secret_id' => 'fixture-secret']); echo \$step->getContent();",
+            );
+
+            self::assertSame(
+                ['address' => 'vault.example.com', 'port' => '8200', 'root_path' => 'centreon'],
+                json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR),
+            );
+            self::assertStringContainsString('value="vault.example.com"', $page);
+            self::assertStringNotContainsString('fixture-', $page);
+            $this->assertNoPhpError($page);
+        } finally {
+            (new Filesystem())->remove($file);
+        }
     }
 
     /**

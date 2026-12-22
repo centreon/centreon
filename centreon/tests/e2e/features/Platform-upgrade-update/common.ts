@@ -518,9 +518,12 @@ const installCentreon = (
   cy.get('#send_statistics').uncheck({ force: true });
   cy.get('#finish').click();
   // The install folder is moved before the response.
-  cy.wait('@endOfInstallation', { timeout: 60000 })
-    .its('response.statusCode')
-    .should('eq', 200);
+  cy.wait('@endOfInstallation', { timeout: 60000 }).then(({ response }) => {
+    expect(response?.statusCode).to.eq(200);
+    const body = response?.body;
+    const { result } = typeof body === 'string' ? JSON.parse(body) : body;
+    expect(result).to.eq(true);
+  });
 
   cy.log(`Version ${version} installed using web wizard`);
 

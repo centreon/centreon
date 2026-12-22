@@ -90,8 +90,6 @@ abstract class AbstractStep implements StepInterface
             'address' => '',
             'port' => '443',
             'root_path' => '',
-            'role_id' => '',
-            'secret_id' => '',
         ];
 
         return $this->getConfiguration(self::TMP_INSTALL_DIR . '/vault.json', $configuration);

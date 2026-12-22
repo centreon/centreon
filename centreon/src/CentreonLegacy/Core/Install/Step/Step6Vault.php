@@ -37,8 +37,12 @@ class Step6Vault extends AbstractStep
         return $template->fetch('content.tpl');
     }
 
+    /**
+     * Fill the form in again after a step back, except the credentials.
+     */
     public function setVaultConfiguration(array $configuration): void
     {
+        $configuration = array_intersect_key($configuration, array_flip(['address', 'port', 'root_path']));
         $configurationFile = __DIR__ . '/../../../../../www/install/tmp/vault.json';
         file_put_contents($configurationFile, json_encode($configuration));
     }

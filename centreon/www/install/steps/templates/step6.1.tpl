@@ -13,9 +13,9 @@
         {capture assign='label'}{t}Root path{/t}{/capture}
         {include file='field.tpl' name='root_path' value=$parameters.root_path required=true}
         {capture assign='label'}{t}Role ID{/t}{/capture}
-        {include file='field.tpl' name='role_id' value=$parameters.role_id required=true}
+        {include file='field.tpl' name='role_id' value='' required=true}
         {capture assign='label'}{t}Secret ID{/t}{/capture}
-        {include file='field.tpl' name='secret_id' value=$parameters.secret_id type='password' required=true}
+        {include file='field.tpl' name='secret_id' value='' type='password' required=true}
     </form>
 {/capture}
 {capture assign='script'}

@@ -24,7 +24,12 @@
         const button = document.getElementById('next');
         const countdown = document.getElementById('countdown');
         const tick = (seconds) => {
-            button.disabled = seconds > 0;
+            if (seconds === 0 && 'wasDisabled' in button.dataset) {
+                // A request holds the buttons: it gives Next back.
+                button.dataset.wasDisabled = 'false';
+            } else {
+                button.disabled = seconds > 0;
+            }
             countdown.textContent = seconds > 0 ? ` (${seconds})` : '';
             if (seconds > 0 && button.isConnected) {
                 setTimeout(() => tick(seconds - 1), 1000);
