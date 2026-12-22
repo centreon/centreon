@@ -122,6 +122,7 @@ The ADRs whose rule a tool now checks, with the pull request that removed them o
    existing violations in that scope's baseline; a Rector rule in `rector/config/base.strict.php` or
    `rules.unstrict.php`; a fixer in `php-cs-fixer/config/base.strict.php` or `base.unstrict.php`.
 4. Add its row to the tables above, with the document that states the convention: `composer test` fails on a rule
-   missing from this file.
+   missing from this file. When the rule replaces an ADR, add the ADR to "Replaced ADRs" with the pull request that
+   removes it or adds the rule.
 
 Run `composer ci` in `php-tools/` before a pull request: Rector, PHP CS Fixer, PHPStan and the tests.

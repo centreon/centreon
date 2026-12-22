@@ -52,6 +52,7 @@ final class ReadmeCatalogueTest extends TestCase
         __DIR__ . '/../php-cs-fixer/config/*.php',
     ];
     private const string NOT_REGISTERED = 'Not registered';
+    private const string ADR_DIRECTORY = __DIR__ . '/../../centreon/doc/php/adr';
 
     public function testCataloguesEveryCustomRuleOnce(): void
     {
@@ -104,6 +105,37 @@ final class ReadmeCatalogueTest extends TestCase
 
             self::assertSame($row['table'] !== self::NOT_REGISTERED, $registered, "Registration of {$row['class']}");
         }
+    }
+
+    public function testReplacedAdrsNameCustomRulesAndMatchTheAdrFolder(): void
+    {
+        $readme = file_get_contents(__DIR__ . '/../README.md');
+        self::assertIsString($readme);
+        self::assertSame(1, preg_match('/^## Replaced ADRs$(.*?)(?=^## |\z)/ms', $readme, $section), 'README.md has no "## Replaced ADRs" section');
+        $index = file_get_contents(self::ADR_DIRECTORY . '/index.md');
+        self::assertIsString($index);
+        $classes = $this->customClasses();
+        $rows = 0;
+        foreach (explode("\n", $section[1]) as $line) {
+            if (preg_match('/^\| (\d{4}(?:, \d{4})*) +\|[^|]+\|([^|]+)\|([^|]+)\|$/', $line, $cells) !== 1) {
+                continue;
+            }
+            ++$rows;
+            $checkedBy = trim($cells[2]);
+            if (! str_starts_with($checkedBy, 'deptrac')) {
+                self::assertSame(1, preg_match('/^`(\w+)`/', $checkedBy, $rule), "Checked by of ADR {$cells[1]}");
+                self::assertArrayHasKey($rule[1], $classes, "ADR {$cells[1]} is checked by no custom rule named {$rule[1]}");
+            }
+            self::assertSame(1, preg_match('~^(removed in|kept, rule added in) \[#(\d+)]\(https://github\.com/centreon/centreon/pull/\2\)$~', trim($cells[3]), $change), "Change of ADR {$cells[1]}");
+            foreach (explode(', ', $cells[1]) as $number) {
+                $kept = $change[1] !== 'removed in';
+                self::assertSame($kept, glob(self::ADR_DIRECTORY . "/{$number}-*.md") !== [], "File of ADR {$number}");
+                self::assertSame($kept, str_contains($index, "[{$number}]("), "Index row of ADR {$number}");
+            }
+        }
+
+        self::assertGreaterThan(0, $rows, 'README.md lists no replaced ADR');
+        self::assertSame(mb_substr_count($section[1], "\n| ") - 2, $rows, 'Replaced ADRs rows the test cannot read');
     }
 
     /**

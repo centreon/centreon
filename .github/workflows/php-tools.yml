@@ -13,6 +13,7 @@ on:
       - "centreon-awie/phpstan.*.neon"
       - "centreon-dsm/phpstan.*.neon"
       - "centreon-open-tickets/phpstan.*.neon"
+      - "centreon/doc/php/adr/**"
   push:
     branches:
       - develop
@@ -25,6 +26,7 @@ on:
       - "centreon-awie/phpstan.*.neon"
       - "centreon-dsm/phpstan.*.neon"
       - "centreon-open-tickets/phpstan.*.neon"
+      - "centreon/doc/php/adr/**"
 
 jobs:
   dependency-scan:
