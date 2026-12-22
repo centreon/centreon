@@ -54,10 +54,13 @@ const ServiceTemplates = (): ReactElement => {
     isAdditiveInheritanceEnabled,
     isCloudPlatform
   });
-  const { validationSchema } = useValidationSchema({ isCloudPlatform });
+  const { validationSchema } = useValidationSchema({
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform
+  });
   const defaultValues = useMemo(
-    () => getDefaultValues({ isCloudPlatform }),
-    [isCloudPlatform]
+    () => getDefaultValues({ isAdditiveInheritanceEnabled, isCloudPlatform }),
+    [isAdditiveInheritanceEnabled, isCloudPlatform]
   );
 
   const actions: Actions = useMemo(

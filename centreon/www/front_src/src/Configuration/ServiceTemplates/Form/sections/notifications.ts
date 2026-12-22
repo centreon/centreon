@@ -1,3 +1,2 @@
-// Notifications: its blocks, built with `serviceTemplateResource` from `./resource`
-// and the selectors of `../../api/endpoints`. Placed in `../layout.ts`.
+// Placeholder: blocks land in a later PR.
 export const notificationsBlocks = [] as const;
