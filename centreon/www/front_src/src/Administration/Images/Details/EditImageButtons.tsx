@@ -7,8 +7,9 @@ import { useTranslation } from 'react-i18next';
 
 import { isImageFormDirtyAtom } from '../atoms';
 import { labelSave } from '../translatedLabels';
+import DeleteImageButton from './DeleteImageButton';
 
-// The Save button of the image form.
+// The footer of the image form: Delete and Save, on one line.
 const EditImageButtons = (): ReactElement => {
   const { t } = useTranslation();
   const store = useStore();
@@ -24,7 +25,8 @@ const EditImageButtons = (): ReactElement => {
   }, [dirty, store]);
 
   return (
-    <div className="flex justify-end pt-2">
+    <div className="flex items-center justify-between gap-3 border-t border-divider pt-4">
+      <DeleteImageButton />
       <Button
         disabled={!dirty || !isValid || isSubmitting}
         onClick={submitForm}

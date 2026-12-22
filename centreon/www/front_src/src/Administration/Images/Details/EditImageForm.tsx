@@ -13,6 +13,7 @@ import { useUpdateImage } from '../hooks/useUpdateImage';
 import type { ImageDetails, ImageFormValues } from '../models';
 import { labelImageUpdated, labelNameTaken } from '../translatedLabels';
 import { toUpdateImagePayload } from '../utils';
+import { EditedImageContext } from './EditedImageContext';
 import EditImageButtons from './EditImageButtons';
 import { useImageFormInputs, useImageValidationSchema } from './useImageForm';
 
@@ -87,14 +88,16 @@ const EditImageForm = ({ image }: Props): ReactElement => {
   };
 
   return (
-    <Form<ImageFormValues>
-      Buttons={EditImageButtons}
-      groups={groups}
-      initialValues={initialValues}
-      inputs={inputs}
-      submit={submit}
-      validationSchema={validationSchema}
-    />
+    <EditedImageContext.Provider value={image}>
+      <Form<ImageFormValues>
+        Buttons={EditImageButtons}
+        groups={groups}
+        initialValues={initialValues}
+        inputs={inputs}
+        submit={submit}
+        validationSchema={validationSchema}
+      />
+    </EditedImageContext.Provider>
   );
 };
 

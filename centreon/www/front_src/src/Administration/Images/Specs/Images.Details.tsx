@@ -276,6 +276,21 @@ export default () => {
       expect(await screen.findByText(labelImageUpdated)).toBeVisible();
     });
 
+    it('shows Delete and Save on one line', async () => {
+      await openImage('logo.png');
+
+      const deletion = within(panel())
+        .getByRole('button', { name: labelDelete })
+        .getBoundingClientRect();
+      const save = within(panel())
+        .getByRole('button', { name: labelSave })
+        .getBoundingClientRect();
+
+      expect(deletion.top).toBeCloseTo(save.top, 0);
+      expect(deletion.bottom).toBeCloseTo(save.bottom, 0);
+      expect(deletion.right).toBeLessThan(save.left);
+    });
+
     it('deletes the image once confirmed, warning of the objects that show it, then closes', async () => {
       await openImage('logo.png');
 

@@ -1,5 +1,4 @@
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { Alert } from '@mui/material';
 
 import {
@@ -8,13 +7,10 @@ import {
   useCopyToClipboard,
   useLocale
 } from '@centreon/ui';
-import { Button } from '@centreon/ui/components';
 
-import { useSetAtom } from 'jotai';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { deleteImagesDialogAtom } from '../atoms';
 import Checkerboard from '../Checkerboard';
 import { toIntlLocale } from '../dates';
 import { imageQueryKey, useImage } from '../hooks/useImage';
@@ -27,7 +23,6 @@ import {
   labelComment,
   labelCopyFailed,
   labelCopyUrl,
-  labelDelete,
   labelDetailsLoadFailed,
   labelDetailsReloadFailed,
   labelDimensions,
@@ -81,7 +76,6 @@ const ImageDetails = ({ imageId }: Props): ReactElement => {
   const { t } = useTranslation();
   const locale = toIntlLocale(useLocale());
   const { canWrite } = usePermissions();
-  const openDeleteDialog = useSetAtom(deleteImagesDialogAtom);
   const { hasFailed, image, isFetching, isLoading, isNotFound } =
     useImage(imageId);
   const { copy } = useCopyToClipboard({
@@ -201,28 +195,7 @@ const ImageDetails = ({ imageId }: Props): ReactElement => {
           <Fact label={t(labelComment)}>{image.comment || emptyCellValue}</Fact>
         )}
       </dl>
-      {canWrite && (
-        <>
-          <EditImageForm image={image} />
-          <div className="flex justify-start border-t border-divider pt-4">
-            <Button
-              icon={<DeleteOutlineIcon />}
-              iconVariant="start"
-              isDanger
-              onClick={() =>
-                openDeleteDialog({
-                  images: [image],
-                  isOpen: true
-                })
-              }
-              size="small"
-              variant="secondary"
-            >
-              {t(labelDelete)}
-            </Button>
-          </div>
-        </>
-      )}
+      {canWrite && <EditImageForm image={image} />}
     </div>
   );
 };
