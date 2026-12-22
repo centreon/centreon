@@ -245,10 +245,8 @@ jobs:
           runner: ubuntu-26.04
 
       - name: Install dependencies
-        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
-        with:
-          working-directory: centreon-open-tickets
-          composer-options: "--optimize-autoloader"
+        run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress
+        working-directory: centreon-open-tickets
 
       - name: Unit test
         run: XDEBUG_MODE=coverage composer run-script test:ci
