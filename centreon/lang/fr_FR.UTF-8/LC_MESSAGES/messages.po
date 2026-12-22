@@ -24765,6 +24765,58 @@ msgstr "alerte"
 msgid "will display resources with host name starting by'"
 msgstr "affichera les ressources avec un nom d'hôte commençant par"
 
+#: unknown
+msgid "Service templates"
+msgstr "Modèles de service"
+
+#: unknown
+msgid "Welcome to the Service templates interface!"
+msgstr "Bienvenue dans l'interface des modèles de service !"
+
+#: unknown
+msgid "Create a service template"
+msgstr "Créer un modèle de service"
+
+#: unknown
+msgid "Service template deleted"
+msgstr "Modèle de service supprimé"
+
+#: unknown
+msgid "Service templates deleted"
+msgstr "Modèles de service supprimés"
+
+#: unknown
+msgid "Service template duplicated"
+msgstr "Modèle de service dupliqué"
+
+#: unknown
+msgid "Service templates duplicated"
+msgstr "Modèles de service dupliqués"
+
+#: unknown
+msgid "Service template basic information"
+msgstr "Informations de base sur le modèle de service"
+
+#: unknown
+msgid "Add a service template"
+msgstr "Ajouter un modèle de service"
+
+#: unknown
+msgid "Modify a service template"
+msgstr "Modifier un modèle de service"
+
+#: unknown
+msgid "View a service template"
+msgstr "Voir un modèle de service"
+
+#: unknown
+msgid "Service template created"
+msgstr "Modèle de service créé"
+
+#: unknown
+msgid "Service template updated"
+msgstr "Modèle de service mis à jour"
+
 #: centreon/www/install/front_translate.php
 msgid "Close panel"
 msgstr "Fermer le panneau"

@@ -26,22 +26,74 @@ namespace App\ActivityLogging\Infrastructure\Dbal;
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
 use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Aggregate\ActivityLogId;
-use App\ActivityLogging\Domain\Aggregate\Actor;
 use App\ActivityLogging\Domain\Aggregate\ActorId;
-use App\ActivityLogging\Domain\Aggregate\Target;
 use App\ActivityLogging\Domain\Aggregate\TargetId;
-use App\ActivityLogging\Domain\Aggregate\TargetName;
 use App\ActivityLogging\Domain\Aggregate\TargetTypeEnum;
 use App\ActivityLogging\Domain\Repository\ActivityLogRepository;
+use App\ActivityLogging\Domain\Repository\Criteria\ActivityLogCriteria;
+use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
+use App\Shared\Domain\Repository\SortDirectionEnum;
+use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
+use App\Shared\Infrastructure\TransformerInterface;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * @phpstan-type RowTypeAlias = array{action_log_id: int, action_log_date: int, object_id: int, object_name: string, object_type: string, action_type: string, log_contact_id: int, field_name: string|null, field_value: string|null}
+ * @phpstan-type LogRowTypeAlias = array{action_log_id: int, action_log_date: int, object_id: int, object_name: string, object_type: string, action_type: string, log_contact_id: int|null}
+ * @phpstan-type LogWithDetailsTypeAlias = array{row: LogRowTypeAlias, details: array<string, string>}
+ * @phpstan-type RowTypeAlias = array{action_log_id: int, action_log_date: int, object_id: int, object_name: string, object_type: string, action_type: string, log_contact_id: int|null, field_name: string|null, field_value: string|null}
  */
 final readonly class DbalActivityLogRepository extends DbalRepository implements ActivityLogRepository
 {
+    use DbalCriteriaApplierTrait;
+
+    // every token a writer stores, legacy ones included: a type may have several, host and service templates have none of their own
+    public const STORED_TARGET_TYPES = [
+        'command' => TargetTypeEnum::Command,
+        'commands' => TargetTypeEnum::Command,
+        'timeperiod' => TargetTypeEnum::TimePeriod,
+        'contact' => TargetTypeEnum::Contact,
+        'contactgroup' => TargetTypeEnum::ContactGroup,
+        'host' => TargetTypeEnum::Host,
+        'hostgroup' => TargetTypeEnum::HostGroup,
+        'service' => TargetTypeEnum::Service,
+        'servicegroup' => TargetTypeEnum::ServiceGroup,
+        'traps' => TargetTypeEnum::Trap,
+        'traps_group' => TargetTypeEnum::TrapGroup,
+        'escalation' => TargetTypeEnum::Escalation,
+        'host dependency' => TargetTypeEnum::HostDependency,
+        'hostgroup dependency' => TargetTypeEnum::HostGroupDependency,
+        'service dependency' => TargetTypeEnum::ServiceDependency,
+        'servicegroup dependency' => TargetTypeEnum::ServiceGroupDependency,
+        'metaservice dependency' => TargetTypeEnum::MetaServiceDependency,
+        'poller' => TargetTypeEnum::Poller,
+        'engine' => TargetTypeEnum::Engine,
+        'broker' => TargetTypeEnum::Broker,
+        'resources' => TargetTypeEnum::Resource,
+        'resource' => TargetTypeEnum::Resource,
+        'meta' => TargetTypeEnum::MetaService,
+        'access group' => TargetTypeEnum::AccessGroup,
+        'menu access' => TargetTypeEnum::MenuAccess,
+        'resource access' => TargetTypeEnum::ResourceAccess,
+        'action access' => TargetTypeEnum::ActionAccess,
+        'manufacturer' => TargetTypeEnum::Manufacturer,
+        'hostcategories' => TargetTypeEnum::HostCategory,
+        'servicecategories' => TargetTypeEnum::ServiceCategory,
+        'hostseverity' => TargetTypeEnum::HostSeverity,
+        'serviceseverity' => TargetTypeEnum::ServiceSeverity,
+    ];
+    public const ACTION_VALUE_MAP = [
+        ActionEnum::Add->value => 'a',
+        ActionEnum::Update->value => 'c',
+        ActionEnum::Delete->value => 'd',
+        ActionEnum::Enable->value => 'enable',
+        ActionEnum::Disable->value => 'disable',
+        ActionEnum::MassChange->value => 'mc',
+    ];
     private const TABLE_NAME = 'log_action';
     private const DETAIL_TABLE_NAME = 'log_action_modification';
 
@@ -57,19 +109,44 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         TargetTypeEnum::ServiceCategory->value => 'servicecategories',
         TargetTypeEnum::ServiceGroup->value => 'servicegroup',
     ];
-    private const ACTION_VALUE_MAP = [
-        ActionEnum::Add->value => 'a',
-        ActionEnum::Update->value => 'c',
-        ActionEnum::Delete->value => 'd',
-        ActionEnum::Enable->value => 'enable',
-        ActionEnum::Disable->value => 'disable',
-        ActionEnum::MassChange->value => 'mc',
-    ];
 
+    /**
+     * @param TransformerInterface<LogWithDetailsTypeAlias, ActivityLog> $transformer
+     */
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
         private Connection $connection,
+        #[Autowire(service: ActivityLogTransformer::class)]
+        private TransformerInterface $transformer,
     ) {
+    }
+
+    /**
+     * The stored tokens of these target types, every token when no type is given.
+     *
+     * @return list<string>
+     */
+    public static function storedTargetTypes(TargetTypeEnum ...$types): array
+    {
+        return array_keys(array_filter(
+            self::STORED_TARGET_TYPES,
+            static fn (TargetTypeEnum $type): bool => $types === [] || in_array($type, $types, true),
+        ));
+    }
+
+    /**
+     * The stored tokens of these actions, every token when no action is given.
+     *
+     * @return list<string>
+     */
+    public static function storedActions(ActionEnum ...$actions): array
+    {
+        $tokens = [];
+        foreach ($actions === [] ? ActionEnum::cases() : $actions as $action) {
+            $tokens[] = self::ACTION_VALUE_MAP[$action->value];
+        }
+
+        return $tokens;
     }
 
     public function find(ActivityLogId $id): ?ActivityLog
@@ -78,18 +155,85 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
 
         $qb->select('l.action_log_id', 'l.action_log_date', 'l.object_id', 'l.object_name', 'l.object_type', 'l.action_type', 'l.log_contact_id', 'd.field_name', 'd.field_value')
             ->from(self::TABLE_NAME, 'l')
-            ->leftJoin('l', self::DETAIL_TABLE_NAME, 'd', 'l.action_log_id = d.action_log_id')
-            ->where('l.action_log_id = :id')
-            ->setParameter('id', $id->value);
+            ->leftJoin('l', self::DETAIL_TABLE_NAME, 'd', 'l.action_log_id = d.action_log_id');
+        $this->filterByCriteria($qb, ActivityLogCriteria::unscoped());
+        $qb->andWhere($qb->expr()->eq('l.action_log_id', $qb->createNamedParameter($id->value)))
+            ->orderBy('d.modification_id');
 
         /** @var list<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
-        if ($rows === []) {
-            return null;
+        return $this->createActivityLogs($rows)->toArray()[0] ?? null;
+    }
+
+    public function findHistory(ActivityLog $log): Collection
+    {
+        $performedAt = $log->performedAt->getTimestamp();
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('l.action_log_id', 'l.action_log_date', 'l.object_id', 'l.object_name', 'l.object_type', 'l.action_type', 'l.log_contact_id', 'd.field_name', 'd.field_value')
+            ->from(self::TABLE_NAME, 'l')
+            ->leftJoin('l', self::DETAIL_TABLE_NAME, 'd', 'l.action_log_id = d.action_log_id');
+        $this->filterByCriteria($qb, ActivityLogCriteria::unscoped()->withTargetTypes($log->target->type)->withTargetId($log->target->id));
+        $qb->andWhere($qb->expr()->or(
+            $qb->expr()->lt('l.action_log_date', $qb->createNamedParameter($performedAt)),
+            $qb->expr()->and(
+                $qb->expr()->eq('l.action_log_date', $qb->createNamedParameter($performedAt)),
+                $qb->expr()->lte('l.action_log_id', $qb->createNamedParameter($log->id()->value)),
+            ),
+        ))
+            ->orderBy('l.action_log_date')
+            ->addOrderBy('l.action_log_id')
+            ->addOrderBy('d.modification_id');
+
+        /** @var list<RowTypeAlias> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+
+        return $this->createActivityLogs($rows);
+    }
+
+    public function findAll(ActivityLogCriteria $criteria): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('l.action_log_id', 'l.action_log_date', 'l.object_id', 'l.object_name', 'l.object_type', 'l.action_type', 'l.log_contact_id')
+            ->from(self::TABLE_NAME, 'l');
+
+        $this->filterByCriteria($qb, $criteria);
+
+        $direction = ($criteria->getSort()['date'] ?? SortDirectionEnum::DESC) === SortDirectionEnum::ASC ? 'ASC' : 'DESC';
+        $qb->orderBy('l.action_log_date', $direction)
+            ->addOrderBy('l.action_log_id', $direction);
+
+        $pagination = $criteria->getPagination();
+        if ($pagination instanceof Pagination) {
+            $this->applyPagination($qb, $pagination);
         }
 
-        return $this->createActivityLog($rows);
+        $activityLogs = [];
+        /** @var LogRowTypeAlias $row */
+        foreach ($qb->executeQuery()->iterateAssociative() as $row) {
+            $activityLogs[] = $this->transformer->transform(['row' => $row, 'details' => []]);
+        }
+
+        return new Collection($activityLogs, ActivityLog::class);
+    }
+
+    public function findActorIds(): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('DISTINCT l.log_contact_id')
+            ->from(self::TABLE_NAME, 'l');
+
+        $this->filterByCriteria($qb, ActivityLogCriteria::unscoped());
+        // a change made by the system is stored without a contact, as NULL or 0 depending on the writer
+        $qb->andWhere('l.log_contact_id > 0');
+
+        $actorIds = [];
+        /** @var int $contactId */
+        foreach ($qb->executeQuery()->iterateColumn() as $contactId) {
+            $actorIds[] = new ActorId((int) $contactId);
+        }
+
+        return new Collection($actorIds, ActorId::class);
     }
 
     public function count(): int
@@ -134,7 +278,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
                 $activityLog->target->name->value,
                 self::TARGET_TYPE_VALUE_MAP[$activityLog->target->type->value],
                 self::ACTION_VALUE_MAP[$activityLog->action->value],
-                $activityLog->actor->id->value,
+                $activityLog->actor?->id->value,
             ];
         }
 
@@ -213,43 +357,68 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
     }
 
     /**
-     * @param non-empty-array<RowTypeAlias> $rows
+     * The base filters keep the logs of an identified target, with a known type and a known action.
      */
-    private function createActivityLog(array $rows): ActivityLog
+    private function filterByCriteria(QueryBuilder $qb, ActivityLogCriteria $criteria): void
     {
+        $qb->where('l.object_id <> 0')
+            ->andWhere($qb->expr()->in(
+                'l.object_type',
+                $qb->createNamedParameter(self::storedTargetTypes(...$criteria->getTargetTypes()), ArrayParameterType::STRING),
+            ))
+            ->andWhere($qb->expr()->in(
+                'l.action_type',
+                $qb->createNamedParameter(self::storedActions(...$criteria->getActions()), ArrayParameterType::STRING),
+            ));
+
+        if (($name = $criteria->getName()) !== null) {
+            $qb->andWhere($qb->expr()->like('l.object_name', $qb->createNamedParameter('%' . addcslashes($name, '%_\\') . '%')));
+        }
+
+        if (($actorIds = $criteria->getActorIds()) !== []) {
+            $qb->andWhere($qb->expr()->in(
+                'l.log_contact_id',
+                $qb->createNamedParameter(array_map(static fn (ActorId $id): int => $id->value, $actorIds), ArrayParameterType::INTEGER),
+            ));
+        }
+
+        if (($targetId = $criteria->getTargetId()) instanceof TargetId) {
+            $qb->andWhere($qb->expr()->eq('l.object_id', $qb->createNamedParameter($targetId->value)));
+        }
+
+        if (($dateFrom = $criteria->getDateFrom()) instanceof \DateTimeImmutable) {
+            $qb->andWhere($qb->expr()->gte('l.action_log_date', $qb->createNamedParameter($dateFrom->getTimestamp())));
+        }
+
+        if (($dateTo = $criteria->getDateTo()) instanceof \DateTimeImmutable) {
+            $qb->andWhere($qb->expr()->lte('l.action_log_date', $qb->createNamedParameter($dateTo->getTimestamp())));
+        }
+    }
+
+    /**
+     * One log per action_log_id, in the order of the rows, each with its detail rows.
+     *
+     * @param list<RowTypeAlias> $rows
+     *
+     * @return Collection<ActivityLog>
+     */
+    private function createActivityLogs(array $rows): Collection
+    {
+        $logRows = [];
         $details = [];
         foreach ($rows as $row) {
+            $logRows[$row['action_log_id']] ??= $row;
+            $details[$row['action_log_id']] ??= [];
             if ($row['field_name'] !== null && $row['field_value'] !== null) {
-                $details[$row['field_name']] = $row['field_value'];
+                $details[$row['action_log_id']][$row['field_name']] = $row['field_value'];
             }
         }
 
-        $row = $rows[0];
-
-        // a stored 'host' row cannot tell a host from a template: the first match, Host, wins
-        $targetType = array_search($row['object_type'], self::TARGET_TYPE_VALUE_MAP, true);
-        if ($targetType === false) {
-            throw new \RuntimeException(sprintf('There is no "%s" associated to "%s", try to updated %s::TARGET_TYPE_VALUE_MAP.', TargetTypeEnum::class, $row['object_type'], self::class));
+        $activityLogs = [];
+        foreach ($logRows as $id => $row) {
+            $activityLogs[] = $this->transformer->transform(['row' => $row, 'details' => $details[$id]]);
         }
 
-        $action = array_flip(self::ACTION_VALUE_MAP)[$row['action_type']] ?? null;
-        if ($action === null) {
-            throw new \RuntimeException(sprintf('There is no "%s" associated to "%s", try to updated %s::ACTION_VALUE_MAP.', ActionEnum::class, $row['action_type'], self::class));
-        }
-
-        return new ActivityLog(
-            id: new ActivityLogId($row['action_log_id']),
-            action: ActionEnum::from($action),
-            actor: new Actor(
-                id: new ActorId($row['log_contact_id']),
-            ),
-            target: new Target(
-                id: new TargetId($row['object_id']),
-                name: new TargetName($row['object_name']),
-                type: TargetTypeEnum::from($targetType),
-            ),
-            performedAt: (new \DateTimeImmutable('@' . $row['action_log_date']))->setTimezone(new \DateTimeZone(date_default_timezone_get())),
-            details: $details,
-        );
+        return new Collection($activityLogs, ActivityLog::class);
     }
 }
