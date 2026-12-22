@@ -293,6 +293,25 @@ export default () => {
       expectNoPerfDataNorParallelCheck(body);
     });
 
+    it('forces the freshness check of a Centreon Monitoring Agent command', async () => {
+      initialize({ search: '?mode=edit&id=4' });
+
+      await waitForRequest('@getServiceTemplate4');
+
+      await waitFor(() =>
+        expect(getTriStateButton('checkFreshness', 'true')).toBeDisabled()
+      );
+      expect(await getInput('freshnessThreshold')).toBeDisabled();
+    });
+
+    it('lets the freshness check of another command be set', async () => {
+      await openTemplate();
+
+      await expectPressed('checkFreshness', 'true');
+      expect(getTriStateButton('checkFreshness', 'false')).toBeEnabled();
+      expect(await getInput('freshnessThreshold')).toBeEnabled();
+    });
+
     it('refuses a flap threshold above 100', async () => {
       await openNewTemplate();
 

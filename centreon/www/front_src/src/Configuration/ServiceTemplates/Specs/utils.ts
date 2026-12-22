@@ -108,7 +108,8 @@ const getGeneralInformationDetail = (id: number): Detail => ({
 // Service monitoring properties. 1 has a parent, its own command, arguments
 // and macros: its own, a stored password (no value sent back) and one
 // inherited from its parent. 2 is partial: no parent, no command, the keys
-// left out (`skip_null_values`). 3 inherits everything from its parent 4.
+// left out (`skip_null_values`). 3 inherits everything from its parent 4,
+// whose command is a Centreon Monitoring Agent one.
 const getMonitoringPropertiesDetail = (id: number): Detail => {
   if (id === 1) {
     return {
@@ -132,6 +133,18 @@ const getMonitoringPropertiesDetail = (id: number): Detail => {
         ]
       },
       template: { id: 2, name: 'generic-service' }
+    };
+  }
+
+  if (id === 4) {
+    return {
+      check_options: {
+        command: {
+          id: 8,
+          is_centreon_monitoring_agent: true,
+          name: 'check-centreon-ping'
+        }
+      }
     };
   }
 

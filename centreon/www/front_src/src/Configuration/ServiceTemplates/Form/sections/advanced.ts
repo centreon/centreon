@@ -25,10 +25,7 @@ const hasCentreonMonitoringAgentCommand = (values: FormValues): boolean =>
     } | null
   )?.command?.isCentreonMonitoringAgent === true;
 
-// Advanced: the event handler, freshness, acknowledgement timeout, flap
-// detection, obsess / retain / stalking options and the comment, with the
-// Services cloud rules. Process perf data and parallel check are left out,
-// as in the Services form.
+// As the Services form: process perf data and parallel check are left out; Services cloud rules apply.
 export const advancedBlocks = [
   getEventHandlerBlock({
     apiGroup: advancedGroup,
