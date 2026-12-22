@@ -2,8 +2,7 @@
 
 Hexagonal architecture, served by the legacy kernel (`config/`) under `/api/{version}`.
 Terms: see the PHP glossary.
-Decisions: ADRs whose scope includes `Core` (files `NNNN-core-*.md`,
-plus ADR-0010); `APIP` and `Legacy` ADRs do not apply here.
+Decisions: ADRs whose scope includes `Core` (files `NNNN-core-*.md`); `APIP` and `Legacy` ADRs do not apply here.
 
 ## Contexts
 
@@ -39,6 +38,19 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
 
 - A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
   its callers no longer rely on a `false` or `null` result (enforced in review only).
+- A new repository file extends `Core\Common\Infrastructure\Repository\DatabaseRepository`, never
+  `AbstractRepositoryRDB` or `AbstractRepositoryDRB`, which hand over a `\PDO`; a new method keeps its class's `extends`.
+- A new method returning a set of objects returns an `App\Shared\Domain\Collection` built with the class of its items;
+  no new `ObjectCollection` subclass. Arrays of scalars or enums stay arrays.
+- A new throw of a Domain or Application exception builds it through a named static factory of its context's exception
+  class (`HostGroupException::errorWhileDeleting()`), never with `new` and a message written at the throw site.
+  `RepositoryException` is built with `new` ([ADR-0029](../../doc/php/adr/0029-core-make-src-core-repositories-throw-repository-exception.md)).
+- A Domain object carries no API format: no method that returns or reads a request or response shape
+  (`toArray()`, `jsonSerialize()`, an API field name), no new `JsonSerializable` implementation. The presenter maps
+  the use case's response. `Endpoint` and the `ValueObjectInterface` implementations keep theirs until touched.
+- A new fetch of a set is named `find*` and returns an empty set when nothing matches; a new `get*` declares the
+  exception it throws when the object is missing in its `@throws`; a port or service method that fetches follows the
+  repository names (`RepositoryFetchNamingRule` checks repositories only).
 
 ## Guides
 
@@ -59,6 +71,11 @@ Run: [`tests/php/README.md`](../../tests/php/README.md). Write: [testing guide](
 ## Checks
 
 `composer stan:core`, `composer cs:core`, `composer rector:core`.
+
+## Review
+
+A design or style gap that no ADR and no rule above covers is a suggestion with a follow-up ticket, never a blocker: a
+rewrite of existing code belongs in its own refactor.
 
 ## Definition of done
 
