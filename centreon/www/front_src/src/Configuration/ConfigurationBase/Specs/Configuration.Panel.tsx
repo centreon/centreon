@@ -492,6 +492,31 @@ export default (resourceType, { hasSnapshots }: Options): void => {
         cy.location('search').should('eq', '');
       });
 
+      it('drops the discard prompt when the browser history comes back to the open form', () => {
+        const otherResource = `${resourceType.replace(' ', '_')} 3`;
+        const header = `[data-testid="${panelDataTestIds.header}"]`;
+
+        mount();
+
+        openForEdition();
+
+        cy.contains(otherResource).click();
+        cy.location('search').should('contain', 'id=3');
+
+        cy.findAllByTestId('Name').eq(1).clear().type('edited');
+
+        cy.go('back');
+
+        cy.get('[role="dialog"]').should('be.visible');
+
+        cy.go('forward');
+
+        cy.location('search').should('contain', 'id=3');
+        cy.get('[role="dialog"]').should('not.exist');
+        cy.get(header).should('have.text', otherResource);
+        cy.findAllByTestId('Name').eq(1).should('have.value', 'edited');
+      });
+
       it('closes the panel and clears the URL when the open resource is deleted', () => {
         mount();
 
