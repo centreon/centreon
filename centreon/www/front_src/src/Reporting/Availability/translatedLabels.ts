@@ -70,6 +70,7 @@ export const labelDayFigures =
 export const labelDayUndetermined =
   '{{date}}: no known status, alerts: {{alerts}}';
 export const labelDayNotReported = '{{date}}: not reported';
+export const labelDayToCome = '{{date}}: not reported yet';
 export const labelNoDay = 'No reporting day archived over the period';
 
 export const labelReportLoadFailed = 'The report could not be loaded.';

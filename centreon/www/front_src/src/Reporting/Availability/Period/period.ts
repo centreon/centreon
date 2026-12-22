@@ -1,4 +1,4 @@
-import dayjs from 'dayjs';
+import dayjs, { type ManipulateType } from 'dayjs';
 import { includes, times } from 'ramda';
 
 import {
@@ -65,4 +65,27 @@ export const getPeriodDays = ({
     (index) => first.add(index, 'day').format('YYYY-MM-DD'),
     Math.round(count)
   );
+};
+
+const currentUnits: Partial<Record<PeriodPreset, ManipulateType>> = {
+  this_month: 'month',
+  this_week: 'week',
+  this_year: 'year'
+};
+
+// The days left in the current week, month or year, YYYY-MM-DD: its report
+// stops at yesterday. None for the other periods.
+export const getDaysToCome = ({
+  end,
+  preset,
+  start
+}: Pick<ReportingPeriod, 'end' | 'preset' | 'start'>): Array<string> => {
+  const unit = preset === null ? undefined : currentUnits[preset];
+
+  return unit === undefined
+    ? []
+    : getPeriodDays({
+        end: dayjs(start.substring(0, 10)).add(1, unit).format('YYYY-MM-DD'),
+        start: end
+      });
 };

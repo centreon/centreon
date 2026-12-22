@@ -359,6 +359,39 @@ export default () => {
       expect(sorted.url.search).toContain('pin');
     });
 
+    it('shows the current month whole, its days to come empty', async () => {
+      initialize({ page: 'hosts', query: `?host=${hostId}&period=this_month` });
+      interceptAPIRequest({
+        alias: 'getReport',
+        method: Method.GET,
+        path: `**/api/reporting/availability/hosts/${hostId}`,
+        response: {
+          ...hostReport,
+          period: {
+            ...hostReport.period,
+            end: '2026-11-09T00:00:00+00:00',
+            preset: 'this_month',
+            start: '2026-11-01T00:00:00+00:00'
+          }
+        }
+      });
+
+      const chart = await screen.findByRole('region', { name: labelDays });
+      expect(
+        await within(chart).findByRole('img', {
+          name: 'Nov 8, 2026: not reported'
+        })
+      ).toBeVisible();
+      expect(
+        within(chart).getByRole('img', {
+          name: 'Nov 30, 2026: not reported yet'
+        })
+      ).toBeVisible();
+      expect(
+        within(chart).getAllByRole('img', { name: /: not reported yet$/ })
+      ).toHaveLength(22);
+    });
+
     it('shows the days once a retry succeeds', async () => {
       initialize({
         page: 'hosts',

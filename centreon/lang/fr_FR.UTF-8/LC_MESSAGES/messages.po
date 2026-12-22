@@ -24924,6 +24924,10 @@ msgstr "{{date}} : aucun statut connu, alertes : {{alerts}}"
 msgid "{{date}}: not reported"
 msgstr "{{date}} : aucune donnée"
 
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "{{date}}: not reported yet"
+msgstr "{{date}} : pas encore de donnée"
+
 msgid "The days could not be loaded."
 msgstr "Les jours n'ont pas pu être chargés."
 

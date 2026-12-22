@@ -22138,6 +22138,10 @@ msgstr ""
 msgid "{{date}}: not reported"
 msgstr ""
 
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "{{date}}: not reported yet"
+msgstr ""
+
 msgid "The days could not be loaded."
 msgstr ""
 

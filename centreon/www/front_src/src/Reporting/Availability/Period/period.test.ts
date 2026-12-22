@@ -1,4 +1,5 @@
 import {
+  getDaysToCome,
   getPeriodDays,
   isDay,
   parsePeriod,
@@ -54,6 +55,42 @@ describe('period', () => {
         start: '2026-01-01T00:00:00+01:00'
       })
     ).toHaveLength(365);
+  });
+
+  it('lists the days left in the current week, month or year only', () => {
+    const month = {
+      end: '2026-02-26T00:00:00+01:00',
+      start: '2026-02-01T00:00:00+01:00'
+    };
+    expect(getDaysToCome({ ...month, preset: 'this_month' })).toEqual([
+      '2026-02-26',
+      '2026-02-27',
+      '2026-02-28'
+    ]);
+    expect(
+      getDaysToCome({
+        end: '2026-12-31T00:00:00+01:00',
+        preset: 'this_week',
+        start: '2026-12-28T00:00:00+01:00'
+      })
+    ).toEqual(['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+    expect(
+      getDaysToCome({
+        end: '2026-12-31T00:00:00+01:00',
+        preset: 'this_year',
+        start: '2026-01-01T00:00:00+01:00'
+      })
+    ).toEqual(['2026-12-31']);
+    // on the first day of a month, the report is on the whole previous one
+    expect(
+      getDaysToCome({
+        ...month,
+        end: '2026-03-01T00:00:00+01:00',
+        preset: 'this_month'
+      })
+    ).toEqual([]);
+    expect(getDaysToCome({ ...month, preset: 'last_30_days' })).toEqual([]);
+    expect(getDaysToCome({ ...month, preset: null })).toEqual([]);
   });
 
   it('clears the parameters of the other kind of period', () => {

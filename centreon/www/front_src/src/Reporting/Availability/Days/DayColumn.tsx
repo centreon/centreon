@@ -10,6 +10,7 @@ import { statusClasses } from '../Summary/statusClasses';
 import {
   labelDayFigures,
   labelDayNotReported,
+  labelDayToCome,
   labelDayUndetermined
 } from '../translatedLabels';
 import DayFigures from './DayFigures';
@@ -19,11 +20,14 @@ interface Props {
   // none when the archive holds nothing for the day
   day?: DayAvailability;
   isTabStop: boolean;
+  // left in the current week, month or year
+  isToCome: boolean;
   // the date, below the columns that show it
   label?: string;
   onFocus: () => void;
   open: () => void;
-  withAlerts: boolean;
+  // enough for its alerts above it, and for an outline
+  isWide: boolean;
 }
 
 // A day: its figures show on hover or focus.
@@ -31,15 +35,21 @@ const DayColumn = ({
   date,
   day,
   isTabStop,
+  isToCome,
   label,
   onFocus,
   open,
-  withAlerts
+  isWide
 }: Props): ReactElement => {
   const { t } = useTranslation();
   const { toDay, toNumber, toPercentage } = useFormat();
   const formattedDate = toDay(date, 'll');
   const availability = day ? getAvailability(day.statuses) : null;
+  const emptyName = t(isToCome ? labelDayToCome : labelDayNotReported, {
+    date: formattedDate
+  });
+  const outlineClass = isWide ? 'border border-dashed border-divider' : '';
+  const emptyClass = isToCome ? outlineClass : 'bg-background-widget';
   const name = t(
     availability === null ? labelDayUndetermined : labelDayFigures,
     {
@@ -51,7 +61,7 @@ const DayColumn = ({
 
   return (
     <li className="flex min-w-0 max-w-12 flex-1 flex-col gap-1">
-      {withAlerts && (
+      {isWide && (
         <span
           aria-hidden
           className="h-4 text-center text-xs text-text-secondary"
@@ -62,14 +72,10 @@ const DayColumn = ({
         </span>
       )}
       {day === undefined ? (
-        <Tooltip
-          followCursor={false}
-          label={t(labelDayNotReported, { date: formattedDate })}
-          position="top"
-        >
+        <Tooltip followCursor={false} label={emptyName} position="top">
           <div
-            aria-label={t(labelDayNotReported, { date: formattedDate })}
-            className="h-32 rounded-xs bg-background-widget"
+            aria-label={emptyName}
+            className={`box-border h-32 rounded-xs ${emptyClass}`}
             role="img"
           />
         </Tooltip>
