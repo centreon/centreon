@@ -36,7 +36,7 @@
     "dotenv": "16.6.1",
     "esbuild": "0.21.5",
     "mochawesome": "7.1.4",
-    "mysql2": "3.22.0",
+    "mysql2": "3.25.0",
     "tar-fs": "3.1.1",
     "testcontainers": "10.28.0"
   }
