@@ -2,8 +2,7 @@
 
 Procedural PHP pages (`www/`) and early Symfony code (`src/Centreon*`, …), served by the legacy kernel
 (`config/`). Terms: see the PHP glossary.
-Decisions: ADRs whose scope includes `Legacy` (files `NNNN-legacy-*.md`,
-plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
+Decisions: ADRs whose scope includes `Legacy` (files `NNNN-legacy-*.md`); `APIP` and `Core` ADRs do not apply here.
 
 ## Zones
 
@@ -12,6 +11,7 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 | `www/include/<menu>/`                                   | Pages (Smarty `*.ihtml` templates, HTML_QuickForm forms)                             |
 | `www/class/`                                            | Legacy classes (`CentreonDB`, `Centreon*.class.php`)                                 |
 | `www/api/`                                              | Legacy REST API v1 (`index.php`; webservices in `www/api/class/`)                    |
+| `www/class/centreon-clapi/`                             | CLAPI (`bin/centreon`): no business validation, can leave objects invalid            |
 | `www/widgets/`                                          | Dashboard widgets                                                                    |
 | `www/install/php/`                                      | Install and upgrade scripts (`Update-<version>.php`)                                 |
 | `lib/`                                                  | Legacy library classes                                                               |
@@ -28,13 +28,23 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 - Symfony routes: `config/routes/Centreon/*.yaml` → controllers in `src/Centreon/Application/Controller/`,
   under `/api/{version}`.
 
+## Rules
+
+- A new `json_encode()` / `json_decode()` call passes `JSON_THROW_ON_ERROR`; an existing call gets the flag only once
+  its callers no longer rely on a `false` or `null` result (enforced in review only).
+- A new repository file extends `Core\Common\Infrastructure\Repository\DatabaseRepository`, never
+  `AbstractRepositoryRDB`, `AbstractRepositoryDRB` or `ServiceEntityRepository`, which hand over a `\PDO`; a new method
+  keeps its class's `extends`.
+
 ## Guides
 
-<!-- Work in progress: the guides are being reworked; this list is incomplete. -->
-
+- [Database access](../doc/php/guide/database.md#2-legacy-code): applying the database ADRs in legacy code;
+  [transactions](../doc/php/guide/database.md#4-transactions).
 - [HTML escaping](../doc/php/guide/html-escaping.md): escaping values in `www/` output, per context.
 - [Logging](../doc/php/guide/logging.md): which logger, channel and level; upgrade scripts.
 - [Logging pipeline](../doc/php/guide/logging-pipeline.md): the `Adaptation\Log` bridge.
+- [Testing](../doc/php/guide/testing.md): framework, placement, doubles, which test proves what.
+- [Upgrade](../doc/php/guide/upgrade.md): the legacy update scripts, the migrations and the upgrade wizard.
 
 ## Tests
 
@@ -42,12 +52,18 @@ plus ADR-0010); `APIP` and `Core` ADRs do not apply here.
 | ----- | ---------------------------------------------------------------------------------- | --------------- |
 | Unit  | `tests/php/{Centreon,CentreonLegacy,CentreonRemote,Security,…}/`, `tests/php/www/` | `composer test` |
 
+Run: [`tests/php/README.md`](../tests/php/README.md). Write: [testing guide](../doc/php/guide/testing.md).
+
 ## Checks
 
 `composer stan:legacy`, `composer cs:legacy`, `composer rector:legacy` (all three: `composer legacy:check`).
 `src/Adaptation/`: the `src/App` checks instead — `composer stan:new`, `composer cs:new`, `composer rector:new`
 (`new` sets of `phpstan.new.neon`, `.php-cs-fixer.conf.php`, `rector.conf.php`); no deptrac.
 `tests/php/Adaptation/`: `composer cs:new`, `composer rector:new`, PHPStan through `composer stan:core`.
+
+## Review
+
+No architecture, naming or style finding that no ADR and no rule above covers.
 
 ## Definition of done
 
