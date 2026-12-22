@@ -92,7 +92,7 @@ final readonly class EnvAiProviderConfiguration
 
     public function isConfigured(): bool
     {
-        return $this->connection() !== null;
+        return $this->connection() instanceof EnvAiProviderConnection;
     }
 
     /**
