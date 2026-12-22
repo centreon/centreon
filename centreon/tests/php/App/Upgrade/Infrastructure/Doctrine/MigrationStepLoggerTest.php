@@ -37,16 +37,17 @@ final class MigrationStepLoggerTest extends TestCase
         $logger = new RecordingLogger();
 
         (new MigrationStepLogger($logger, '26.12.0', 'migrations:realtime'))->info(
-            'Migration {version} {direction} (took {time}ms)',
-            ['version' => 'Centreon\Migrations\Realtime\Version20261201000000', 'direction' => 'up', 'time' => 12.5],
+            'Migration {version} {direction} (took {time}ms, used {memory} memory)',
+            ['version' => 'Centreon\Migrations\Realtime\Version20261201000000', 'time' => 12.5, 'memory' => '2M', 'direction' => 'migrated'],
         );
 
         self::assertSame(
             [
                 'level' => 'info',
-                'message' => 'Migration Centreon\Migrations\Realtime\Version20261201000000 up (took 12.5ms)',
+                'message' => 'Migration Centreon\Migrations\Realtime\Version20261201000000 migrated (took 12.5ms, used 2M memory)',
                 'context' => [
-                    'direction' => 'up',
+                    'memory' => '2M',
+                    'direction' => 'migrated',
                     'migration_version' => 'Centreon\Migrations\Realtime\Version20261201000000',
                     'duration_ms' => 13,
                     'event' => 'upgrade.migration',
