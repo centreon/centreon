@@ -8,6 +8,7 @@ Feature: Login of an LDAP user found by several LDAP configurations
     Given several LDAP configurations find the same login in different OUs
     And the ldap user has been imported through its own configuration
 
+  @MON-220652
   Scenario: A wrong password does not move the contact to another LDAP configuration
     Given the LDAP synchronization is forced for the ldap user
     When the ldap user logs in with a wrong password
@@ -15,6 +16,7 @@ Feature: Login of an LDAP user found by several LDAP configurations
     And the contact is still linked to its own configuration and DN
     And the ldap user can still log in with its own password
 
+  @MON-220653
   Scenario: The password of the same login in another OU does not open the session
     Given the LDAP synchronization is forced for the ldap user
     When the ldap user logs in with the password of the same login in the other OU
@@ -22,6 +24,7 @@ Feature: Login of an LDAP user found by several LDAP configurations
     And the contact is still linked to its own configuration and DN
     And the ldap user can still log in with its own password
 
+  @MON-220654
   Scenario: A contact without LDAP configuration is linked again at synchronization
     Given the contact has lost its LDAP configuration
     And the LDAP synchronization is forced for the ldap user
