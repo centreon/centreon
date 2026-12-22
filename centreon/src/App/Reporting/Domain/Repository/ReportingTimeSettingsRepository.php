@@ -28,7 +28,7 @@ use App\Reporting\Domain\Model\Period\ReportingTimeSettings;
 interface ReportingTimeSettingsRepository
 {
     /**
-     * The platform's settings: Administration > Parameters > Reporting.
+     * The `report_*` parameters of the platform.
      */
     public function get(): ReportingTimeSettings;
 }

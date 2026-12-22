@@ -194,7 +194,7 @@ trait AvailabilityFixtures
     }
 
     /**
-     * Administration > Parameters > Reporting.
+     * The `report_*` parameters of the platform.
      *
      * @param list<string> $days the reporting days, as `Monday` to `Sunday`
      */

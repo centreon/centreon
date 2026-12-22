@@ -188,6 +188,32 @@ final class DbalServiceAvailabilityRepositoryTest extends KernelTestCase
         self::assertSame(2, $archive->average->alerts(AvailabilityStatusEnum::Critical));
     }
 
+    public function testTheServicesSortOnTheirAvailabilityThoseWithoutKnownTimeLast(): void
+    {
+        $monday = self::day('2026-11-02');
+        $hostId = $this->insertHost('repo-host');
+        $days = [
+            'repo-a' => ['ok' => 400, 'downtime' => 86_000],
+            'repo-b' => ['ok' => 80_000, 'warning' => 6_400],
+            'repo-c' => ['critical' => 86_400],
+            'repo-d' => null,
+            'repo-e' => ['downtime' => 86_400],
+        ];
+        foreach ($days as $name => $durations) {
+            $serviceId = $this->insertService($name, $hostId);
+            if ($durations !== null) {
+                $this->archiveServiceDay($hostId, $serviceId, $monday, $durations);
+            }
+        }
+        $names = fn (string $direction): array => array_map(
+            static fn (ServiceArchive $member): string => $member->service->name,
+            iterator_to_array($this->repository->findHostServices(new HostId($hostId), $this->criteria()->withSort('availability', $direction)), false),
+        );
+
+        self::assertSame(['repo-c', 'repo-b', 'repo-a', 'repo-d', 'repo-e'], $names('ASC'));
+        self::assertSame(['repo-a', 'repo-b', 'repo-c', 'repo-d', 'repo-e'], $names('DESC'));
+    }
+
     private function criteria(): AvailabilityMemberCriteria
     {
         return AvailabilityMemberCriteria::forActor(ResourceTypeEnum::Service, self::admin(), self::window('2026-11-02', '2026-11-08'));

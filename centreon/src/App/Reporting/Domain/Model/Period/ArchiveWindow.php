@@ -26,8 +26,7 @@ namespace App\Reporting\Domain\Model\Period;
 use App\Shared\Domain\Collection;
 
 /**
- * The archived days a reporting period accounts for: the days the archive holds wholly within the period, and among
- * them only the reporting days, by the time each archived day starts.
+ * The archived days a reporting period accounts for: those of the period, and among them only the reporting days.
  */
 final readonly class ArchiveWindow
 {

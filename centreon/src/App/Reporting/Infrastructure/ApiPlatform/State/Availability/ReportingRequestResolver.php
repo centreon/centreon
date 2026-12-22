@@ -36,7 +36,7 @@ use Webmozart\Assert\Assert;
 /**
  * Reads the reporting period of a request: `period`, a predefined one, or `start` and `end`, the first and last
  * days, `YYYY-MM-DD`; yesterday when none is given, as on the legacy pages. The days are those of the time zone
- * the platform runs in, the one the reporting cron cuts the archive into days.
+ * of the platform, the default one of PHP.
  */
 final readonly class ReportingRequestResolver
 {

@@ -263,6 +263,18 @@ final class HostAvailabilityApiTest extends ApiTestCase
         );
     }
 
+    public function testADayArchivedInAnotherTimeZoneIsDatedInTheOneOfThePlatform(): void
+    {
+        $this->connection->executeStatement('DELETE FROM ' . $this->realTime('log_archive_host'));
+        $this->archiveHostDay($this->ids['web01'], self::day('2026-11-02') - 3_600, ['up' => 86_400]);
+        $this->login('admin');
+
+        $days = self::members($this->request('GET', $this->url('web01', '/days'))->toArray());
+
+        self::assertSame(['2026-11-02'], array_column($days, 'date'));
+        self::assertSame('2026-11-01T23:00:00+00:00', $days[0]['start']);
+    }
+
     public function testTheDaysLeaveOutTheDaysThatAreNotReported(): void
     {
         $this->setReportingSettings(['Tuesday', 'Wednesday']);

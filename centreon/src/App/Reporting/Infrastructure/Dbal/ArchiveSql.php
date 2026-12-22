@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Reporting\Infrastructure\Dbal;
 
 use App\Reporting\Domain\Model\Availability\AvailabilityStatusEnum;
+use App\Reporting\Domain\Model\Availability\DailyArchive;
 use App\Reporting\Domain\Model\Availability\ResourceTypeEnum;
 use App\Reporting\Domain\Model\Period\ArchiveWindow;
 use App\Security\Domain\Aggregate\AccessGroupId;
@@ -62,6 +63,7 @@ final readonly class ArchiveSql
         'downtime' => ['MaintenanceTime', null],
         'undetermined' => ['UNDETERMINEDTimeScheduled', null],
     ];
+    private const SECONDS_PER_DAY = 86_400;
 
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
@@ -172,21 +174,29 @@ final readonly class ArchiveSql
     }
 
     /**
-     * Keeps the archived days of the window: wholly within the period, and on a reporting day.
+     * Keeps the archived days of the window. The cron archives the reporting hours of the days of the time zone of the
+     * system, which may not be the one PHP counts the days of a period in: an archived day belongs to the day of the
+     * period that holds its middle, as {@see DailyArchive::dayIn()} tells.
      *
      * @param ArchiveWindow $window not empty: an empty window keeps nothing, which the caller answers without a query
      */
     public function applyWindow(QueryBuilder $queryBuilder, string $alias, ArchiveWindow $window, string $prefix = 'window'): void
     {
+        // the bounds of the columns, wide enough for a day astride those of the window, serve the index and the
+        // partitions; reporting hours that end before they start archive nothing
         $queryBuilder
-            ->andWhere("{$alias}.date_start >= :{$prefix}_start")
-            ->andWhere("{$alias}.date_end <= :{$prefix}_end")
+            ->andWhere("{$alias}.date_start > :{$prefix}_earliest AND {$alias}.date_start < :{$prefix}_end")
+            ->andWhere("{$alias}.date_end > :{$prefix}_start AND {$alias}.date_end < :{$prefix}_latest")
+            ->andWhere("{$alias}.date_end > {$alias}.date_start")
+            ->setParameter("{$prefix}_earliest", $window->start - self::SECONDS_PER_DAY, ParameterType::INTEGER)
             ->setParameter("{$prefix}_start", $window->start, ParameterType::INTEGER)
-            ->setParameter("{$prefix}_end", $window->end, ParameterType::INTEGER);
+            ->setParameter("{$prefix}_end", $window->end, ParameterType::INTEGER)
+            ->setParameter("{$prefix}_latest", $window->end + self::SECONDS_PER_DAY, ParameterType::INTEGER);
 
+        $middle = "({$alias}.date_start + {$alias}.date_end) / 2";
         $days = [];
         foreach ($window->reportingDays as $index => $range) {
-            $days[] = "({$alias}.date_start >= :{$prefix}_from_{$index} AND {$alias}.date_start < :{$prefix}_until_{$index})";
+            $days[] = "({$middle} >= :{$prefix}_from_{$index} AND {$middle} < :{$prefix}_until_{$index})";
             $queryBuilder
                 ->setParameter("{$prefix}_from_{$index}", $range->start, ParameterType::INTEGER)
                 ->setParameter("{$prefix}_until_{$index}", $range->end, ParameterType::INTEGER);

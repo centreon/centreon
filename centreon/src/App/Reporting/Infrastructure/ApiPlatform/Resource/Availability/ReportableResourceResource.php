@@ -30,12 +30,10 @@ use App\Reporting\Infrastructure\ApiPlatform\State\Availability\ListReportableRe
 
 /**
  * The enabled resources the user may report on, for the pickers of Reporting > Availability: selectors, out of the
- * API documentation (ADR-0011), with no stability guarantee.
+ * API documentation, with no stability guarantee.
  */
 #[ApiResource(
     shortName: 'ReportableResource',
-    // a status's percentage of known time and alerts are null for the downtime and undetermined ones: stable output
-    normalizationContext: ['skip_null_values' => false],
     operations: [
         new GetCollection(
             uriTemplate: '/reporting/availability/hosts',

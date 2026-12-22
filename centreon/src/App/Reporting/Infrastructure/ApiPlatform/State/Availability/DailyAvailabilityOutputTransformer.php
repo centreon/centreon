@@ -54,12 +54,11 @@ final readonly class DailyAvailabilityOutputTransformer implements TransformerIn
     public function transform(mixed $from): DailyAvailabilityOutput
     {
         $day = $from['day'];
-        $start = (new \DateTimeImmutable('@' . $day->start))->setTimezone($from['timezone']);
         $availability = Availability::asArchived($day->archive);
 
         return new DailyAvailabilityOutput(
-            date: $start->format('Y-m-d'),
-            start: $start,
+            date: $day->dayIn($from['timezone'])->format('Y-m-d'),
+            start: (new \DateTimeImmutable('@' . $day->start))->setTimezone($from['timezone']),
             end: (new \DateTimeImmutable('@' . $day->end))->setTimezone($from['timezone']),
             statuses: $this->statusOutputs($availability),
             totalAlerts: $availability->totalAlerts,

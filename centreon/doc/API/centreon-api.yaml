@@ -11994,7 +11994,7 @@ components:
                 - string
                 - 'null'
               description: 'reporting uri'
-              example: '/centreon/main.php?p=307&host=11'
+              example: '/centreon/reporting/availability/hosts?host=11'
         endpoints:
           type: object
           properties:
@@ -19771,7 +19771,7 @@ components:
           type: string
           format: date-time
         timezone:
-          description: 'the time zone the days are counted in: the one the reporting cron archives them in'
+          description: 'the time zone of the platform, in which the days are counted'
           type: string
         preset:
           description: 'the predefined period asked for, if any'
@@ -19793,7 +19793,7 @@ components:
           type: string
           format: date-time
         timezone:
-          description: 'the time zone the days are counted in: the one the reporting cron archives them in'
+          description: 'the time zone of the platform, in which the days are counted'
           type: string
         preset:
           description: 'the predefined period asked for, if any'

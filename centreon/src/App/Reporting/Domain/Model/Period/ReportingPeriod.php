@@ -28,7 +28,7 @@ use Webmozart\Assert\Assert;
 
 /**
  * Whole days to report on, from the start of the first one to the start of the day after the last one, in the time
- * zone the reporting cron cuts the archive into days.
+ * zone of the platform.
  */
 final readonly class ReportingPeriod
 {

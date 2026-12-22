@@ -31,7 +31,7 @@ final readonly class ReportingPeriodOutput
     /**
      * @param \DateTimeImmutable $start the start of the first day
      * @param \DateTimeImmutable $end the start of the day after the last one
-     * @param string $timezone the time zone the days are counted in: the one the reporting cron archives them in
+     * @param string $timezone the time zone of the platform, in which the days are counted
      * @param ?string $preset the predefined period asked for, if any
      * @param int $reportedDuration the time counted, in seconds: the reporting hours of the reporting days
      */

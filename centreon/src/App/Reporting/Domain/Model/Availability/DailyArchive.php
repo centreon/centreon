@@ -41,4 +41,13 @@ final readonly class DailyArchive
     ) {
         Assert::lessThan($start, $end);
     }
+
+    /**
+     * The calendar day of the time zone that holds the middle of the archived one: the same, unless the cron archives
+     * the days of another time zone.
+     */
+    public function dayIn(\DateTimeZone $timezone): \DateTimeImmutable
+    {
+        return (new \DateTimeImmutable('@' . intdiv($this->start + $this->end, 2)))->setTimezone($timezone)->setTime(0, 0);
+    }
 }

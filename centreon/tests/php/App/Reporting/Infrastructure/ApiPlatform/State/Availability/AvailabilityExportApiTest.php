@@ -110,6 +110,29 @@ final class AvailabilityExportApiTest extends ApiTestCase
         self::assertSame('Day', $service[2][0][0]);
     }
 
+    public function testADayArchivedInAnotherTimeZoneIsDatedInTheOneOfThePlatform(): void
+    {
+        $this->connection->executeStatement('DELETE FROM ' . $this->realTime('log_archive_host'));
+        $this->archiveHostDay($this->ids['web01'], self::day('2026-11-02') - 3_600, ['up' => 86_400]);
+        $this->login('admin');
+
+        $content = $this->request('GET', $this->url("hosts/{$this->ids['web01']}"), self::CSV)->getContent();
+
+        self::assertStringContainsString("\n2026-11-02;86400", $content);
+        self::assertStringNotContainsString("\n2026-11-01", $content);
+    }
+
+    public function testANameWithASlashIsExported(): void
+    {
+        $this->connection->update('host', ['host_name' => 'srv/01'], ['host_id' => $this->ids['web01']]);
+        $this->login('admin');
+
+        $response = $this->request('GET', $this->url("hosts/{$this->ids['web01']}"), self::CSV);
+
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString('/', $response->getHeaders()['content-disposition'][0]);
+    }
+
     public function testAResourceOutOfTheUsersAccessIsNotFound(): void
     {
         $this->login(self::VIEWER);

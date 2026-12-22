@@ -27,6 +27,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\Reporting\Domain\Model\Availability\AvailabilityStatusEnum;
 use App\Reporting\Domain\Model\Availability\DailyArchive;
 use App\Reporting\Infrastructure\Dbal\DbalHostAvailabilityRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class DbalHostAvailabilityRepositoryTest extends KernelTestCase
@@ -81,7 +82,7 @@ final class DbalHostAvailabilityRepositoryTest extends KernelTestCase
         self::assertNull($this->repository->findHost(new HostId($hostId), $this->restrictedUser('repo-loner')));
     }
 
-    public function testTheTotalsAddUpTheDaysWhollyWithinTheWindow(): void
+    public function testTheTotalsAddUpTheDaysOfTheWindow(): void
     {
         $hostId = $this->insertHost('repo-host');
         $monday = self::day('2026-11-02');
@@ -104,6 +105,56 @@ final class DbalHostAvailabilityRepositoryTest extends KernelTestCase
         self::assertSame(1, $totals->alerts(AvailabilityStatusEnum::Up));
         self::assertSame(2, $totals->alerts(AvailabilityStatusEnum::Down));
         self::assertSame(3, $totals->alerts(AvailabilityStatusEnum::Unreachable));
+    }
+
+    /**
+     * The cron archives the reporting hours of the days of the system, PHP counts the days of its own time zone.
+     *
+     * @return iterable<string, array{int, int}>
+     */
+    public static function provideCronOffsets(): iterable
+    {
+        yield 'a cron west of PHP, such as UTC for Paris' => [3_600, self::DAY];
+
+        yield 'a cron east of PHP, such as Paris for UTC' => [-7_200, self::DAY];
+
+        yield 'a cron far west of PHP' => [11 * 3_600, self::DAY];
+
+        yield 'a cron far east of PHP' => [-11 * 3_600, self::DAY];
+
+        yield 'reporting hours of the afternoon' => [14 * 3_600, 8 * 3_600];
+
+        yield 'reporting hours of the morning' => [0, 6 * 3_600];
+    }
+
+    public function testReportingHoursThatEndBeforeTheyStartArchiveNothing(): void
+    {
+        $hostId = $this->insertHost('repo-host');
+        $this->archiveHostDay($hostId, self::day('2026-11-02') + 22 * 3_600, ['up' => 10], [], -16 * 3_600);
+
+        $window = self::window('2026-11-02', '2026-11-03');
+
+        self::assertCount(0, $this->repository->findDailyArchives(new HostId($hostId), $window));
+    }
+
+    #[DataProvider('provideCronOffsets')]
+    public function testADayArchivedInAnotherTimeZoneCountsForTheDayThatHoldsItsMiddle(int $offset, int $length): void
+    {
+        $hostId = $this->insertHost('repo-host');
+        $monday = self::day('2026-11-02');
+        foreach ([1, 10, 100, 1_000] as $index => $time) {
+            // from Sunday to Wednesday
+            $this->archiveHostDay($hostId, $monday + ($index - 1) * self::DAY + $offset, ['up' => $time], [], $length);
+        }
+
+        $window = self::window('2026-11-02', '2026-11-03');
+        $days = $this->repository->findDailyArchives(new HostId($hostId), $window)->toArray();
+
+        self::assertSame(110.0, $this->repository->getArchiveTotals(new HostId($hostId), $window)->duration(AvailabilityStatusEnum::Up));
+        self::assertSame(
+            ['2026-11-02', '2026-11-03'],
+            array_map(static fn (DailyArchive $day): string => $day->dayIn(new \DateTimeZone('UTC'))->format('Y-m-d'), $days),
+        );
     }
 
     public function testTheTotalsKeepTheReportingDaysOnly(): void

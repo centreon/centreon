@@ -106,7 +106,7 @@ final class AvailabilityCsv
         foreach ($days as $day) {
             $availability = Availability::asArchived($day->archive);
             $this->rows[] = [
-                (new \DateTimeImmutable('@' . $day->start))->setTimezone($timezone)->format('Y-m-d'),
+                $day->dayIn($timezone)->format('Y-m-d'),
                 $this->seconds($availability->totalDuration()),
                 ...$this->statusValues($availability),
                 $availability->totalAlerts,

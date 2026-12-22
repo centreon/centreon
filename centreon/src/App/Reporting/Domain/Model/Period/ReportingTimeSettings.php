@@ -27,7 +27,7 @@ use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
 /**
- * Which time a report counts, from Administration > Parameters > Reporting: the days of the week reported on, and
+ * Which time a report counts, from the `report_*` parameters of the platform: the days of the week reported on, and
  * the hours of each day. The reporting cron already archives the reporting hours only; a report counts the
  * reporting days only.
  */
