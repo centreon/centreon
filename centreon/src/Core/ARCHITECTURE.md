@@ -40,8 +40,9 @@ Controller (`Infrastructure/API/<UseCase>/`) → use case (`Application/UseCase/
   its callers no longer rely on a `false` or `null` result (enforced in review only).
 - A new repository file extends `Core\Common\Infrastructure\Repository\DatabaseRepository`, never
   `AbstractRepositoryRDB` or `AbstractRepositoryDRB`, which hand over a `\PDO`; a new method keeps its class's `extends`.
-- A new method returning a set of objects returns an `App\Shared\Domain\Collection` built with the class of its items;
-  no new `ObjectCollection` subclass. Arrays of scalars or enums stay arrays.
+- A new method that returns several objects returns them in an `App\Shared\Domain\Collection` built with the class of
+  its items, never in an array; no new `ObjectCollection` subclass. Arrays of scalars or enums stay arrays (enforced
+  in review only).
 - A new throw of a Domain or Application exception builds it through a named static factory of its context's exception
   class (`HostGroupException::errorWhileDeleting()`), never with `new` and a message written at the throw site.
   `RepositoryException` is built with `new` ([ADR-0029](../../doc/php/adr/0029-core-make-src-core-repositories-throw-repository-exception.md)).
