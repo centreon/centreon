@@ -67,11 +67,6 @@ beforeEach(() => {
       }
     );
 
-    cy.intercept({
-      method: 'POST',
-      url: INTERCEPTORS.pages.upgrade_migrations
-    }).as('migrateDatabases');
-
     cy.intercept(`${INTERCEPTORS.api.monitor_resources}*`).as(
       'monitoringEndpoint'
     );
