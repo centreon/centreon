@@ -72,8 +72,8 @@ final readonly class ProxyUrl
             $credentials = self::credentials(rawurldecode($user), rawurldecode($password));
             $url = mb_substr($url, $separator + 1);
         }
-        // A path means nothing to an HTTP proxy, and would hide the port added after it
-        $url = (string) preg_replace('~[/?#].*$~s', '', $url);
+        // A path, or a colon without a port, means nothing to an HTTP proxy and would hide the port added after it
+        $url = (string) preg_replace(['~[/?#].*$~s', '~(?<!:):$~D'], '', $url);
 
         $user = trim((string) ($options['proxy_user'] ?? ''));
         $password = (string) ($options['proxy_password'] ?? '');
