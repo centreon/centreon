@@ -24483,6 +24483,30 @@ msgid "Only usage recorded in the selected currency counts toward the limit, so 
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Ask AI"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Describe a filter or ask a question, e.g. why is everything failing?"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI-generated and may be incorrect. A question may also change the filter."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI could not translate this description into a filter"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Ask AI only helps filter or explain monitored resources"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "No resources to explain"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Explain"
 msgstr ""
 

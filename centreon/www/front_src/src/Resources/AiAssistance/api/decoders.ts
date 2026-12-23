@@ -4,7 +4,10 @@ import {
   AiAvailability,
   AiUnavailableReason,
   CorrelateAlertsResult,
-  ExplainResourceResult
+  ExplainResourceResult,
+  TranslateResourceFilterIntent,
+  TranslateResourceFilterResult,
+  TranslateResourceFilterScope
 } from '../models';
 
 // `truncated` is absent from the responses of older platforms.
@@ -27,6 +30,26 @@ export const aiAvailabilityDecoder = JsonDecoder.object<AiAvailability>(
     isAvailable: 'is_available'
   }
 );
+
+export const translateResourceFilterDecoder =
+  JsonDecoder.object<TranslateResourceFilterResult>(
+    {
+      intent: JsonDecoder.enumeration<TranslateResourceFilterIntent>(
+        { explain: 'explain', filter: 'filter', unsupported: 'unsupported' },
+        'TranslateResourceFilterIntent'
+      ),
+      query: JsonDecoder.string,
+      scope: JsonDecoder.optional(
+        JsonDecoder.nullable(
+          JsonDecoder.enumeration<TranslateResourceFilterScope>(
+            { current: 'current', query: 'query' },
+            'TranslateResourceFilterScope'
+          )
+        )
+      )
+    },
+    'TranslateResourceFilterResult'
+  );
 
 export const explainResourceDecoder = JsonDecoder.object<ExplainResourceResult>(
   {

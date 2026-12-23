@@ -7859,6 +7859,67 @@ paths:
             schema:
               $ref: '#/components/schemas/ExplainResourceResource.ExplainResourceInput'
         required: true
+  /api/ai/resource-filter:
+    post:
+      operationId: api_airesource-filter_post
+      tags:
+        - AiAssistance
+      responses:
+        '403':
+          description: 'The user has no access to the Resources Status page'
+        '409':
+          description: 'No AI provider is enabled, or its spend limit is reached'
+        '502':
+          description: 'The AI provider could not be reached or rejected the request, or its API token could not be read from the vault'
+        '200':
+          description: 'AiAssistance resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/TranslateResourceFilterResource.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateResourceFilterResource'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Route a natural-language request on the Resources Status page'
+      description: 'Classify a natural-language request as a "filter" (a description to turn into a search expression) or an "explain" (a question to analyse), and resolve the resource set an explain is about (the displayed set, or a derived filter). Produced by the enabled AI provider.'
+      parameters: []
+      requestBody:
+        description: 'The new AiAssistance resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/TranslateResourceFilterResource.TranslateResourceFilterInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslateResourceFilterResource.TranslateResourceFilterInput'
+        required: true
   /api/administration/ai-providers:
     get:
       operationId: api_administrationai-providers_get_collection
@@ -19750,3 +19811,57 @@ components:
             truncated:
               description: 'Whether the explanation was cut at the length limit of the answer: it is then incomplete'
               type: boolean
+    TranslateResourceFilterResource:
+      type: object
+      properties:
+        intent:
+          description: 'What the user wants: "filter" (list a set), "explain" (analyse), or "unsupported" (request unrelated to the monitored resources)'
+          type: string
+          example: filter
+        query:
+          description: 'Search expression in the Resources Status query language. For a filter intent, the filter to apply (empty when none could be derived); for an explain intent with scope "query", the set to explain'
+          type: string
+          example: 'type:service status:critical state:unhandled'
+        scope:
+          description: 'For an explain intent: "current" (the displayed set) or "query". Null for a filter intent'
+          type:
+            - string
+            - 'null'
+          example: current
+    TranslateResourceFilterResource.TranslateResourceFilterInput:
+      type: object
+      properties:
+        prompt:
+          minLength: 1
+          maxLength: 2000
+          description: 'Natural-language request: a description of resources to filter, or a question to analyse'
+          type: string
+          example: 'critical services not yet handled'
+        current_filter:
+          maxLength: 2000
+          description: 'The search expression currently applied to the listing, used to decide whether a question is about the displayed resources'
+          type:
+            - string
+            - 'null'
+          example: 'type:service status:critical'
+    TranslateResourceFilterResource.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            intent:
+              description: 'What the user wants: "filter" (list a set), "explain" (analyse), or "unsupported" (request unrelated to the monitored resources)'
+              type: string
+              example: filter
+            query:
+              description: 'Search expression in the Resources Status query language. For a filter intent, the filter to apply (empty when none could be derived); for an explain intent with scope "query", the set to explain'
+              type: string
+              example: 'type:service status:critical state:unhandled'
+            scope:
+              description: 'For an explain intent: "current" (the displayed set) or "query". Null for a filter intent'
+              type:
+                - string
+                - 'null'
+              example: current

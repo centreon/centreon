@@ -72,6 +72,8 @@ final class UsageRecordingTest extends AiAssistanceApiTestCase
                 ['name' => 'Disk', 'resource_type' => 'service', 'status' => 'WARNING'],
             ],
         ], 'alert_correlation'];
+
+        yield 'resource filter' => ['/api/ai/resource-filter', ['prompt' => 'critical services'], 'resource_filter'];
     }
 
     public function testAnAnswerIsReturnedAndItsUsageRecorded(): void

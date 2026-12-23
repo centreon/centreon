@@ -28,6 +28,7 @@ namespace App\AiConfiguration\Domain\Llm;
  */
 enum AiFeatureEnum: string
 {
+    case ResourceFilter = 'resource_filter';
     case ResourceExplanation = 'resource_explanation';
     case AlertCorrelation = 'alert_correlation';
     case ConnectionTest = 'connection_test';

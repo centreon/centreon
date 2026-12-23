@@ -318,6 +318,15 @@ const setupIntercept = ({
 };
 
 const initializeRequests = (): void => {
+  // the AI assistance features have their own tests: keep them hidden here,
+  // as on a platform without an AI provider
+  cy.interceptAPIRequest({
+    alias: 'getAiAvailability',
+    method: Method.GET,
+    path: '**/ai/availability',
+    response: { is_available: false, reason: 'no_provider' }
+  });
+
   setupIntercept({
     alias: 'GetResourcesByHostType',
     fixtureFile: 'resources/filter/resourcesByHostType.json',
