@@ -6,26 +6,29 @@ import { TextField } from '@centreon/ui';
 import { type KeyboardEvent, useRef, useState } from 'react';
 
 interface Props {
-  className: string;
+  colorClassName: string;
   containerClassName?: string;
   dataTestId: string;
+  // Only applied to the text, not to its field.
+  displayClassName?: string;
   error?: string;
-  inputClassName: string;
   label: string;
   onChange: (value: string) => void;
+  textClassName: string;
   value: string;
 }
 
 // A text that shows a pencil when hovered or focused, and turns into a field
 // when clicked. Enter or leaving the field keeps the text, Escape restores it.
 const EditableText = ({
-  className,
+  colorClassName,
   containerClassName = '',
   dataTestId,
+  displayClassName = '',
   error,
-  inputClassName,
   label,
   onChange,
+  textClassName,
   value
 }: Props): JSX.Element => {
   const [isOpen, setIsOpen] = useState(false);
@@ -85,7 +88,7 @@ const EditableText = ({
           textFieldSlotsAndSlotProps={{
             slotProps: {
               htmlInput: {
-                className: `field-sizing-content w-auto! min-w-24 max-w-full ${inputClassName}`
+                className: `field-sizing-content w-auto min-w-24 max-w-full ${textClassName} ${colorClassName}`
               }
             }
           }}
@@ -104,7 +107,7 @@ const EditableText = ({
       ref={focusButton}
     >
       <Typography
-        className={`${className} ${value ? '' : 'text-text-disabled!'}`}
+        className={`truncate ${textClassName} ${displayClassName} ${value ? colorClassName : 'text-text-disabled'}`}
         component="span"
         title={value}
       >

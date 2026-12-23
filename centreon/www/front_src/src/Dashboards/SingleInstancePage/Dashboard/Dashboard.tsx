@@ -7,7 +7,7 @@ import {
   Share as ShareIcon
 } from '@mui/icons-material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { Divider, IconButton as MuiIconButton } from '@mui/material';
+import { Divider } from '@mui/material';
 
 import { PageLayout, Tooltip } from '@centreon/ui/components';
 
@@ -31,7 +31,8 @@ import { DashboardEditActions } from './components/DashboardEdit/DashboardEditAc
 import DashboardSaveBlockerModal from './components/DashboardSaveBlockerModal';
 import DashboardTitle from './components/DashboardTitle';
 import DeleteWidgetModal from './components/DeleteWidgetModal';
-import { useDashboardStyles } from './Dashboard.styles';
+import HeaderActions from './components/HeaderActions';
+import HeaderButton, { headerFrameClassName } from './components/HeaderButton';
 import { useCanEditProperties } from './hooks/useCanEditDashboard';
 import useDashboardDetails, { routerParams } from './hooks/useDashboardDetails';
 import { useFullscreen } from './hooks/useFullscreen';
@@ -42,14 +43,12 @@ import {
   labelSettings
 } from './translatedLabels';
 
-// Framed like the other header buttons. Tailwind, as the menu button is
-// styled with it: `!` wins over its height and text color.
+// Framed like the other header buttons, whose height it takes.
 const quickAccessButtonClassName =
-  'h-8! min-w-0 gap-0 rounded-sm border border-solid border-divider px-1 text-primary-main! data-[is-active=false]:bg-background-paper data-[is-active=false]:hover:bg-action-hover';
+  'min-h-8 min-w-0 rounded-sm border border-solid border-divider px-1 py-0 data-[is-active]:text-primary-main data-[is-active=false]:bg-background-paper data-[is-active=false]:hover:bg-action-hover';
 
 const Dashboard = (): ReactElement => {
   const { t } = useTranslation();
-  const { classes } = useDashboardStyles();
 
   const { dashboardId } = routerParams.useParams();
   const queryClient = useQueryClient();
@@ -113,9 +112,10 @@ const Dashboard = (): ReactElement => {
   return (
     <PageLayout>
       <PageLayout.Header>
-        <div className={classes.headerRow}>
-          <div className={classes.headerStart}>
-            <nav className={classes.quickAccess}>
+        <div className="flex items-center justify-between gap-3 border-divider border-b pb-2">
+          {/* No width of its own: a long name must not widen the page. */}
+          <div className="flex w-0 flex-1 items-center gap-3">
+            <nav className="shrink-0">
               <DashboardsQuickAccessMenu
                 buttonClassName={quickAccessButtonClassName}
                 dashboard={dashboard}
@@ -129,82 +129,68 @@ const Dashboard = (): ReactElement => {
             />
           </div>
           <DashboardNavbar />
-          <div
-            className={classes.headerActionsRow}
-            data-editing={isEditing}
-            data-fullscreen={isFullscreen}
-          >
-            <span>
-              {!isEditing && canEdit && (
-                <MuiIconButton
-                  aria-label="refresh"
-                  className={classes.headerActionButton}
-                  data-testid="refresh"
-                  onClick={refreshAllWidgets}
-                  size="small"
+          <HeaderActions isEditing={isEditing} isFullscreen={isFullscreen}>
+            {!isEditing && canEdit && (
+              <HeaderButton
+                aria-label="refresh"
+                data-testid="refresh"
+                onClick={refreshAllWidgets}
+              >
+                <RefreshIcon fontSize="small" />
+              </HeaderButton>
+            )}
+            {!isEditing && (
+              <span className={`inline-flex ${headerFrameClassName}`}>
+                <FavoriteAction
+                  dashboardId={dashboard?.id as number}
+                  isFavorite={dashboard?.isFavorite as boolean}
+                  isFetching={isFetchingListing > 0}
+                  refetch={updateFavorites}
+                />
+              </span>
+            )}
+            {!isEditing && canEdit && (
+              <HeaderButton
+                aria-label="share"
+                data-testid="share"
+                onClick={openAccessRights}
+              >
+                <ShareIcon fontSize="small" />
+              </HeaderButton>
+            )}
+            {isEditing && canEdit && (
+              <Tooltip followCursor={false} label={t(labelSettings)}>
+                <HeaderButton
+                  aria-label={t(labelSettings)}
+                  data-testid="dashboard-settings"
+                  onClick={editDashboard(dashboard as DashboardType)}
                 >
-                  <RefreshIcon fontSize="small" />
-                </MuiIconButton>
-              )}
-              {!isEditing && (
-                <span className={classes.headerActionButton}>
-                  <FavoriteAction
-                    dashboardId={dashboard?.id as number}
-                    isFavorite={dashboard?.isFavorite as boolean}
-                    isFetching={isFetchingListing > 0}
-                    refetch={updateFavorites}
-                  />
-                </span>
-              )}
-              {!isEditing && canEdit && (
-                <MuiIconButton
-                  aria-label="share"
-                  className={classes.headerActionButton}
-                  data-testid="share"
-                  onClick={openAccessRights}
-                  size="small"
-                >
-                  <ShareIcon fontSize="small" />
-                </MuiIconButton>
-              )}
-              {isEditing && canEdit && (
-                <Tooltip followCursor={false} label={t(labelSettings)}>
-                  <MuiIconButton
-                    aria-label={t(labelSettings)}
-                    className={classes.headerActionButton}
-                    data-testid="dashboard-settings"
-                    onClick={editDashboard(dashboard as DashboardType)}
-                    size="small"
-                  >
-                    <SettingsIcon fontSize="small" />
-                  </MuiIconButton>
-                </Tooltip>
-              )}
-              {/* Fullscreen can always be left, even while editing. */}
-              {(!isEditing || isFullscreen) && (
-                <MuiIconButton
-                  aria-label={t(
-                    isFullscreen ? labelExitFullscreen : labelEnterFullscreen
-                  )}
-                  className={classes.headerActionButton}
-                  data-testid="fullscreen"
-                  onClick={toggleFullscreen}
-                  size="small"
-                >
-                  {isFullscreen ? (
-                    <FullscreenExitIcon fontSize="small" />
-                  ) : (
-                    <FullscreenIcon fontSize="small" />
-                  )}
-                </MuiIconButton>
-              )}
-            </span>
+                  <SettingsIcon fontSize="small" />
+                </HeaderButton>
+              </Tooltip>
+            )}
+            {/* Fullscreen can always be left, even while editing. */}
+            {(!isEditing || isFullscreen) && (
+              <HeaderButton
+                aria-label={t(
+                  isFullscreen ? labelExitFullscreen : labelEnterFullscreen
+                )}
+                data-testid="fullscreen"
+                onClick={toggleFullscreen}
+              >
+                {isFullscreen ? (
+                  <FullscreenExitIcon fontSize="small" />
+                ) : (
+                  <FullscreenIcon fontSize="small" />
+                )}
+              </HeaderButton>
+            )}
             {canEdit && (
-              <div className={classes.editActions}>
+              <div className="flex items-center gap-4">
                 <AddWidgetButton />
                 {isEditing && (
                   <Divider
-                    className={classes.divider}
+                    className="border-dashed"
                     orientation="vertical"
                     variant="middle"
                   />
@@ -212,7 +198,7 @@ const Dashboard = (): ReactElement => {
                 <DashboardEditActions panels={panels} />
               </div>
             )}
-          </div>
+          </HeaderActions>
         </div>
       </PageLayout.Header>
       <PageLayout.Body>

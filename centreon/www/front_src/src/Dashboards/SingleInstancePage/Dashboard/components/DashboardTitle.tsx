@@ -2,7 +2,6 @@ import { Divider, Typography } from '@mui/material';
 
 import { useTranslation } from 'react-i18next';
 
-import { useDashboardStyles } from '../Dashboard.styles';
 import useDashboardPropertiesDraft from '../hooks/useDashboardPropertiesDraft';
 import type { DashboardProperties } from '../models';
 import { labelDescription, labelName } from '../translatedLabels';
@@ -14,6 +13,21 @@ interface Props {
   name?: string;
 }
 
+const nameColorClassName = 'text-header-page-title';
+const nameTextClassName = 'font-bold text-xl';
+const descriptionColorClassName = 'text-header-page-description';
+const descriptionTextClassName = 'text-sm';
+const descriptionWidthClassName = 'max-w-105';
+// Shortened before the name when the header lacks room.
+const descriptionShrinkClassName = 'shrink-[1000]';
+
+const TitleSeparator = (): JSX.Element => (
+  <Divider
+    className="h-4 self-center border-header-page-border"
+    orientation="vertical"
+  />
+);
+
 // The name and description of the dashboard, which are edited in place while
 // the dashboard is edited and saved along with its widgets.
 const DashboardTitle = ({
@@ -22,7 +36,6 @@ const DashboardTitle = ({
   name
 }: Props): JSX.Element => {
   const { t } = useTranslation();
-  const { classes } = useDashboardStyles();
   const { changeProperty, draft, errors } = useDashboardPropertiesDraft();
 
   const saved = { description: description || '', name: name || '' };
@@ -41,28 +54,24 @@ const DashboardTitle = ({
     return (
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <EditableText
-          className={classes.titleText}
+          colorClassName={nameColorClassName}
           dataTestId="dashboard-name"
           error={errors.name}
-          inputClassName="font-bold text-header-page-title text-xl"
           label={t(labelName)}
           onChange={change('name')}
+          textClassName={nameTextClassName}
           value={displayed.name}
         />
-        <Divider
-          className={classes.titleSeparator}
-          flexItem
-          orientation="vertical"
-        />
+        <TitleSeparator />
         <EditableText
-          className={classes.titleDescription}
-          // Shortened before the name when the header lacks room.
-          containerClassName="shrink-[1000]"
+          colorClassName={descriptionColorClassName}
+          containerClassName={descriptionShrinkClassName}
           dataTestId="dashboard-description"
+          displayClassName={descriptionWidthClassName}
           error={errors.description}
-          inputClassName="text-header-page-description text-sm"
           label={t(labelDescription)}
           onChange={change('description')}
+          textClassName={descriptionTextClassName}
           value={displayed.description}
         />
       </div>
@@ -70,10 +79,10 @@ const DashboardTitle = ({
   }
 
   return (
-    <div className={classes.titleGroup}>
+    <div className="flex min-w-0 items-baseline gap-3">
       <Typography
         aria-label="page header title"
-        className={classes.titleText}
+        className={`truncate ${nameTextClassName} ${nameColorClassName}`}
         title={displayed.name}
         variant="h1"
       >
@@ -81,14 +90,10 @@ const DashboardTitle = ({
       </Typography>
       {displayed.description && (
         <>
-          <Divider
-            className={classes.titleSeparator}
-            flexItem
-            orientation="vertical"
-          />
+          <TitleSeparator />
           <Typography
             aria-label="page header description"
-            className={classes.titleDescription}
+            className={`truncate ${descriptionTextClassName} ${descriptionColorClassName} ${descriptionWidthClassName} ${descriptionShrinkClassName}`}
             title={displayed.description}
             variant="body2"
           >
