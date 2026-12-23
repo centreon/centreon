@@ -47,6 +47,15 @@ export default (): void => {
       expect(screen.getByText('click me')).toBeInTheDocument();
     });
 
+    it('shows the markers of the lists', () => {
+      render(<MarkdownContent content={'- a cause\n\n1. a step'} />);
+
+      const [bullets, steps] = screen.getAllByRole('list');
+
+      expect(getComputedStyle(bullets).listStyleType).toBe('disc');
+      expect(getComputedStyle(steps).listStyleType).toBe('decimal');
+    });
+
     it('opens links in a new tab without a referrer', () => {
       render(<MarkdownContent content="[docs](https://example.com/docs)" />);
 
