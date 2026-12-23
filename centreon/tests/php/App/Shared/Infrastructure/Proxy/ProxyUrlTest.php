@@ -59,6 +59,19 @@ final class ProxyUrlTest extends TestCase
         );
     }
 
+    public function testASocksProxyKeepsItsProtocolAndItsCredentials(): void
+    {
+        self::assertSame(
+            'socks5h://user:pass@proxy.internal:1080',
+            ProxyUrl::fromOptions([
+                'proxy_url' => 'SOCKS5h://proxy.internal',
+                'proxy_port' => '1080',
+                'proxy_user' => 'user',
+                'proxy_password' => 'pass',
+            ])?->value
+        );
+    }
+
     public function testCredentialsAreUrlEncoded(): void
     {
         self::assertSame(
