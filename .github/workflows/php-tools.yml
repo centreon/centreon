@@ -9,6 +9,12 @@ on:
   pull_request:
     paths:
       - "php-tools/**"
+      - "centreon/phpstan.*.neon"
+      - "centreon-awie/phpstan.*.neon"
+      - "centreon-dsm/phpstan.*.neon"
+      - "centreon-open-tickets/phpstan.*.neon"
+      - "centreon/doc/php/adr/**"
+      - "!**/phpstan.*.baseline.neon"
   push:
     branches:
       - develop
@@ -17,6 +23,12 @@ on:
       - "[2-9][0-9].[0-9][0-9].x"
     paths:
       - "php-tools/**"
+      - "centreon/phpstan.*.neon"
+      - "centreon-awie/phpstan.*.neon"
+      - "centreon-dsm/phpstan.*.neon"
+      - "centreon-open-tickets/phpstan.*.neon"
+      - "centreon/doc/php/adr/**"
+      - "!**/phpstan.*.baseline.neon"
 
 jobs:
   dependency-scan:
@@ -37,7 +49,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
           coverage: none
@@ -73,7 +85,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
           coverage: none

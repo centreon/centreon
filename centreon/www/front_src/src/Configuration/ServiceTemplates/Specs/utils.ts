@@ -1,3 +1,19 @@
+import { mergeDeepRight } from 'ramda';
+
+import {
+  serviceTemplateFormCommandsEndpoint,
+  serviceTemplateFormContactGroupsEndpoint,
+  serviceTemplateFormContactsEndpoint,
+  serviceTemplateFormGraphTemplatesEndpoint,
+  serviceTemplateFormHostTemplatesEndpoint,
+  serviceTemplateFormMediasEndpoint,
+  serviceTemplateFormServiceCategoriesEndpoint,
+  serviceTemplateFormServiceSeveritiesEndpoint,
+  serviceTemplateFormServiceTemplatesEndpoint,
+  serviceTemplateFormTimePeriodsEndpoint,
+  serviceTemplateFormTrapsEndpoint
+} from '../api/endpoints';
+
 // Inline PNG: `useLoadImage` only needs `onload` to fire.
 export const serviceTemplateIcon =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFUlEQVR42mNg6O4mDY1qGNUwfDUAAED3FhAEZJ4nAAAAAElFTkSuQmCC';
@@ -69,3 +85,136 @@ export const emptyListingResponse = {
   member: [],
   totalItems: 0
 };
+
+// The detail of each template the listing names: 1 full, 2 without alias
+// (`skip_null_values`), 3 locked, 4 the parent of 3. One fragment per section
+// of the form, merged deeply: each section fills in its own fragment only.
+type Detail = Record<string, unknown>;
+
+const listedTemplates: Record<number, { alias?: string; name: string }> = {
+  1: { alias: 'Generic service', name: 'generic-service-custom' },
+  2: { name: 'generic-service' },
+  3: { alias: 'Cpu', name: 'OS-Linux-SNMP-cpu-custom' },
+  4: { alias: 'Cpu', name: 'OS-Linux-SNMP-cpu' }
+};
+
+// General information.
+const getGeneralInformationDetail = (id: number): Detail => ({
+  ...listedTemplates[id],
+  id,
+  is_locked: id === 3
+});
+
+// Service monitoring properties. 1 has a parent, its own command, arguments
+// and macros: its own, a stored password (no value sent back) and one
+// inherited from its parent. 2 is partial: no parent, no command, the keys
+// left out (`skip_null_values`). 3 inherits everything from its parent 4.
+const getMonitoringPropertiesDetail = (id: number): Detail => {
+  if (id === 1) {
+    return {
+      check_options: {
+        args: ['80', '90'],
+        command: {
+          id: 9,
+          is_centreon_monitoring_agent: false,
+          name: 'check-centreon-cpu'
+        },
+        macros: [
+          { id: 1, is_password: false, name: 'WARNING', value: '80' },
+          { id: 2, is_password: true, name: 'API_TOKEN' },
+          {
+            id: 11,
+            is_password: false,
+            name: 'TIMEOUT',
+            parent: 'template',
+            value: '10'
+          }
+        ]
+      },
+      template: { id: 2, name: 'generic-service' }
+    };
+  }
+
+  return id === 3 ? { template: { id: 4, name: 'OS-Linux-SNMP-cpu' } } : {};
+};
+
+// Relations.
+const getRelationsDetail = (_id: number): Detail => ({});
+
+// Monitoring engine / Scheduling options.
+const getSchedulingDetail = (_id: number): Detail => ({});
+
+// Notifications.
+const getNotificationsDetail = (_id: number): Detail => ({});
+
+// Advanced.
+const getAdvancedDetail = (_id: number): Detail => ({});
+
+export const getServiceTemplateResponse = (id: number): Detail =>
+  [
+    getGeneralInformationDetail,
+    getMonitoringPropertiesDetail,
+    getRelationsDetail,
+    getSchedulingDetail,
+    getNotificationsDetail,
+    getAdvancedDetail
+  ].reduce<Detail>(
+    (detail, getFragment) => mergeDeepRight(detail, getFragment(id)),
+    {
+      '@context': '/centreon/api/contexts/ServiceTemplate',
+      '@id': `/centreon/api/configuration/service_templates/${id}`,
+      '@type': 'ServiceTemplate'
+    }
+  );
+
+const getSelectorResponse = (
+  member: Array<Record<string, unknown>> = []
+): Detail => ({
+  ...emptyListingResponse,
+  member,
+  totalItems: member.length
+});
+
+// What each selector of the form answers, by endpoint. Each section fills in
+// its own lines.
+export const getFormSelectorResponses = (): Record<string, Detail> => ({
+  [serviceTemplateFormCommandsEndpoint]: getSelectorResponse([
+    { id: 8, name: 'check-centreon-ping' },
+    { id: 9, name: 'check-centreon-cpu' }
+  ]),
+  [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse(),
+  // The route leaves the edited template and its descendants out: the
+  // mock answers the same whatever it is given.
+  [serviceTemplateFormServiceTemplatesEndpoint]: getSelectorResponse([
+    { id: 2, name: 'generic-service' },
+    { id: 4, name: 'OS-Linux-SNMP-cpu' }
+  ]),
+  [serviceTemplateFormHostTemplatesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormServiceCategoriesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormServiceSeveritiesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormGraphTemplatesEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormTrapsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormContactsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormMediasEndpoint]: getSelectorResponse()
+});
+
+// What parent template 2 lends: its own macros, one it inherits and one of its
+// command. `skip_null_values` drops a null `parent`, `value` or `id`.
+export const getParentTemplateMacrosResponse = () => ({
+  '@type': 'ServiceTemplateMacrosOutput',
+  id: 2,
+  macros: [
+    { id: 31, is_password: false, name: 'TIMEOUT', value: '10' },
+    { id: 32, is_password: true, name: 'SNMP_COMMUNITY' },
+    {
+      id: 33,
+      is_password: false,
+      name: 'RETRIES',
+      parent: 'template',
+      value: '3'
+    },
+    { is_password: false, name: 'PORT', parent: 'command', value: '' }
+  ],
+  name: 'generic-service'
+});

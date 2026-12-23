@@ -4,13 +4,16 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { type APIType, FieldType, type FilterConfiguration } from '../models';
+import { getPayload } from '../ResourceForm/blocks';
 import {
   getDuplicateServiceTemplateEndpoint,
+  getServiceTemplateDecoder,
   getServiceTemplateEndpoint,
   serviceTemplatesBaseEndpoint,
   serviceTemplatesListDecoder,
   serviceTemplatesListEndpoint
 } from './api';
+import { blocks, type FormValues, type PlatformContext } from './Form/sections';
 import { labelLockedElements, labelName } from './translatedLabels';
 
 interface UseServiceTemplatesState {
@@ -18,12 +21,19 @@ interface UseServiceTemplatesState {
   filtersConfiguration: Array<FilterConfiguration>;
 }
 
+const getAdapter = (context: PlatformContext) => (data: unknown) =>
+  getPayload(blocks, data as FormValues, context);
+
 // No `activationField`: a service template cannot be enabled or disabled.
-const api: APIType = {
+const getApi = (context: PlatformContext): APIType => ({
+  adapter: getAdapter(context),
   apiFormat: 'JSON-LD',
   baseEndpoint: serviceTemplatesBaseEndpoint,
+  // Two templates cannot share a name: the server answers 409.
+  conflictField: 'name',
   decoders: {
-    getAll: serviceTemplatesListDecoder
+    getAll: serviceTemplatesListDecoder,
+    getOne: getServiceTemplateDecoder(context)
   },
   // Every write names one template, so a selection becomes one request per row.
   endpoints: {
@@ -39,10 +49,18 @@ const api: APIType = {
   // A partial update: a key the form leaves out keeps its stored value.
   methods: { update: Method.PATCH },
   writeBaseEndpoint: serviceTemplatesBaseEndpoint
-};
+});
 
-const useServiceTemplates = (): UseServiceTemplatesState => {
+const useServiceTemplates = ({
+  isAdditiveInheritanceEnabled,
+  isCloudPlatform
+}: PlatformContext): UseServiceTemplatesState => {
   const { t } = useTranslation();
+
+  const api = useMemo(
+    () => getApi({ isAdditiveInheritanceEnabled, isCloudPlatform }),
+    [isAdditiveInheritanceEnabled, isCloudPlatform]
+  );
 
   const filtersConfiguration: Array<FilterConfiguration> = useMemo(
     () => [
