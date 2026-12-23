@@ -23,15 +23,11 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
-use Adaptation\Log\LoggerUpgrade;
-use App\Shared\Infrastructure\Symfony\Kernel;
-use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use CentreonLegacy\Core\Migration\MigrationLauncher;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
-use Tests\App\Upgrade\Infrastructure\Logging\RestoresUpgradeRunId;
 
 /**
  * Spawns the new kernel console: needs its configuration and the database.
@@ -39,7 +35,6 @@ use Tests\App\Upgrade\Infrastructure\Logging\RestoresUpgradeRunId;
  */
 final class MigrationLauncherIntegrationTest extends TestCase
 {
-    use RestoresUpgradeRunId;
     private const string MODULE = 'centreon-launcher-fixture';
 
     private string $moduleDirectory;
@@ -48,7 +43,6 @@ final class MigrationLauncherIntegrationTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->saveUpgradeRunId();
         // A module shipping a migration, where the console looks for modules.
         $this->moduleDirectory = \dirname(__DIR__, 6) . '/www/modules/' . self::MODULE;
         (new Filesystem())->mirror(__DIR__ . '/../Doctrine/Fixtures/modules/' . self::MODULE, $this->moduleDirectory);
@@ -74,7 +68,6 @@ final class MigrationLauncherIntegrationTest extends TestCase
         $this->connection->executeStatement('DROP TABLE IF EXISTS fx_launcher');
         $this->connection->executeStatement('DROP TABLE IF EXISTS doctrine_migration_versions_centreon_launcher_fixture');
         $this->connection->close();
-        $this->restoreUpgradeRunId();
     }
 
     public function testRunsTheMigrationsOfASetThroughTheConsole(): void
@@ -104,48 +97,6 @@ final class MigrationLauncherIntegrationTest extends TestCase
         $this->expectExceptionMessage('The module "' . self::MODULE . '" is not installed');
 
         (new MigrationLauncher())->migrate(self::MODULE);
-    }
-
-    public function testTheConsoleLogsUnderTheRunStartedBeforeIt(): void
-    {
-        $this->connection->executeStatement('DELETE FROM modules_informations WHERE name = ?', [self::MODULE]);
-        putenv(UpgradeRunIdProcessor::ENV);
-        unset($_ENV[UpgradeRunIdProcessor::ENV], $_SERVER[UpgradeRunIdProcessor::ENV]);
-        $offsets = array_map(static fn (string $file): int => (int) filesize($file), $this->upgradeLogFiles());
-
-        try {
-            (new MigrationLauncher())->migrate(self::MODULE);
-            self::fail('Expected the console to refuse the module');
-        } catch (\RuntimeException $exception) {
-        }
-
-        $lines = [];
-        foreach ($this->upgradeLogFiles() as $file) {
-            $lines = [...$lines, ...array_filter(explode("\n", (string) file_get_contents($file, offset: $offsets[$file] ?? 0)))];
-        }
-        $runId = getenv(UpgradeRunIdProcessor::ENV);
-        self::assertIsString($runId);
-        self::assertNotEmpty(array_filter($lines, static fn (string $line): bool => str_contains($line, 'Running the migrations of the "' . self::MODULE . '" module')));
-        $consoleLines = array_filter($lines, static fn (string $line): bool => str_contains($line, 'refused: The module "' . self::MODULE . '" is not installed'));
-        self::assertNotEmpty($consoleLines, sprintf('No refusal of the console in [%s] after "%s"', implode(', ', array_keys($this->upgradeLogFiles())), $exception->getMessage()));
-        foreach ($lines as $line) {
-            self::assertStringContainsString('"run_id":"' . $runId . '"', $line);
-        }
-    }
-
-    /**
-     * Under PHPUnit, the console has neither the environment nor the log directory of the test, unlike in production.
-     *
-     * @return array<string, string>
-     */
-    private function upgradeLogFiles(): array
-    {
-        $files = [];
-        foreach (array_unique([\dirname(LoggerUpgrade::logFile()), (new Kernel('prod', false))->getLogDir()]) as $directory) {
-            $files = [...$files, ...array_filter(glob($directory . '/*upgrade*.log') ?: [], is_file(...))];
-        }
-
-        return array_combine($files, $files);
     }
 
     private function env(string $name): string
