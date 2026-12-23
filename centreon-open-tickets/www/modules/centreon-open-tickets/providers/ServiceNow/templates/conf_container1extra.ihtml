@@ -13,13 +13,21 @@
 </tr>
 <tr class="list_two">
     <td class="FormRowField">
+        {$form.server_address.label}
+    </td>
+    <td class="FormRowValue">
+        {$form.server_address.html}
+    </td>
+</tr>
+<tr class="list_one">
+    <td class="FormRowField">
         {$form.client_id.label}
     </td>
     <td class="FormRowValue">
         {$form.client_id.html}
     </td>
 </tr>
-<tr class="list_one">
+<tr class="list_two">
     <td class="FormRowField">
         {$form.client_secret.label}
     </td>
@@ -27,7 +35,7 @@
         {$form.client_secret.html}
     </td>
 </tr>
-<tr class="list_two">
+<tr class="list_one">
     <td class="FormRowField">
         {$form.username.label}
     </td>
@@ -35,7 +43,7 @@
         {$form.username.html}
     </td>
 </tr>
-<tr class="list_one">
+<tr class="list_two">
     <td class="FormRowField">
         {$form.password.label}
     </td>
@@ -43,7 +51,7 @@
         {$form.password.html}
     </td>
 </tr>
-<tr class="list_two">
+<tr class="list_one">
   <td class="FormRowField">
     {t}Test authentication{/t}
   </td>
@@ -53,7 +61,39 @@
     <span id="test-ok" class="error_msg" style="display: none; color: green;">Ok</span>
   </td>
 </tr>
+<tr class="list_two">
+    <td class="FormRowField">
+        {$form.create_endpoint.label}
+    </td>
+    <td class="FormRowValue">
+        {$form.create_endpoint.html}
+    </td>
+</tr>
 <tr class="list_one">
+    <td class="FormRowField">
+        {$form.close_state.label}
+    </td>
+    <td class="FormRowValue">
+        {$form.close_state.html}
+    </td>
+</tr>
+<tr class="list_two">
+    <td class="FormRowField">
+        {$form.close_code.label}
+    </td>
+    <td class="FormRowValue">
+        {$form.close_code.html}
+    </td>
+</tr>
+<tr class="list_one">
+    <td class="FormRowField">
+        {$form.close_notes.label}
+    </td>
+    <td class="FormRowValue">
+        {$form.close_notes.html}
+    </td>
+</tr>
+<tr class="list_two">
     <td class="FormRowField">
         {$form.mappingticket.label}
     </td>
@@ -73,6 +113,7 @@ jQuery('#test-servicenow').on('click', function (e) {
   /* Valid required field */
   var fields = [
     'instance_name',
+    'server_address',
     'client_id',
     'client_secret',
     'username',
@@ -102,6 +143,7 @@ jQuery('#test-servicenow').on('click', function (e) {
     data: JSON.stringify({
       service: 'ServiceNow',
       instance: jQuery('input[name="instance_name"]').val(),
+      serverAddress: jQuery('input[name="server_address"]').val(),
       clientId: jQuery('input[name="client_id"]').val(),
       clientSecret: jQuery('input[name="client_secret"]').val(),
       username: jQuery('input[name="username"]').val(),
@@ -109,7 +151,9 @@ jQuery('#test-servicenow').on('click', function (e) {
       proxyAddress: jQuery('input[name="proxy_address"]').val(),
       proxyPort: jQuery('input[name="proxy_port"]').val(),
       proxyUsername: jQuery('input[name="proxy_username"]').val(),
-      proxyPassword: jQuery('input[name="proxy_password"]').val()
+      proxyPassword: jQuery('input[name="proxy_password"]').val(),
+      peerVerify: jQuery('input[name="peer_verify"]').is(':checked'),
+      caCertPath: jQuery('input[name="ca_cert_path"]').val()
     }),
     success: function (data) {
       if (data === true) {
