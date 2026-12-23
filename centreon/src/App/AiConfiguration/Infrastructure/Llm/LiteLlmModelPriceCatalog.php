@@ -46,6 +46,9 @@ final class LiteLlmModelPriceCatalog implements ModelPriceCatalogInterface
     private const CACHE_KEY = 'ai_provider_litellm_model_prices';
     private const CACHE_TTL_SECONDS = 86400;
 
+    /** Far above any published price: beyond it, the entry is a mistake. */
+    private const MAX_PRICE_PER_MILLION = 10_000;
+
     /** LiteLLM key prefix per provider type (curated providers use bare or prefixed keys). */
     private const PROVIDER_SLUG = [
         AiProviderTypeEnum::Anthropic->value => 'anthropic',
@@ -54,7 +57,7 @@ final class LiteLlmModelPriceCatalog implements ModelPriceCatalogInterface
         AiProviderTypeEnum::Google->value => 'gemini',
     ];
 
-    /** @var array<string, array{input_cost_per_token?: float, output_cost_per_token?: float}>|null */
+    /** @var array<string, mixed>|null */
     private ?array $catalog = null;
 
     public function __construct(
@@ -79,9 +82,25 @@ final class LiteLlmModelPriceCatalog implements ModelPriceCatalogInterface
             $entry = $catalog["{$prefix}/{$model}"] ?? null;
         }
 
-        if ($entry === null
-            || ! isset($entry['input_cost_per_token'], $entry['output_cost_per_token'])
-        ) {
+        if (! \is_array($entry)) {
+            return null;
+        }
+
+        $input = $this->pricePerMillion($entry['input_cost_per_token'] ?? null);
+        $output = $this->pricePerMillion($entry['output_cost_per_token'] ?? null);
+        if ($input === null || $output === null) {
+            return null;
+        }
+
+        return new TierPricing(inputPricePerMillion: $input, outputPricePerMillion: $output);
+    }
+
+    /**
+     * The catalog is maintained by its community: a price that is not a plausible number is no price.
+     */
+    private function pricePerMillion(mixed $costPerToken): ?float
+    {
+        if (! \is_int($costPerToken) && ! \is_float($costPerToken)) {
             return null;
         }
 
@@ -89,14 +108,13 @@ final class LiteLlmModelPriceCatalog implements ModelPriceCatalogInterface
         // get the per-million price reintroduces binary float error (0.4 lands
         // on 0.39999999999999997). Round to 6 decimals: enough for sub-cent
         // per-million prices, and it removes the artifact from the prefill.
-        return new TierPricing(
-            inputPricePerMillion: round($entry['input_cost_per_token'] * 1_000_000, 6),
-            outputPricePerMillion: round($entry['output_cost_per_token'] * 1_000_000, 6),
-        );
+        $price = round($costPerToken * 1_000_000, 6);
+
+        return $price >= 0 && $price <= self::MAX_PRICE_PER_MILLION ? $price : null;
     }
 
     /**
-     * @return array<string, array{input_cost_per_token?: float, output_cost_per_token?: float}>
+     * @return array<string, mixed>
      */
     private function catalog(): array
     {
@@ -107,7 +125,7 @@ final class LiteLlmModelPriceCatalog implements ModelPriceCatalogInterface
         // cached for a day: the catalog is ~1.5 MB and prices change slowly, so
         // the form prefill must not re-download it on every click. A failed
         // fetch is not cached (the callback exception propagates).
-        /** @var array<string, array{input_cost_per_token?: float, output_cost_per_token?: float}> $catalog */
+        /** @var array<string, mixed> $catalog */
         $catalog = $this->cache->get(self::CACHE_KEY, function (ItemInterface $item): array {
             $item->expiresAfter(self::CACHE_TTL_SECONDS);
 
@@ -121,7 +139,7 @@ final class LiteLlmModelPriceCatalog implements ModelPriceCatalogInterface
 
     /**
      * @throws PriceCatalogUnavailableException when the catalog can not be fetched
-     * @return array<string, array{input_cost_per_token?: float, output_cost_per_token?: float}>
+     * @return array<string, mixed>
      */
     private function fetch(): array
     {
@@ -138,7 +156,7 @@ final class LiteLlmModelPriceCatalog implements ModelPriceCatalogInterface
         }
 
         try {
-            /** @var array<string, array{input_cost_per_token?: float, output_cost_per_token?: float}> $catalog */
+            /** @var array<string, mixed> $catalog */
             $catalog = $this->httpClient->request('GET', self::CATALOG_URL, $options)->toArray();
         } catch (HttpClientExceptionInterface $exception) {
             throw PriceCatalogUnavailableException::fromFetchError($exception->getMessage(), $exception);
