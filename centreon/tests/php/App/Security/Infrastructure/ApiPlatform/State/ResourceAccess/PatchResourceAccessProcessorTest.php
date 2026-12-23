@@ -155,7 +155,12 @@ final class PatchResourceAccessProcessorTest extends ResourceAccessApiTestCase
      */
     public static function provideProperties(): iterable
     {
-        foreach (['name', 'description', 'activated', 'access_group_ids', 'host_ids'] as $property) {
+        foreach ([
+            'name', 'description', 'comment', 'activated', 'access_group_ids',
+            'all_hosts', 'all_host_groups', 'all_service_groups', 'all_image_folders',
+            'host_ids', 'host_group_ids', 'excluded_host_ids', 'service_group_ids', 'meta_service_ids', 'image_folder_ids',
+            'poller_ids', 'host_category_ids', 'service_category_ids',
+        ] as $property) {
             yield $property => [$property];
         }
     }
@@ -200,17 +205,6 @@ final class PatchResourceAccessProcessorTest extends ResourceAccessApiTestCase
         }
     }
 
-    public function testANullListIsRefused(): void
-    {
-        $id = $this->insertResourceAccess('ops');
-        $this->login();
-
-        foreach (['host_group_ids', 'excluded_host_ids', 'service_group_ids', 'meta_service_ids', 'image_folder_ids', 'poller_ids', 'host_category_ids', 'service_category_ids', 'all_hosts', 'comment'] as $property) {
-            $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => [$property => null]]);
-            self::assertResponseStatusCodeSame(422, $property);
-        }
-    }
-
     public function testThoseOfCentreonAndOfACloudPlatformAreOutOfReach(): void
     {
         $ids = [$this->insertResourceAccess('locked', ['locked' => 1]), $this->insertResourceAccess('cloud', ['cloud_specific' => 1])];
@@ -225,5 +219,18 @@ final class PatchResourceAccessProcessorTest extends ResourceAccessApiTestCase
             self::assertSame([404], array_column($outcomes, 'status'));
             self::assertSame(1, $this->countRows('acl_resources', ['acl_res_id' => $id, 'acl_res_activate' => '1']));
         }
+    }
+
+    public function testAPatchStoresEveryText(): void
+    {
+        $id = $this->insertResourceAccess('ops');
+        $this->login();
+
+        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['name' => " Équipe {$this->tag} ", 'description' => ' Nuit ', 'comment' => "Jour\n<3", 'activated' => false]]);
+        self::assertResponseStatusCodeSame(200);
+
+        $body = $this->request('GET', self::URI . "/{$id}", ['headers' => self::JSON])->toArray();
+        $expected = ['name' => "Équipe {$this->tag}", 'description' => 'Nuit', 'comment' => "Jour\n<3", 'activated' => false];
+        self::assertEquals($expected, array_intersect_key($body, $expected));
     }
 }

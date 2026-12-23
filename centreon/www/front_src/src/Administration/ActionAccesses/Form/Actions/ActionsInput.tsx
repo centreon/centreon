@@ -66,12 +66,6 @@ const ActionsInput = ({
         dataTestId="action-access-form-search-action"
         fullWidth
         onChange={({ target }) => setSearch(target.value)}
-        onKeyDown={(event) => {
-          // It filters what is shown: it must not submit the form.
-          if (event.key === 'Enter') {
-            event.preventDefault();
-          }
-        }}
         placeholder={t(labelSearchAction) as string}
         value={search}
       />

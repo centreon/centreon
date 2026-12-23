@@ -27,6 +27,8 @@ export const labelAccessiblePages = 'Accessible pages';
 export const labelComments = 'Comments';
 export const labelSearchPage = 'Search a page';
 export const labelNoPageFound = 'No page found';
+export const labelHiddenPages =
+  'Pages also open, which this platform does not show: {{number}}';
 export const labelPagesNotLoaded = 'The pages could not be loaded';
 export const labelNoAccess = 'No access';
 export const labelReadOnly = 'Read Only';
@@ -41,4 +43,4 @@ export const labelPagesHelper =
 export const labelRequired = 'Required';
 export const labelMaxLength = 'At most {{max}} characters';
 export const labelForbiddenCharacters =
-  'Must not contain <, > nor control characters';
+  'Must not contain <, >, control characters nor HTML entities';

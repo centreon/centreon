@@ -39,6 +39,10 @@ abstract class ResourceAccessApiTestCase extends AccessGroupApiTestCase
     {
         yield 'blank name' => [['name' => '  ']];
 
+        yield 'HTML entity in the name' => [['name' => '&lt;ops&gt;']];
+
+        yield 'nested HTML entity in the name' => [['name' => 'R&amp;lt;D']];
+
         yield 'forbidden characters in the name' => [['name' => '<b>ops</b>']];
 
         yield 'name too long' => [['name' => str_repeat('a', 256)]];

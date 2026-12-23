@@ -66,12 +66,18 @@ interface ResourceAccessConfigurationRepository
     public function isNameUsed(ResourceAccessName $name, ?ResourceAccessId $excludingId = null): bool;
 
     /**
+     * Whether the name fits in its column, where the characters refused in a new name take more room.
+     */
+    public function canStoreName(ResourceAccessName $name): bool;
+
+    /**
      * Stores a new resource access with its links and its targets, and gives it its id.
      */
     public function add(ResourceAccess $resourceAccess): void;
 
     /**
-     * Stores a copy like a new resource access, with every link of its original, those left out of the reads included.
+     * Stores a copy like a new resource access, with the description of its original as it is stored and
+     * every link and target, those left out of the reads included.
      */
     public function addCopy(ResourceAccess $copy, ResourceAccessId $originalId): void;
 

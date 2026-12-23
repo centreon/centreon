@@ -71,6 +71,11 @@ final class FakeActionAccessRepository implements ActionAccessRepository
         return false;
     }
 
+    public function canStoreName(ActionAccessName $name): bool
+    {
+        return true;
+    }
+
     public function add(ActionAccess $actionAccess): void
     {
         $id = $this->actionAccesses === [] ? 1 : max(array_keys($this->actionAccesses)) + 1;

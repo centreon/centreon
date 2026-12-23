@@ -31,7 +31,7 @@ final class ListMenuAccessesProviderTest extends MenuAccessApiTestCase
     public function testItListsTheMenuAccesses(): void
     {
         $first = $this->insertMenuAccess('beta', ['acl_topo_alias' => "x{$this->tag}"]);
-        $this->insertMenuAccess('alpha', ['acl_topo_activate' => '0']);
+        $this->insertMenuAccess('alpha', ['acl_topo_alias' => 'z', 'acl_topo_activate' => '0']);
         $this->link('acl_group_topology_relations', 'acl_topology_id', $first, $this->insertGroup('ops'));
         $this->link('acl_group_topology_relations', 'acl_topology_id', $first, $this->insertGroup('rule', ['cloud_specific' => 1]));
         $this->login();
@@ -41,6 +41,9 @@ final class ListMenuAccessesProviderTest extends MenuAccessApiTestCase
         self::assertSame(["alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'activated' => 'false']));
         self::assertSame(["beta-{$this->tag}"], $this->listNames(['search' => "x{$this->tag}"]));
         self::assertSame([], $this->listNames(['search' => "%{$this->tag}"]));
+        self::assertSame(["beta-{$this->tag}"], $this->listNames(['search' => $this->tag, 'activated' => 'true']));
+        self::assertSame(["beta-{$this->tag}", "alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'sort' => ['alias' => 'asc']]));
+        self::assertSame(["beta-{$this->tag}", "alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'sort' => ['activated' => 'desc']]));
 
         $body = $this->request('GET', self::URI, ['headers' => ['accept' => 'application/ld+json'], 'query' => ['search' => $this->tag, 'itemsPerPage' => 1, 'page' => 2]])->toArray();
         self::assertSame(2, $body['totalItems']);

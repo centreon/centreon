@@ -125,6 +125,16 @@ final class PatchActionAccessCommandHandlerTest extends ActionAccessHandlerTestC
         self::assertSame([], $this->eventBus->getDispatchedEventClasses());
     }
 
+    public function testAChangeOfTheStatusAndOfATextIsAnUpdate(): void
+    {
+        $this->store('Operators');
+
+        $this->patch(new PatchActionAccessCommand(new ActionAccessId(1), $this->actor, description: 'other', isActivated: false));
+
+        self::assertSame(['refresh 1', 'update 1', 'refresh 1'], $this->repository->calls);
+        self::assertSame([ActionAccessUpdated::class], $this->eventBus->getDispatchedEventClasses());
+    }
+
     private function patch(PatchActionAccessCommand $command): ActionAccess
     {
         $handler = new PatchActionAccessCommandHandler($this->repository, new ActionAccessLinkGuard(new FakeLinkedAccessGroupRepository([10, 11]), new FakeAccessActionRepository()), $this->eventBus, new MockClock());

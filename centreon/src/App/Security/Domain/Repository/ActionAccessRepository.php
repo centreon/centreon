@@ -31,9 +31,9 @@ use App\Security\Domain\Repository\Criteria\ActionAccessCriteria;
 use App\Shared\Domain\Collection;
 
 /**
- * An action stored under a name the platform does not know is left out of every read too, and left in place.
  * The links to the rules of a Cloud platform (Resource Access Management), which share the table of the access groups,
- * are left out of every read, and a change of the action access leaves them in place.
+ * are left out of every read, and a change of the action access leaves them in place. So is an action stored under a
+ * name AccessActionEnum does not have.
  */
 interface ActionAccessRepository
 {
@@ -64,12 +64,18 @@ interface ActionAccessRepository
     public function isNameUsed(ActionAccessName $name, ?ActionAccessId $excludingId = null): bool;
 
     /**
+     * Whether the name fits in its column, where the characters refused in a new name take more room.
+     */
+    public function canStoreName(ActionAccessName $name): bool;
+
+    /**
      * Stores a new action access with its links and its actions, and gives it its id.
      */
     public function add(ActionAccess $actionAccess): void;
 
     /**
-     * Stores a copy like a new action access, with every link of its original, those left out of the reads included.
+     * Stores a copy like a new action access, with the description of its original as it is stored and
+     * every link and action, those left out of the reads included.
      */
     public function addCopy(ActionAccess $copy, ActionAccessId $originalId): void;
 

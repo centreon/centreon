@@ -87,6 +87,7 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
                 $qb->expr()->like('m.acl_res_name', $value),
                 $qb->expr()->like('m.acl_res_name', $qb->createNamedParameter($this->containing($this->encode($search)))),
                 $qb->expr()->like('m.acl_res_alias', $value),
+                $qb->expr()->like('m.acl_res_alias', $qb->createNamedParameter($this->containing($this->encode($search)))),
             ));
         }
 
@@ -150,6 +151,11 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
         return $qb->executeQuery()->fetchOne() !== false;
     }
 
+    public function canStoreName(ResourceAccessName $name): bool
+    {
+        return mb_strlen($this->toStored($name->value)) <= ResourceAccessName::MAX_LENGTH;
+    }
+
     public function add(ResourceAccess $resourceAccess): void
     {
         $this->insertResourceAccess($resourceAccess);
@@ -163,6 +169,16 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
     public function addCopy(ResourceAccess $copy, ResourceAccessId $originalId): void
     {
         $this->insertResourceAccess($copy);
+        $this->connection->executeStatement(
+            <<<'SQL'
+                UPDATE acl_resources copy
+                INNER JOIN acl_resources original ON original.acl_res_id = :originalId
+                SET copy.acl_res_alias = original.acl_res_alias
+                WHERE copy.acl_res_id = :copyId
+                SQL,
+            ['copyId' => $copy->id()->value, 'originalId' => $originalId->value],
+            ['copyId' => ParameterType::INTEGER, 'originalId' => ParameterType::INTEGER],
+        );
 
         $links = [self::GROUP_TABLE_NAME => 'acl_group_id'];
         foreach (ResourceAccessTargetTypeEnum::cases() as $type) {
@@ -456,7 +472,7 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
 
         return [
             'acl_res_name' => $this->toStored($resourceAccess->name->value),
-            'acl_res_alias' => $this->toStored($resourceAccess->description),
+            'acl_res_alias' => $resourceAccess->description,
             'acl_res_comment' => $resourceAccess->comment,
             'acl_res_activate' => $resourceAccess->isActivated ? '1' : '0',
             'all_hosts' => $targets->includesAll(ResourceAccessTargetTypeEnum::Host) ? '1' : '0',
@@ -467,11 +483,11 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
     }
 
     /**
-     * A text with characters the inputs refuse comes from a copy: it is stored encoded, as its original.
+     * Legacy pages print the names as they are: one with characters the inputs refuse is stored encoded.
      */
-    private function toStored(string $text): string
+    private function toStored(string $name): string
     {
-        return preg_match(ResourceAccessName::FORBIDDEN_CHARACTERS_PATTERN, $text) === 1 ? $this->encode($text) : $text;
+        return preg_match(ResourceAccessName::FORBIDDEN_CHARACTERS_PATTERN, $name) === 1 ? $this->encode($name) : $name;
     }
 
     /**

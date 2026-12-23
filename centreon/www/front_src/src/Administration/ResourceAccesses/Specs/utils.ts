@@ -61,5 +61,16 @@ export const getDetailResponse = (id: number) => {
   };
 };
 
+// One target by selector, whose id and name tell which list was asked for.
+export const targets = {
+  host_categories: { id: 104, name: 'Category of hosts' },
+  host_groups: { id: 100, name: 'Group of hosts' },
+  image_folders: { id: 105, name: 'Folder' },
+  meta_services: { id: 102, name: 'Meta' },
+  pollers: { id: 103, name: 'Remote' },
+  service_categories: { id: 106, name: 'Category of services' },
+  service_groups: { id: 101, name: 'Group of services' }
+};
+
 export const host = { id: 30, name: 'srv-web' };
 export const accessGroup = { id: 21, name: 'Night shift' };

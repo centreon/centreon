@@ -131,4 +131,17 @@ final class PatchActionAccessProcessorTest extends ActionAccessApiTestCase
 
         self::assertResponseStatusCodeSame(422);
     }
+
+    public function testAPatchStoresEveryText(): void
+    {
+        $id = $this->insertActionAccess('ops');
+        $this->login();
+
+        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['name' => " Équipe {$this->tag} ", 'description' => ' Nuit ', 'activated' => false]]);
+        self::assertResponseStatusCodeSame(200);
+
+        $body = $this->request('GET', self::URI . "/{$id}", ['headers' => self::JSON])->toArray();
+        $expected = ['name' => "Équipe {$this->tag}", 'description' => 'Nuit', 'activated' => false];
+        self::assertEquals($expected, array_intersect_key($body, $expected));
+    }
 }

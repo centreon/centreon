@@ -66,6 +66,10 @@ final class ResourceAccessSelectorsTest extends ResourceAccessApiTestCase
         $key = ($path === 'host_categories' || $path === 'service_categories' ? mb_substr($path, 0, -3) . 'y' : mb_substr($path, 0, -1)) . '_ids';
         $body = $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => [$key => [$targetId]]])->toArray();
         self::assertSame([['id' => $targetId, 'name' => $name]], $body[$path]);
+        self::assertSame($body[$path], $this->request('GET', self::URI . "/{$id}", ['headers' => self::JSON])->toArray()[$path]);
+
+        $body = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "new-{$this->tag}", 'all_image_folders' => false, $key => [$targetId]]])->toArray();
+        self::assertSame([['id' => $targetId, 'name' => $name]], $body[$path]);
     }
 
     public function testAHostTemplateIsNotAHost(): void

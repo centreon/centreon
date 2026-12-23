@@ -33,10 +33,10 @@ final readonly class MenuAccessName
     public const MAX_LENGTH = 255;
 
     /**
-     * Angle brackets and ASCII control characters, refused in a name written through the API: legacy pages print the
-     * names as they are.
+     * Angle brackets, ASCII control characters and HTML entities, refused in a text written through the API: legacy
+     * pages print some texts as they are, and decode others.
      */
-    public const FORBIDDEN_CHARACTERS_PATTERN = '/[<>\x00-\x1F\x7F]/';
+    public const FORBIDDEN_CHARACTERS_PATTERN = '/[<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);/';
 
     public function __construct(
         public string $value,

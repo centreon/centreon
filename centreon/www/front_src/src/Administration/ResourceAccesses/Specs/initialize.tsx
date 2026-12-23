@@ -37,7 +37,8 @@ import {
   buildListingResponse,
   getDetailResponse,
   host,
-  rows
+  rows,
+  targets
 } from './utils';
 
 interface Props {
@@ -119,6 +120,15 @@ const initialize = ({
     method: Method.GET,
     path: `**${hostsEndpoint}**`,
     response: buildListingResponse([host])
+  });
+
+  Object.entries(targets).forEach(([path, target]) => {
+    interceptAPIRequest({
+      alias: `get_${path}`,
+      method: Method.GET,
+      path: `**${resourceAccessesEndpoint}/${path}**`,
+      response: buildListingResponse([target])
+    });
   });
 
   interceptAPIRequest({

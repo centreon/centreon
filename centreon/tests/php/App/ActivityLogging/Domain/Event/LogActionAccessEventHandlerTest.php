@@ -37,7 +37,7 @@ use Tests\App\ActivityLogging\Infrastructure\Double\FakeActivityLogRepository;
 
 final class LogActionAccessEventHandlerTest extends TestCase
 {
-    public function testItWritesOneLineForOneCreated(): void
+    public function testItWritesOneLineForACreatedActionAccess(): void
     {
         $repository = new FakeActivityLogRepository();
         $handler = new LogActionAccessEventHandler($repository, new ActionAccessActivityLogFactory());

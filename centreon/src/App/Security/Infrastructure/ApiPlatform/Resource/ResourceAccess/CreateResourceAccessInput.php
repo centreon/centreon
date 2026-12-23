@@ -32,14 +32,14 @@ use App\Shared\Infrastructure\Validator\Constraints\IdList;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * An `all…` flag includes every target of its type, those created later too: the ids of that type are then not kept.
+ * An `all…` flag includes every target of its type, those created later too: the ids of that type are then ignored.
  * The name and the description are trimmed. The command handler checks that the name is free, for a 409 rather than a
  * 422.
  */
 final readonly class CreateResourceAccessInput
 {
     public const MAX_LINKS = 10000;
-    public const FORBIDDEN_CHARACTERS_MESSAGE = 'This value must not contain "<", ">" nor control characters.';
+    public const FORBIDDEN_CHARACTERS_MESSAGE = 'This value must not contain "<", ">", control characters nor HTML entities.';
 
     /**
      * @param list<int> $accessGroupIds
@@ -71,20 +71,20 @@ final readonly class CreateResourceAccessInput
         #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingAccessGroups()])]
         public array $accessGroupIds = [],
         public bool $allHosts = false,
-        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::Host)])]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new Assert\When('not this.allHosts', new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::Host))])]
         public array $hostIds = [],
         public bool $allHostGroups = false,
-        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::HostGroup)])]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new Assert\When('not this.allHostGroups', new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::HostGroup))])]
         public array $hostGroupIds = [],
         #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ExcludedHost)])]
         public array $excludedHostIds = [],
         public bool $allServiceGroups = false,
-        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ServiceGroup)])]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new Assert\When('not this.allServiceGroups', new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ServiceGroup))])]
         public array $serviceGroupIds = [],
         #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::MetaService)])]
         public array $metaServiceIds = [],
         public bool $allImageFolders = true,
-        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ImageFolder)])]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new Assert\When('not this.allImageFolders', new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ImageFolder))])]
         public array $imageFolderIds = [],
         #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::Poller)])]
         public array $pollerIds = [],

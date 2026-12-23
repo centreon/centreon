@@ -126,4 +126,37 @@ final class CreateResourceAccessProcessorTest extends ResourceAccessApiTestCase
         self::assertSame([true, false, false, false], [$body['all_image_folders'], $body['all_hosts'], $body['all_host_groups'], $body['all_service_groups']]);
         self::assertSame(1, $this->countRows('acl_resources', ['acl_res_name' => "ops-{$this->tag}", 'all_image_folders' => 1]));
     }
+
+    public function testItCanBeCreatedDisabled(): void
+    {
+        $this->login();
+
+        $body = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "ops-{$this->tag}", 'activated' => false]])->toArray();
+
+        self::assertFalse($body['activated']);
+        self::assertSame(1, $this->countRows('acl_resources', ['acl_res_activate' => '0', 'acl_res_name' => "ops-{$this->tag}"]));
+    }
+
+    public function testTheIdsOfATypeIncludedAsAWholeAreIgnored(): void
+    {
+        $this->login();
+
+        foreach (['host', 'host_group', 'service_group', 'image_folder'] as $type) {
+            $body = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "{$type}-{$this->tag}", "all_{$type}s" => true, "{$type}_ids" => [999999]]])->toArray();
+            self::assertSame([true, []], [$body["all_{$type}s"], $body["{$type}s"]]);
+        }
+    }
+
+    public function testTheImageFoldersOfTheSystemAreLinkedFromTheCreation(): void
+    {
+        $this->connection->executeStatement("DELETE FROM view_img_dir WHERE dir_name = 'ppm'");
+        $systemFolder = $this->insert('view_img_dir', ['dir_name' => 'ppm', 'dir_alias' => 'ppm']);
+        $this->login();
+
+        $body = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "ops-{$this->tag}", 'all_image_folders' => false]])->toArray();
+
+        self::assertSame([], $body['image_folders']);
+        Assert::integer($body['id']);
+        self::assertContains($systemFolder, $this->storedTargets('acl_resources_image_folder_relations', 'dir_id', $body['id']));
+    }
 }

@@ -56,4 +56,4 @@ export const wholeTypeLabels: Record<string, string> = {
 export const labelRequired = 'Required';
 export const labelMaxLength = 'At most {{max}} characters';
 export const labelForbiddenCharacters =
-  'Must not contain <, > nor control characters';
+  'Must not contain <, >, control characters nor HTML entities';

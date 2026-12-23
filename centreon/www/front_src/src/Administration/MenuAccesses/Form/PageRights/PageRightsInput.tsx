@@ -15,6 +15,7 @@ import { menuPagesDecoder } from '../../api/decoders';
 import { menuAccessesBaseEndpoint, pagesEndpoint } from '../../api/endpoints';
 import type { FormValues, MenuNode } from '../../models';
 import {
+  labelHiddenPages,
   labelNoPageFound,
   labelPagesHelper,
   labelPagesNotLoaded,
@@ -61,6 +62,11 @@ const PageRightsInput = ({
     return undefined;
   };
 
+  const shownIds = new Set(data?.result.map(({ id }) => String(id)));
+  const hiddenCount = Object.keys(values.pages).filter(
+    (id) => !shownIds.has(id)
+  ).length;
+
   const change = ({ ancestors, node, right }: ChangeProps): void => {
     setFieldValue(
       'pages',
@@ -86,16 +92,15 @@ const PageRightsInput = ({
       <Typography color="textSecondary" variant="body2">
         {t(labelPagesHelper)}
       </Typography>
+      {hiddenCount > 0 && (
+        <Typography color="textSecondary" variant="body2">
+          {t(labelHiddenPages, { number: hiddenCount })}
+        </Typography>
+      )}
       <SearchField
         dataTestId="menu-access-form-search-page"
         fullWidth
         onChange={({ target }) => setSearch(target.value)}
-        onKeyDown={(event) => {
-          // It filters what is shown: it must not submit the form.
-          if (event.key === 'Enter') {
-            event.preventDefault();
-          }
-        }}
         placeholder={t(labelSearchPage) as string}
         value={search}
       />

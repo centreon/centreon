@@ -171,16 +171,16 @@ tags:
   -
     name: MenuAccess
     description: |-
-      An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-      with the read-write access.
+      An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+      takes the read-write one.
   -
     name: ActionAccess
     description: "Resource 'ActionAccess' operations."
   -
     name: ResourceAccess
     description: |-
-      An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-      with the read-write access.
+      An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+      takes the read-write one.
   -
     name: AccessRulesReload
     description: "Resource 'AccessRulesReload' operations."
@@ -8220,7 +8220,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           links: {}
       summary: 'Create a menu access'
-      description: 'A page is reachable when its parents are given too: they are not added.'
+      description: 'The parents of a page are not added: send them too, or the page stays out of reach.'
       parameters: []
       requestBody:
         description: 'The new MenuAccess resource'
@@ -8437,7 +8437,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           links: {}
       summary: 'Update a menu access'
-      description: 'Partially updates a menu access: a key left out is left untouched, a list sent replaces the current one. Returns the updated menu access.'
+      description: 'Partially updates a menu access: a key left out is left untouched, a list sent replaces the current one. The parents of a page are not added: send them too, or the page stays out of reach. Returns the updated menu access.'
       parameters:
         -
           name: id
@@ -8568,7 +8568,7 @@ paths:
         '409':
           description: 'An action access already has this name'
         '422':
-          description: 'Invalid input, or an access group that does not exist'
+          description: 'Invalid input, an access group that does not exist, or an action this platform does not have'
           content:
             application/ld+json:
               schema:
@@ -8785,7 +8785,7 @@ paths:
         '409':
           description: 'An action access already has this name'
         '422':
-          description: 'Invalid input, or an access group that does not exist'
+          description: 'Invalid input, an access group that does not exist, or an action this platform does not have'
           content:
             application/ld+json:
               schema:
@@ -19576,11 +19576,11 @@ components:
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         alias:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         activated:
           type: boolean
@@ -19617,13 +19617,13 @@ components:
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
         alias:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
@@ -19862,8 +19862,8 @@ components:
     MenuAccess:
       type: object
       description: |-
-        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -19887,18 +19887,18 @@ components:
     MenuAccess.CreateMenuAccessInput:
       type: object
       description: |-
-        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       required:
         - name
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         alias:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         comment:
           maxLength: 65535
@@ -19919,8 +19919,8 @@ components:
     MenuAccess.MenuAccessListItemOutput:
       type: object
       description: |-
-        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -19950,13 +19950,13 @@ components:
             access_groups_count:
               type: integer
       description: |-
-        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     MenuAccess.MenuPageOutput:
       type: object
       description: |-
-        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -20002,23 +20002,23 @@ components:
               description: 'Whether the page tells reading from writing; otherwise it is either accessible or not'
               type: boolean
       description: |-
-        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     MenuAccess.PatchMenuAccessInput.jsonMergePatch:
       type: object
       description: |-
-        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
         alias:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
@@ -20071,8 +20071,8 @@ components:
               items:
                 $ref: '#/components/schemas/MenuPageRightOutput.jsonld'
       description: |-
-        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     MenuPageRightInput:
       type: object
       properties:
@@ -20124,8 +20124,8 @@ components:
     ActionAccess:
       type: object
       description: |-
-        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -20201,8 +20201,8 @@ components:
     ActionAccess.AccessActionOutput:
       type: object
       description: |-
-        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: string
@@ -20238,13 +20238,13 @@ components:
                 - engine
                 - administration
       description: |-
-        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     ActionAccess.ActionAccessListItemOutput:
       type: object
       description: |-
-        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -20274,23 +20274,23 @@ components:
             access_groups_count:
               type: integer
       description: |-
-        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     ActionAccess.CreateActionAccessInput:
       type: object
       description: |-
-        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       required:
         - name
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         description:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         activated:
           type: boolean
@@ -20361,18 +20361,18 @@ components:
     ActionAccess.PatchActionAccessInput.jsonMergePatch:
       type: object
       description: |-
-        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
         description:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
@@ -20527,8 +20527,8 @@ components:
                   - global_perf_data
                   - manage_tokens
       description: |-
-        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     DuplicateActionAccess:
       type: object
       description: 'The outcome of one copy, or of one requested action access that could not be copied'
@@ -20646,8 +20646,8 @@ components:
     ResourceAccess:
       type: object
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -20714,18 +20714,18 @@ components:
     ResourceAccess.CreateResourceAccessInput:
       type: object
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       required:
         - name
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         description:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         comment:
           maxLength: 65535
@@ -20793,18 +20793,18 @@ components:
     ResourceAccess.PatchResourceAccessInput.jsonMergePatch:
       type: object
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
         description:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
@@ -20906,8 +20906,8 @@ components:
     ResourceAccess.ResourceAccessListItemOutput:
       type: object
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -20967,8 +20967,8 @@ components:
                   - host_categories
                   - service_categories
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     ResourceAccess.jsonld:
       allOf:
         -
@@ -21039,8 +21039,8 @@ components:
               items:
                 $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     ResourceAccessTargetOutput:
       type: object
       properties:
