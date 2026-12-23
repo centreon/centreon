@@ -111,6 +111,42 @@ final class LiteLlmModelPriceCatalogTest extends TestCase
         );
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideImplausibleEntries(): iterable
+    {
+        yield 'negative input' => ['{"input_cost_per_token": -1e-06, "output_cost_per_token": 1e-05}'];
+
+        yield 'negative output' => ['{"input_cost_per_token": 1e-06, "output_cost_per_token": -1e-05}'];
+
+        yield 'price given per million' => ['{"input_cost_per_token": 2.5, "output_cost_per_token": 10}'];
+
+        yield 'number too large for a float' => ['{"input_cost_per_token": 1e-06, "output_cost_per_token": 1e999}'];
+
+        yield 'text' => ['{"input_cost_per_token": "1e-06", "output_cost_per_token": 1e-05}'];
+
+        yield 'boolean' => ['{"input_cost_per_token": 1e-06, "output_cost_per_token": true}'];
+
+        yield 'entry that is no object' => ['"2.5e-06"'];
+    }
+
+    #[DataProvider('provideImplausibleEntries')]
+    public function testAnImplausiblePriceIsNoPrice(string $entry): void
+    {
+        self::assertNull($this->catalog('{"gpt-4o": ' . $entry . '}')->priceFor('gpt-4o', AiProviderTypeEnum::OpenAi));
+    }
+
+    public function testTheBoundsOfThePricesAreAccepted(): void
+    {
+        $price = $this->catalog('{"gpt-4o": {"input_cost_per_token": 0, "output_cost_per_token": 0.01}}')
+            ->priceFor('gpt-4o', AiProviderTypeEnum::OpenAi);
+
+        self::assertNotNull($price);
+        self::assertSame(0.0, $price->inputPricePerMillion);
+        self::assertSame(10_000.0, $price->outputPricePerMillion);
+    }
+
     public function testFetchedOnlyOncePerInstance(): void
     {
         $httpClient = new MockHttpClient([
