@@ -65,7 +65,12 @@ final class UpgradeWizardRunIdTest extends TestCase
     public function testTheWizardStartsItsRunAtItsFirstStepAndKeepsItUntilTheUpdateEnds(): void
     {
         self::assertStringContainsString('$_SESSION[\'UPGRADE_RUN_ID\'] ??= ', (string) file_get_contents(self::WIZARD . '/step1.php'));
-        self::assertStringContainsString('session_destroy();', (string) file_get_contents(self::WIZARD . '/process/process_step5.php'));
+        $lastStep = (string) file_get_contents(self::WIZARD . '/process/process_step5.php');
+        $failure = $this->offset('/\} catch \(Throwable/', $lastStep);
+        $end = $this->offset('/^session_destroy\(\);/m', $lastStep);
+        self::assertIsInt($failure);
+        self::assertIsInt($end);
+        self::assertGreaterThan($failure, $end, 'A failed update keeps its run');
     }
 
     public function testAWizardRequestLogsUnderTheRunOfItsSession(): void
@@ -82,7 +87,7 @@ final class UpgradeWizardRunIdTest extends TestCase
                 LoggerUpgrade::class,
                 UpgradeRunIdProcessor::ENV,
             );
-            $adopted = (new Process([PHP_BINARY, '-r', $code], dirname(__DIR__, 6)))->mustRun()->getOutput();
+            $adopted = (new Process([PHP_BINARY, '-r', $code], dirname(__DIR__, 6), [UpgradeRunIdProcessor::ENV => false]))->mustRun()->getOutput();
             $logged = '';
             foreach (glob($logDirectory . '/*.upgrade.log') ?: [] as $log) {
                 $logged .= (string) file_get_contents($log);
