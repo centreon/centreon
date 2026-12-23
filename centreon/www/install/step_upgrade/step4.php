@@ -104,11 +104,11 @@ $template->assign('blockPreview', 1);
 $template->display('content.tpl');
 ?>
 <script type='text/javascript'>
-    let step = <?php echo STEP_NUMBER; ?>;
-    let myCurrent;
-    let myNext;
-    let result = false;
-    let stepContent = jQuery('#step_contents');
+    var step = <?php echo STEP_NUMBER; ?>;
+    var myCurrent;
+    var myNext;
+    var result = false;
+    var stepContent = jQuery('#step_contents');
 
     jQuery(function () {
         myCurrent = '<?php echo $current; ?>';
@@ -159,7 +159,7 @@ $template->display('content.tpl');
     }
 
     // Holds Next back until the engine context creation passes.
-    let engineContextFailed = false;
+    var engineContextFailed = false;
 
     /**
      * Run the steps following the legacy scripts, also on a refresh once they all passed

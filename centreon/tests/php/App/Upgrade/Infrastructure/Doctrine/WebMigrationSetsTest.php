@@ -127,6 +127,9 @@ final class WebMigrationSetsTest extends TestCase
         self::assertTrue($this->configuration->createSchemaManager()->tablesExist(['doctrine_migration_versions_realtime_tables']), 'Its history stays with the module set');
         self::assertFalse($this->realtime->createSchemaManager()->tablesExist(['doctrine_migration_versions_realtime_tables']));
 
+        $runner->rollback($set, 'prev', $runner->planRollback($set, 'prev'));
+        self::assertSame([], $this->realtime->fetchFirstColumn('SELECT id FROM fx_module_realtime'));
+
         $runner->rollback($set, 'first', $runner->planRollback($set, 'first'));
         self::assertFalse($this->realtime->createSchemaManager()->tablesExist(['fx_module_realtime']));
         self::assertSame([], $runner->status($set)->executed);
