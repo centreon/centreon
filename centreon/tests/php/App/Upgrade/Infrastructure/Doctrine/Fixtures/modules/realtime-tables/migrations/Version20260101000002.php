@@ -21,29 +21,25 @@
 
 declare(strict_types=1);
 
-namespace Tools\PhpStan\CustomRules\Collectors;
+namespace RealtimeTables\Migrations;
 
-use PhpParser\Node;
-use PHPStan\Analyser\Scope;
-use PHPStan\Collectors\Collector;
+use App\Upgrade\Infrastructure\Migration\DmlMigration;
+use Doctrine\DBAL\Schema\Schema;
 
-/**
- * This class implements Collector interface to collect the information about
- * method calls in UseCases.
- *
- * @implements Collector<Node\Expr\MethodCall, string>
- */
-class MethodCallCollector implements Collector
+final class Version20260101000002 extends DmlMigration
 {
-    public function getNodeType(): string
+    public function getDescription(): string
     {
-        return Node\Expr\MethodCall::class;
+        return 'Fixture realtime-tables Version20260101000002';
     }
 
-    public function processNode(Node $node, Scope $scope): ?string
+    public function up(Schema $schema): void
     {
-        $name = $node->name->name ?? null;
+        $this->addSql('INSERT INTO ' . $this->realtimeTable('fx_module_realtime') . ' (id) VALUES (1)');
+    }
 
-        return is_string($name) ? $name : null;
+    public function revert(Schema $schema): void
+    {
+        $this->addSql('DELETE FROM ' . $this->realtimeTable('fx_module_realtime'));
     }
 }
