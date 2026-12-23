@@ -81,6 +81,11 @@ const expectWithin = (element: HTMLElement, container: HTMLElement): void => {
 const getFontSize = (element: HTMLElement): number =>
   Number.parseFloat(getComputedStyle(element).fontSize);
 
+const getThresholds = (): Array<HTMLElement> =>
+  [/^(Warning: )?0\.5/, /^(Critical: )?1\.5/].map((label) =>
+    screen.getByText(label)
+  );
+
 describe('Text', () => {
   beforeEach(() => {
     expect.hasAssertions();
@@ -93,35 +98,61 @@ describe('Text', () => {
         initialize({ ...size, unit, value });
 
         const widget = screen.getByTestId('widget');
-        const valueText = screen.getByText(text);
+        const valueText = screen.getByTestId('single-metric-value');
+        const [warning, critical] = getThresholds();
 
+        expect(valueText).toHaveTextContent(text);
         expectNoOverflow(widget);
-        expectNoOverflow(screen.getByTestId('single-metric-value'));
-        expectNoOverflow(valueText);
         expectWithin(valueText, widget);
+        expectWithin(warning, widget);
+        expectWithin(critical, widget);
 
-        [/^(Warning: )?0\.5/, /^(Critical: )?1\.5/].forEach((label) => {
-          const threshold = screen.getByText(label);
-
-          expectNoOverflow(threshold);
-          expectWithin(threshold, widget);
-        });
+        expect(warning.getBoundingClientRect().top).toBe(
+          critical.getBoundingClientRect().top
+        );
+        expect(warning.getBoundingClientRect().right).toBeLessThan(
+          critical.getBoundingClientRect().left
+        );
       }
     );
   });
 
   it.each(values)(
     'displays $text much larger than 40px in a large widget',
-    ({ text, unit, value }) => {
+    ({ unit, value }) => {
       initialize({ height: 400, unit, value, width: 900 });
 
-      expect(getFontSize(screen.getByText(text))).toBeGreaterThanOrEqual(100);
+      expect(
+        getFontSize(screen.getByTestId('single-metric-value'))
+      ).toBeGreaterThanOrEqual(100);
     }
   );
+
+  it('displays the unit at half the size of the value', () => {
+    initialize({ height: 200, unit: 'ms', value: 12.35, width: 450 });
+
+    const valueText = screen.getByTestId('single-metric-value');
+
+    expect(getFontSize(screen.getByText('ms'))).toBeCloseTo(
+      getFontSize(valueText) / 2,
+      1
+    );
+  });
+
+  it('displays the thresholds right under the value', () => {
+    initialize({ height: 400, unit: 's', value: 0.41, width: 450 });
+
+    const valueBottom = screen
+      .getByTestId('single-metric-value')
+      .getBoundingClientRect().bottom;
+    const [warning] = getThresholds();
+
+    expect(warning.getBoundingClientRect().top - valueBottom).toBeCloseTo(8, 0);
+  });
 
   it('caps the value size at 150px', () => {
     initialize({ height: 1000, unit: 's', value: 0.41, width: 1500 });
 
-    expect(getFontSize(screen.getByText('0.41 s'))).toBe(150);
+    expect(getFontSize(screen.getByTestId('single-metric-value'))).toBe(150);
   });
 });

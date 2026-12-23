@@ -1,28 +1,56 @@
-import { Typography, useTheme } from '@mui/material';
+import { useTheme } from '@mui/material';
 
 import { isNil } from 'ramda';
 import type { ReactElement } from 'react';
 import useResizeObserver from 'use-resize-observer';
 
-import FluidTypography from '../../Typography/FluidTypography';
 import type { LineChartData, Thresholds } from '../common/models';
 import {
   formatMetricValueWithUnit,
   getMetricWithLatestData
 } from '../common/timeSeries';
 import { getColorFromDataAndTresholds } from '../common/utils';
-import { useTextStyles } from './Text.styles';
 
 // Bold digits average about 0.6em: `valueWidthBudget / length` cqi keeps the
 // value within the width whatever its length.
 const valueWidthBudget = 140;
-// Leaves room for the line height (1.2) within the value's box.
-const valueHeightRatio = 75;
 
-const getValueFontSize = (text: string): string => {
-  const widthRatio = (valueWidthBudget / Math.max(text.length, 1)).toFixed(2);
+// Every size below is relative to the widget (cqi and cqh), so that the value
+// takes the height left by the thresholds, which stay right under it.
+// Regular text averages about 0.55em a character, and 16px separate the two
+// thresholds: long ones get smaller to stay on one line.
+const getThresholdFontSize = ({
+  length,
+  min,
+  pref
+}: {
+  length: number;
+  min: string;
+  pref: number;
+}): string =>
+  `clamp(${min}, min(${pref / 2}cqi, (100cqi - 16px) / ${(Math.max(length, 1) * 0.55).toFixed(2)}), 30px)`;
 
-  return `clamp(10px, min(${widthRatio}cqi, ${valueHeightRatio}cqh), 150px)`;
+const getValueFontSize = ({
+  length,
+  thresholdFontSize
+}: {
+  length: number;
+  thresholdFontSize?: string;
+}): string => {
+  const widthRatio = (valueWidthBudget / Math.max(length, 1)).toFixed(2);
+  const height = thresholdFontSize
+    ? `100cqh - 1.5 * ${thresholdFontSize} - 8px`
+    : '100cqh';
+
+  return `clamp(10px, min(${widthRatio}cqi, (${height}) * 0.85), 150px)`;
+};
+
+// "1.23 KiB/s" gives "1.23" and " KiB/s". A value without a leading number is
+// left whole.
+const splitUnit = (text: string): { amount: string; unit: string } => {
+  const amount = text.match(/^-?[\d.,]+(?:e[+-]?\d+)?/)?.[0] ?? text;
+
+  return { amount, unit: text.slice(amount.length) };
 };
 
 export interface Props {
@@ -45,10 +73,9 @@ export const Text = ({
   labels,
   baseColor,
   prefThresholds = 14,
-  minThresholds
+  minThresholds = '10px'
 }: Props): ReactElement | null => {
   const theme = useTheme();
-  const { classes, cx } = useTextStyles();
   const { ref, width = 0 } = useResizeObserver();
 
   if (isNil(data)) {
@@ -91,43 +118,53 @@ export const Text = ({
       value: metricValue
     }) || '';
 
+  const { amount, unit } = splitUnit(value);
+  const warningText = `${warningLabel}${warningThresholdLabels.join(' - ')}`;
+  const criticalText = `${criticalLabel}${criticalThresholdLabels.join(' - ')}`;
+  const thresholdFontSize = getThresholdFontSize({
+    length: warningText.length + criticalText.length,
+    min: minThresholds,
+    pref: prefThresholds
+  });
+
   return (
-    <div className={classes.graphText} ref={ref}>
-      <div className={classes.value} data-testid="single-metric-value">
-        <Typography
-          sx={{
+    <div className="size-full [container-type:size]" ref={ref}>
+      <div className="flex h-full flex-col items-center justify-center gap-2 whitespace-nowrap">
+        <div
+          className="font-bold leading-none"
+          data-testid="single-metric-value"
+          style={{
             color,
-            fontSize: getValueFontSize(value),
-            fontWeight: 'bold',
-            lineHeight: 1.2,
-            textAlign: 'center',
-            whiteSpace: 'nowrap'
+            fontSize: getValueFontSize({
+              // The unit is half the size of the digits.
+              length: amount.length + unit.length / 2,
+              thresholdFontSize: thresholds.enabled
+                ? thresholdFontSize
+                : undefined
+            })
           }}
-          variant="h2"
         >
-          {value}
-        </Typography>
-      </div>
-      {thresholds.enabled && (
-        <div className={classes.thresholds}>
-          <FluidTypography
-            containerClassName={cx(classes.thresholdLabel, classes.warning)}
-            max="30px"
-            min={minThresholds}
-            pref={prefThresholds}
-            text={`${warningLabel}${warningThresholdLabels.join(' - ')}`}
-            variant="h5"
-          />
-          <FluidTypography
-            containerClassName={cx(classes.thresholdLabel, classes.critical)}
-            max="30px"
-            min={minThresholds}
-            pref={prefThresholds}
-            text={`${criticalLabel}${criticalThresholdLabels.join(' - ')}`}
-            variant="h5"
-          />
+          {amount}
+          {unit && (
+            // Raised by the difference in height, to line up with the top of
+            // the digits.
+            <span className="align-[0.7em] text-[0.5em]">{unit}</span>
+          )}
         </div>
-      )}
+        {thresholds.enabled && (
+          <div
+            className="flex gap-4 leading-normal"
+            style={{ fontSize: thresholdFontSize }}
+          >
+            <span className="text-[var(--color-warning-main)]">
+              {warningText}
+            </span>
+            <span className="text-[var(--color-error-main)]">
+              {criticalText}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
