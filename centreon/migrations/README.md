@@ -58,6 +58,12 @@ TABLE`...), as it would apply to the next migrations of the run: use a user vari
 rejects transaction control and table locks. A statement run through `$this->connection` escapes these checks: never
 change the session that way.
 
+A module set runs on `centreon`. A module owning tables in `centreon_storage` changes them from the same set, by
+qualified names: `$this->realtimeTable('mod_bam_reporting')` gives `` `centreon_storage`.`mod_bam_reporting` `` with
+the actual database name, and `$this->realtimeDatabase()` the bare name, e.g. to read `information_schema`. Both
+databases are on the same server, as everywhere in Centreon: a `DmlMigration` changing both stays all or nothing on
+InnoDB tables.
+
 In both, never skip (`skipIf()`, `SkipMigration`): a skipped migration fails the run, as Doctrine would not record it.
 Describe the change in `getDescription()`, pass one statement per `addSql()` call, and implement `revert()`,
 which `down()` calls. `$schema` is read only: a migration changing it fails, as Doctrine would run the SQL of the
@@ -106,8 +112,6 @@ bin/console.new centreon:migrations:rollback <version|prev|first> (--set=realtim
 
 ## Known limits
 
-- A module set targets the `centreon` database only: a module owning tables in `centreon_storage` cannot change
-  them through migrations yet.
 - A module set only takes its own lock: do not migrate a module while the platform is being updated.
 - Uninstalling a module keeps its `doctrine_migration_versions_<name>` table: once reinstalled, the migrations it
   already executed do not run again.

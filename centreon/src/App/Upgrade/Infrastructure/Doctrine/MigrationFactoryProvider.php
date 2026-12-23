@@ -38,6 +38,7 @@ use Doctrine\Migrations\Metadata\ExecutedMigration;
 use Doctrine\Migrations\Provider\DBALSchemaDiffProvider;
 use Doctrine\Migrations\Provider\LazySchemaDiffProvider;
 use Doctrine\Migrations\Provider\SchemaDiffProvider;
+use Doctrine\Migrations\Version\MigrationFactory;
 use Doctrine\Persistence\ConnectionRegistry;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -142,6 +143,7 @@ final readonly class MigrationFactoryProvider
     {
         $shared = $this->connections->getConnection($configuration->connection);
         Assert::isInstanceOf($shared, Connection::class, sprintf('The "%s" connection is not a DBAL connection.', $configuration->connection));
+        $realtimeDatabase = $this->realtimeDatabase();
 
         // The migrations run on a connection of their own: they would wait for the locks of an open transaction.
         if ($initialize) {
@@ -177,11 +179,28 @@ final readonly class MigrationFactoryProvider
             new ExistingConnection($connection),
             new MigrationStepLogger($this->logger, $this->platformVersion, $step),
         );
+        $factory->setDefinition(
+            MigrationFactory::class,
+            static fn (DependencyFactory $factory): MigrationFactory => new RealtimeDatabaseMigrationFactory($factory->getConnection(), $factory->getLogger(), $realtimeDatabase),
+        );
         $factory->setService(SchemaDiffProvider::class, new ReadOnlySchemaDiffProvider(new LazySchemaDiffProvider(
             new DBALSchemaDiffProvider($connection->createSchemaManager(), $platform),
         )));
 
         return $factory;
+    }
+
+    /**
+     * @throws \LogicException
+     */
+    private function realtimeDatabase(): string
+    {
+        $realtime = $this->connections->getConnection('realtime');
+        Assert::isInstanceOf($realtime, Connection::class, 'The "realtime" connection is not a DBAL connection.');
+        $database = $realtime->getParams()['dbname'] ?? null;
+        Assert::stringNotEmpty($database, 'The "realtime" connection names no database.');
+
+        return $database;
     }
 
     /**
