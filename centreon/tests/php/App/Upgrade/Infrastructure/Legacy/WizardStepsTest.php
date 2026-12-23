@@ -227,6 +227,7 @@ final class WizardStepsTest extends TestCase
 
         self::assertSame('1', $response['result']);
         self::assertSame('Error when applying post update: An update is still running: wait, then retry', $response['msg']);
+        self::assertDirectoryExists(dirname(__DIR__, 6) . '/www/install', 'The post-update removes it');
     }
 
     public function testTheUpgradeWizardStopsAtTheCacheStepWhenTheLockStoreFails(): void

@@ -40,6 +40,8 @@ use Symfony\Component\Lock\LockInterface;
 
 class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements Webservice\WebserviceAutorizeRestApiInterface
 {
+    private const array LOCKED_TYPES = [ModuleSource::TYPE, WidgetSource::TYPE];
+
     /**
      * Authorize to access to the action.
      *
@@ -149,13 +151,11 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        if (in_array($type, [ModuleSource::TYPE, WidgetSource::TYPE], true)) {
-            try {
-                // Released on return.
-                $lock = $this->lockChanges($id, $type);
-            } catch (\RuntimeException $e) {
-                return new Response(new UpdateAction(null, $e->getMessage()), false);
-            }
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response(new UpdateAction(null, $e->getMessage()), false);
         }
 
         $status = false;
@@ -196,13 +196,11 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        if (in_array($type, [ModuleSource::TYPE, WidgetSource::TYPE], true)) {
-            try {
-                // Released on return.
-                $lock = $this->lockChanges($id, $type);
-            } catch (\RuntimeException $e) {
-                return new Response(new UpdateAction(null, $e->getMessage()), false);
-            }
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response(new UpdateAction(null, $e->getMessage()), false);
         }
 
         $status = false;
@@ -313,13 +311,11 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        if (in_array($type, [ModuleSource::TYPE, WidgetSource::TYPE], true)) {
-            try {
-                // Released on return.
-                $lock = $this->lockChanges($id, $type);
-            } catch (\RuntimeException $e) {
-                return new Response($e->getMessage(), false);
-            }
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response($e->getMessage(), false);
         }
 
         $status = false;
@@ -351,9 +347,15 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
      * Concurrent changes would replay a module's scripts, or duplicate a widget's parameters.
      *
      * @throws \RuntimeException with the reason the lock is not taken
+     *
+     * @return LockInterface|null null for a type that is not locked
      */
-    private function lockChanges(string $id, string $type): LockInterface
+    private function lockChanges(string $id, string $type): ?LockInterface
     {
+        if (! in_array($type, self::LOCKED_TYPES, true)) {
+            return null;
+        }
+
         $version = InstalledVersions::getRootPackage()['pretty_version'];
         try {
             $lock = $this->moduleChangeGuard()->lock();
