@@ -1,7 +1,6 @@
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useEffect } from 'react';
 
-import { margin } from '../../common';
 import { mousePositionAtom } from '../interactionWithGraphAtoms';
 import type { Props } from '.';
 import {
@@ -10,6 +9,7 @@ import {
 } from './annotationsAtoms';
 
 const useAnnotation = ({
+  graphMarginLeft,
   graphWidth,
   data,
   xScale
@@ -28,7 +28,7 @@ const useAnnotation = ({
       return;
     }
 
-    const mousePositionX = mousePosition[0] - margin.left;
+    const mousePositionX = mousePosition[0] - graphMarginLeft;
 
     changeAnnotationHovered({
       annotationHoveredId,
@@ -42,6 +42,7 @@ const useAnnotation = ({
     annotationHoveredId,
     changeAnnotationHovered,
     data,
+    graphMarginLeft,
     graphWidth,
     xScale
   ]);

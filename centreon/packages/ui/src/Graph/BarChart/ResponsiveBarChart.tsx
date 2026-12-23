@@ -69,6 +69,10 @@ interface Props
   end: string;
 }
 
+// Room left to the time axis of a vertical bar chart, set apart from the line
+// chart margins.
+const verticalTimeAxisWidth = 35;
+
 const ResponsiveBarChart = ({
   graphRef,
   graphData,
@@ -200,6 +204,8 @@ const ResponsiveBarChart = ({
   const leftScale = yScalesPerUnit[firstUnit ?? allUnits[0]];
   const rightScale = yScalesPerUnit[secondUnit ?? allUnits[1]];
 
+  const displayLegend = legend?.display ?? true;
+
   const { maxLeftAxisCharacters, maxRightAxisCharacters } =
     useComputeYAxisMaxCharacters({
       axis,
@@ -208,6 +214,7 @@ const ResponsiveBarChart = ({
       graphHeight,
       graphWidth,
       isHorizontal,
+      isLegendDisplayed: displayLegend,
       leftScale,
       rightScale
     });
@@ -223,8 +230,6 @@ const ResponsiveBarChart = ({
     },
     useDeepCompare([lines])
   );
-
-  const displayLegend = legend?.display ?? true;
 
   const showGridLines = useMemo(
     () => isNil(axis?.showGridLines) || axis?.showGridLines,
@@ -297,8 +302,9 @@ const ResponsiveBarChart = ({
             base={baseAxis}
             displayedLines={displayedLines}
             graphHeight={graphHeight}
-            graphWidth={graphWidth - (isHorizontal ? 0 : margin.left - 15)}
+            graphWidth={graphWidth - (isHorizontal ? 0 : verticalTimeAxisWidth)}
             gridLinesType={axis?.gridLinesType}
+            isLegendDisplayed={displayLegend}
             leftScale={leftScale}
             maxLeftAxisCharacters={maxLeftAxisCharacters}
             orientation={isHorizontal ? 'horizontal' : 'vertical'}
@@ -316,7 +322,7 @@ const ResponsiveBarChart = ({
                 size={
                   isHorizontal
                     ? graphHeight - margin.bottom
-                    : graphWidth - (margin.left - 15)
+                    : graphWidth - verticalTimeAxisWidth
                 }
                 timeScale={xScaleLinear}
               />

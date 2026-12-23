@@ -9,6 +9,8 @@ import useAnnotation from './useAnnotation';
 
 export interface Props {
   data: Array<TimelineEvent>;
+  // The offset of the plot in the chart, where the mouse position starts.
+  graphMarginLeft: number;
   graphHeight: number;
   graphSvgRef: MutableRefObject<SVGSVGElement | null>;
   graphWidth: number;
@@ -18,12 +20,14 @@ export interface Props {
 const Annotations = ({
   xScale,
   data,
+  graphMarginLeft,
   graphHeight,
   graphWidth,
   graphSvgRef
 }: Props): JSX.Element => {
   const annotationHoveredId = useAnnotation({
     data,
+    graphMarginLeft,
     graphSvgRef,
     graphWidth,
     xScale
