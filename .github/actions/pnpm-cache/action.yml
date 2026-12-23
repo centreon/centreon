@@ -1,0 +1,33 @@
+name: pnpm-cache
+description: |
+  Restore the pnpm store. Only runs on develop and dev-* save it: a cache saved by a pull request
+  cannot be used by other pull requests and fills the cache quota of the repository.
+inputs:
+  dependencies_lock_file:
+    description: "The frontend dependencies lock file path"
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Get pnpm store path
+      id: store
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    # No restore-keys here: the saved store would keep the packages of the previous lock files.
+    - name: Restore and save pnpm store
+      if: ${{ github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/dev-') }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ inputs.dependencies_lock_file }}-${{ hashFiles(inputs.dependencies_lock_file) }}
+
+    # Same path and key as above, or the cache of the branch is not found.
+    - name: Restore pnpm store
+      if: ${{ github.ref != 'refs/heads/develop' && ! startsWith(github.ref, 'refs/heads/dev-') }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ inputs.dependencies_lock_file }}-${{ hashFiles(inputs.dependencies_lock_file) }}
+        restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ inputs.dependencies_lock_file }}-
