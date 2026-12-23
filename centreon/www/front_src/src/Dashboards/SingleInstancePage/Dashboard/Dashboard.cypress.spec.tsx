@@ -193,6 +193,17 @@ const checkElement = ({ isExpanded, content }: CheckElement) => {
   cy.get('@modal').contains(content, { timeout: 120000 });
 };
 
+// Scrollbars take room on Linux but not on macOS, which moves the widgets.
+const hideScrollbars = () => {
+  cy.wrap(
+    Cypress.automation('remote:debugger:protocol', {
+      command: 'Emulation.setScrollbarsHidden',
+      params: { hidden: true }
+    }),
+    { log: false }
+  );
+};
+
 const takeSnapshot = ({ widgetName, titleSnapshot }: TakeSnapshot) => {
   if (equals(widgetName, 'centreon-widget-webpage')) {
     return;
@@ -652,6 +663,8 @@ describe('Dashboard', () => {
       initializeMultiWidgetDashboard();
     });
     it('expands-reduces the widget when the corresponding button is clicked', () => {
+      hideScrollbars();
+
       federatedWidgets.forEach((widget) => {
         const widgetName = widget.moduleName;
 
@@ -659,8 +672,9 @@ describe('Dashboard', () => {
           .as('header')
           .scrollIntoView();
         waitWidgetData({ isExpanded: false, widgetName });
-        // The actions show while the widget is hovered.
-        cy.get('@header').realHover();
+        // The actions show while the widget is hovered. The title is used, as
+        // hovering a chart opens a tooltip.
+        cy.get('@header').contains(widgetName).realHover();
         cy.get('@header').findByLabelText(labelExpand).should('be.visible');
 
         takeSnapshot({
@@ -668,7 +682,10 @@ describe('Dashboard', () => {
           widgetName: widgetName
         });
 
-        cy.get('@header').findByLabelText(labelExpand).click();
+        // The pointer leaves first: the expanded widget would open a tooltip
+        // under it. The button is then hidden again, hence the forced click.
+        cy.get('body').realHover({ position: 'topLeft' });
+        cy.get('@header').findByLabelText(labelExpand).click({ force: true });
         cy.findByRole('dialog').as('modal');
         cy.get('@modal').should('be.visible');
 
