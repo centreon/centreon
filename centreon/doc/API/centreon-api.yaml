@@ -7704,6 +7704,67 @@ paths:
             type: string
           style: simple
           explode: false
+  /api/ai/alert-correlation:
+    post:
+      operationId: api_aialert-correlation_post
+      tags:
+        - AiAssistance
+      responses:
+        '403':
+          description: 'The user has no access to the Resources Status page'
+        '409':
+          description: 'No AI provider is enabled, or its spend limit is reached'
+        '502':
+          description: 'The AI provider could not be reached or rejected the request, or its API token could not be read from the vault'
+        '200':
+          description: 'AiAssistance resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/CorrelateAlertsResource.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorrelateAlertsResource'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Correlate several alerts to surface a likely common cause'
+      description: 'Analyze a set of non-OK resources selected in the listing and produce a Markdown analysis (likely root cause, grouping, suggested next steps) instead of treating each alert in isolation. The facts of the selected resources are sent to the enabled AI provider.'
+      parameters: []
+      requestBody:
+        description: 'The new AiAssistance resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/CorrelateAlertsResource.CorrelateAlertsInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrelateAlertsResource.CorrelateAlertsInput'
+        required: true
   /api/ai/availability:
     get:
       operationId: api_aiavailability_get
@@ -19511,6 +19572,94 @@ components:
               writeOnly: true
               description: 'Set to true to remove the stored API token, for an OpenAI-compatible server that needs none (refused for the other types). Ignored when a new api_token is given. Leaving api_token out never removes the token.'
               type: boolean
+    CorrelateAlertsResource:
+      type: object
+      properties:
+        analysis:
+          description: 'Markdown analysis of the selected alerts'
+          type: string
+        model:
+          description: 'Model that produced the analysis'
+          type: string
+          example: claude-sonnet-4-6
+        truncated:
+          description: 'Whether the analysis was cut at the length limit of the answer: it is then incomplete'
+          type: boolean
+    CorrelateAlertsResource.CorrelateAlertsInput:
+      type: object
+      properties:
+        resources:
+          minItems: 2
+          maxItems: 50
+          description: 'The selected resources to correlate (at least two)'
+          type: array
+          items:
+            $ref: '#/components/schemas/CorrelatedResourceInput'
+    CorrelateAlertsResource.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            analysis:
+              description: 'Markdown analysis of the selected alerts'
+              type: string
+            model:
+              description: 'Model that produced the analysis'
+              type: string
+              example: claude-sonnet-4-6
+            truncated:
+              description: 'Whether the analysis was cut at the length limit of the answer: it is then incomplete'
+              type: boolean
+    CorrelatedResourceInput:
+      type: object
+      properties:
+        name:
+          minLength: 1
+          maxLength: 255
+          type: string
+          example: Ping
+        resource_type:
+          minLength: 1
+          maxLength: 50
+          type: string
+          example: service
+        status:
+          minLength: 1
+          maxLength: 50
+          type: string
+          example: CRITICAL
+        parent_name:
+          maxLength: 255
+          description: 'Name of the parent host, for services'
+          type:
+            - string
+            - 'null'
+        information:
+          maxLength: 10000
+          description: 'Latest check output'
+          type:
+            - string
+            - 'null'
+        duration:
+          maxLength: 255
+          type:
+            - string
+            - 'null'
+          example: '2h 31m'
+        tries:
+          maxLength: 50
+          type:
+            - string
+            - 'null'
+          example: '3/3 (Hard)'
+        is_acknowledged:
+          description: 'Whether the resource is acknowledged'
+          type: boolean
+        is_in_downtime:
+          description: 'Whether the resource is in downtime'
+          type: boolean
     ExplainResourceResource:
       type: object
       properties:

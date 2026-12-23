@@ -11,3 +11,14 @@ export const labelUnreadableAnswer = "The server's answer could not be read";
 
 export const labelAiBudgetExhausted =
   'AI budget reached for the current period';
+
+export const labelAnalyze = 'Analyze';
+export const labelAiAnalysis = 'AI analysis';
+export const labelAiAnalysisDisclaimer =
+  'AI-generated from the selected resources: verify before acting.';
+export const labelAnalyzeHint =
+  'Analyze the selected resources together to surface a likely common cause';
+export const labelAnalyzeMinSelection =
+  'Select at least one resource to analyze';
+export const labelAnalyzeMostSevere =
+  'Only the {{max}} most severe of the selected resources are analyzed';

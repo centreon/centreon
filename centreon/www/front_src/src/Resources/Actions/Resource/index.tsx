@@ -312,7 +312,7 @@ const ResourceActionsButtons = ({
             />
           </div>
         )}
-        {isAiConfigured && !renderMoreSecondaryActions && (
+        {isAiConfigured && (
           <div className={cx({ [classes.action]: !displayCondensed })}>
             <AnalyzeResources
               displayCondensed={displayCondensed}

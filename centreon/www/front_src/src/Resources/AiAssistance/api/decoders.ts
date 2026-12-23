@@ -3,6 +3,7 @@ import { JsonDecoder } from 'ts.data.json';
 import {
   AiAvailability,
   AiUnavailableReason,
+  CorrelateAlertsResult,
   ExplainResourceResult
 } from '../models';
 
@@ -34,4 +35,13 @@ export const explainResourceDecoder = JsonDecoder.object<ExplainResourceResult>(
     truncated: optionalTruncated
   },
   'ExplainResourceResult'
+);
+
+export const correlateAlertsDecoder = JsonDecoder.object<CorrelateAlertsResult>(
+  {
+    analysis: JsonDecoder.string,
+    model: JsonDecoder.string,
+    truncated: optionalTruncated
+  },
+  'CorrelateAlertsResult'
 );

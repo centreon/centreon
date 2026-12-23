@@ -2,6 +2,11 @@ import { Resource } from '../../models';
 
 export const model = 'claude-sonnet-4-6';
 
+export const correlationResponse = {
+  analysis: '## Likely root cause\n\n- The host db-server-01 is down.',
+  model
+};
+
 export const resourceExplanationResponse = {
   explanation: '## What this means\n\n- The ping check lost all packets.',
   model
