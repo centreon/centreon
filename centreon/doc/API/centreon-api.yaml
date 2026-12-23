@@ -181,6 +181,9 @@ tags:
     description: |-
       An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
       with the read-write access.
+  -
+    name: AccessRulesReload
+    description: "Resource 'AccessRulesReload' operations."
 security:
   -
     Token: []
@@ -9193,6 +9196,95 @@ paths:
             schema:
               $ref: '#/components/schemas/ResourceAccess.PatchResourceAccessInput.jsonMergePatch'
         required: true
+  /api/administration/access_rules_reload:
+    post:
+      operationId: api_administrationaccess_rules_reload_post
+      tags:
+        - AccessRulesReload
+      responses:
+        '204':
+          description: 'Reload requested'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to reload the access rules'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Reload the access rules'
+      description: 'Has the visible resources of every access rule computed again in the background, within a minute, and the sessions of the users load their rights again at their next page.'
+      parameters: []
+      requestBody:
+        description: 'The new AccessRulesReload resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/AccessRulesReload.ReloadAccessRulesInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessRulesReload.ReloadAccessRulesInput'
+        required: true
+  /api/administration/access_rules_reload/users:
+    get:
+      operationId: api_administrationaccess_rules_reloadusers_get_collection
+      tags:
+        - AccessRulesReload
+      responses:
+        '200':
+          description: 'AccessRulesReload collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'AccessRulesReload.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/AccessRulesReload.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccessRulesReload'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'List the connected users the access rules apply to'
+      description: 'By name, one member per user whatever their number of sessions. Administrators are left out: they see everything whatever the access rules.'
+      parameters: []
 components:
   securitySchemes:
     Token:
@@ -20963,3 +21055,54 @@ components:
           type: integer
         name:
           type: string
+    AccessRulesReload:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        sessions_count:
+          type: integer
+        last_activity:
+          description: 'When the user last contacted the server; null when unknown'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        is_reload_pending:
+          description: 'Whether the user has yet to load their new rights, at their next page'
+          type: boolean
+    AccessRulesReload.ReloadAccessRulesInput:
+      type: object
+      properties:
+        user_ids:
+          minItems: 1
+          description: 'The users whose sessions load their rights again; null or absent for every connected user'
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+    AccessRulesReload.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            sessions_count:
+              type: integer
+            last_activity:
+              description: 'When the user last contacted the server; null when unknown'
+              type:
+                - string
+                - 'null'
+              format: date-time
+            is_reload_pending:
+              description: 'Whether the user has yet to load their new rights, at their next page'
+              type: boolean

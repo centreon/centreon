@@ -1,6 +1,7 @@
 const routeMap = {
   about: '/administration/about',
   accessGroups: '/administration/acl/access-groups',
+  accessRulesReload: '/administration/acl/reload',
   actionAccesses: '/administration/acl/action-access',
   additionalConnectorConfiguration:
     '/configuration/additional-connector-configurations',

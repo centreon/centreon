@@ -25496,3 +25496,43 @@ msgstr "Vous êtes sur le point de dupliquer l'accès aux ressources <strong>{{ 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} resource accesses.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux ressources.</strong> Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "Reload access rules"
+msgstr "Recharger les règles d'accès"
+
+#: unknown
+msgid "Apply the latest changes of the access rules to the connected users"
+msgstr "Appliquez les dernières modifications des règles d'accès aux utilisateurs connectés"
+
+#: unknown
+msgid "Last activity"
+msgstr "Dernière activité"
+
+#: unknown
+msgid "Reload at next page"
+msgstr "Rechargement à la prochaine page"
+
+#: unknown
+msgid "Reload for everyone"
+msgstr "Recharger pour tous"
+
+#: unknown
+msgid "Reload for the selection"
+msgstr "Recharger pour la sélection"
+
+#: unknown
+msgid "Reload for {{name}}"
+msgstr "Recharger pour {{name}}"
+
+#: unknown
+msgid "Reload requested: the access rules are applied within a minute"
+msgstr "Rechargement demandé : les règles d'accès sont appliquées dans la minute"
+
+#: unknown
+msgid "No connected user. Administrators are not listed: they see everything."
+msgstr "Aucun utilisateur connecté. Les administrateurs ne sont pas listés : ils voient tout."
+
+#: unknown
+msgid "The connected users could not be loaded"
+msgstr "Les utilisateurs connectés n'ont pas pu être chargés"

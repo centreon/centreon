@@ -24710,3 +24710,43 @@ msgstr ""
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} resource accesses.</strong> How many duplications would you like to make?"
 msgstr ""
+
+#: unknown
+msgid "Reload access rules"
+msgstr ""
+
+#: unknown
+msgid "Apply the latest changes of the access rules to the connected users"
+msgstr ""
+
+#: unknown
+msgid "Last activity"
+msgstr ""
+
+#: unknown
+msgid "Reload at next page"
+msgstr ""
+
+#: unknown
+msgid "Reload for everyone"
+msgstr ""
+
+#: unknown
+msgid "Reload for the selection"
+msgstr ""
+
+#: unknown
+msgid "Reload for {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Reload requested: the access rules are applied within a minute"
+msgstr ""
+
+#: unknown
+msgid "No connected user. Administrators are not listed: they see everything."
+msgstr ""
+
+#: unknown
+msgid "The connected users could not be loaded"
+msgstr ""

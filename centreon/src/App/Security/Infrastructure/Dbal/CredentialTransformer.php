@@ -47,6 +47,7 @@ use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Aggregate\Role;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Security\AccessGroupPermissionEnum;
+use App\Security\Domain\Security\AccessRulesReloadPermissionEnum;
 use App\Security\Domain\Security\ActionAccessPermissionEnum;
 use App\Security\Domain\Security\MenuAccessPermissionEnum;
 use App\Security\Domain\Security\ResourceAccessPermissionEnum;
@@ -109,6 +110,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_ADMINISTRATION_ACL_ACTIONS_ACCESS_RW' => ActionAccessPermissionEnum::CanReadAndWrite->value,
         'ROLE_ADMINISTRATION_ACL_RESOURCES_ACCESS_R' => ResourceAccessPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_ACL_RESOURCES_ACCESS_RW' => ResourceAccessPermissionEnum::CanReadAndWrite->value,
+        'ROLE_ADMINISTRATION_ACL_RELOAD_ACL_R' => AccessRulesReloadPermissionEnum::CanRead->value,
+        'ROLE_ADMINISTRATION_ACL_RELOAD_ACL_RW' => AccessRulesReloadPermissionEnum::CanReadAndWrite->value,
         'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];

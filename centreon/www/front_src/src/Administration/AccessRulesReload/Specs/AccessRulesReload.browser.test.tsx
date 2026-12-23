@@ -1,0 +1,120 @@
+import { waitForRequest } from '@test-setup/api';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  labelConnectedUsersLoadFailed,
+  labelNoConnectedUser,
+  labelReloadForEveryone,
+  labelReloadForSelection,
+  labelReloadPending,
+  labelReloadRequested,
+  labelRetry,
+  labelUpToDate
+} from '../translatedLabels';
+import initialize, { interceptUsers } from './initialize';
+
+const getRow = async (name: string): Promise<HTMLElement> => {
+  const row = (await screen.findByText(name)).closest('[role="row"]');
+
+  return row as HTMLElement;
+};
+
+const getButton = (name: string): Promise<HTMLElement> =>
+  screen.findByRole('button', { name });
+
+describe('Reload access rules: ', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
+  it('lists the connected users with their sessions and status', async () => {
+    initialize();
+
+    const alice = within(await getRow('alice'));
+
+    expect(alice.getByText('2')).toBeVisible();
+    expect(alice.getByText(/March 2, 2026/)).toBeVisible();
+    expect(alice.getByText(labelUpToDate)).toBeVisible();
+    expect(
+      within(await getRow('bob')).getByText(labelReloadPending)
+    ).toBeVisible();
+  });
+
+  it('tells there is nobody to reload for', async () => {
+    initialize({ isEmpty: true });
+
+    expect(await screen.findByText(labelNoConnectedUser)).toBeVisible();
+  });
+
+  it('reloads for everyone without a selection', async () => {
+    initialize();
+    await getRow('alice');
+
+    await userEvent.click(await getButton(labelReloadForEveryone));
+
+    const { request } = await waitForRequest('@reload');
+
+    expect(request.body).toEqual({});
+    expect(await screen.findByText(labelReloadRequested)).toBeVisible();
+  });
+
+  it('reloads for the selected users, then clears the selection', async () => {
+    initialize();
+
+    await userEvent.click(within(await getRow('bob')).getByRole('checkbox'));
+    await userEvent.click(await getButton(labelReloadForSelection));
+
+    const { request } = await waitForRequest('@reload');
+
+    expect(request.body).toEqual({ user_ids: [12] });
+    expect(await getButton(labelReloadForEveryone)).toBeVisible();
+  });
+
+  it('reloads for one user from their row', async () => {
+    initialize();
+    await getRow('alice');
+
+    await userEvent.click(await getButton('Reload for alice'));
+
+    const { request } = await waitForRequest('@reload');
+
+    expect(request.body).toEqual({ user_ids: [11] });
+  });
+
+  it('keeps the selection when the API refuses the reload', async () => {
+    initialize({ isReloadRefused: true });
+
+    await userEvent.click(within(await getRow('bob')).getByRole('checkbox'));
+    await userEvent.click(await getButton(labelReloadForSelection));
+    await waitForRequest('@reload');
+
+    expect(await screen.findByText('Refused')).toBeVisible();
+    expect(screen.queryByText(labelReloadRequested)).toBeNull();
+    expect(await getButton(labelReloadForSelection)).toBeVisible();
+  });
+
+  it('only shows the list without write access', async () => {
+    initialize({ hasWriteAccess: false });
+    await getRow('alice');
+
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryByText(labelReloadForEveryone)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Reload for alice' })
+    ).toBeNull();
+  });
+
+  it('offers to retry when the users could not be loaded', async () => {
+    initialize({ hasFailed: true });
+
+    expect(
+      await screen.findByText(labelConnectedUsersLoadFailed)
+    ).toBeVisible();
+
+    interceptUsers();
+    await userEvent.click(await getButton(labelRetry));
+
+    expect(await getRow('alice')).toBeVisible();
+  });
+});
