@@ -92,7 +92,7 @@ const dataToFormData = ({ panels, formData }: DataToFormDataProps): void => {
 };
 
 interface UseSaveDashboardState {
-  saveDashboard: () => void;
+  saveDashboard: () => Promise<void>;
 }
 
 const useSaveDashboard = (): UseSaveDashboardState => {
@@ -115,40 +115,35 @@ const useSaveDashboard = (): UseSaveDashboardState => {
     method: Method.POST
   });
 
-  const saveDashboard = (): void => {
+  const saveDashboard = async (): Promise<void> => {
     const formData = new FormData();
 
     dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
 
-    const grid = document.querySelector<HTMLElement>('.react-grid-layout');
-
-    captureDashboardThumbnail({
+    // The dashboard is saved without a new thumbnail when it cannot be
+    // captured.
+    const thumbnail = await captureDashboardThumbnail({
       backgroundColor: theme.palette.background.default,
-      grid
-    })
-      .then((blob) => {
-        if (!blob) {
-          return;
-        }
+      grid: document.querySelector<HTMLElement>('.react-grid-layout')
+    }).catch(() => null);
 
-        formData.append('thumbnail_data', blob, `dashboard-${dashboardId}.png`);
-        formData.append('thumbnail[directory]', 'dashboards');
-        formData.append('thumbnail[name]', `dashboard-${dashboardId}.png`);
-      })
-      // The dashboard is saved without a new thumbnail when it cannot be
-      // captured.
-      .catch(() => undefined)
-      .finally(() => {
-        mutateAsync({
-          payload: formData
-        }).then(() => {
-          showSuccessMessage(t(labelYourDashboardHasBeenSaved));
-          switchPanelsEditionMode(false);
-          queryClient.invalidateQueries({
-            queryKey: [resource.dashboard, dashboardId]
-          });
-        });
+    if (thumbnail) {
+      const thumbnailName = `dashboard-${dashboardId}.png`;
+
+      formData.append('thumbnail_data', thumbnail, thumbnailName);
+      formData.append('thumbnail[directory]', 'dashboards');
+      formData.append('thumbnail[name]', thumbnailName);
+    }
+
+    mutateAsync({
+      payload: formData
+    }).then(() => {
+      showSuccessMessage(t(labelYourDashboardHasBeenSaved));
+      switchPanelsEditionMode(false);
+      queryClient.invalidateQueries({
+        queryKey: [resource.dashboard, dashboardId]
       });
+    });
   };
 
   return { saveDashboard };

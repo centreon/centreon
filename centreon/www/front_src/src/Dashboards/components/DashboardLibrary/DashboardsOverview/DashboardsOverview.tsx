@@ -1,13 +1,12 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import { Box, useTheme } from '@mui/material';
+import { useTheme } from '@mui/material';
 
-import { DataTable, Tooltip } from '@centreon/ui/components';
+import { DataTable } from '@centreon/ui/components';
 
 import { useAtomValue } from 'jotai';
 import { equals, isNil } from 'ramda';
-import { ReactElement, useMemo } from 'react';
+import { ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
@@ -16,7 +15,6 @@ import { Dashboard } from '../../../api/models';
 import { DashboardLayout } from '../../../models';
 import {
   labelCreateADashboard,
-  labelSaveYourDashboardForThumbnail,
   labelWelcomeToDashboardInterface
 } from '../../../translatedLabels';
 import DashboardCardActions from '../DashboardCardActions/DashboardCardActions';
@@ -34,6 +32,9 @@ import { useDashboardsOverview } from './useDashboardsOverview';
 const DashboardsOverview = (): ReactElement => {
   const theme = useTheme();
   const { t } = useTranslation();
+  // A thumbnail keeps its URL when it is captured again: this has the browser
+  // load it anew each time the library is opened, but not on every render.
+  const [openedAt] = useState(() => Date.now());
 
   const viewMode = useAtomValue(viewModeAtom);
   const search = useAtomValue(searchAtom);
@@ -67,8 +68,10 @@ const DashboardsOverview = (): ReactElement => {
     title: t(labelWelcomeToDashboardInterface)
   };
 
-  const getThumbnailSrc = (dashboard): string =>
-    `img/media/${dashboard.thumbnail?.directory}/${dashboard.thumbnail?.name}?${Date.now()}`;
+  const getThumbnail = ({ id, thumbnail }: Dashboard): string =>
+    thumbnail
+      ? `img/media/${thumbnail.directory}/${thumbnail.name}?${openedAt}`
+      : getFallbackThumbnail({ id, themeMode: theme.palette.mode });
 
   if (isCardsView && isLoading && isNil(data)) {
     return <DashboardsOverviewSkeleton />;
@@ -78,45 +81,23 @@ const DashboardsOverview = (): ReactElement => {
     <div>
       <DataTable isEmpty={isEmptyList} variant="grid">
         {dashboards.map((dashboard) => (
-          <div className="relative grid" key={dashboard.id}>
-            <DataTable.Item
-              Actions={
-                <DashboardCardActions
-                  canEdit={hasEditPermission(dashboard)}
-                  dashboard={dashboard}
-                  isFetchingListing={isLoading}
-                  refetch={refetch}
-                />
-              }
-              description={dashboard.description ?? undefined}
-              hasActions
-              hasCardAction
-              onClick={navigateToDashboard(dashboard)}
-              thumbnail={
-                dashboard.thumbnail
-                  ? getThumbnailSrc(dashboard)
-                  : getFallbackThumbnail({
-                      id: dashboard.id,
-                      themeMode: theme.palette.mode
-                    })
-              }
-              title={dashboard.name}
-            />
-            {!dashboard.thumbnail && (
-              <Box className="absolute top-2 left-2 size-6 rounded-full bg-background-default">
-                <Tooltip
-                  followCursor={false}
-                  label={t(labelSaveYourDashboardForThumbnail)}
-                  placement="top"
-                >
-                  <InfoOutlinedIcon
-                    color="primary"
-                    data-testid="thumbnail-fallback"
-                  />
-                </Tooltip>
-              </Box>
-            )}
-          </div>
+          <DataTable.Item
+            Actions={
+              <DashboardCardActions
+                canEdit={hasEditPermission(dashboard)}
+                dashboard={dashboard}
+                isFetchingListing={isLoading}
+                refetch={refetch}
+              />
+            }
+            description={dashboard.description ?? undefined}
+            hasActions
+            hasCardAction
+            key={dashboard.id}
+            onClick={navigateToDashboard(dashboard)}
+            thumbnail={getThumbnail(dashboard)}
+            title={dashboard.name}
+          />
         ))}
       </DataTable>
     </div>

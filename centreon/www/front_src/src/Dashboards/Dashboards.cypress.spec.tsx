@@ -56,7 +56,6 @@ import {
   labelFavoriteFilter,
   labelName,
   labelSave,
-  labelSaveYourDashboardForThumbnail,
   labelSharesSaved,
   labelShareWithContacts,
   labelUpdate,
@@ -450,10 +449,6 @@ describe('Dashboards', () => {
             .should('match', /^data:image\/svg\+xml/)
             .and('not.equal', firstImage);
         });
-
-      cy.findAllByTestId('thumbnail-fallback').first().trigger('mouseover');
-
-      cy.contains(labelSaveYourDashboardForThumbnail).should('be.visible');
 
       cy.makeSnapshot();
     });
