@@ -73,11 +73,26 @@ final class ProxyUrlTest extends TestCase
         );
     }
 
-    public function testTheCredentialsOfTheAddressAreKeptWhenTheSettingsHoldNone(): void
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideCredentialsOfAnAddress(): iterable
+    {
+        yield 'user and password' => ['admin:secret', 'admin:secret'];
+
+        yield 'user alone' => ['admin', 'admin'];
+
+        yield 'password to encode' => ['admin:pa#s?s/@:1', 'admin:pa%23s%3Fs%2F%40%3A1'];
+
+        yield 'password already encoded' => ['admin:pa%23ss', 'admin:pa%23ss'];
+    }
+
+    #[DataProvider('provideCredentialsOfAnAddress')]
+    public function testTheCredentialsOfTheAddressAreKeptWhenTheSettingsHoldNone(string $written, string $sent): void
     {
         self::assertSame(
-            'http://admin:secret@proxy.internal:3128',
-            ProxyUrl::fromOptions(['proxy_url' => 'http://admin:secret@proxy.internal', 'proxy_port' => '3128'])?->value
+            "http://{$sent}@proxy.internal:3128",
+            ProxyUrl::fromOptions(['proxy_url' => "http://{$written}@proxy.internal", 'proxy_port' => '3128'])?->value
         );
     }
 
@@ -95,6 +110,8 @@ final class ProxyUrlTest extends TestCase
         yield 'port that is no number' => ['proxy.internal', 'none', 'http://proxy.internal:0'];
 
         yield 'two ports' => ['proxy.internal:80', '3128', 'http://proxy.internal:80:3128'];
+
+        yield 'wrong IPv6 address' => ['[1:2:3]', '3128', 'http://[1:2:3]:3128'];
 
         yield 'credentials in the address itself' => ['http://admin:pass@bad host', '', 'http://bad host'];
     }
