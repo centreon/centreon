@@ -10,13 +10,17 @@ import { initReactI18next } from 'react-i18next';
 import {
   aiAlertCorrelationEndpoint,
   aiAvailabilityEndpoint,
+  aiIncidentSummaryEndpoint,
   aiResourceExplanationEndpoint,
   aiResourceFilterEndpoint
 } from '../api/endpoints';
 import {
   correlationResponse,
   getErrorResponse,
-  resourceExplanationResponse
+  getTimelineListing,
+  incidentSummaryResponse,
+  resourceExplanationResponse,
+  timelineEndpoint
 } from './utils';
 
 interface Availability {
@@ -24,7 +28,11 @@ interface Availability {
   reason?: string | null;
 }
 
-type AiCall = 'correlateAlerts' | 'explainResource' | 'translateFilter';
+type AiCall =
+  | 'correlateAlerts'
+  | 'explainResource'
+  | 'summarizeIncident'
+  | 'translateFilter';
 
 interface Props {
   availability?: Availability;
@@ -36,8 +44,15 @@ interface Props {
   failures?: Partial<Record<AiCall, number>>;
   // What the resource filter translation answers.
   filterTranslation?: object;
+  // The number of timeline events in the last 24 hours, as counted for the
+  // summary action.
+  recentTimelineTotal?: number;
   // What the AI calls answer, when not the default response.
   responses?: Partial<Record<AiCall, object>>;
+  // The status the listing of the summarized window answers with.
+  timelineStatus?: number;
+  // The number of timeline events in the summarized window.
+  timelineTotal?: number;
 }
 
 const initialize = (
@@ -48,7 +63,10 @@ const initialize = (
     availabilityStatus = 200,
     failures = {},
     filterTranslation,
-    responses = {}
+    recentTimelineTotal,
+    responses = {},
+    timelineStatus = 200,
+    timelineTotal = 2
   }: Props = {}
 ): ReturnType<typeof createStore> => {
   i18next.use(initReactI18next).init({
@@ -108,6 +126,34 @@ const initialize = (
     alias: 'explainResource',
     path: `**/api${aiResourceExplanationEndpoint}`,
     response: resourceExplanationResponse
+  });
+
+  // The resource's timeline link is requested as is, without the API prefix.
+  interceptAPIRequest({
+    alias: 'listTimeline',
+    method: Method.GET,
+    path: `**${timelineEndpoint}`,
+    response:
+      timelineStatus === 200
+        ? getTimelineListing(timelineTotal)
+        : getErrorResponse(timelineStatus),
+    statusCode: timelineStatus
+  });
+
+  // The count of the recent events, which enables the summary action: a
+  // single event is requested. Registered last, so it is matched first.
+  interceptAPIRequest({
+    alias: 'countRecentTimelineEvents',
+    method: Method.GET,
+    path: `**${timelineEndpoint}`,
+    query: { name: 'limit', value: '1' },
+    response: getTimelineListing(recentTimelineTotal ?? timelineTotal)
+  });
+
+  interceptAiCall({
+    alias: 'summarizeIncident',
+    path: `**/api${aiIncidentSummaryEndpoint}`,
+    response: incidentSummaryResponse
   });
 
   const store = createStore();

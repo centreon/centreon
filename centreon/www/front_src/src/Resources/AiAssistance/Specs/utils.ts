@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../Details/models';
 import { Resource, ResourceListing } from '../../models';
 
 export const model = 'claude-sonnet-4-6';
@@ -47,6 +48,45 @@ export const displayedListing = {
     }
   ]
 } as unknown as ResourceListing;
+
+export const summary =
+  '## Summary\n\n- Ping lost all packets and was acknowledged.';
+
+export const incidentSummaryResponse = { model, summary };
+
+export const timelineEndpoint = '/monitoring/hosts/1/services/1/timeline';
+
+export const incidentDetails = {
+  duration: '2h 31m',
+  information: 'CRITICAL - Packet loss = 100%',
+  links: { endpoints: { timeline: timelineEndpoint } },
+  name: 'Ping',
+  parent: { id: 1, name: 'db-server-01' },
+  status: { name: 'CRITICAL', severity_code: 1 },
+  type: 'service'
+} as unknown as ResourceDetails;
+
+// Newest first, as the timeline lists them; at most the two events below.
+export const getTimelineListing = (total: number): object => ({
+  meta: { limit: 100, page: 1, search: {}, sort_by: {}, total },
+  result: [
+    {
+      contact: { name: 'admin' },
+      content: 'Looking into it',
+      date: '2026-06-12T08:10:00+02:00',
+      id: 2,
+      type: 'acknowledgement'
+    },
+    {
+      content: 'Packet loss = 100%',
+      date: '2026-06-12T08:00:00+02:00',
+      id: 1,
+      status: { name: 'CRITICAL', severity_code: 1 },
+      tries: 3,
+      type: 'event'
+    }
+  ].slice(0, total)
+});
 
 export const selectedResources = [
   {
