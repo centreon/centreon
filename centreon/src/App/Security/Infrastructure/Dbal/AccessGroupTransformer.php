@@ -43,8 +43,8 @@ final readonly class AccessGroupTransformer implements TransformerInterface
     {
         return new AccessGroup(
             id: new AccessGroupId((int) $from['acl_group_id']),
-            name: new AccessGroupName($from['acl_group_name']),
-            alias: (string) $from['acl_group_alias'],
+            name: new AccessGroupName(LegacyText::decode($from['acl_group_name'])),
+            alias: LegacyText::decode((string) $from['acl_group_alias']),
             isActivated: $from['acl_group_activate'] === '1',
             links: new AccessGroupLinks($from['links']),
         );

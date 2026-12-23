@@ -78,9 +78,12 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
 
         if (($search = $criteria->getSearch()) !== null) {
             $value = $qb->createNamedParameter($this->containing($search));
+            $encodedValue = $qb->createNamedParameter($this->containing(LegacyText::encode($search)));
             $qb->andWhere($qb->expr()->or(
                 $qb->expr()->like('g.acl_group_name', $value),
                 $qb->expr()->like('g.acl_group_alias', $value),
+                $qb->expr()->like('g.acl_group_name', $encodedValue),
+                $qb->expr()->like('g.acl_group_alias', $encodedValue),
             ));
         }
 
@@ -131,7 +134,10 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
         $qb = $this->connection->createQueryBuilder();
         $qb->select('1')
             ->from(self::TABLE_NAME, 'g')
-            ->where($qb->expr()->eq('g.acl_group_name', $qb->createNamedParameter($name->value)))
+            ->where($qb->expr()->in(
+                'g.acl_group_name',
+                $qb->createNamedParameter([$name->value, LegacyText::encode($name->value)], ArrayParameterType::STRING),
+            ))
             ->setMaxResults(1);
 
         if ($excludingId instanceof AccessGroupId) {
@@ -163,7 +169,10 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
         }
 
         if ($name !== null) {
-            $qb->andWhere($qb->expr()->like('t.' . $table->targetNameColumn, $qb->createNamedParameter($this->containing($name))));
+            $qb->andWhere($qb->expr()->or(
+                $qb->expr()->like('t.' . $table->targetNameColumn, $qb->createNamedParameter($this->containing($name))),
+                $qb->expr()->like('t.' . $table->targetNameColumn, $qb->createNamedParameter($this->containing(LegacyText::encode($name)))),
+            ));
         }
 
         if (! $pagination instanceof Pagination) {
@@ -199,6 +208,11 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
         return $counts;
     }
 
+    public function canStoreName(AccessGroupName $name): bool
+    {
+        return mb_strlen(LegacyText::toStoredName($name->value)) <= AccessGroupName::MAX_LENGTH;
+    }
+
     public function add(AccessGroup $accessGroup): void
     {
         $this->insertAccessGroup($accessGroup);
@@ -208,6 +222,16 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
     public function addCopy(AccessGroup $copy, AccessGroupId $originalId): void
     {
         $this->insertAccessGroup($copy);
+        $this->connection->executeStatement(
+            <<<'SQL'
+                UPDATE acl_groups copy
+                INNER JOIN acl_groups original ON original.acl_group_id = :originalId
+                SET copy.acl_group_alias = original.acl_group_alias
+                WHERE copy.acl_group_id = :copyId
+                SQL,
+            ['copyId' => $copy->id()->value, 'originalId' => $originalId->value],
+            ['copyId' => ParameterType::INTEGER, 'originalId' => ParameterType::INTEGER],
+        );
 
         foreach (AccessGroupLinkTypeEnum::cases() as $type) {
             $table = AccessGroupLinkTable::of($type);
@@ -364,7 +388,7 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
 
         return new Collection(
             array_map(
-                static fn (array $row): AccessGroupLinkTarget => new AccessGroupLinkTarget((int) $row['id'], $row['name'], $row['is_admin'] === '1'),
+                static fn (array $row): AccessGroupLinkTarget => new AccessGroupLinkTarget((int) $row['id'], LegacyText::decode($row['name']), $row['is_admin'] === '1'),
                 $rows,
             ),
             AccessGroupLinkTarget::class,
@@ -416,7 +440,7 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
     private function columns(AccessGroup $accessGroup): array
     {
         return [
-            'acl_group_name' => $accessGroup->name->value,
+            'acl_group_name' => LegacyText::toStoredName($accessGroup->name->value),
             'acl_group_alias' => $accessGroup->alias,
             'acl_group_activate' => $accessGroup->isActivated ? '1' : '0',
         ];
