@@ -25,6 +25,8 @@ namespace Tests\App\AiConfiguration\Infrastructure\ApiPlatform;
 
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\CreateAiProviderInput;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\DiscoverModelsInput;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestConnectionInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Validation;
@@ -66,5 +68,9 @@ final class ApiTokenInputValidationTest extends TestCase
         yield 'create' => [CreateAiProviderInput::class];
 
         yield 'update' => [AiProviderResource::class];
+
+        yield 'test connection' => [TestConnectionInput::class];
+
+        yield 'discover models' => [DiscoverModelsInput::class];
     }
 }

@@ -25,6 +25,7 @@ namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
+use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
@@ -36,6 +37,9 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Infrastructure\Llm\AnthropicLlmClient;
+use App\AiConfiguration\Infrastructure\Llm\BedrockLlmClient;
+use App\AiConfiguration\Infrastructure\Llm\GeminiLlmClient;
 use App\AiConfiguration\Infrastructure\Llm\HostLookupInterface;
 use App\AiConfiguration\Infrastructure\Llm\LlmClientFactory;
 use App\AiConfiguration\Infrastructure\Llm\OpenAiCompatibleLlmClient;
@@ -63,6 +67,36 @@ final class LlmClientFactoryTest extends TestCase
         $this->factory = $this->createFactory(new MockHttpClient());
     }
 
+    public function testAnthropicProviderGetsTheAnthropicClient(): void
+    {
+        $client = $this->factory->forProvider($this->createAiProvider(AiProviderTypeEnum::Anthropic));
+
+        self::assertInstanceOf(AnthropicLlmClient::class, $client);
+    }
+
+    public function testOtherProvidersGetTheOpenAiCompatibleClient(): void
+    {
+        foreach ([AiProviderTypeEnum::OpenAi, AiProviderTypeEnum::Mistral, AiProviderTypeEnum::OpenAiCompatible] as $type) {
+            $client = $this->factory->forProvider($this->createAiProvider($type));
+
+            self::assertInstanceOf(OpenAiCompatibleLlmClient::class, $client);
+        }
+    }
+
+    public function testGoogleProviderGetsTheGeminiClient(): void
+    {
+        $client = $this->factory->forProvider($this->createAiProvider(AiProviderTypeEnum::Google));
+
+        self::assertInstanceOf(GeminiLlmClient::class, $client);
+    }
+
+    public function testBedrockProviderGetsTheBedrockClient(): void
+    {
+        $client = $this->factory->forProvider($this->createAiProvider(AiProviderTypeEnum::Bedrock));
+
+        self::assertInstanceOf(BedrockLlmClient::class, $client);
+    }
+
     public function testDefaultProviderIsUsed(): void
     {
         $aiProvider = $this->createAiProvider(AiProviderTypeEnum::Anthropic, isActivated: true);
@@ -70,8 +104,7 @@ final class LlmClientFactoryTest extends TestCase
 
         $client = $this->factory->forActivatedProvider();
 
-        // every provider type is served by the OpenAI-compatible client until the dedicated ones arrive
-        self::assertInstanceOf(OpenAiCompatibleLlmClient::class, $client);
+        self::assertInstanceOf(AnthropicLlmClient::class, $client);
     }
 
     public function testMissingDefaultProviderThrows(): void
@@ -98,7 +131,12 @@ final class LlmClientFactoryTest extends TestCase
         );
 
         $this->createFactory($httpClient)
-            ->forProvider($this->createAiProvider(AiProviderTypeEnum::OpenAiCompatible, token: null))
+            ->forConnectionTest(new ConnectionSpec(
+                AiProviderTypeEnum::OpenAiCompatible,
+                new EndpointUrl('https://llm.example.org'),
+                null,
+                new ModelName('qwen3:0.6b'),
+            ))
             ->complete(new LlmRequest(
                 messages: [new LlmMessage(LlmRoleEnum::User, 'ping')],
                 feature: AiFeatureEnum::ConnectionTest,
@@ -143,11 +181,16 @@ final class LlmClientFactoryTest extends TestCase
             isActivated: true,
         );
 
-        try {
-            $factory->forProvider($aiProvider);
-            self::fail('A type that needs a token was given a client without one.');
-        } catch (LlmConfigurationException $exception) {
-            self::assertStringContainsString('has no API token', $exception->getMessage());
+        foreach ([
+            static fn (): \App\AiConfiguration\Domain\Llm\LlmClientInterface => $factory->forProvider($aiProvider),
+            static fn (): \App\AiConfiguration\Domain\Llm\LlmClientInterface => $factory->forConnectionTest(new ConnectionSpec($type, $aiProvider->endpointUrl(), null, new ModelName('a-model'))),
+        ] as $build) {
+            try {
+                $build();
+                self::fail('A type that needs a token was given a client without one.');
+            } catch (LlmConfigurationException $exception) {
+                self::assertStringContainsString('has no API token', $exception->getMessage());
+            }
         }
     }
 
@@ -216,6 +259,28 @@ final class LlmClientFactoryTest extends TestCase
         self::assertSame([], $logger->records());
     }
 
+    public function testAConnectionTestOfACuratedProviderTargetsItsOfficialEndpoint(): void
+    {
+        $urls = [];
+        $httpClient = new MockHttpClient(
+            function (string $method, string $url) use (&$urls): MockResponse {
+                $urls[] = $url;
+
+                return new MockResponse('{"data":[],"has_more":false}');
+            }
+        );
+
+        $this->createFactory($httpClient)
+            ->forConnectionTest(new ConnectionSpec(
+                AiProviderTypeEnum::Anthropic,
+                new EndpointUrl('https://elsewhere.example.org'),
+                new StoredApiToken('a-token'),
+            ))
+            ->listModels();
+
+        self::assertSame(['https://api.anthropic.com/v1/models?limit=1000'], $urls);
+    }
+
     public function testAStoredCuratedProviderIsReachedAtItsOfficialEndpointWhateverIsStored(): void
     {
         $urls = [];
@@ -223,7 +288,7 @@ final class LlmClientFactoryTest extends TestCase
             function (string $method, string $url) use (&$urls): MockResponse {
                 $urls[] = $url;
 
-                return new MockResponse('{"choices":[{"message":{"content":"pong"}}],"model":"a-model"}');
+                return new MockResponse('{"data":[],"has_more":false}');
             }
         );
         $aiProvider = new AiProvider(
@@ -239,13 +304,9 @@ final class LlmClientFactoryTest extends TestCase
         );
         $this->repository->add($aiProvider);
 
-        $this->createFactory($httpClient)->forProvider($aiProvider)->complete(new LlmRequest(
-            messages: [new LlmMessage(LlmRoleEnum::User, 'ping')],
-            feature: AiFeatureEnum::ResourceExplanation,
-            maxTokens: 16,
-        ));
+        $this->createFactory($httpClient)->forProvider($aiProvider)->listModels();
 
-        self::assertSame(['https://api.anthropic.com/v1/chat/completions'], $urls);
+        self::assertSame(['https://api.anthropic.com/v1/models?limit=1000'], $urls);
     }
 
     /**
@@ -378,8 +439,13 @@ final class LlmClientFactoryTest extends TestCase
             unguardedHttpClient: $client('unguarded'),
             hostLookup: new FakeHostLookup(['llm.example.org' => '198.51.100.7'], ['ipv6-only.example.org']),
         )
-            ->forProvider($this->createAiProvider(AiProviderTypeEnum::OpenAiCompatible, endpointUrl: $endpointUrl))
-            ->complete($this->createRequest());
+            ->forConnectionTest(new ConnectionSpec(
+                AiProviderTypeEnum::OpenAiCompatible,
+                new EndpointUrl($endpointUrl),
+                new StoredApiToken('a-token'),
+                new ModelName('llama3'),
+            ))
+            ->complete(LlmRequest::connectionTest(new ModelName('llama3')));
 
         // the address looked up for a name is handed over, so it is not resolved twice
         self::assertSame([[$guarded ? 'guarded' : 'unguarded', $resolve]], $used);
@@ -409,7 +475,11 @@ final class LlmClientFactoryTest extends TestCase
             function (string $method, string $url, array $options) use (&$sentProxy): MockResponse {
                 $sentProxy = $options['proxy'] ?? null;
 
-                return new MockResponse('{"choices":[{"message":{"content":"pong"}}],"model":"a-model"}');
+                return new MockResponse(json_encode([
+                    'content' => [['type' => 'text', 'text' => 'pong']],
+                    'model' => 'claude-sonnet-5-5',
+                    'usage' => ['input_tokens' => 1, 'output_tokens' => 1],
+                ], \JSON_THROW_ON_ERROR));
             }
         );
 
@@ -417,14 +487,18 @@ final class LlmClientFactoryTest extends TestCase
         $this->repository->add($aiProvider);
         $this->createFactory($httpClient, $proxyProvider, $logger)
             ->forActivatedProvider()
-            ->complete($this->createRequest());
+            ->complete(new LlmRequest(
+                messages: [new LlmMessage(LlmRoleEnum::User, 'ping')],
+                feature: AiFeatureEnum::ResourceExplanation,
+                maxTokens: 16,
+            ));
 
         /** @var string|null $sentProxy */
         return $sentProxy;
     }
 
     /**
-     * Sends a request to an OpenAI-compatible endpoint and returns the proxy option the HTTP client received.
+     * Tests an OpenAI-compatible endpoint and returns the proxy option the HTTP client received.
      */
     private function proxyOfAConnectionTest(string $endpointUrl, FakeHttpProxyProvider $proxyProvider): ?string
     {
@@ -438,20 +512,16 @@ final class LlmClientFactoryTest extends TestCase
         );
 
         $this->createFactory($httpClient, $proxyProvider)
-            ->forProvider($this->createAiProvider(AiProviderTypeEnum::OpenAiCompatible, endpointUrl: $endpointUrl))
-            ->complete($this->createRequest());
+            ->forConnectionTest(new ConnectionSpec(
+                AiProviderTypeEnum::OpenAiCompatible,
+                new EndpointUrl($endpointUrl),
+                new StoredApiToken('a-token'),
+                new ModelName('llama3'),
+            ))
+            ->complete(LlmRequest::connectionTest(new ModelName('llama3')));
 
         /** @var string|null $sentProxy */
         return $sentProxy;
-    }
-
-    private function createRequest(): LlmRequest
-    {
-        return new LlmRequest(
-            messages: [new LlmMessage(LlmRoleEnum::User, 'ping')],
-            feature: AiFeatureEnum::ResourceExplanation,
-            maxTokens: 16,
-        );
     }
 
     private function createFactory(
@@ -474,19 +544,18 @@ final class LlmClientFactoryTest extends TestCase
     private function createAiProvider(
         AiProviderTypeEnum $type,
         bool $isActivated = false,
-        ?string $token = 'a-token',
+        string $token = 'a-token',
         ?ModelName $defaultModel = null,
         ?ModelName $fastModel = null,
-        ?string $endpointUrl = null,
     ): AiProvider {
         return new AiProvider(
             id: null,
             name: new AiProviderName(uniqid('provider-', true)),
             type: $type,
-            endpointUrl: $endpointUrl !== null ? new EndpointUrl($endpointUrl) : $type->defaultEndpointUrl() ?? new EndpointUrl(
+            endpointUrl: $type->defaultEndpointUrl() ?? new EndpointUrl(
                 $type === AiProviderTypeEnum::Bedrock ? 'https://bedrock-mantle.us-east-1.api.aws' : 'https://api.example.org'
             ),
-            apiToken: $token !== null ? new StoredApiToken($token) : null,
+            apiToken: new StoredApiToken($token),
             defaultModel: $defaultModel ?? new ModelName('a-model'),
             fastModel: $fastModel,
             description: null,

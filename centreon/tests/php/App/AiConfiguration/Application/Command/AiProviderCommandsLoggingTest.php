@@ -24,8 +24,11 @@ declare(strict_types=1);
 namespace Tests\App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Application\Command\CreateAiProviderCommand;
+use App\AiConfiguration\Application\Command\DiscoverModelsCommand;
+use App\AiConfiguration\Application\Command\TestAiProviderConnectionCommand;
 use App\AiConfiguration\Application\Command\UpdatableAiProviderFieldEnum;
 use App\AiConfiguration\Application\Command\UpdateAiProviderCommand;
+use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
@@ -79,6 +82,19 @@ final class AiProviderCommandsLoggingTest extends TestCase
             removeApiToken: false,
             sentFields: UpdatableAiProviderFieldEnum::cases(),
         )];
+
+        yield 'connection test' => [new TestAiProviderConnectionCommand(
+            type: AiProviderTypeEnum::OpenAi,
+            model: new ModelName('gpt-5'),
+            endpointUrl: new EndpointUrl('https://api.openai.com'),
+            apiToken: new ApiToken(self::TOKEN),
+        )];
+
+        yield 'model discovery' => [new DiscoverModelsCommand(
+            type: AiProviderTypeEnum::OpenAi,
+            endpointUrl: new EndpointUrl('https://api.openai.com'),
+            apiToken: new ApiToken(self::TOKEN),
+        )];
     }
 
     #[DataProvider('provideCommandsCarryingAToken')]
@@ -111,6 +127,8 @@ final class AiProviderCommandsLoggingTest extends TestCase
      */
     public static function provideTokenCarriers(): iterable
     {
+        yield 'connection spec' => [ConnectionSpec::class, 'api_token'];
+
         yield 'plain token' => [ApiToken::class, 'value'];
 
         yield 'stored token' => [StoredApiToken::class, 'value'];

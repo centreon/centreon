@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\AiConfiguration\Infrastructure\Llm;
 
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Llm\ConnectionSpec;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
@@ -42,6 +43,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final readonly class LlmClientFactory implements LlmClientFactoryInterface
 {
+    /** Placeholder for the clients of a check that addresses no model (model discovery). */
+    private const NO_MODEL = 'no-model';
+
     public function __construct(
         private AiProviderRepository $repository,
         #[Autowire(service: 'ai_configuration.http_client')]
@@ -96,6 +100,21 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
     /**
      * @throws LlmConfigurationException when a type that needs a token is given none
      */
+    public function forConnectionTest(ConnectionSpec $spec): LlmClientInterface
+    {
+        // a configuration-time check: the provider may not be saved yet
+        return $this->buildClient(
+            $spec->type,
+            $spec->endpointUrl,
+            $spec->apiToken,
+            $spec->model ?? new ModelName(self::NO_MODEL),
+            null,
+        );
+    }
+
+    /**
+     * @throws LlmConfigurationException when a type that needs a token is given none
+     */
     private function buildClient(
         AiProviderTypeEnum $type,
         EndpointUrl $endpointUrl,
@@ -107,6 +126,8 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
         if (! $apiToken instanceof ApiToken && $type->requiresApiToken()) {
             throw LlmConfigurationException::noApiToken();
         }
+        // the clients of the types that need a token
+        $requiredApiToken = static fn (): ApiToken => $apiToken ?? throw LlmConfigurationException::noApiToken();
         $httpClient = $this->httpClientFor($endpointUrl);
 
         $openAiCompatible = fn (): OpenAiCompatibleLlmClient => new OpenAiCompatibleLlmClient(
@@ -119,8 +140,36 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
             $type->chatMaxTokensField(),
             $this->logger,
         );
+        $anthropic = fn (string $messagesPath): AnthropicLlmClient => new AnthropicLlmClient(
+            $httpClient,
+            $endpointUrl,
+            $requiredApiToken(),
+            $defaultModel,
+            $fastModel,
+            $messagesPath,
+            $this->logger,
+        );
 
-        return $openAiCompatible();
+        // Gemini and Bedrock mix transports: see GeminiLlmClient and BedrockLlmClient
+        return match ($type) {
+            AiProviderTypeEnum::Anthropic => $anthropic('/v1/messages'),
+            AiProviderTypeEnum::Google => new GeminiLlmClient(
+                $openAiCompatible(),
+                $httpClient,
+                $endpointUrl,
+                $requiredApiToken(),
+                $this->logger,
+            ),
+            AiProviderTypeEnum::Bedrock => new BedrockLlmClient(
+                $openAiCompatible(),
+                $anthropic('/anthropic/v1/messages'),
+                $defaultModel,
+                $fastModel,
+            ),
+            AiProviderTypeEnum::OpenAi,
+            AiProviderTypeEnum::Mistral,
+            AiProviderTypeEnum::OpenAiCompatible => $openAiCompatible(),
+        };
     }
 
     private function getApiToken(StoredApiToken $storedApiToken): ApiToken

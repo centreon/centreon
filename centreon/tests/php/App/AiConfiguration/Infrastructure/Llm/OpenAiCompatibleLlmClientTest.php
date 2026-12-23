@@ -94,18 +94,21 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
                 /** @var array{normalized_headers: array<string, list<string>>} $options */
                 $sentHeaders[] = $options['normalized_headers'];
 
-                return new MockResponse(json_encode([
-                    'choices' => [['message' => ['content' => 'pong', 'role' => 'assistant']]],
-                    'model' => 'a-model',
-                    'usage' => ['completion_tokens' => 1, 'prompt_tokens' => 1],
-                ], \JSON_THROW_ON_ERROR));
+                return $method === 'GET'
+                    ? new MockResponse(json_encode(['data' => [['id' => 'a-model']]], \JSON_THROW_ON_ERROR))
+                    : new MockResponse(json_encode([
+                        'choices' => [['message' => ['content' => 'pong', 'role' => 'assistant']]],
+                        'model' => 'a-model',
+                        'usage' => ['completion_tokens' => 1, 'prompt_tokens' => 1],
+                    ], \JSON_THROW_ON_ERROR));
             }
         );
         $client = $this->createClient($httpClient, apiToken: null);
 
         $client->complete($this->createRequest());
+        $client->listModels();
 
-        self::assertCount(1, $sentHeaders);
+        self::assertCount(2, $sentHeaders);
         foreach ($sentHeaders as $headers) {
             self::assertArrayNotHasKey('authorization', $headers);
         }
@@ -122,6 +125,23 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
         $this->expectExceptionMessage("model 'llama3' not found");
 
         $this->createClient($httpClient, apiToken: null)->complete($this->createRequest());
+    }
+
+    public function testModelListingSendsTheToken(): void
+    {
+        $authorization = [];
+        $httpClient = new MockHttpClient(
+            function (string $method, string $url, array $options) use (&$authorization): MockResponse {
+                /** @var array{normalized_headers: array<string, list<string>>} $options */
+                $authorization = $options['normalized_headers']['authorization'] ?? [];
+
+                return new MockResponse(json_encode(['data' => [['id' => 'mistral-small-latest']]], \JSON_THROW_ON_ERROR));
+            }
+        );
+
+        $this->createClient($httpClient)->listModels();
+
+        self::assertSame(['Authorization: Bearer a-token'], $authorization);
     }
 
     public function testARefusalIsShownWithoutTheTokenAndCapped(): void
@@ -222,6 +242,48 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
         self::assertSame('pong', $client->complete($this->createRequest())->content);
     }
 
+    public function testListModelsParsesAndSortsTheIds(): void
+    {
+        $httpClient = new MockHttpClient(
+            function (string $method, string $url): MockResponse {
+                self::assertSame('GET', $method);
+                self::assertSame('https://api.mistral.ai/v1/models', $url);
+
+                return new MockResponse(json_encode([
+                    'data' => [
+                        ['id' => 'mistral-small-latest'],
+                        ['id' => 'mistral-medium-latest'],
+                        ['id' => ''],
+                        // dropped by the capability bit when provided
+                        ['id' => 'mistral-embed', 'capabilities' => ['completion_chat' => false]],
+                        // dropped by the id heuristic when no capability is given
+                        ['id' => 'text-embedding-3-large'],
+                        ['id' => 'whisper-1'],
+                        ['id' => 'sora-2'],
+                        ['id' => 'gpt-realtime'],
+                        ['id' => 'davinci-002'],
+                        ['id' => 'babbage-002'],
+                        ['id' => 'computer-use-preview'],
+                        // genuine chat models that must NOT be over-filtered
+                        ['id' => 'gpt-5-chat-latest'],
+                        ['id' => 'chatgpt-4o-latest'],
+                    ],
+                ], \JSON_THROW_ON_ERROR));
+            }
+        );
+
+        // non-chat models are filtered out, the rest sorted and de-duplicated
+        self::assertSame(
+            [
+                'chatgpt-4o-latest',
+                'gpt-5-chat-latest',
+                'mistral-medium-latest',
+                'mistral-small-latest',
+            ],
+            $this->createClient($httpClient)->listModels()
+        );
+    }
+
     public function testProviderErrorIsReported(): void
     {
         $httpClient = new MockHttpClient(new MockResponse(
@@ -273,9 +335,30 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
         $httpClient = new MockHttpClient(new MockResponse(['']));
 
         $this->expectException(LlmRequestFailedException::class);
-        $this->expectExceptionMessage('sent nothing for 120 seconds');
+        $this->expectExceptionMessage('sent nothing for 30 seconds');
 
-        $this->createClient($httpClient)->complete($this->createRequest());
+        $this->createClient($httpClient)->complete(LlmRequest::connectionTest(null));
+    }
+
+    public function testSendsTheTimeoutOfTheRequest(): void
+    {
+        $timeouts = [];
+        $httpClient = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$timeouts): MockResponse {
+                $timeouts[] = $options['timeout'];
+
+                return new MockResponse(json_encode([
+                    'model' => 'mistral-small-latest',
+                    'choices' => [['message' => ['content' => 'pong']]],
+                ], \JSON_THROW_ON_ERROR));
+            }
+        );
+
+        $client = $this->createClient($httpClient);
+        $client->complete(LlmRequest::connectionTest(null));
+        $client->complete($this->createRequest());
+
+        self::assertEquals([30, 120], $timeouts);
     }
 
     public function testFinishReasonLengthMarksTheResponseTruncated(): void
@@ -453,14 +536,19 @@ final class OpenAiCompatibleLlmClientTest extends TestCase
             static function (string $method, string $url, array $options) use (&$maxRedirects): MockResponse {
                 $maxRedirects[] = $options['max_redirects'];
 
+                if ($method === 'GET') {
+                    return new MockResponse('{"data":[]}');
+                }
+
                 return new MockResponse('{"choices":[{"message":{"content":"pong"}}]}');
             }
         );
         $client = $this->createClient($httpClient);
 
         $client->complete($this->createRequest());
+        $client->listModels();
 
-        self::assertSame([0], $maxRedirects);
+        self::assertSame([0, 0], $maxRedirects);
     }
 
     private function createClient(

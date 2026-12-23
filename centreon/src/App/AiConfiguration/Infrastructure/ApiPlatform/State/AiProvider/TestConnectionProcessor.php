@@ -1,0 +1,83 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
+
+use ApiPlatform\Metadata\Operation;
+use ApiPlatform\State\ProcessorInterface;
+use App\AiConfiguration\Application\Command\TestAiProviderConnectionCommand;
+use App\AiConfiguration\Application\Command\TestAiProviderResult;
+use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestAiProviderOutput;
+use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\TestConnectionInput;
+use App\Shared\Application\Command\CommandBus;
+use Webmozart\Assert\Assert;
+
+/**
+ * @implements ProcessorInterface<TestConnectionInput, TestAiProviderOutput>
+ */
+final readonly class TestConnectionProcessor implements ProcessorInterface
+{
+    public function __construct(
+        private CommandBus $commandBus,
+        private AiFeatureAvailability $availability,
+    ) {
+    }
+
+    /**
+     * @param TestConnectionInput $data
+     *
+     * @throws InvalidAiProviderConfigurationException when the endpoint does not fit the type
+     */
+    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): TestAiProviderOutput
+    {
+        $this->availability->assertAvailable();
+
+        $type = AiProviderTypeEnum::from($data->type);
+        $endpointUrl = $type->resolveEndpoint($data->endpointUrl);
+
+        $typedToken = $data->apiToken !== null && trim($data->apiToken) !== ''
+            ? new ApiToken($data->apiToken)
+            : null;
+
+        $result = $this->commandBus->execute(new TestAiProviderConnectionCommand(
+            type: $type,
+            model: new ModelName($data->defaultModel),
+            endpointUrl: $endpointUrl,
+            apiToken: $typedToken,
+            id: $data->providerId !== null ? new AiProviderId($data->providerId) : null,
+        ));
+        Assert::isInstanceOf($result, TestAiProviderResult::class);
+
+        return new TestAiProviderOutput(
+            success: $result->success,
+            message: $result->message,
+            model: $result->model,
+        );
+    }
+}
