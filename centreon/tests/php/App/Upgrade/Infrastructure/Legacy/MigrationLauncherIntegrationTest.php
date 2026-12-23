@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
 use Adaptation\Log\LoggerUpgrade;
+use App\Shared\Infrastructure\Symfony\Kernel;
 use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use CentreonLegacy\Core\Migration\MigrationLauncher;
 use Doctrine\DBAL\Connection;
@@ -133,13 +134,16 @@ final class MigrationLauncherIntegrationTest extends TestCase
     }
 
     /**
-     * Under PHPUnit, the console does not share the test environment, so it writes to another file than in production.
+     * Under PHPUnit, the console has neither the environment nor the log directory of the test, unlike in production.
      *
      * @return array<string, string>
      */
     private function upgradeLogFiles(): array
     {
-        $files = array_filter(glob(\dirname(LoggerUpgrade::logFile()) . '/*upgrade*.log') ?: [], is_file(...));
+        $files = [];
+        foreach (array_unique([\dirname(LoggerUpgrade::logFile()), (new Kernel('prod', false))->getLogDir()]) as $directory) {
+            $files = [...$files, ...array_filter(glob($directory . '/*upgrade*.log') ?: [], is_file(...))];
+        }
 
         return array_combine($files, $files);
     }
