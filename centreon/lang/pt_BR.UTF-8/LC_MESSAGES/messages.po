@@ -24275,6 +24275,42 @@ msgid "An AI provider with this name already exists"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Usage"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Today: {{used}}"
+msgstr ""
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "Today: {{used}} / {{limit}}"
+msgstr ""
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "{{used}} / {{limit}} ({{percent}}%) today"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "This month: {{used}}"
+msgstr ""
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "This month: {{used}} / {{limit}}"
+msgstr ""
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "{{used}} / {{limit}} ({{percent}}%) this month"
+msgstr ""
+
+#: www/front_src/src/Configuration/AiProviders/translatedLabels.ts
+msgid "{{amount}} this month"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Not metered"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Test connection"
 msgstr ""
 
@@ -24292,6 +24328,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Connection failed"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Sends a minimal request to the provider (billed by the provider, not counted toward the spend limit)"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -24319,6 +24359,86 @@ msgid "Lists the models the provider exposes, using the token entered above. Dou
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Prefill model prices"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Fetching prices…"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Downloads current USD prices from the LiteLLM catalog on github.com (a third party). Available only when the currency is USD."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Prices prefilled (USD)"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "No published prices found for these models"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Could not fetch the prices"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Pricing"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Spend limits"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Currency"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "e.g. USD, EUR"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Use a 3-letter ISO code, e.g. USD"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Default model price per 1M input tokens"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Default model price per 1M output tokens"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Fast model price per 1M input tokens"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Fast model price per 1M output tokens"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Daily spend limit"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Monthly spend limit"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "A currency is required to set prices or spend limits"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Set the default model prices to use a spend limit"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Only usage recorded in the selected currency counts toward the limit, so the current daily and monthly totals will change. Past usage is kept for reporting."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Explain"
 msgstr ""
 
@@ -24336,6 +24456,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "on {{host}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "AI budget reached for the current period"
 msgstr ""
 
 #: www/front_src/src/Configuration/ConfigurationBase/translatedLabels.ts

@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\AiConfiguration\Infrastructure\ApiPlatform\State\AiProvider;
 
 use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Usage\UsageSummary;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderCollectionOutput;
 use App\Shared\Infrastructure\TransformerInterface;
 
@@ -34,6 +35,11 @@ final readonly class AiProviderCollectionOutputTransformer implements Transforme
 {
     public function transform(mixed $from): AiProviderCollectionOutput
     {
+        return $this->transformWithUsage($from, new UsageSummary());
+    }
+
+    public function transformWithUsage(AiProvider $from, UsageSummary $usage): AiProviderCollectionOutput
+    {
         return new AiProviderCollectionOutput(
             id: $from->id()->value,
             name: $from->name()->value,
@@ -43,6 +49,11 @@ final readonly class AiProviderCollectionOutputTransformer implements Transforme
             fastModel: $from->fastModel()?->value,
             description: $from->description()?->value,
             isActivated: $from->isActivated(),
+            currency: $from->billing()->currency?->value,
+            limitDaily: $from->billing()->limit?->daily,
+            limitMonthly: $from->billing()->limit?->monthly,
+            usedDaily: $usage->usedDaily,
+            usedMonthly: $usage->usedMonthly,
         );
     }
 }

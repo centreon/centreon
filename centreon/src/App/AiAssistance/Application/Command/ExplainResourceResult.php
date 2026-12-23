@@ -35,7 +35,7 @@ final readonly class ExplainResourceResult implements FailsAfterCommitResultInte
         public string $model,
         /** Whether the explanation was cut at the token limit of the request. */
         public bool $truncated = false,
-        /** A refusal or an empty answer, thrown by the bus once the handler has returned. */
+        /** A refusal or an empty answer, thrown by the bus once the usage row is committed. */
         private ?LlmRequestFailedException $failure = null,
     ) {
     }

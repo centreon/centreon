@@ -91,6 +91,7 @@ final readonly class CreateAiProviderCommandHandler
                 fastModel: $command->fastModel,
                 description: $command->description,
                 isActivated: $isActivated,
+                billing: $command->billing,
             );
 
             // at most one provider is activated: enabling this one disables the current one

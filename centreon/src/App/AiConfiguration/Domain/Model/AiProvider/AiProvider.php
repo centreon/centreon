@@ -48,6 +48,7 @@ final class AiProvider extends AggregateRoot
         private ?ModelName $fastModel,
         private ?AiProviderDescription $description,
         private bool $isActivated,
+        private Billing $billing = new Billing(),
     ) {
         parent::__construct($id);
     }
@@ -67,6 +68,7 @@ final class AiProvider extends AggregateRoot
         ?ModelName $fastModel,
         ?AiProviderDescription $description,
         bool $isActivated,
+        Billing $billing = new Billing(),
     ): self {
         self::assertEndpointFitsType($type, $endpointUrl);
         if (! $apiToken instanceof StoredApiToken && $type->requiresApiToken()) {
@@ -83,6 +85,7 @@ final class AiProvider extends AggregateRoot
             $fastModel,
             $description,
             $isActivated,
+            $billing,
         );
     }
 
@@ -129,6 +132,11 @@ final class AiProvider extends AggregateRoot
         return $this->isActivated;
     }
 
+    public function billing(): Billing
+    {
+        return $this->billing;
+    }
+
     public function rename(AiProviderName $name): void
     {
         $this->name = $name;
@@ -143,6 +151,11 @@ final class AiProvider extends AggregateRoot
     {
         $this->defaultModel = $defaultModel;
         $this->fastModel = $fastModel;
+    }
+
+    public function changeBilling(Billing $billing): void
+    {
+        $this->billing = $billing;
     }
 
     /**

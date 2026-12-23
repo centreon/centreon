@@ -36,8 +36,9 @@ use App\AiAssistance\Infrastructure\ApiPlatform\State\GetAiAvailabilityProvider;
     provider: GetAiAvailabilityProvider::class,
     openapi: new Model\Operation(
         summary: 'Get the AI features availability',
-        description: 'AI features are available when an AI provider is enabled. The frontend hides '
-            . 'the AI features when no provider is enabled.',
+        description: 'AI features are available when an AI provider is enabled and its spend limit '
+            . 'is not reached. The frontend hides the AI features when no provider is enabled, and '
+            . 'disables them when the budget is exhausted.',
         responses: [
             403 => new Model\Response('The user has no access to the Resources Status page'),
         ],
@@ -53,10 +54,11 @@ final readonly class AiAvailabilityResource
         public bool $isAvailable,
 
         #[ApiProperty(
-            description: "Why AI features are unavailable: 'no_provider' (no AI provider configured). "
-                . 'Null when available.',
+            description: "Why AI features are unavailable: 'no_provider' (no enabled provider, or the endpoint of "
+                . "the enabled one is refused) or 'budget_exhausted' (the enabled provider reached its spend "
+                . 'limit). Null when available.',
             writable: false,
-            openapiContext: ['enum' => ['no_provider', null]],
+            openapiContext: ['enum' => ['no_provider', 'budget_exhausted', null]],
         )]
         public ?string $reason = null,
     ) {

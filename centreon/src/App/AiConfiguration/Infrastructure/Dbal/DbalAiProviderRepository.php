@@ -31,6 +31,9 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
 use App\Shared\Domain\Collection;
@@ -418,11 +421,29 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
 
     private function encodeConfiguration(AiProvider $aiProvider): string
     {
+        $pricing = $aiProvider->billing()->pricing;
+        $limit = $aiProvider->billing()->limit;
+
         return json_encode([
             'endpoint_url' => $aiProvider->endpointUrl()->value,
             'api_token' => $aiProvider->apiToken()?->value,
             'default_model' => $aiProvider->defaultModel()->value,
             'fast_model' => $aiProvider->fastModel()?->value,
+            'currency' => $aiProvider->billing()->currency?->value,
+            'pricing' => $pricing instanceof Pricing ? [
+                'default' => [
+                    'input' => $pricing->default->inputPricePerMillion,
+                    'output' => $pricing->default->outputPricePerMillion,
+                ],
+                'fast' => $pricing->fast instanceof TierPricing ? [
+                    'input' => $pricing->fast->inputPricePerMillion,
+                    'output' => $pricing->fast->outputPricePerMillion,
+                ] : null,
+            ] : null,
+            'limits' => $limit instanceof SpendLimit ? [
+                'daily' => $limit->daily,
+                'monthly' => $limit->monthly,
+            ] : null,
         ], \JSON_THROW_ON_ERROR);
     }
 }

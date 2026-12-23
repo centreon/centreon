@@ -31,8 +31,13 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
 use App\AiConfiguration\Domain\Repository\Criteria\AiProviderCriteria;
 use App\AiConfiguration\Infrastructure\Dbal\AiProviderTransformer;
 use App\AiConfiguration\Infrastructure\Dbal\DbalAiProviderRepository;
@@ -138,6 +143,42 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
     public function testTheLockingReadOfNoActivatedProviderReturnsNull(): void
     {
         self::assertNull($this->repository->findActivatedForUpdate());
+    }
+
+    public function testTheBillingIsReadBackAsSaved(): void
+    {
+        $billing = new Billing(
+            currency: new Currency('EUR'),
+            pricing: new Pricing(new TierPricing(3.0, 15.0), new TierPricing(0.8, 4.0)),
+            limit: new SpendLimit(daily: 10.5, monthly: 200.0),
+        );
+        $aiProvider = $this->newAiProvider('Anthropic production', billing: $billing);
+
+        $this->repository->add($aiProvider);
+
+        $fetched = $this->repository->getById($aiProvider->id());
+        self::assertEquals($billing, $fetched->billing());
+        self::assertEqualsWithDelta(10.5, $fetched->billing()->limit?->daily, 0.0001);
+        self::assertEqualsWithDelta(0.8, $fetched->billing()->pricing?->fast?->inputPricePerMillion, 0.0001);
+    }
+
+    public function testAnUpdateCanClearTheSpendLimit(): void
+    {
+        $currency = new Currency('USD');
+        $pricing = new Pricing(new TierPricing(3.0, 15.0));
+        $aiProvider = $this->newAiProvider(
+            'Anthropic production',
+            billing: new Billing($currency, $pricing, new SpendLimit(daily: 10.0, monthly: 100.0)),
+        );
+        $this->repository->add($aiProvider);
+
+        $aiProvider->changeBilling(new Billing($currency, $pricing, null));
+        $this->repository->update($aiProvider);
+
+        $fetched = $this->repository->getById($aiProvider->id());
+        self::assertNull($fetched->billing()->limit);
+        self::assertEquals($pricing, $fetched->billing()->pricing);
+        self::assertSame('USD', $fetched->billing()->currency?->value);
     }
 
     public function testGetByIdNotFound(): void
@@ -335,6 +376,7 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
         string $name,
         AiProviderTypeEnum $type = AiProviderTypeEnum::Anthropic,
         bool $isActivated = false,
+        Billing $billing = new Billing(),
     ): AiProvider {
         return new AiProvider(
             id: null,
@@ -346,6 +388,7 @@ final class DbalAiProviderRepositoryTest extends KernelTestCase
             fastModel: new ModelName('claude-haiku-4-5'),
             description: new AiProviderDescription('a description'),
             isActivated: $isActivated,
+            billing: $billing,
         );
     }
 }

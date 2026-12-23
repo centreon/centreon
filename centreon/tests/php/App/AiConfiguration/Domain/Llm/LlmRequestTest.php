@@ -27,6 +27,7 @@ use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
 use App\AiConfiguration\Domain\Llm\LlmRoleEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -44,6 +45,8 @@ final class LlmRequestTest extends TestCase
         yield 'an empty system prompt' => [static fn (): LlmRequest => new LlmRequest([$message], AiFeatureEnum::ResourceExplanation, systemPrompt: '')];
 
         yield 'no token to answer' => [static fn (): LlmRequest => new LlmRequest([$message], AiFeatureEnum::ResourceExplanation, maxTokens: 0)];
+
+        yield 'no time to answer' => [static fn (): LlmRequest => new LlmRequest([$message], AiFeatureEnum::ResourceExplanation, timeoutSeconds: 0)];
     }
 
     /**
@@ -55,5 +58,15 @@ final class LlmRequestTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         $build();
+    }
+
+    public function testAConnectionTestFailsFastAndNeedsNoAnswer(): void
+    {
+        $request = LlmRequest::connectionTest(new ModelName('a-model'));
+
+        self::assertSame('a-model', $request->model?->value);
+        self::assertSame(AiFeatureEnum::ConnectionTest, $request->feature);
+        self::assertSame(30, $request->timeoutSeconds);
+        self::assertFalse($request->requiresAnswer);
     }
 }

@@ -20,19 +20,32 @@ import {
   labelApiToken,
   labelAwsRegion,
   labelConnection,
+  labelCurrency,
+  labelDailyLimit,
   labelDefaultModel,
+  labelDefaultModelInputPrice,
+  labelDefaultModelOutputPrice,
   labelDescription,
   labelEnabled,
   labelEndpointUrl,
   labelFastModel,
+  labelFastModelInputPrice,
+  labelFastModelOutputPrice,
   labelGeneralInformation,
   labelModels,
+  labelMonthlyLimit,
   labelName,
+  labelPricing,
+  labelSpendLimits,
   labelType
 } from '../translatedLabels';
 import ApiTokenField from './ApiTokenField';
+import CurrencyChangeWarning from './CurrencyChangeWarning';
+import CurrencyField from './CurrencyField';
 import FetchModelsButton from './FetchModelsButton';
+import FetchPricesButton from './FetchPricesButton';
 import ModelField from './ModelField';
+import MoneyField from './MoneyField';
 import RegionField from './RegionField';
 import TestConnectionButton from './TestConnectionButton';
 import TypeField from './TypeField';
@@ -65,6 +78,14 @@ export const useFormInputs = ({ canEdit }: Props): FormInputsState => {
   // API requires the right to update it
   const hideWithoutWriteAccess = (): boolean => !canEdit;
 
+  const money = (fieldName: string, label: string): InputPropsWithoutGroup => ({
+    custom: { Component: MoneyField },
+    fieldName,
+    getDisabled,
+    label: t(label),
+    type: InputType.Custom
+  });
+
   const pair = (
     name: string,
     columns: Array<InputPropsWithoutGroup>
@@ -84,7 +105,9 @@ export const useFormInputs = ({ canEdit }: Props): FormInputsState => {
     groups: [
       { isDividerHidden: true, name: t(labelGeneralInformation), order: 1 },
       { isDividerHidden: true, name: t(labelConnection), order: 2 },
-      { isDividerHidden: true, name: t(labelModels), order: 3 }
+      { isDividerHidden: true, name: t(labelModels), order: 3 },
+      { isDividerHidden: true, name: t(labelPricing), order: 4 },
+      { isDividerHidden: true, name: t(labelSpendLimits), order: 5 }
     ],
     inputs: [
       section(labelGeneralInformation, 'general', [
@@ -199,6 +222,42 @@ export const useFormInputs = ({ canEdit }: Props): FormInputsState => {
             label: t(labelFastModel),
             type: InputType.Custom
           }
+        ])
+      ]),
+      section(labelPricing, 'pricing', [
+        {
+          custom: { Component: FetchPricesButton },
+          fieldName: 'fetchPrices',
+          hideInput: hideWithoutWriteAccess,
+          label: `${idPrefix}-fetchPrices`,
+          type: InputType.Custom
+        },
+        {
+          custom: { Component: CurrencyField },
+          fieldName: 'currency',
+          getDisabled,
+          label: t(labelCurrency),
+          type: InputType.Custom
+        },
+        {
+          custom: { Component: CurrencyChangeWarning },
+          fieldName: 'currencyChangeWarning',
+          label: `${idPrefix}-currencyChangeWarning`,
+          type: InputType.Custom
+        },
+        pair('default-model-prices', [
+          money('priceDefaultInput', labelDefaultModelInputPrice),
+          money('priceDefaultOutput', labelDefaultModelOutputPrice)
+        ]),
+        pair('fast-model-prices', [
+          money('priceFastInput', labelFastModelInputPrice),
+          money('priceFastOutput', labelFastModelOutputPrice)
+        ])
+      ]),
+      section(labelSpendLimits, 'spend-limits', [
+        pair('limits', [
+          money('limitDaily', labelDailyLimit),
+          money('limitMonthly', labelMonthlyLimit)
         ])
       ])
     ]

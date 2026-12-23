@@ -27,6 +27,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
@@ -45,6 +46,7 @@ final readonly class CreateAiProviderCommand
         public ?AiProviderDescription $description,
         public bool $isActivated,
         public int $creatorId,
+        public Billing $billing = new Billing(),
     ) {
     }
 }

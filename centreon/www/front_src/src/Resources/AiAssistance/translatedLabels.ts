@@ -8,3 +8,6 @@ export const labelClose = 'Close';
 export const labelAnswerTruncated =
   'The answer was cut short: it reached its length limit.';
 export const labelUnreadableAnswer = "The server's answer could not be read";
+
+export const labelAiBudgetExhausted =
+  'AI budget reached for the current period';

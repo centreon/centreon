@@ -34,7 +34,7 @@ final readonly class LlmRequest
 
     /**
      * @param list<LlmMessage> $messages
-     * @param AiFeatureEnum $feature the feature issuing the request
+     * @param AiFeatureEnum $feature the feature issuing the request, recorded on the usage log
      * @param ModelName|null $model when null, the model serving the requested
      *                              tier in the provider configuration is used
      * @param int|null $timeoutSeconds how long the provider may stay silent before

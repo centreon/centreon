@@ -28,9 +28,14 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
 use App\Shared\Infrastructure\TransformerInterface;
 use Webmozart\Assert\Assert;
 
@@ -51,7 +56,10 @@ final readonly class AiProviderTransformer implements TransformerInterface
          *   endpoint_url: string,
          *   api_token?: string|null,
          *   default_model: string,
-         *   fast_model?: string|null
+         *   fast_model?: string|null,
+         *   currency?: string|null,
+         *   pricing?: array{default: array{input: float, output: float}, fast?: array{input: float, output: float}|null}|null,
+         *   limits?: array{daily?: float|null, monthly?: float|null}|null
          * } $configuration
          */
         $configuration = json_decode($from['ap_configuration'], true, 512, \JSON_THROW_ON_ERROR);
@@ -73,6 +81,45 @@ final readonly class AiProviderTransformer implements TransformerInterface
                 ? new AiProviderDescription($from['ap_description'])
                 : null,
             isActivated: (bool) $from['ap_is_activated'],
+            billing: new Billing(
+                currency: isset($configuration['currency'])
+                    ? new Currency($configuration['currency'])
+                    : null,
+                pricing: $this->transformPricing($configuration['pricing'] ?? null),
+                limit: $this->transformLimit($configuration['limits'] ?? null),
+            ),
+        );
+    }
+
+    /**
+     * @param array{default: array{input: float, output: float}, fast?: array{input: float, output: float}|null}|null $pricing
+     */
+    private function transformPricing(?array $pricing): ?Pricing
+    {
+        if ($pricing === null) {
+            return null;
+        }
+
+        return new Pricing(
+            default: new TierPricing((float) $pricing['default']['input'], (float) $pricing['default']['output']),
+            fast: isset($pricing['fast'])
+                ? new TierPricing((float) $pricing['fast']['input'], (float) $pricing['fast']['output'])
+                : null,
+        );
+    }
+
+    /**
+     * @param array{daily?: float|null, monthly?: float|null}|null $limits
+     */
+    private function transformLimit(?array $limits): ?SpendLimit
+    {
+        if ($limits === null) {
+            return null;
+        }
+
+        return new SpendLimit(
+            daily: $limits['daily'] ?? null,
+            monthly: $limits['monthly'] ?? null,
         );
     }
 }

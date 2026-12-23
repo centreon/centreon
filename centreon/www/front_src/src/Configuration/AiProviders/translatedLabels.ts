@@ -45,12 +45,25 @@ export const labelApiTokenRequiredForNewEndpoint =
 export const labelNameAlreadyExists =
   'An AI provider with this name already exists';
 
+export const labelUsage = 'Usage';
+export const labelTodayUsage = 'Today: {{used}}';
+export const labelTodayUsageOfLimit = 'Today: {{used}} / {{limit}}';
+export const labelThisMonthUsage = 'This month: {{used}}';
+export const labelThisMonthUsageOfLimit = 'This month: {{used}} / {{limit}}';
+export const labelSpentThisMonth = '{{amount}} this month';
+export const labelLimitUsedToday = '{{used}} / {{limit}} ({{percent}}%) today';
+export const labelLimitUsedThisMonth =
+  '{{used}} / {{limit}} ({{percent}}%) this month';
+export const labelNotMetered = 'Not metered';
+
 export const labelTestConnection = 'Test connection';
 export const labelTestingConnection = 'Testing connection…';
 export const labelConnectionSucceeded = 'Connection successful';
 export const labelConnectionSucceededWithModel =
   'Connection successful ({{model}})';
 export const labelConnectionFailed = 'Connection failed';
+export const labelTestConnectionHint =
+  'Sends a minimal request to the provider (billed by the provider, not counted toward the spend limit)';
 
 export const labelFetchModels = 'Fetch models';
 export const labelFetchingModels = 'Fetching models…';
@@ -59,4 +72,33 @@ export const labelNoModelsFound = 'The provider returned no models';
 export const labelFetchModelsFailed = 'Could not fetch the models';
 export const labelFetchModelsHint =
   'Lists the models the provider exposes, using the token entered above. Doubles as a connection test.';
+
+export const labelFetchPrices = 'Prefill model prices';
+export const labelFetchingPrices = 'Fetching prices…';
+export const labelFetchPricesHint =
+  'Downloads current USD prices from the LiteLLM catalog on github.com (a third party). Available only when the currency is USD.';
+export const labelPricesFilled = 'Prices prefilled (USD)';
+export const labelPricesNotFound = 'No published prices found for these models';
+export const labelFetchPricesFailed = 'Could not fetch the prices';
 export const labelUnreadableAnswer = "The server's answer could not be read";
+
+export const labelPricing = 'Pricing';
+export const labelSpendLimits = 'Spend limits';
+export const labelCurrency = 'Currency';
+export const labelCurrencyPlaceholder = 'e.g. USD, EUR';
+export const labelInvalidCurrency = 'Use a 3-letter ISO code, e.g. USD';
+export const labelDefaultModelInputPrice =
+  'Default model price per 1M input tokens';
+export const labelDefaultModelOutputPrice =
+  'Default model price per 1M output tokens';
+export const labelFastModelInputPrice = 'Fast model price per 1M input tokens';
+export const labelFastModelOutputPrice =
+  'Fast model price per 1M output tokens';
+export const labelDailyLimit = 'Daily spend limit';
+export const labelMonthlyLimit = 'Monthly spend limit';
+export const labelCurrencyRequired =
+  'A currency is required to set prices or spend limits';
+export const labelPricingRequiredForLimit =
+  'Set the default model prices to use a spend limit';
+export const labelCurrencyChangeResetsUsage =
+  'Only usage recorded in the selected currency counts toward the limit, so the current daily and monthly totals will change. Past usage is kept for reporting.';

@@ -29,6 +29,7 @@ use App\AiAssistance\Infrastructure\ApiPlatform\Resource\AiAvailabilityResource;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
+use App\AiConfiguration\Domain\Usage\BudgetStatusChecker;
 
 /**
  * @implements ProviderInterface<AiAvailabilityResource>
@@ -37,6 +38,7 @@ final readonly class GetAiAvailabilityProvider implements ProviderInterface
 {
     public function __construct(
         private AiProviderRepository $repository,
+        private BudgetStatusChecker $budgetChecker,
     ) {
     }
 
@@ -49,11 +51,15 @@ final readonly class GetAiAvailabilityProvider implements ProviderInterface
         }
 
         // a stored endpoint the rules now refuse gets no client: every AI action would be a 409.
-        // The frontend decoder only accepts 'no_provider', so it is reported as no usable provider.
+        // The frontend decoder only accepts 'no_provider' and 'budget_exhausted', so it is reported as no usable provider.
         try {
             $aiProvider->usableEndpoint();
         } catch (InvalidAiProviderConfigurationException) {
             return new AiAvailabilityResource(isAvailable: false, reason: 'no_provider');
+        }
+
+        if ($this->budgetChecker->isExhausted($aiProvider)) {
+            return new AiAvailabilityResource(isAvailable: false, reason: 'budget_exhausted');
         }
 
         return new AiAvailabilityResource(isAvailable: true);

@@ -36,4 +36,7 @@ enum UpdatableAiProviderFieldEnum: string
     case FastModel = 'fast_model';
     case Description = 'description';
     case IsActivated = 'is_activated';
+
+    // the currency, the four prices and the two limits go together: one group, named after it
+    case Billing = 'billing';
 }

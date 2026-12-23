@@ -39,6 +39,8 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderDescription;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
+use App\AiConfiguration\Domain\Model\AiProvider\Billing;
+use App\AiConfiguration\Domain\Model\AiProvider\Currency;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
@@ -459,9 +461,11 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
             description: new AiProviderDescription('a stale description'),
             isActivated: false,
             updatedBy: 1,
+            billing: new Billing(currency: new Currency('EUR')),
             removeApiToken: false,
             sentFields: [UpdatableAiProviderFieldEnum::Name],
         );
+        $billingBefore = $stored->billing();
 
         $updated = ($this->handler)($stale);
 
@@ -471,6 +475,7 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
         self::assertSame('claude-sonnet-4-6', $updated->defaultModel()->value);
         self::assertNull($updated->fastModel());
         self::assertNull($updated->description());
+        self::assertSame($billingBefore, $updated->billing());
         self::assertFalse($this->repository->activatedWasLocked);
     }
 
@@ -666,6 +671,22 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
         ));
     }
 
+    public function testBillingSentAloneReplacesTheStoredBilling(): void
+    {
+        $aiProvider = $this->givenAiProvider('Anthropic production', isActivated: true);
+        $billing = new Billing(currency: new Currency('EUR'));
+
+        $updated = ($this->handler)($this->updateCommand(
+            $aiProvider,
+            name: 'Not sent',
+            billing: $billing,
+            sentFields: [UpdatableAiProviderFieldEnum::Billing],
+        ));
+
+        self::assertSame($billing, $updated->billing());
+        self::assertSame('Anthropic production', $updated->name()->value);
+    }
+
     public function testTheCommandRunsInTheBusTransaction(): void
     {
         // the activation switch relies on it: the repository opens no transaction itself
@@ -715,6 +736,7 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
         ?bool $isActivated = null,
         ?string $endpointUrl = null,
         bool $removeApiToken = false,
+        ?Billing $billing = null,
         ?array $sentFields = null,
     ): UpdateAiProviderCommand {
         return new UpdateAiProviderCommand(
@@ -727,6 +749,7 @@ final class UpdateAiProviderCommandHandlerTest extends TestCase
             description: $aiProvider->description(),
             isActivated: $isActivated ?? $aiProvider->isActivated(),
             updatedBy: 1,
+            billing: $billing ?? $aiProvider->billing(),
             removeApiToken: $removeApiToken,
             sentFields: $sentFields ?? UpdatableAiProviderFieldEnum::cases(),
         );
