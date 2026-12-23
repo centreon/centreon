@@ -24886,8 +24886,8 @@ msgid "At most {{max}} characters"
 msgstr "{{max}} caractères au maximum"
 
 #: unknown
-msgid "Must not contain <, > nor control characters"
-msgstr "Ne doit contenir ni <, ni >, ni caractères de contrôle"
+msgid "Must not contain <, >, control characters nor HTML entities"
+msgstr "Ne doit contenir ni <, ni >, ni caractères de contrôle, ni entités HTML"
 
 #: unknown
 msgid "{{ count }} could not be duplicated"
@@ -25511,3 +25511,6 @@ msgstr "Les pages n'ont pas pu être chargées"
 #: unknown
 msgid "The actions could not be loaded"
 msgstr "Les actions n'ont pas pu être chargées"
+
+msgid "Pages also open, which this platform does not show: {{number}}"
+msgstr "Pages également ouvertes, que cette plateforme n'affiche pas : {{number}}"

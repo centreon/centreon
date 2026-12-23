@@ -24227,7 +24227,7 @@ msgid "At most {{max}} characters"
 msgstr ""
 
 #: unknown
-msgid "Must not contain <, > nor control characters"
+msgid "Must not contain <, >, control characters nor HTML entities"
 msgstr ""
 
 #: unknown
@@ -24686,6 +24686,8 @@ msgstr ""
 
 #: unknown
 msgid "The actions could not be loaded"
+
+msgid "Pages also open, which this platform does not show: {{number}}"
 msgstr ""
 
 #: unknown

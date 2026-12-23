@@ -93,6 +93,16 @@ export default () => {
       expect(await screen.findByText(labelForbiddenCharacters)).toBeVisible();
 
       await userEvent.clear(name);
+      await userEvent.type(name, 'R&D');
+      await waitFor(() =>
+        expect(screen.queryByText(labelForbiddenCharacters)).toBeNull()
+      );
+
+      await userEvent.clear(name);
+      await userEvent.type(name, 'R&amp;D');
+      expect(await screen.findByText(labelForbiddenCharacters)).toBeVisible();
+
+      await userEvent.clear(name);
       await userEvent.tab();
       // The alias, left empty too, says the same.
       expect((await screen.findAllByText(labelRequired))[0]).toBeVisible();

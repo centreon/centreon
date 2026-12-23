@@ -101,6 +101,9 @@ final readonly class DuplicateActionAccessesCommandHandler
             }
 
             $name = new ActionAccessName($candidate);
+            if (! $this->repository->canStoreName($name)) {
+                return null;
+            }
             if (! $this->repository->isNameUsed($name)) {
                 $names[] = $name;
             }
