@@ -24866,8 +24866,8 @@ msgid "{{count}} identity provider rules will also be deleted."
 msgstr "{{count}} règles de fournisseur d'identité seront également supprimées."
 
 #: unknown
-msgid "Linked to {{links}}. They will lose the rights this gives them."
-msgstr "Liée à : {{links}}. Les droits que cela leur donne seront perdus."
+msgid "Linked to {{links}}. Except administrators, they will lose the rights this gives them."
+msgstr "Liée à : {{links}}. Hors administrateurs, les droits que cela leur donne seront perdus."
 
 #: unknown
 msgid "Some of these access rules are linked to contacts or contact groups, which will lose the rights they give."

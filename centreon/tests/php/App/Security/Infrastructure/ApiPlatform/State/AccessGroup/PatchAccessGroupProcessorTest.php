@@ -147,6 +147,14 @@ final class PatchAccessGroupProcessorTest extends AccessGroupApiTestCase
 
         yield 'forbidden characters in the alias' => [['alias' => '<b>ops</b>'], 422];
 
+        yield 'alias too long' => [['alias' => str_repeat('a', 256)], 422];
+
+        yield 'null name' => [['name' => null], 422];
+
+        yield 'null alias' => [['alias' => null], 422];
+
+        yield 'null status' => [['activated' => null], 422];
+
         yield 'null list' => [['contact_ids' => null], 422];
 
         yield 'null id' => [['contact_ids' => [null]], 422];
@@ -176,6 +184,32 @@ final class PatchAccessGroupProcessorTest extends AccessGroupApiTestCase
         $response = $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['contact_ids' => range(1, 10001)]]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('10000', $response->getContent(false));
+        self::assertStringContainsString('10000 elements or less', $response->getContent(false));
+    }
+
+    public function testAGroupKeepsItsOwnNameButTakesNoOther(): void
+    {
+        $id = $this->insertGroup('ops');
+        $this->insertGroup('taken');
+        $this->login();
+
+        $body = $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['name' => "OPS-{$this->tag}"]])->toArray();
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame("OPS-{$this->tag}", $body['name']);
+
+        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['name' => "taken-{$this->tag}"]]);
+        self::assertResponseStatusCodeSame(409);
+    }
+
+    public function testAPatchThatChangesNothingWritesNothing(): void
+    {
+        $id = $this->insertGroup('ops', ['acl_group_changed' => 0]);
+        $this->login();
+
+        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['activated' => true]]);
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(1, $this->countRows('acl_groups', ['acl_group_id' => $id, 'acl_group_changed' => 0]));
+        self::assertSame(0, $this->countRows('log_action', ['object_type' => 'access group', 'object_id' => $id, 'action_type' => 'enable']));
     }
 }
