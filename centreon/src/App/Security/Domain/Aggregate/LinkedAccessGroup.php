@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Aggregate;
 
 /**
- * An access group a menu access is, or can be, linked to.
+ * An access group as what is linked to it, a menu access for instance, shows it.
  */
 final readonly class LinkedAccessGroup
 {

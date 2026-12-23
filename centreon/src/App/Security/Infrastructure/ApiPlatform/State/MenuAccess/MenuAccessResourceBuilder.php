@@ -25,8 +25,8 @@ namespace App\Security\Infrastructure\ApiPlatform\State\MenuAccess;
 
 use App\Security\Domain\Aggregate\LinkedAccessGroup;
 use App\Security\Domain\Aggregate\MenuAccess;
-use App\Security\Domain\Repository\MenuAccessRepository;
-use App\Security\Infrastructure\ApiPlatform\Resource\MenuAccess\MenuAccessGroupOutput;
+use App\Security\Domain\Repository\LinkedAccessGroupRepository;
+use App\Security\Infrastructure\ApiPlatform\Resource\LinkedAccessGroup\LinkedAccessGroupOutput;
 use App\Security\Infrastructure\ApiPlatform\Resource\MenuAccess\MenuAccessListItemOutput;
 use App\Security\Infrastructure\ApiPlatform\Resource\MenuAccess\MenuAccessResource;
 use App\Security\Infrastructure\ApiPlatform\Resource\MenuAccess\MenuPageRightOutput;
@@ -35,7 +35,7 @@ use App\Shared\Domain\Collection;
 final readonly class MenuAccessResourceBuilder
 {
     public function __construct(
-        private MenuAccessRepository $repository,
+        private LinkedAccessGroupRepository $accessGroupRepository,
     ) {
     }
 
@@ -53,8 +53,8 @@ final readonly class MenuAccessResourceBuilder
             comment: $menuAccess->comment,
             activated: $menuAccess->isActivated,
             accessGroups: array_values(array_map(
-                static fn (LinkedAccessGroup $group): MenuAccessGroupOutput => new MenuAccessGroupOutput($group->id, $group->name),
-                $this->repository->findAccessGroups($menuAccess->accessGroupIds)->toArray(),
+                static fn (LinkedAccessGroup $group): LinkedAccessGroupOutput => new LinkedAccessGroupOutput($group->id, $group->name),
+                $this->accessGroupRepository->findByIds($menuAccess->accessGroupIds)->toArray(),
             )),
             pages: $pages,
         );

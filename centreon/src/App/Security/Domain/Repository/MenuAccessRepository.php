@@ -23,14 +23,12 @@ declare(strict_types=1);
 
 namespace App\Security\Domain\Repository;
 
-use App\Security\Domain\Aggregate\LinkedAccessGroup;
 use App\Security\Domain\Aggregate\MenuAccess;
 use App\Security\Domain\Aggregate\MenuAccessId;
 use App\Security\Domain\Aggregate\MenuAccessName;
 use App\Security\Domain\Exception\MenuAccessNotFoundException;
 use App\Security\Domain\Repository\Criteria\MenuAccessCriteria;
 use App\Shared\Domain\Collection;
-use App\Shared\Domain\Repository\Pagination;
 
 /**
  * The links to the rules of a Cloud platform (Resource Access Management), which share the table of the access groups,
@@ -63,22 +61,6 @@ interface MenuAccessRepository
      * Whether another menu access has this name, compared as the database collation does.
      */
     public function isNameUsed(MenuAccessName $name, ?MenuAccessId $excludingId = null): bool;
-
-    /**
-     * The access groups among the ids, by name; an unknown id is left out.
-     *
-     * @param list<int> $ids
-     *
-     * @return Collection<LinkedAccessGroup>
-     */
-    public function findAccessGroups(array $ids): Collection;
-
-    /**
-     * The access groups a menu access can be linked to, by name.
-     *
-     * @return \IteratorAggregate<int, LinkedAccessGroup>&\Countable
-     */
-    public function findAccessGroupChoices(?string $name, ?Pagination $pagination): \IteratorAggregate&\Countable;
 
     /**
      * Stores a new menu access with its links and its rights, and gives it its id.

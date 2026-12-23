@@ -32,11 +32,12 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
 use App\Security\Domain\Security\MenuAccessPermissionEnum;
+use App\Security\Infrastructure\ApiPlatform\Resource\LinkedAccessGroup\LinkedAccessGroupOutput;
+use App\Security\Infrastructure\ApiPlatform\State\LinkedAccessGroup\ListLinkedAccessGroupChoicesProvider;
 use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\CreateMenuAccessProcessor;
 use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\DeleteMenuAccessProcessor;
 use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\GetMenuAccessProvider;
 use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\ListMenuAccessesProvider;
-use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\ListMenuAccessGroupChoicesProvider;
 use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\ListMenuPagesProvider;
 use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProcessor;
 
@@ -103,8 +104,8 @@ use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProc
             security: self::CAN_WRITE,
             securityMessage: 'You are not allowed to access access groups',
             itemUriTemplate: '/administration/menu_accesses/{id}',
-            output: MenuAccessGroupOutput::class,
-            provider: ListMenuAccessGroupChoicesProvider::class,
+            output: LinkedAccessGroupOutput::class,
+            provider: ListLinkedAccessGroupChoicesProvider::class,
         ),
         new GetCollection(
             uriTemplate: '/administration/menu_accesses/pages',
@@ -128,7 +129,7 @@ use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProc
             requirements: ['id' => '[1-9]\d*'],
             provider: GetMenuAccessProvider::class,
             openapi: new Model\Operation(
-                summary: 'Get an menu access',
+                summary: 'Get a menu access',
                 responses: [
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to view menu accesses'),
@@ -143,12 +144,12 @@ use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProc
             input: CreateMenuAccessInput::class,
             processor: CreateMenuAccessProcessor::class,
             openapi: new Model\Operation(
-                summary: 'Create an menu access',
+                summary: 'Create a menu access',
                 description: 'A page is reachable when its parents are given too: they are not added.',
                 responses: [
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to create menu accesses'),
-                    409 => new Model\Response('An menu access already has this name'),
+                    409 => new Model\Response('A menu access already has this name'),
                     422 => new Model\Response('Invalid input, or an access group or a page that does not exist'),
                 ],
             ),
@@ -163,14 +164,14 @@ use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProc
             input: PatchMenuAccessInput::class,
             processor: PatchMenuAccessProcessor::class,
             openapi: new Model\Operation(
-                summary: 'Update an menu access',
+                summary: 'Update a menu access',
                 description: 'Partially updates a menu access: a key left out is left untouched, a list sent replaces the '
                     . 'current one. Returns the updated menu access.',
                 responses: [
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to update menu accesses'),
                     404 => new Model\Response('Menu access not found'),
-                    409 => new Model\Response('An menu access already has this name'),
+                    409 => new Model\Response('A menu access already has this name'),
                     422 => new Model\Response('Invalid input, or an access group or a page that does not exist'),
                 ],
             ),
@@ -183,7 +184,7 @@ use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProc
             read: false,
             processor: DeleteMenuAccessProcessor::class,
             openapi: new Model\Operation(
-                summary: 'Delete an menu access',
+                summary: 'Delete a menu access',
                 description: 'The members of the linked access groups lose the pages it gave.',
                 responses: [
                     401 => new Model\Response('Authentication required'),
@@ -202,7 +203,7 @@ final class MenuAccessResource
     private const CAN_READ = 'is_granted("' . MenuAccessPermissionEnum::CanRead->value . '") or ' . self::CAN_WRITE;
 
     /**
-     * @param list<MenuAccessGroupOutput> $accessGroups
+     * @param list<LinkedAccessGroupOutput> $accessGroups
      * @param list<MenuPageRightOutput> $pages
      */
     public function __construct(

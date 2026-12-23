@@ -21,9 +21,9 @@
 
 declare(strict_types=1);
 
-namespace App\Security\Infrastructure\ApiPlatform\Resource\MenuAccess;
+namespace App\Security\Infrastructure\ApiPlatform\Resource\LinkedAccessGroup;
 
-final readonly class MenuAccessGroupOutput
+final readonly class LinkedAccessGroupOutput
 {
     public function __construct(
         public int $id,

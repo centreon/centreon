@@ -21,46 +21,46 @@
 
 declare(strict_types=1);
 
-namespace App\Security\Infrastructure\ApiPlatform\State\MenuAccess;
+namespace App\Security\Infrastructure\ApiPlatform\State\LinkedAccessGroup;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
-use App\Security\Domain\Repository\MenuAccessRepository;
-use App\Security\Infrastructure\ApiPlatform\Resource\MenuAccess\MenuAccessGroupOutput;
+use App\Security\Domain\Repository\LinkedAccessGroupRepository;
+use App\Security\Infrastructure\ApiPlatform\Resource\LinkedAccessGroup\LinkedAccessGroupOutput;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
 use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
 
 /**
- * @implements ProviderInterface<MenuAccessGroupOutput>
+ * @implements ProviderInterface<LinkedAccessGroupOutput>
  */
-final readonly class ListMenuAccessGroupChoicesProvider implements ProviderInterface
+final readonly class ListLinkedAccessGroupChoicesProvider implements ProviderInterface
 {
     use FilterAwareProviderTrait;
 
     public function __construct(
-        private MenuAccessRepository $repository,
+        private LinkedAccessGroupRepository $repository,
         private PaginationResolver $paginationResolver,
     ) {
     }
 
     /**
-     * @return iterable<MenuAccessGroupOutput>
+     * @return iterable<LinkedAccessGroupOutput>
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
         /** @var array<string, mixed> $filters */
         $filters = $context['filters'] ?? [];
 
-        $choices = $this->repository->findAccessGroupChoices(
+        $choices = $this->repository->findChoices(
             $this->handleLikeFilter($filters['name'] ?? null, 'name'),
             $this->paginationResolver->resolve($operation, $context),
         );
 
         $outputs = [];
         foreach ($choices as $choice) {
-            $outputs[] = new MenuAccessGroupOutput($choice->id, $choice->name);
+            $outputs[] = new LinkedAccessGroupOutput($choice->id, $choice->name);
         }
 
         if (! $choices instanceof Paginator) {

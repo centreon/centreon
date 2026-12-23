@@ -23,7 +23,6 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\Double;
 
-use App\Security\Domain\Aggregate\LinkedAccessGroup;
 use App\Security\Domain\Aggregate\MenuAccess;
 use App\Security\Domain\Aggregate\MenuAccessId;
 use App\Security\Domain\Aggregate\MenuAccessName;
@@ -34,10 +33,9 @@ use App\Security\Domain\Repository\MenuAccessRepository;
 use App\Security\Domain\Repository\MenuPageRepository;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
-use App\Shared\Domain\Repository\Pagination;
 
 /**
- * Knows the access groups and the pages whose id is in the list only.
+ * Knows the pages whose id is in the list only.
  */
 final class FakeMenuAccessRepository implements MenuAccessRepository, MenuPageRepository
 {
@@ -48,11 +46,9 @@ final class FakeMenuAccessRepository implements MenuAccessRepository, MenuPageRe
     public array $calls = [];
 
     /**
-     * @param list<int> $accessGroupIds
      * @param list<int> $pageIds
      */
     public function __construct(
-        private readonly array $accessGroupIds = [],
         private readonly array $pageIds = [],
     ) {
     }
@@ -93,22 +89,6 @@ final class FakeMenuAccessRepository implements MenuAccessRepository, MenuPageRe
         }
 
         return false;
-    }
-
-    public function findAccessGroups(array $ids): Collection
-    {
-        return new Collection(
-            array_map(
-                static fn (int $id): LinkedAccessGroup => new LinkedAccessGroup($id, "group {$id}"),
-                array_values(array_intersect($ids, $this->accessGroupIds)),
-            ),
-            LinkedAccessGroup::class,
-        );
-    }
-
-    public function findAccessGroupChoices(?string $name, ?Pagination $pagination): \IteratorAggregate&\Countable
-    {
-        return $this->findAccessGroups($this->accessGroupIds);
     }
 
     public function add(MenuAccess $menuAccess): void

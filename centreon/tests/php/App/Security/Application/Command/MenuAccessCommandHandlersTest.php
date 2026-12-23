@@ -51,6 +51,7 @@ use App\Shared\Domain\Event\EventInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
+use Tests\App\Security\Infrastructure\Double\FakeLinkedAccessGroupRepository;
 use Tests\App\Security\Infrastructure\Double\FakeMenuAccessRepository;
 use Tests\App\Shared\Double\EventBusSpy;
 
@@ -64,7 +65,7 @@ final class MenuAccessCommandHandlersTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->repository = new FakeMenuAccessRepository(accessGroupIds: [10, 11], pageIds: [20, 21]);
+        $this->repository = new FakeMenuAccessRepository(pageIds: [20, 21]);
         $this->eventBus = new EventBusSpy();
         $this->actor = new ActingUser(new UserId(7), true);
     }
@@ -220,14 +221,14 @@ final class MenuAccessCommandHandlersTest extends TestCase
      */
     private function create(string $name, array $accessGroupIds = [], MenuPageRights $rights = new MenuPageRights()): MenuAccess
     {
-        $handler = new CreateMenuAccessCommandHandler($this->repository, new MenuAccessLinkGuard($this->repository, $this->repository), $this->eventBus, new MockClock());
+        $handler = new CreateMenuAccessCommandHandler($this->repository, new MenuAccessLinkGuard(new FakeLinkedAccessGroupRepository([10, 11]), $this->repository), $this->eventBus, new MockClock());
 
         return $handler(new CreateMenuAccessCommand(new MenuAccessName($name), $this->actor, accessGroupIds: $accessGroupIds, pageRights: $rights));
     }
 
     private function patch(PatchMenuAccessCommand $command): MenuAccess
     {
-        $handler = new PatchMenuAccessCommandHandler($this->repository, new MenuAccessLinkGuard($this->repository, $this->repository), $this->eventBus, new MockClock());
+        $handler = new PatchMenuAccessCommandHandler($this->repository, new MenuAccessLinkGuard(new FakeLinkedAccessGroupRepository([10, 11]), $this->repository), $this->eventBus, new MockClock());
 
         return $handler($command);
     }

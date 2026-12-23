@@ -26,13 +26,13 @@ namespace App\Security\Application\Service;
 use App\Security\Domain\Aggregate\LinkedAccessGroup;
 use App\Security\Domain\Aggregate\MenuAccess;
 use App\Security\Domain\Exception\MenuAccessLinkNotFoundException;
-use App\Security\Domain\Repository\MenuAccessRepository;
+use App\Security\Domain\Repository\LinkedAccessGroupRepository;
 use App\Security\Domain\Repository\MenuPageRepository;
 
 final readonly class MenuAccessLinkGuard
 {
     public function __construct(
-        private MenuAccessRepository $repository,
+        private LinkedAccessGroupRepository $accessGroupRepository,
         private MenuPageRepository $pageRepository,
     ) {
     }
@@ -47,7 +47,7 @@ final readonly class MenuAccessLinkGuard
         $groupIds = array_values(array_diff($menuAccess->accessGroupIds, $previous->accessGroupIds ?? []));
         $foundIds = array_map(
             static fn (LinkedAccessGroup $group): int => $group->id,
-            $this->repository->findAccessGroups($groupIds)->toArray(),
+            $this->accessGroupRepository->findByIds($groupIds)->toArray(),
         );
         $missingIds = array_values(array_diff($groupIds, $foundIds));
         if ($missingIds !== []) {

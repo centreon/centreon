@@ -8171,7 +8171,7 @@ paths:
         '403':
           description: 'You are not allowed to create menu accesses'
         '409':
-          description: 'An menu access already has this name'
+          description: 'A menu access already has this name'
         '422':
           description: 'Invalid input, or an access group or a page that does not exist'
           content:
@@ -8208,7 +8208,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           links: {}
-      summary: 'Create an menu access'
+      summary: 'Create a menu access'
       description: 'A page is reachable when its parents are given too: they are not added.'
       parameters: []
       requestBody:
@@ -8337,8 +8337,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MenuAccess'
-      summary: 'Get an menu access'
-      description: 'Get an menu access'
+      summary: 'Get a menu access'
+      description: 'Get a menu access'
       parameters:
         -
           name: id
@@ -8363,7 +8363,7 @@ paths:
           description: 'Menu access not found'
         '204':
           description: 'MenuAccess resource deleted'
-      summary: 'Delete an menu access'
+      summary: 'Delete a menu access'
       description: 'The members of the linked access groups lose the pages it gave.'
       parameters:
         -
@@ -8388,7 +8388,7 @@ paths:
         '404':
           description: 'Menu access not found'
         '409':
-          description: 'An menu access already has this name'
+          description: 'A menu access already has this name'
         '422':
           description: 'Invalid input, or an access group or a page that does not exist'
           content:
@@ -8425,7 +8425,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           links: {}
-      summary: 'Update an menu access'
+      summary: 'Update a menu access'
       description: 'Partially updates a menu access: a key left out is left untouched, a list sent replaces the current one. Returns the updated menu access.'
       parameters:
         -
@@ -19038,7 +19038,7 @@ components:
         access_groups:
           type: array
           items:
-            $ref: '#/components/schemas/MenuAccessGroupOutput'
+            $ref: '#/components/schemas/LinkedAccessGroupOutput'
         pages:
           description: 'The pages it opens, those the platform does not show included; any other is not accessible'
           type: array
@@ -19224,7 +19224,7 @@ components:
             access_groups:
               type: array
               items:
-                $ref: '#/components/schemas/MenuAccessGroupOutput.jsonld'
+                $ref: '#/components/schemas/LinkedAccessGroupOutput.jsonld'
             pages:
               description: 'The pages it opens, those the platform does not show included; any other is not accessible'
               type: array
@@ -19281,3 +19281,17 @@ components:
           enum:
             - read_only
             - read_write
+    LinkedAccessGroupOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    LinkedAccessGroupOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string

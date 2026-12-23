@@ -23,7 +23,6 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Dbal;
 
-use App\Security\Domain\Aggregate\LinkedAccessGroup;
 use App\Security\Domain\Aggregate\MenuAccess;
 use App\Security\Domain\Aggregate\MenuAccessId;
 use App\Security\Domain\Aggregate\MenuAccessName;
@@ -142,40 +141,6 @@ final readonly class DbalMenuAccessRepository extends DbalRepository implements 
         }
 
         return $qb->executeQuery()->fetchOne() !== false;
-    }
-
-    public function findAccessGroups(array $ids): Collection
-    {
-        if ($ids === []) {
-            return new Collection([], LinkedAccessGroup::class);
-        }
-
-        $qb = $this->selectAccessGroups();
-        $qb->andWhere($qb->expr()->in('g.acl_group_id', $qb->createNamedParameter($ids, ArrayParameterType::INTEGER)));
-
-        return $this->createAccessGroups($qb);
-    }
-
-    public function findAccessGroupChoices(?string $name, ?Pagination $pagination): \IteratorAggregate&\Countable
-    {
-        $qb = $this->selectAccessGroups();
-
-        if ($name !== null) {
-            $qb->andWhere($qb->expr()->like('g.acl_group_name', $qb->createNamedParameter($this->containing($name))));
-        }
-
-        if (! $pagination instanceof Pagination) {
-            return $this->createAccessGroups($qb);
-        }
-
-        $this->applyPagination($qb, $pagination);
-
-        return new InMemoryPaginator(
-            items: $this->createAccessGroups($qb),
-            totalItems: $this->countMatching($qb, 'COUNT(g.acl_group_id)'),
-            currentPage: $pagination->page,
-            itemsPerPage: $pagination->itemsPerPage,
-        );
     }
 
     public function add(MenuAccess $menuAccess): void
@@ -342,30 +307,6 @@ final readonly class DbalMenuAccessRepository extends DbalRepository implements 
         }
 
         return $rights;
-    }
-
-    private function selectAccessGroups(): QueryBuilder
-    {
-        return $this->connection->createQueryBuilder()
-            ->select('g.acl_group_id AS id', "COALESCE(g.acl_group_name, '') AS name")
-            ->from('acl_groups', 'g')
-            ->where('g.cloud_specific = 0')
-            ->orderBy('g.acl_group_name', 'ASC')
-            ->addOrderBy('g.acl_group_id', 'ASC');
-    }
-
-    /**
-     * @return Collection<LinkedAccessGroup>
-     */
-    private function createAccessGroups(QueryBuilder $qb): Collection
-    {
-        /** @var list<array{id: int|string, name: string}> $rows */
-        $rows = $qb->executeQuery()->fetchAllAssociative();
-
-        return new Collection(
-            array_map(static fn (array $row): LinkedAccessGroup => new LinkedAccessGroup((int) $row['id'], $row['name']), $rows),
-            LinkedAccessGroup::class,
-        );
     }
 
     private function insertMenuAccess(MenuAccess $menuAccess): void

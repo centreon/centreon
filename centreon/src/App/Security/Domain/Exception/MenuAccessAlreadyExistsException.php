@@ -29,6 +29,6 @@ final class MenuAccessAlreadyExistsException extends AggregateAlreadyExistsExcep
 {
     public static function withName(string $name): self
     {
-        return new self(['name' => $name], sprintf("An menu access named '%s' already exists.", $name));
+        return new self(['name' => $name], sprintf("A menu access named '%s' already exists.", $name));
     }
 }
