@@ -39,7 +39,7 @@ final readonly class LegacyFeatureChecker
     }
 
     /**
-     * Whether the platform has this feature; an unknown one is not.
+     * Whether the platform has this feature: false for an unknown one.
      */
     public function isEnabled(string $feature): bool
     {

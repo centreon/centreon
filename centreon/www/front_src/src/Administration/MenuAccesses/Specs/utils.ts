@@ -46,6 +46,8 @@ export const getDetailResponse = (id: number) => {
       { id: 100, right: 'read_write' },
       { id: 110, right: 'read_write' },
       { id: 111, right: 'read_only' },
+      // given by another tool: this page has no read-only right
+      { id: 112, right: 'read_only' },
       { id: 99, right: 'read_write' }
     ]
   };

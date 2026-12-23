@@ -42,6 +42,7 @@ import {
 
 interface Props {
   hasWriteAccess?: boolean;
+  arePagesRefused?: boolean;
   isAdmin?: boolean;
   isEmpty?: boolean;
   isNameTaken?: boolean;
@@ -50,6 +51,7 @@ interface Props {
 
 const initialize = ({
   hasWriteAccess = true,
+  arePagesRefused = false,
   isAdmin = false,
   isEmpty = false,
   isNameTaken = false,
@@ -118,7 +120,10 @@ const initialize = ({
     alias: 'getPages',
     method: Method.GET,
     path: `**${pagesEndpoint}`,
-    response: buildListingResponse(pages)
+    response: arePagesRefused
+      ? { code: 500, message: 'Failure' }
+      : buildListingResponse(pages),
+    statusCode: arePagesRefused ? 500 : 200
   });
 
   interceptAPIRequest({

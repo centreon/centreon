@@ -25168,3 +25168,15 @@ msgstr "Vous êtes sur le point de dupliquer l'accès aux menus <strong>{{ name 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} menu accesses.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux menus.</strong> Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "Expand {{name}}"
+msgstr "Déplier {{name}}"
+
+#: unknown
+msgid "Collapse {{name}}"
+msgstr "Replier {{name}}"
+
+#: unknown
+msgid "The pages could not be loaded"
+msgstr "Les pages n'ont pas pu être chargées"

@@ -17,6 +17,7 @@ import type { FormValues, MenuNode } from '../../models';
 import {
   labelNoPageFound,
   labelPagesHelper,
+  labelPagesNotLoaded,
   labelSearchPage
 } from '../../translatedLabels';
 import MenuNodeItem, { type ChangeProps } from './MenuNodeItem';
@@ -29,7 +30,7 @@ const PageRightsInput = ({
   const { setFieldValue, values } = useFormikContext<FormValues>();
   const [search, setSearch] = useState('');
 
-  const { data, isLoading } = useFetchQuery({
+  const { data, error, isLoading } = useFetchQuery({
     baseEndpoint: menuAccessesBaseEndpoint,
     decoder: menuPagesDecoder,
     getEndpoint: () => pagesEndpoint,
@@ -74,6 +75,10 @@ const PageRightsInput = ({
 
   if (isLoading) {
     return <LoadingSkeleton height={240} variant="rectangular" />;
+  }
+
+  if (error) {
+    return <Typography color="error">{t(labelPagesNotLoaded)}</Typography>;
   }
 
   return (

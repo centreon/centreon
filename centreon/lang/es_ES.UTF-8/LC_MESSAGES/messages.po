@@ -25953,3 +25953,15 @@ msgstr ""
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} menu accesses.</strong> How many duplications would you like to make?"
 msgstr ""
+
+#: unknown
+msgid "Expand {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Collapse {{name}}"
+msgstr ""
+
+#: unknown
+msgid "The pages could not be loaded"
+msgstr ""
