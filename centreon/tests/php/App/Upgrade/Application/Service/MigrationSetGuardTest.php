@@ -116,6 +116,16 @@ final class MigrationSetGuardTest extends TestCase
         self::assertTrue($this->updateLocker->unlockCalled);
     }
 
+    public function testKeepsTheModuleLockFailureWhenTheUpdateLockCannotBeReleased(): void
+    {
+        $this->migrationSetLocker->lockedSets = ['module:centreon-open-tickets'];
+        $this->updateLocker->unlockFailure = new \RuntimeException('Semaphore removed');
+
+        $this->expectException(MigrationSetBusyException::class);
+
+        $this->guard->run(MigrationSet::module('centreon-open-tickets'), static fn (): string => 'done');
+    }
+
     public function testRefusesAModuleDuringAnUpdate(): void
     {
         $this->updateLocker->lockAvailable = false;

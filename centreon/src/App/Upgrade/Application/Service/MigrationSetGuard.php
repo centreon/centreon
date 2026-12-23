@@ -78,7 +78,10 @@ final readonly class MigrationSetGuard
             }
         } catch (\Throwable $exception) {
             if ($takesUpdateLock) {
-                $this->updateLocker->unlock();
+                try {
+                    $this->updateLocker->unlock();
+                } catch (\Throwable) {
+                }
             }
 
             throw $exception;
