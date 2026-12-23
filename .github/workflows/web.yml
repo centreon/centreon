@@ -513,8 +513,10 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: ${{ env.base_directory }}/pnpm-lock.yaml
+
+      - uses: ./.github/actions/pnpm-cache
+        with:
+          dependencies_lock_file: ${{ env.base_directory }}/pnpm-lock.yaml
 
       - name: Install dependencies
         run: |
@@ -2269,9 +2271,12 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          mapfile -t cache_keys < <(gh cache list --ref "refs/heads/$REF_NAME" --json key -q '.[] | .key')
+          # The pnpm stores are kept: pull requests restore them and never save their own.
+          mapfile -t cache_keys < <(gh cache list --limit 1000 --ref "refs/heads/$REF_NAME" --json key -q '.[] | .key | select(startswith("pnpm-store-") | not)')
           echo $cache_keys
           while read row; do
+            # An empty list still gives one empty row.
+            [[ -n "$row" ]] || continue
             gh cache delete $row
             echo "Cache $row was deleted."
           done <<< "$cache_keys"
