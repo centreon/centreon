@@ -440,6 +440,17 @@ describe('Dashboards', () => {
         'be.visible'
       );
 
+      // Neither dashboard is saved yet: each one shows its own illustration.
+      cy.findByTestId('thumbnail-My Dashboard-my description')
+        .invoke('attr', 'src')
+        .then((firstImage) => {
+          expect(firstImage).to.match(/^data:image\/svg\+xml/);
+          cy.findByTestId('thumbnail-My Dashboard 2-undefined')
+            .invoke('attr', 'src')
+            .should('match', /^data:image\/svg\+xml/)
+            .and('not.equal', firstImage);
+        });
+
       cy.findAllByTestId('thumbnail-fallback').first().trigger('mouseover');
 
       cy.contains(labelSaveYourDashboardForThumbnail).should('be.visible');

@@ -1,10 +1,9 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import { Box } from '@mui/material';
+import { Box, useTheme } from '@mui/material';
 
 import { DataTable, Tooltip } from '@centreon/ui/components';
-import { userAtom } from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
 import { equals, isNil } from 'ramda';
@@ -12,8 +11,6 @@ import { ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
-import thumbnailFallbackDark from '../../../../assets/thumbnail-fallback-dark.svg';
-import thumbnailFallbackLight from '../../../../assets/thumbnail-fallback-light.svg';
 import routeMap from '../../../../reactRoutes/routeMap';
 import { Dashboard } from '../../../api/models';
 import { DashboardLayout } from '../../../models';
@@ -30,15 +27,16 @@ import { searchAtom, viewModeAtom } from '../DashboardListing/atom';
 import { ViewMode } from '../DashboardListing/models';
 import { useDashboardUserPermissions } from '../DashboardUserPermissions/useDashboardUserPermissions';
 import { DashboardsOverviewSkeleton } from './DashboardsOverviewSkeleton';
+import { getFallbackThumbnail } from './fallbackThumbnail';
 import { libraryClassName } from './libraryClassName';
 import { useDashboardsOverview } from './useDashboardsOverview';
 
 const DashboardsOverview = (): ReactElement => {
+  const theme = useTheme();
   const { t } = useTranslation();
 
   const viewMode = useAtomValue(viewModeAtom);
   const search = useAtomValue(searchAtom);
-  const user = useAtomValue(userAtom);
   const onlyFavoriteDashboards = useAtomValue(onlyFavoriteDashboardsAtom);
 
   const { isEmptyList, dashboards, data, isLoading, refetch } =
@@ -60,14 +58,6 @@ const DashboardsOverview = (): ReactElement => {
   const isCardsView = useMemo(
     () => equals(viewMode, ViewMode.Cards),
     [viewMode]
-  );
-
-  const fallbackThumbnail = useMemo(
-    () =>
-      equals(user.themeMode, 'light')
-        ? thumbnailFallbackLight
-        : thumbnailFallbackDark,
-    [user.themeMode]
   );
 
   const emptyStateLabels = {
@@ -105,7 +95,10 @@ const DashboardsOverview = (): ReactElement => {
               thumbnail={
                 dashboard.thumbnail
                   ? getThumbnailSrc(dashboard)
-                  : fallbackThumbnail
+                  : getFallbackThumbnail({
+                      id: dashboard.id,
+                      themeMode: theme.palette.mode
+                    })
               }
               title={dashboard.name}
             />
