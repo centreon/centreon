@@ -57,6 +57,22 @@ class ServiceNowProvider extends AbstractProvider
     public const DEFAULT_SERVER_ADDRESS = 'service-now.com';
     public const DEFAULT_CREATE_ENDPOINT = '/api/now/v1/table/incident';
 
+    /** Default url parameters of the requests getting the lists, they can be changed in the rule */
+    public const DEFAULT_LIST_PARAMS = [
+        'params_impact' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHtask^elementSTARTSWITHimpact^inactive=false',
+        'params_urgency' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHincident^elementSTARTSWITHurgency^inactive=false',
+        'params_severity' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHincident^elementSTARTSWITHseverity^inactive=false',
+        'params_category' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHincident^elementSTARTSWITHcategory^inactive=false',
+        'params_subcategory' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHincident^elementSTARTSWITHsubcategory^inactive=false',
+        'params_assignment_group' => 'sysparm_fields=sys_id,active,name&sysparm_query=active=true',
+        'params_assigned_to' => 'sysparm_fields=sys_id,active,name&sysparm_query=active=true',
+    ];
+
     protected $proxy_enabled = 1;
 
     protected $close_advanced = 1;
@@ -164,6 +180,9 @@ class ServiceNowProvider extends AbstractProvider
         $this->default_data['close_state'] = '7';
         $this->default_data['close_code'] = '';
         $this->default_data['close_notes'] = 'Closed by Centreon';
+        foreach (self::DEFAULT_LIST_PARAMS as $name => $listParams) {
+            $this->default_data[$name] = $listParams;
+        }
 
         $this->default_data['clones']['mappingTicket'] = [['Arg' => self::ARG_SHORT_DESCRIPTION, 'Value' => 'Issue {include file="file:$centreon_open_tickets_path/providers/'
             . 'Abstract/templates/display_title.ihtml"}'], ['Arg' => self::ARG_COMMENTS, 'Value' => '{$body}'], ['Arg' => self::ARG_ASSIGNED_TO, 'Value' => '{$select.servicenow_assigned_to.value}'], ['Arg' => self::ARG_ASSIGNMENT_GROUP, 'Value' => '{$select.servicenow_assignment_group.value}'], ['Arg' => self::ARG_IMPACT, 'Value' => '{$select.servicenow_impact.value}'], ['Arg' => self::ARG_URGENCY, 'Value' => '{$select.servicenow_urgency.value}'], ['Arg' => self::ARG_SEVERITY, 'Value' => '{$select.servicenow_severity.value}'], ['Arg' => self::ARG_CATEGORY, 'Value' => '{$select.servicenow_category.value}'], ['Arg' => self::ARG_SUBCATEGORY, 'Value' => '{$select.servicenow_subcategory.value}']];
@@ -253,6 +272,22 @@ class ServiceNowProvider extends AbstractProvider
             . $this->required_field, 'html' => $username_html], 'password' => ['label' => _('OAuth password')
             . $this->required_field, 'html' => $password_html], 'create_endpoint' => ['label' => _('Create endpoint'), 'html' => $create_endpoint_html], 'close_state' => ['label' => _('Close state'), 'html' => $close_state_html], 'close_code' => ['label' => _('Close code'), 'html' => $close_code_html], 'close_notes' => ['label' => _('Close notes'), 'html' => $close_notes_html], 'mappingticket' => ['label' => _('Mapping ticket arguments')]];
 
+        // Url parameters of the lists
+        $listParamsLabels = [
+            'params_impact' => _('Impact'),
+            'params_urgency' => _('Urgency'),
+            'params_severity' => _('Severity'),
+            'params_category' => _('Category'),
+            'params_subcategory' => _('Subcategory'),
+            'params_assignment_group' => _('Assignment group'),
+            'params_assigned_to' => _('Assigned to'),
+        ];
+        $array_form['list_params'] = [];
+        foreach ($listParamsLabels as $name => $label) {
+            $array_form['list_params'][] = ['label' => $label, 'html' => '<input size="120" name="' . $name
+                . '" type="text" value="' . htmlentities($this->getListParams($name), ENT_QUOTES) . '" />'];
+        }
+
         // mapping Ticket clone
         $mappingTicketValue_html = '<input id="mappingTicketValue_#index#" name="mappingTicketValue[#index#]" '
             . 'size="20"  type="text" />';
@@ -295,11 +330,28 @@ class ServiceNowProvider extends AbstractProvider
         $this->save_config['simple']['close_state'] = $this->submitted_config['close_state'];
         $this->save_config['simple']['close_code'] = $this->submitted_config['close_code'];
         $this->save_config['simple']['close_notes'] = $this->submitted_config['close_notes'];
+        foreach (array_keys(self::DEFAULT_LIST_PARAMS) as $name) {
+            $this->save_config['simple'][$name] = trim($this->submitted_config[$name] ?? '');
+        }
+
+        // Lists are kept in session for hours, forget them so that the new parameters are used
+        unset($_SESSION['ot_cache_' . $this->rule_id]);
 
         $this->save_config['clones']['mappingTicket'] = $this->getCloneSubmitted(
             'mappingTicket',
             ['Arg', 'Value']
         );
+    }
+
+    /**
+     * Get the url parameters used to get a list, default ones are used if the rule has none
+     *
+     * @param string $name One of the DEFAULT_LIST_PARAMS keys
+     * @return string
+     */
+    protected function getListParams($name)
+    {
+        return $this->getFormValue($name, false) ?: self::DEFAULT_LIST_PARAMS[$name];
     }
 
     /**
@@ -555,7 +607,8 @@ class ServiceNowProvider extends AbstractProvider
     {
         $instance = $this->getFormValue('instance_name', false);
         $serverAddress = $this->getFormValue('server_address', false) ?: self::DEFAULT_SERVER_ADDRESS;
-        $url = 'https://' . $instance . '.' . $serverAddress . $uri;
+        // Parameters written in the rule are not url encoded
+        $url = 'https://' . $instance . '.' . $serverAddress . str_replace([' ', '^'], ['%20', '%5E'], $uri);
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt(
@@ -617,12 +670,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListSysUser($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_user?sysparm_fields=sys_id,active,name&sysparm_query=active%3Dtrue';
+        $uri = '/api/now/table/sys_user?' . $this->getListParams('params_assigned_to');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['active'] === 'true') {
+            if (($entry['active'] ?? 'true') === 'true') {
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['sys_id']] = $entry['name'];
                 }
@@ -644,12 +697,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListSysUserGroup($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_user_group?sysparm_fields=sys_id,active,name&sysparm_query=active%3Dtrue';
+        $uri = '/api/now/table/sys_user_group?' . $this->getListParams('params_assignment_group');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['active'] === 'true') {
+            if (($entry['active'] ?? 'true') === 'true') {
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['sys_id']] = $entry['name'];
                 }
@@ -671,13 +724,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListImpact($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHtask%5EelementSTARTSWITHimpact%5Einactive%3Dfalse';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_impact');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
                 $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
@@ -700,13 +752,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListUrgency($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHincident%5EelementSTARTSWITHurgency%5Einactive%3Dfalse';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_urgency');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
                 $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
@@ -729,13 +780,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListSeverity($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHincident%5EelementSTARTSWITHseverity%5Einactive%3Dfalse';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_severity');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
                 $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
@@ -758,13 +808,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListCategory($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHincident%5EelementSTARTSWITHcategory%5Einactive%3Dfalse';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_category');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
                 $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
@@ -787,13 +836,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListSubcategory($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHincident%5EelementSTARTSWITHsubcategory%5Einactive%3Dfalse';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_subcategory');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
                 $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
