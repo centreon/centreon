@@ -21,13 +21,13 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Upgrade\Infrastructure\Log;
+namespace Tests\App\Upgrade\Infrastructure\Logging;
 
 use App\Upgrade\Application\UpgradeLoggerInterface;
 use App\Upgrade\Infrastructure\Doctrine\MigrationFactoryProvider;
 use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
-use App\Upgrade\Infrastructure\Log\FailSafeLogger;
-use App\Upgrade\Infrastructure\Log\UpgradeLogger;
+use App\Upgrade\Infrastructure\Logging\FailSafeLogger;
+use App\Upgrade\Infrastructure\Logging\UpgradeLogger;
 use Monolog\Logger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
