@@ -21,9 +21,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Upgrade\Infrastructure\Log;
+namespace Tests\App\Upgrade\Infrastructure\Logging;
 
-use App\Upgrade\Infrastructure\Log\UpgradeLogger;
+use App\Upgrade\Infrastructure\Logging\UpgradeLogger;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 

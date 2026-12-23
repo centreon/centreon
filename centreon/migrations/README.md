@@ -84,7 +84,8 @@ Rules:
 Logging (`/var/log/centreon/prod.upgrade.log`, like the legacy scripts):
 
 - The engine logs the start, the outcome and the duration of each set, then each migration with its description and
-  duration, and the failing one with its error: do not log the statements yourself.
+  duration, and the failing one with its error: do not log the statements yourself. Every line of a run carries its
+  `run_id`.
 - Trace a decision the migration takes with `$this->write()`, a skipped change included, and a degraded but accepted
   outcome with `$this->warnIf()`. Never log a secret.
 
