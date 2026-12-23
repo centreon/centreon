@@ -18736,11 +18736,11 @@ components:
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         alias:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         activated:
           type: boolean
@@ -18777,13 +18777,13 @@ components:
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
         alias:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
