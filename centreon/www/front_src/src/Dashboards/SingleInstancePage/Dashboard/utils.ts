@@ -18,11 +18,17 @@ import { WidgetResourceType } from './AddEditWidget/models';
 import { getIsMetaServiceSelected, isResourceString } from './Widgets/utils';
 
 export const isGenericText = equals<string | undefined>('/widgets/generictext');
-export const isRichTextEditorEmpty = (editorState: string): boolean => {
-  const state = JSON.parse(editorState);
+interface RichTextNode {
+  children?: Array<RichTextNode>;
+  text?: string;
+}
 
-  return equals(state.root.children?.[0]?.children?.length, 0);
-};
+const hasText = ({ children, text }: RichTextNode): boolean =>
+  Boolean(text?.trim()) || (children ?? []).some(hasText);
+
+// Empty when no node of the whole document holds visible text.
+export const isRichTextEditorEmpty = (editorState: string): boolean =>
+  !hasText(JSON.parse(editorState).root);
 
 export const getDetailsPanelQueriers = (data): object => {
   const uuid = data?.services?.[0].uuid;
