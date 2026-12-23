@@ -170,9 +170,13 @@ final readonly class DbalMenuAccessRepository extends DbalRepository implements 
     public function update(MenuAccess $menuAccess, MenuAccess $previous): void
     {
         $id = $menuAccess->id();
-        $this->connection->update(self::TABLE_NAME, $this->columns($menuAccess), ['acl_topo_id' => $id->value]);
 
-        // Only what changed: the links left out of the reads stay in place.
+        // Only what changed: a concurrent change of another property is not undone, the links left out of the reads stay.
+        $changes = array_diff_assoc($this->columns($menuAccess), $this->columns($previous));
+        if ($changes !== []) {
+            $this->connection->update(self::TABLE_NAME, $changes, ['acl_topo_id' => $id->value]);
+        }
+
         $this->deleteLinks(self::GROUP_TABLE_NAME, 'acl_topology_id', $id, 'acl_group_id', array_diff($previous->accessGroupIds, $menuAccess->accessGroupIds));
         $this->insertAccessGroups($id, array_diff($menuAccess->accessGroupIds, $previous->accessGroupIds));
 

@@ -55,7 +55,6 @@ export const useAccessGroups = (): UseAccessGroupsState => {
         enable: Method.PATCH,
         update: Method.PATCH
       },
-      // The name or the alias.
       searchQueryParameter: 'search',
       writeBaseEndpoint: accessGroupsBaseEndpoint
     }),

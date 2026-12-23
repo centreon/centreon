@@ -67,6 +67,17 @@ final readonly class AccessGroupLinks
         return new self([...$this->idsByType, ...$idsByType]);
     }
 
+    public function equals(self $other): bool
+    {
+        foreach (AccessGroupLinkTypeEnum::cases() as $type) {
+            if ($this->of($type) !== $other->of($type)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /**
      * The links the other set does not hold.
      */

@@ -25,10 +25,8 @@ namespace App\Security\Application\Command;
 
 use App\Security\Application\Service\AccessGroupLinkGuard;
 use App\Security\Domain\Aggregate\AccessGroup;
-use App\Security\Domain\Aggregate\AccessGroupName;
 use App\Security\Domain\Event\AccessGroupDisabled;
 use App\Security\Domain\Event\AccessGroupEnabled;
-use App\Security\Domain\Event\AccessGroupEvent;
 use App\Security\Domain\Event\AccessGroupUpdated;
 use App\Security\Domain\Exception\AccessGroupAlreadyExistsException;
 use App\Security\Domain\Exception\AccessGroupLinkTargetNotFoundException;
@@ -58,6 +56,11 @@ final readonly class PatchAccessGroupCommandHandler
     {
         $previous = $this->repository->getById($command->id);
         $accessGroup = $previous->with($command->name, $command->alias, $command->isActivated, $command->links);
+        $isSameContent = $accessGroup->hasSameContentAs($previous);
+
+        if ($isSameContent && $accessGroup->isActivated === $previous->isActivated) {
+            return $previous;
+        }
 
         if (
             $accessGroup->name->value !== $previous->name->value
@@ -73,24 +76,13 @@ final readonly class PatchAccessGroupCommandHandler
         $this->repository->update($accessGroup, $previous);
         $this->repository->refreshMemberSessions($accessGroup->id());
 
-        $this->eventBus->fire($this->createEvent($command, $accessGroup));
-
-        return $accessGroup;
-    }
-
-    private function createEvent(PatchAccessGroupCommand $command, AccessGroup $accessGroup): AccessGroupEvent
-    {
-        $isStatusOnly = $command->isActivated !== null
-            && ! $command->name instanceof AccessGroupName
-            && $command->alias === null
-            && $command->links === [];
-
         $eventClass = match (true) {
-            ! $isStatusOnly => AccessGroupUpdated::class,
+            ! $isSameContent => AccessGroupUpdated::class,
             $accessGroup->isActivated => AccessGroupEnabled::class,
             default => AccessGroupDisabled::class,
         };
+        $this->eventBus->fire($eventClass::of($accessGroup, $command->actor, $this->clock->now()));
 
-        return $eventClass::of($accessGroup, $command->actor, $this->clock->now());
+        return $accessGroup;
     }
 }

@@ -68,6 +68,16 @@ final class AccessGroup extends AggregateRoot
     }
 
     /**
+     * Whether both hold the same values, their status aside.
+     */
+    public function hasSameContentAs(self $other): bool
+    {
+        return $this->name->value === $other->name->value
+            && $this->alias === $other->alias
+            && $this->links->equals($other->links);
+    }
+
+    /**
      * A copy of this group under another name, with the same links, and no id until it is stored.
      */
     public function duplicate(AccessGroupName $name): self

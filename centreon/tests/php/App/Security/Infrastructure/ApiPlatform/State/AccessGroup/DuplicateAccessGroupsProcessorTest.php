@@ -50,6 +50,30 @@ final class DuplicateAccessGroupsProcessorTest extends AccessGroupApiTestCase
         self::assertSame(1, $this->countRows('acl_res_group_relations', ['acl_group_id' => $copyId, 'acl_res_id' => $managedId]), 'a managed resource access is copied too');
     }
 
+    public function testThePageReadsOneMemberPerOutcome(): void
+    {
+        $id = $this->insertGroup('ops');
+        $this->login();
+
+        $body = $this->request('POST', self::URI . '/_duplicate', ['headers' => ['accept' => 'application/ld+json'], 'json' => ['ids' => [$id, 999999]]])->toArray();
+
+        self::assertResponseStatusCodeSame(200);
+        Assert::isArray($body['member']);
+        self::assertSame([204, 404], array_column($body['member'], 'status'));
+        self::assertSame([999999], array_column($body['member'], 'source_id'));
+    }
+
+    public function testItDoesNotDuplicateACloudRule(): void
+    {
+        $id = $this->insertGroup('rule', ['cloud_specific' => 1]);
+        $this->login();
+
+        $response = $this->request('POST', self::URI . '/_duplicate', ['headers' => self::JSON, 'json' => ['ids' => [$id]]]);
+
+        self::assertSame([404], array_column($response->toArray(), 'status'));
+        self::assertSame(0, $this->countRows('acl_groups', ['acl_group_name' => "rule-{$this->tag}_1"]));
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */

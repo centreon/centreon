@@ -47,14 +47,4 @@ final readonly class PatchMenuAccessCommand
         public ?MenuPageRights $pageRights = null,
     ) {
     }
-
-    public function changesStatusOnly(): bool
-    {
-        return $this->isActivated !== null
-            && ! $this->name instanceof MenuAccessName
-            && $this->alias === null
-            && $this->comment === null
-            && $this->accessGroupIds === null
-            && ! $this->pageRights instanceof MenuPageRights;
-    }
 }

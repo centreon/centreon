@@ -26,9 +26,6 @@ namespace App\Security\Application\Command;
 use App\Security\Domain\Aggregate\MenuAccess;
 use App\Shared\Domain\Collection;
 
-/**
- * The outcome of a duplication.
- */
 final readonly class DuplicatedMenuAccesses
 {
     /**

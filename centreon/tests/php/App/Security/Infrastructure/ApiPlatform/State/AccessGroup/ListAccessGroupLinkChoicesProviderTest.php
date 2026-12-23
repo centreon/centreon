@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Infrastructure\ApiPlatform\State\AccessGroup;
 
+use Webmozart\Assert\Assert;
+
 final class ListAccessGroupLinkChoicesProviderTest extends AccessGroupApiTestCase
 {
     public function testTheSelectorsOfferWhatAGroupCanBeLinkedTo(): void
@@ -52,6 +54,26 @@ final class ListAccessGroupLinkChoicesProviderTest extends AccessGroupApiTestCas
                 $this->request('GET', self::URI . "/{$selector}", ['headers' => self::JSON, 'query' => $query])->toArray(),
                 $selector,
             );
+        }
+    }
+
+    public function testTheChoicesArePaginated(): void
+    {
+        foreach (['alpha', 'beta'] as $name) {
+            $this->insertContact($name);
+            $this->insert('contactgroup', ['cg_name' => "{$name}-{$this->tag}"]);
+        }
+        $this->login();
+
+        foreach (['contacts', 'contact_groups'] as $selector) {
+            $body = $this->request('GET', self::URI . "/{$selector}", [
+                'headers' => ['accept' => 'application/ld+json'],
+                'query' => ['name' => ['lk' => $this->tag], 'itemsPerPage' => 1, 'page' => 2],
+            ])->toArray();
+
+            self::assertSame(2, $body['totalItems'], $selector);
+            Assert::isArray($body['member']);
+            self::assertSame(["beta-{$this->tag}"], array_column($body['member'], 'name'), $selector);
         }
     }
 }
