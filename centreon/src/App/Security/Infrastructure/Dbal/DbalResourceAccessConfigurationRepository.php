@@ -85,9 +85,9 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
             $value = $qb->createNamedParameter($this->containing($search));
             $qb->andWhere($qb->expr()->or(
                 $qb->expr()->like('m.acl_res_name', $value),
-                $qb->expr()->like('m.acl_res_name', $qb->createNamedParameter($this->containing($this->encode($search)))),
+                $qb->expr()->like('m.acl_res_name', $qb->createNamedParameter($this->containing(LegacyText::encode($search)))),
                 $qb->expr()->like('m.acl_res_alias', $value),
-                $qb->expr()->like('m.acl_res_alias', $qb->createNamedParameter($this->containing($this->encode($search)))),
+                $qb->expr()->like('m.acl_res_alias', $qb->createNamedParameter($this->containing(LegacyText::encode($search)))),
             ));
         }
 
@@ -140,7 +140,7 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
             ->from(self::TABLE_NAME, 'm')
             ->where($qb->expr()->in(
                 'm.acl_res_name',
-                $qb->createNamedParameter([$name->value, $this->encode($name->value)], ArrayParameterType::STRING),
+                $qb->createNamedParameter([$name->value, LegacyText::encode($name->value)], ArrayParameterType::STRING),
             ))
             ->setMaxResults(1);
 
@@ -153,7 +153,7 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
 
     public function canStoreName(ResourceAccessName $name): bool
     {
-        return mb_strlen($this->toStored($name->value)) <= ResourceAccessName::MAX_LENGTH;
+        return mb_strlen(LegacyText::toStoredName($name->value)) <= ResourceAccessName::MAX_LENGTH;
     }
 
     public function add(ResourceAccess $resourceAccess): void
@@ -471,7 +471,7 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
         $targets = $resourceAccess->targets;
 
         return [
-            'acl_res_name' => $this->toStored($resourceAccess->name->value),
+            'acl_res_name' => LegacyText::toStoredName($resourceAccess->name->value),
             'acl_res_alias' => $resourceAccess->description,
             'acl_res_comment' => $resourceAccess->comment,
             'acl_res_activate' => $resourceAccess->isActivated ? '1' : '0',
@@ -480,22 +480,6 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
             'all_servicegroups' => $targets->includesAll(ResourceAccessTargetTypeEnum::ServiceGroup) ? '1' : '0',
             'all_image_folders' => $targets->includesAll(ResourceAccessTargetTypeEnum::ImageFolder) ? '1' : '0',
         ];
-    }
-
-    /**
-     * Legacy pages print the names as they are: one with characters the inputs refuse is stored encoded.
-     */
-    private function toStored(string $name): string
-    {
-        return preg_match(ResourceAccessName::FORBIDDEN_CHARACTERS_PATTERN, $name) === 1 ? $this->encode($name) : $name;
-    }
-
-    /**
-     * As older versions stored the name.
-     */
-    private function encode(string $text): string
-    {
-        return htmlentities($text, \ENT_QUOTES, 'UTF-8');
     }
 
     private function containing(string $value): string

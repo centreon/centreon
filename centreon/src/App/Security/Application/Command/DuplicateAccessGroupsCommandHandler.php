@@ -89,7 +89,7 @@ final readonly class DuplicateAccessGroupsCommandHandler
     }
 
     /**
-     * @return ?list<AccessGroupName> null when a free name would exceed the maximum length
+     * @return ?list<AccessGroupName> null when a free name would not fit once stored
      */
     private function findFreeNames(AccessGroupName $original, int $count): ?array
     {
@@ -101,6 +101,9 @@ final readonly class DuplicateAccessGroupsCommandHandler
             }
 
             $name = new AccessGroupName($candidate);
+            if (! $this->repository->canStoreName($name)) {
+                return null;
+            }
             if (! $this->repository->isNameUsed($name)) {
                 $names[] = $name;
             }

@@ -84,7 +84,7 @@ final readonly class DuplicateMenuAccessesProcessor implements ProcessorInterfac
             $outputs[] = new DuplicateMenuAccessResource(
                 null,
                 422,
-                sprintf('The copies would have a name longer than %d characters', MenuAccessName::MAX_LENGTH),
+                sprintf('The name of the copies would not fit in %d characters once stored', MenuAccessName::MAX_LENGTH),
                 $id,
             );
         }

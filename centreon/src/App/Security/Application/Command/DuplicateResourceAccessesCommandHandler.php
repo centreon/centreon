@@ -89,7 +89,7 @@ final readonly class DuplicateResourceAccessesCommandHandler
     }
 
     /**
-     * @return ?list<ResourceAccessName> null when a free name would exceed the maximum length
+     * @return ?list<ResourceAccessName> null when a free name would not fit once stored
      */
     private function findFreeNames(ResourceAccessName $original, int $count): ?array
     {

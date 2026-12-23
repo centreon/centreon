@@ -25497,6 +25497,7 @@ msgstr "Vous êtes sur le point de dupliquer l'accès aux ressources <strong>{{ 
 msgid "You are about to duplicate <strong>{{ count }} resource accesses.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux ressources.</strong> Combien de duplications souhaitez-vous effectuer ?"
 
+#: unknown
 msgid "Expand {{name}}"
 msgstr "Déplier {{name}}"
 
@@ -25512,5 +25513,6 @@ msgstr "Les pages n'ont pas pu être chargées"
 msgid "The actions could not be loaded"
 msgstr "Les actions n'ont pas pu être chargées"
 
+#: unknown
 msgid "Pages also open, which this platform does not show: {{number}}"
 msgstr "Pages également ouvertes, que cette plateforme n'affiche pas : {{number}}"

@@ -1,5 +1,5 @@
 import { PageRight } from '../../models';
-import { buildTree, filterTree, setRight } from './menuTree';
+import { buildTree, filterTree, getDescendants, setRight } from './menuTree';
 
 const { ReadOnly, ReadWrite } = PageRight;
 
@@ -97,6 +97,10 @@ describe('Menu tree', () => {
     expect(search('page 11')[0].children[0].children).toEqual([
       readable,
       simple
+    ]);
+    // a change on a menu applies to the pages the search hides too
+    expect(getDescendants(found).map(({ id }) => id)).toEqual([
+      11, 111, 112, 12
     ]);
     expect(search('nothing')).toEqual([]);
     expect(search('')).toEqual([root, other]);

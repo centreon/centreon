@@ -8985,7 +8985,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           links: {}
       summary: 'Create a resource access'
-      description: 'Create a resource access'
+      description: 'The ids of a type whose `all_…` flag is on are ignored.'
       parameters: []
       requestBody:
         description: 'The new ResourceAccess resource'
@@ -9174,7 +9174,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           links: {}
       summary: 'Update a resource access'
-      description: 'Partially updates a resource access: a key left out is left untouched, a list sent replaces the current one. Returns the updated resource access.'
+      description: 'Partially updates a resource access: a key left out is left untouched, a list sent replaces the current one. The ids of a type whose `all_…` flag is on are ignored: send this flag as false with them. Returns the updated resource access.'
       parameters:
         -
           name: id

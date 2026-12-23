@@ -91,6 +91,11 @@ final class FakeMenuAccessRepository implements MenuAccessRepository, MenuPageRe
         return false;
     }
 
+    public function canStoreName(MenuAccessName $name): bool
+    {
+        return true;
+    }
+
     public function add(MenuAccess $menuAccess): void
     {
         $id = $this->menuAccesses === [] ? 1 : max(array_keys($this->menuAccesses)) + 1;

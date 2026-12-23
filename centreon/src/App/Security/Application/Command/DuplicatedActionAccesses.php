@@ -31,7 +31,7 @@ final readonly class DuplicatedActionAccesses
     /**
      * @param Collection<ActionAccess> $copies the copies made, in the order of the requested action accesses
      * @param list<int> $missingIds the requested action accesses that do not exist
-     * @param list<int> $nameTooLongIds the requested action accesses whose copy name would exceed the maximum length: none of
+     * @param list<int> $nameTooLongIds the requested action accesses whose copy name would not fit once stored: none of
      *                                  their copies is made
      */
     public function __construct(

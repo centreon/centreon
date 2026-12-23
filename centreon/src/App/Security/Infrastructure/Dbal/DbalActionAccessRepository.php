@@ -78,9 +78,9 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
             $value = $qb->createNamedParameter($this->containing($search));
             $qb->andWhere($qb->expr()->or(
                 $qb->expr()->like('m.acl_action_name', $value),
-                $qb->expr()->like('m.acl_action_name', $qb->createNamedParameter($this->containing($this->encode($search)))),
+                $qb->expr()->like('m.acl_action_name', $qb->createNamedParameter($this->containing(LegacyText::encode($search)))),
                 $qb->expr()->like('m.acl_action_description', $value),
-                $qb->expr()->like('m.acl_action_description', $qb->createNamedParameter($this->containing($this->encode($search)))),
+                $qb->expr()->like('m.acl_action_description', $qb->createNamedParameter($this->containing(LegacyText::encode($search)))),
             ));
         }
 
@@ -133,7 +133,7 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
             ->from(self::TABLE_NAME, 'm')
             ->where($qb->expr()->in(
                 'm.acl_action_name',
-                $qb->createNamedParameter([$name->value, $this->encode($name->value)], ArrayParameterType::STRING),
+                $qb->createNamedParameter([$name->value, LegacyText::encode($name->value)], ArrayParameterType::STRING),
             ))
             ->setMaxResults(1);
 
@@ -146,7 +146,7 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
 
     public function canStoreName(ActionAccessName $name): bool
     {
-        return mb_strlen($this->toStored($name->value)) <= ActionAccessName::MAX_LENGTH;
+        return mb_strlen(LegacyText::toStoredName($name->value)) <= ActionAccessName::MAX_LENGTH;
     }
 
     public function add(ActionAccess $actionAccess): void
@@ -390,26 +390,10 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
     private function columns(ActionAccess $actionAccess): array
     {
         return [
-            'acl_action_name' => $this->toStored($actionAccess->name->value),
+            'acl_action_name' => LegacyText::toStoredName($actionAccess->name->value),
             'acl_action_description' => $actionAccess->description,
             'acl_action_activate' => $actionAccess->isActivated ? '1' : '0',
         ];
-    }
-
-    /**
-     * Legacy pages print the names as they are: one with characters the inputs refuse is stored encoded.
-     */
-    private function toStored(string $name): string
-    {
-        return preg_match(ActionAccessName::FORBIDDEN_CHARACTERS_PATTERN, $name) === 1 ? $this->encode($name) : $name;
-    }
-
-    /**
-     * As legacy stores the name of a new action access.
-     */
-    private function encode(string $text): string
-    {
-        return htmlentities($text, \ENT_QUOTES, 'UTF-8');
     }
 
     private function containing(string $value): string

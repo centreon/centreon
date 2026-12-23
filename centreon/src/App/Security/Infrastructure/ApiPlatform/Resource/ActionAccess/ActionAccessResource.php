@@ -28,6 +28,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
@@ -108,10 +109,12 @@ use App\Security\Infrastructure\ApiPlatform\State\LinkedAccessGroup\ListLinkedAc
             output: LinkedAccessGroupOutput::class,
             provider: ListLinkedAccessGroupChoicesProvider::class,
         ),
+        // only names the actions of the list below: always answers 404
+        new NotExposed(uriTemplate: '/administration/action_accesses/actions/{id}'),
         new GetCollection(
             uriTemplate: '/administration/action_accesses/actions',
             paginationEnabled: false,
-            itemUriTemplate: '/administration/action_accesses/{id}',
+            itemUriTemplate: '/administration/action_accesses/actions/{id}',
             output: AccessActionOutput::class,
             provider: ListAccessActionsProvider::class,
             openapi: new Model\Operation(

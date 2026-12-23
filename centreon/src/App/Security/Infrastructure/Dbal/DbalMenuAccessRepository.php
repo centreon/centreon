@@ -80,9 +80,12 @@ final readonly class DbalMenuAccessRepository extends DbalRepository implements 
 
         if (($search = $criteria->getSearch()) !== null) {
             $value = $qb->createNamedParameter($this->containing($search));
+            $encodedValue = $qb->createNamedParameter($this->containing(LegacyText::encode($search)));
             $qb->andWhere($qb->expr()->or(
                 $qb->expr()->like('m.acl_topo_name', $value),
                 $qb->expr()->like('m.acl_topo_alias', $value),
+                $qb->expr()->like('m.acl_topo_name', $encodedValue),
+                $qb->expr()->like('m.acl_topo_alias', $encodedValue),
             ));
         }
 
@@ -133,7 +136,10 @@ final readonly class DbalMenuAccessRepository extends DbalRepository implements 
         $qb = $this->connection->createQueryBuilder();
         $qb->select('1')
             ->from(self::TABLE_NAME, 'm')
-            ->where($qb->expr()->eq('m.acl_topo_name', $qb->createNamedParameter($name->value)))
+            ->where($qb->expr()->in(
+                'm.acl_topo_name',
+                $qb->createNamedParameter([$name->value, LegacyText::encode($name->value)], ArrayParameterType::STRING),
+            ))
             ->setMaxResults(1);
 
         if ($excludingId instanceof MenuAccessId) {
@@ -141,6 +147,11 @@ final readonly class DbalMenuAccessRepository extends DbalRepository implements 
         }
 
         return $qb->executeQuery()->fetchOne() !== false;
+    }
+
+    public function canStoreName(MenuAccessName $name): bool
+    {
+        return mb_strlen(LegacyText::toStoredName($name->value)) <= MenuAccessName::MAX_LENGTH;
     }
 
     public function add(MenuAccess $menuAccess): void
@@ -153,6 +164,16 @@ final readonly class DbalMenuAccessRepository extends DbalRepository implements 
     public function addCopy(MenuAccess $copy, MenuAccessId $originalId): void
     {
         $this->insertMenuAccess($copy);
+        $this->connection->executeStatement(
+            <<<'SQL'
+                UPDATE acl_topology copy
+                INNER JOIN acl_topology original ON original.acl_topo_id = :originalId
+                SET copy.acl_topo_alias = original.acl_topo_alias
+                WHERE copy.acl_topo_id = :copyId
+                SQL,
+            ['copyId' => $copy->id()->value, 'originalId' => $originalId->value],
+            ['copyId' => ParameterType::INTEGER, 'originalId' => ParameterType::INTEGER],
+        );
         $this->insertPageRights($copy->id(), $copy->pageRights);
 
         $this->connection->executeStatement(
@@ -368,7 +389,7 @@ final readonly class DbalMenuAccessRepository extends DbalRepository implements 
     private function columns(MenuAccess $menuAccess): array
     {
         return [
-            'acl_topo_name' => $menuAccess->name->value,
+            'acl_topo_name' => LegacyText::toStoredName($menuAccess->name->value),
             'acl_topo_alias' => $menuAccess->alias,
             'acl_comments' => $menuAccess->comment,
             'acl_topo_activate' => $menuAccess->isActivated ? '1' : '0',

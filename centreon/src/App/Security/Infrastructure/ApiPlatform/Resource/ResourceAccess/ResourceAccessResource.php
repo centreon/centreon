@@ -209,6 +209,7 @@ use App\Security\Infrastructure\ApiPlatform\State\ResourceAccess\PatchResourceAc
             processor: CreateResourceAccessProcessor::class,
             openapi: new Model\Operation(
                 summary: 'Create a resource access',
+                description: 'The ids of a type whose `all_…` flag is on are ignored.',
                 responses: [
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to create resource accesses'),
@@ -229,7 +230,8 @@ use App\Security\Infrastructure\ApiPlatform\State\ResourceAccess\PatchResourceAc
             openapi: new Model\Operation(
                 summary: 'Update a resource access',
                 description: 'Partially updates a resource access: a key left out is left untouched, a list sent replaces the '
-                    . 'current one. Returns the updated resource access.',
+                    . 'current one. The ids of a type whose `all_…` flag is on are ignored: send this flag as false with '
+                    . 'them. Returns the updated resource access.',
                 responses: [
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to update resource accesses'),

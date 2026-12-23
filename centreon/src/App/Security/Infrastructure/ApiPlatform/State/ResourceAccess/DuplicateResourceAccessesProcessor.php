@@ -84,7 +84,7 @@ final readonly class DuplicateResourceAccessesProcessor implements ProcessorInte
             $outputs[] = new DuplicateResourceAccessResource(
                 null,
                 422,
-                sprintf('The copies would have a name longer than %d characters', ResourceAccessName::MAX_LENGTH),
+                sprintf('The name of the copies would not fit in %d characters once stored', ResourceAccessName::MAX_LENGTH),
                 $id,
             );
         }

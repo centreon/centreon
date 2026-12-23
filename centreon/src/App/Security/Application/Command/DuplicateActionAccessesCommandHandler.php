@@ -89,7 +89,7 @@ final readonly class DuplicateActionAccessesCommandHandler
     }
 
     /**
-     * @return ?list<ActionAccessName> null when a free name would exceed the maximum length
+     * @return ?list<ActionAccessName> null when a free name would not fit once stored
      */
     private function findFreeNames(ActionAccessName $original, int $count): ?array
     {

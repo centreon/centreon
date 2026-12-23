@@ -95,6 +95,11 @@ final class FakeAccessGroupConfigurationRepository implements AccessGroupConfigu
         return [];
     }
 
+    public function canStoreName(AccessGroupName $name): bool
+    {
+        return true;
+    }
+
     public function add(AccessGroup $accessGroup): void
     {
         $id = $this->accessGroups === [] ? 1 : max(array_keys($this->accessGroups)) + 1;
