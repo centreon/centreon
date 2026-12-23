@@ -38,6 +38,7 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     },
     alignItems: 'center',
     display: 'flex',
+    flexShrink: 0,
     gap: theme.spacing(1.5),
     justifyContent: 'flex-end',
     transition: theme.transitions.create('opacity')
@@ -48,6 +49,7 @@ export const useDashboardStyles = makeStyles()((theme) => ({
     alignItems: 'center',
     borderBottom: `1px solid ${theme.palette.divider}`,
     display: 'flex',
+    gap: theme.spacing(1.5),
     justifyContent: 'space-between',
     paddingBottom: theme.spacing(1)
   },
@@ -55,8 +57,11 @@ export const useDashboardStyles = makeStyles()((theme) => ({
   headerStart: {
     alignItems: 'center',
     display: 'flex',
+    flex: 1,
     gap: theme.spacing(1.5),
-    minWidth: 0
+    minWidth: 0,
+    // A long name or description must not widen the page.
+    width: 0
   },
   quickAccess: {
     display: 'flex',

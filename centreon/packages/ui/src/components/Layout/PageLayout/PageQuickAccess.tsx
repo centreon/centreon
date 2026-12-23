@@ -46,7 +46,7 @@ export const PageQuickAccess = ({
   return (
     <Menu>
       <Menu.Button className={buttonClassName} data-testid="quickaccess" />
-      <Menu.Items>
+      <Menu.Items className="[&_.MuiMenu-paper]:mt-1">
         <div
           className="max-h-[50vh] overflow-y-auto"
           data-testid="quickaccess-elements"

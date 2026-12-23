@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { DashboardPanel } from '../../../api/models';
 import { isEditingAtom, isRedirectionBlockedAtom } from '../atoms';
+import useDashboardPropertiesDraft from '../hooks/useDashboardPropertiesDraft';
 import useDashboardSaveBlocker from '../hooks/useDashboardSaveBlocker';
 import useSaveDashboard from '../hooks/useSaveDashboard';
 import {
@@ -26,6 +27,7 @@ const DashboardSaveBlockerModal = ({ panels }: Props): JSX.Element => {
   const { proceedNavigation, blockNavigation } =
     useDashboardSaveBlocker(panels);
   const { saveDashboard } = useSaveDashboard();
+  const { clearDraft, isValid } = useDashboardPropertiesDraft();
 
   const setIsEditing = useSetAtom(isEditingAtom);
 
@@ -34,11 +36,19 @@ const DashboardSaveBlockerModal = ({ panels }: Props): JSX.Element => {
   };
 
   const cancel = (): void => {
+    clearDraft();
     proceedNavigation?.();
     setIsEditing(false);
   };
 
   const confirm = (): void => {
+    // Stay on the page, where the invalid name or description is shown.
+    if (!isValid) {
+      close();
+
+      return;
+    }
+
     saveDashboard();
     proceedNavigation?.();
     setIsEditing(false);

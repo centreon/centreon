@@ -14,6 +14,7 @@ import { DashboardPanel } from '../../../../api/models';
 import { isEditingAtom, switchPanelsEditionModeDerivedAtom } from '../../atoms';
 import { formatPanel, routerParams } from '../../hooks/useDashboardDetails';
 import useDashboardDirty from '../../hooks/useDashboardDirty';
+import useDashboardPropertiesDraft from '../../hooks/useDashboardPropertiesDraft';
 import useResetDashboardFromSavedState from '../../hooks/useResetDashboardFromSavedState';
 import useSaveDashboard from '../../hooks/useSaveDashboard';
 import {
@@ -45,6 +46,7 @@ const DashboardEditActions = ({
   );
 
   const { saveDashboard } = useSaveDashboard();
+  const { isValid } = useDashboardPropertiesDraft();
 
   const dirty = useDashboardDirty(
     (panels || []).map((panel) =>
@@ -123,7 +125,7 @@ const DashboardEditActions = ({
       <Button
         aria-label={t(labelSave) as string}
         data-testid="save_dashboard"
-        disabled={!dirty}
+        disabled={!dirty || !isValid}
         onClick={saveAndProceed}
         size="small"
         variant="primary"

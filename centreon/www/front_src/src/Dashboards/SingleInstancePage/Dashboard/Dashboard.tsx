@@ -3,17 +3,13 @@
 import {
   FullscreenExit as FullscreenExitIcon,
   Fullscreen as FullscreenIcon,
-  Settings as SettingsIcon,
+  SettingsOutlined as SettingsIcon,
   Share as ShareIcon
 } from '@mui/icons-material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import {
-  Divider,
-  IconButton as MuiIconButton,
-  Typography
-} from '@mui/material';
+import { Divider, IconButton as MuiIconButton } from '@mui/material';
 
-import { PageLayout } from '@centreon/ui/components';
+import { PageLayout, Tooltip } from '@centreon/ui/components';
 
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useAtomValue, useSetAtom } from 'jotai';
@@ -33,13 +29,18 @@ import { AddWidgetButton } from './AddEditWidget';
 import { dashboardAtom, isEditingAtom, refreshCountsAtom } from './atoms';
 import { DashboardEditActions } from './components/DashboardEdit/DashboardEditActions';
 import DashboardSaveBlockerModal from './components/DashboardSaveBlockerModal';
+import DashboardTitle from './components/DashboardTitle';
 import DeleteWidgetModal from './components/DeleteWidgetModal';
 import { useDashboardStyles } from './Dashboard.styles';
 import { useCanEditProperties } from './hooks/useCanEditDashboard';
 import useDashboardDetails, { routerParams } from './hooks/useDashboardDetails';
 import { useFullscreen } from './hooks/useFullscreen';
 import Layout from './Layout';
-import { labelEnterFullscreen, labelExitFullscreen } from './translatedLabels';
+import {
+  labelEnterFullscreen,
+  labelExitFullscreen,
+  labelSettings
+} from './translatedLabels';
 
 // Framed like the other header buttons. Tailwind, as the menu button is
 // styled with it: `!` wins over its height and text color.
@@ -120,33 +121,12 @@ const Dashboard = (): ReactElement => {
                 dashboard={dashboard}
               />
             </nav>
-            <div className={classes.titleGroup}>
-              <Typography
-                aria-label="page header title"
-                className={classes.titleText}
-                title={dashboard?.name}
-                variant="h1"
-              >
-                {dashboard?.name || ''}
-              </Typography>
-              {dashboard?.description && (
-                <>
-                  <Divider
-                    className={classes.titleSeparator}
-                    flexItem
-                    orientation="vertical"
-                  />
-                  <Typography
-                    aria-label="page header description"
-                    className={classes.titleDescription}
-                    title={dashboard.description}
-                    variant="body2"
-                  >
-                    {dashboard.description}
-                  </Typography>
-                </>
-              )}
-            </div>
+            <DashboardTitle
+              description={dashboard?.description}
+              isEditable={isEditing && canEdit}
+              key={dashboardId}
+              name={dashboard?.name}
+            />
           </div>
           <DashboardNavbar />
           <div
@@ -177,26 +157,28 @@ const Dashboard = (): ReactElement => {
                 </span>
               )}
               {!isEditing && canEdit && (
-                <>
+                <MuiIconButton
+                  aria-label="share"
+                  className={classes.headerActionButton}
+                  data-testid="share"
+                  onClick={openAccessRights}
+                  size="small"
+                >
+                  <ShareIcon fontSize="small" />
+                </MuiIconButton>
+              )}
+              {isEditing && canEdit && (
+                <Tooltip followCursor={false} label={t(labelSettings)}>
                   <MuiIconButton
-                    aria-label="share"
+                    aria-label={t(labelSettings)}
                     className={classes.headerActionButton}
-                    data-testid="share"
-                    onClick={openAccessRights}
-                    size="small"
-                  >
-                    <ShareIcon fontSize="small" />
-                  </MuiIconButton>
-                  <MuiIconButton
-                    aria-label="edit"
-                    className={classes.headerActionButton}
-                    data-testid="edit"
+                    data-testid="dashboard-settings"
                     onClick={editDashboard(dashboard as DashboardType)}
                     size="small"
                   >
                     <SettingsIcon fontSize="small" />
                   </MuiIconButton>
-                </>
+                </Tooltip>
               )}
               {/* Fullscreen can always be left, even while editing. */}
               {(!isEditing || isFullscreen) && (
