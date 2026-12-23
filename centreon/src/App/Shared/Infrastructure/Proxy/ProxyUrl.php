@@ -29,8 +29,8 @@ final readonly class ProxyUrl
 {
     private const PROTOCOLS = ['http', 'https', 'socks4', 'socks4a', 'socks5', 'socks5h'];
 
-    /** A host name or an IPv6 address, then an optional port and path. */
-    private const ADDRESS = '~^(?:[\p{L}\p{M}\p{N}._-]+|\[([^\]]+)\])(?::(\d{1,5}))?(?:/[^\s[:cntrl:]]*)?$~uD';
+    /** A host name, with a letter or a digit at least, or an IPv6 address and its zone, then an optional port. */
+    private const ADDRESS = '~^(?:[._-]*[\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*|\[([0-9a-f:.]+)(?:%(?:25|(?![0-9a-f]{2}))[a-z0-9._-]{1,15})?\])(?::([0-9]{1,5}))?$~iuD';
 
     /**
      * @param string $value protocol://[user:password@]host[:port]
@@ -72,19 +72,24 @@ final readonly class ProxyUrl
             $credentials = self::credentials(rawurldecode($user), rawurldecode($password));
             $url = mb_substr($url, $separator + 1);
         }
+        // A path means nothing to an HTTP proxy, and would hide the port added after it
+        $url = (string) preg_replace('~[/?#].*$~s', '', $url);
 
         $user = trim((string) ($options['proxy_user'] ?? ''));
         $password = (string) ($options['proxy_password'] ?? '');
         // vault-stored proxy passwords can not be resolved in this container
-        // yet: use the proxy without authentication rather than sending the
-        // vault path as a password
-        $vaultPasswordSkipped = $user !== '' && str_starts_with($password, 'secret::');
-        if ($user !== '' && ! $vaultPasswordSkipped) {
+        // yet: keep the credentials of the address, if any, rather than
+        // sending the vault path as a password
+        $isVaultPassword = str_starts_with($password, 'secret::');
+        if ($user !== '' && ! $isVaultPassword) {
             $credentials = self::credentials($user, $password);
         }
+        $vaultPasswordSkipped = $user !== '' && $isVaultPassword && $credentials === '';
 
         $port = trim((string) ($options['proxy_port'] ?? ''));
-        $portSuffix = $port !== '' ? ':' . (int) $port : '';
+        // The port of the address wins over the one of the settings
+        $hasPort = preg_match('~(?:^[^:]+|\]):\d+$~', $url) === 1;
+        $portSuffix = $port !== '' && ! $hasPort ? ':' . (int) $port : '';
 
         // The HTTP client quotes the whole address when it refuses it: it is given no credentials to quote
         if (! self::isUsable($protocol, $url . $portSuffix)) {
