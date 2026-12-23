@@ -67,7 +67,7 @@ final class MigrationSetGuardTest extends TestCase
         self::assertSame([], $this->migrationSetLocker->acquired);
     }
 
-    public function testRunsAnInstalledModuleUnderItsOwnLock(): void
+    public function testRunsAnInstalledModuleUnderItsOwnLockAndTheUpdateOne(): void
     {
         $set = MigrationSet::module('centreon-open-tickets');
         $result = new \stdClass();
@@ -76,17 +76,50 @@ final class MigrationSetGuardTest extends TestCase
 
         self::assertSame(['module:centreon-open-tickets'], $this->migrationSetLocker->acquired);
         self::assertSame(['module:centreon-open-tickets'], $this->migrationSetLocker->released);
-        self::assertFalse($this->updateLocker->lockCalled);
+        self::assertTrue($this->updateLocker->lockCalled);
+        self::assertTrue($this->updateLocker->unlockCalled);
     }
 
-    public function testRunsAnInstalledModuleWhileTheUpdateLockIsHeld(): void
+    public function testRunsAnInstalledModuleUnderTheUpdateLockOfItsCaller(): void
     {
-        // The legacy upgrader migrates a module under the update lock of the module update.
         $this->updateLocker->lockAvailable = false;
 
         $result = new \stdClass();
 
-        self::assertSame($result, $this->guard->run(MigrationSet::module('centreon-open-tickets'), static fn (): \stdClass => $result));
+        self::assertSame($result, $this->guard->run(MigrationSet::module('centreon-open-tickets'), static fn (): \stdClass => $result, updateLockHeldByCaller: true));
+        self::assertFalse($this->updateLocker->lockCalled);
+        self::assertSame(['module:centreon-open-tickets'], $this->migrationSetLocker->released);
+    }
+
+    public function testRefusesAModuleDuringAnUpdate(): void
+    {
+        $this->updateLocker->lockAvailable = false;
+        $runs = new \ArrayObject();
+
+        try {
+            $this->guard->run(MigrationSet::module('centreon-open-tickets'), static function () use ($runs): void {
+                $runs->append(true);
+            });
+            self::fail('Expected the update lock to be busy');
+        } catch (MigrationSetBusyException $exception) {
+            self::assertSame('An update is already in progress', $exception->getMessage());
+        }
+
+        self::assertCount(0, $runs);
+        self::assertSame([], $this->migrationSetLocker->acquired);
+    }
+
+    public function testReleasesTheUpdateLockWhenTheModuleLockIsHeld(): void
+    {
+        $this->migrationSetLocker->lockedSets = ['module:centreon-open-tickets'];
+
+        try {
+            $this->guard->run(MigrationSet::module('centreon-open-tickets'), static fn (): string => 'done');
+            self::fail('Expected the module lock to be busy');
+        } catch (MigrationSetBusyException) {
+        }
+
+        self::assertTrue($this->updateLocker->unlockCalled);
     }
 
     public function testRefusesAModuleThatIsNotInstalledBeforeLocking(): void

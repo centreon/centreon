@@ -24,10 +24,14 @@ declare(strict_types=1);
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
 use CentreonLegacy\Core\Migration\MigrationLauncher;
+use CentreonLegacy\Core\Process\PhpConsole;
+use CentreonLegacy\ServiceProvider;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
+use Pimple\Container;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Lock\LockFactory;
 
 /**
  * Spawns the new kernel console: needs its configuration and the database.
@@ -97,6 +101,30 @@ final class MigrationLauncherIntegrationTest extends TestCase
         $this->expectExceptionMessage('The module "' . self::MODULE . '" is not installed');
 
         (new MigrationLauncher())->migrate(self::MODULE);
+    }
+
+    public function testAModuleMigratedFromTheConsoleWaitsForTheEndOfAnUpdate(): void
+    {
+        $container = new Container();
+        (new ServiceProvider())->register($container);
+        /** @var LockFactory $lockFactory */
+        $lockFactory = $container[ServiceProvider::CENTREON_LEGACY_LOCK_FACTORY];
+        $updateLock = $lockFactory->createLock('update-centreon');
+        self::assertTrue($updateLock->acquire());
+
+        try {
+            $console = PhpConsole::process(['bin/console.new', 'centreon:migrations:migrate', '--no-interaction', '--module=' . self::MODULE]);
+            $console->run();
+
+            self::assertFalse($console->isSuccessful());
+            self::assertStringContainsString('An update is already in progress', $console->getOutput() . $console->getErrorOutput());
+            self::assertFalse($this->connection->createSchemaManager()->tablesExist(['fx_launcher']), 'Nothing ran');
+
+            (new MigrationLauncher())->migrate(self::MODULE);
+            self::assertTrue($this->connection->createSchemaManager()->tablesExist(['fx_launcher']), 'The module change holding the lock is not blocked');
+        } finally {
+            $updateLock->release();
+        }
     }
 
     private function env(string $name): string
