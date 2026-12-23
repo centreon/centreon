@@ -110,8 +110,7 @@ final class MigrationLauncherIntegrationTest extends TestCase
         $this->connection->executeStatement('DELETE FROM modules_informations WHERE name = ?', [self::MODULE]);
         putenv(UpgradeRunIdProcessor::ENV);
         unset($_ENV[UpgradeRunIdProcessor::ENV], $_SERVER[UpgradeRunIdProcessor::ENV]);
-        $logFile = LoggerUpgrade::logFile();
-        $offset = is_file($logFile) ? (int) filesize($logFile) : 0;
+        $offsets = array_map(static fn (string $file): int => (int) filesize($file), $this->upgradeLogFiles());
 
         try {
             (new MigrationLauncher())->migrate(self::MODULE);
@@ -119,15 +118,30 @@ final class MigrationLauncherIntegrationTest extends TestCase
         } catch (\RuntimeException) {
         }
 
-        $lines = array_values(array_filter(explode("\n", (string) file_get_contents($logFile, offset: $offset))));
+        $lines = [];
+        foreach ($this->upgradeLogFiles() as $file) {
+            $lines = [...$lines, ...array_filter(explode("\n", (string) file_get_contents($file, offset: $offsets[$file] ?? 0)))];
+        }
         $runId = getenv(UpgradeRunIdProcessor::ENV);
         self::assertIsString($runId);
-        self::assertStringContainsString('Running the migrations of the "' . self::MODULE . '" module', $lines[0] ?? '');
+        self::assertNotEmpty(array_filter($lines, static fn (string $line): bool => str_contains($line, 'Running the migrations of the "' . self::MODULE . '" module')));
         $consoleLines = array_filter($lines, static fn (string $line): bool => str_contains($line, 'refused: The module "' . self::MODULE . '" is not installed'));
         self::assertNotEmpty($consoleLines, 'The console logs its refusal');
         foreach ($lines as $line) {
             self::assertStringContainsString('"run_id":"' . $runId . '"', $line);
         }
+    }
+
+    /**
+     * Under PHPUnit, the console does not share the test environment, so it writes to another file than in production.
+     *
+     * @return array<string, string>
+     */
+    private function upgradeLogFiles(): array
+    {
+        $files = array_filter(glob(\dirname(LoggerUpgrade::logFile()) . '/*upgrade*.log') ?: [], is_file(...));
+
+        return array_combine($files, $files);
     }
 
     private function env(string $name): string
