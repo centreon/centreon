@@ -26116,7 +26116,9 @@ msgstr ""
 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} action accesses.</strong> How many duplications would you like to make?"
+msgstr ""
 
+#: unknown
 msgid "Expand {{name}}"
 msgstr ""
 
@@ -26130,6 +26132,8 @@ msgstr ""
 
 #: unknown
 msgid "The actions could not be loaded"
+msgstr ""
 
+#: unknown
 msgid "Pages also open, which this platform does not show: {{number}}"
 msgstr ""

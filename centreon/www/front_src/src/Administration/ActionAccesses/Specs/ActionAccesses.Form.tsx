@@ -51,6 +51,11 @@ export default () => {
       await userEvent.keyboard('{Escape}');
 
       await click('action-category-global');
+      expect(screen.getByText('2/2')).toBeVisible();
+      await click('action-category-global');
+      expect(screen.getByText('0/2')).toBeVisible();
+      expect(screen.getByTestId('action-category-global')).not.toBeChecked();
+      await click('action-category-global');
       await click('action-category-toggle-host');
       await click('action-host_comment');
 
@@ -100,17 +105,17 @@ export default () => {
       await initializeListing();
       await openCreationForm();
 
-      await userEvent.type(await getField(labelName), 'Night');
-
       const search = await screen.findByPlaceholderText(labelSearchAction);
 
       await userEvent.type(search, 'acknowledge');
 
-      expect(screen.queryByText('Action access created')).toBeNull();
-
       expect(screen.getByText('Acknowledge a host')).toBeVisible();
       expect(screen.queryByText('Add/Delete a comment for a host')).toBeNull();
       expect(screen.queryByTestId('action-category-global')).toBeNull();
+
+      // the whole category, with the actions the search hides
+      await click('action-category-host');
+      expect(screen.getByText('3/3')).toBeVisible();
 
       await userEvent.type(search, 'nothing');
 
