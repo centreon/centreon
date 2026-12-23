@@ -3992,6 +3992,9 @@ msgstr "Dashboard updated"
 msgid "Dashboards"
 msgstr "Dashboards"
 
+msgid "Playlists"
+msgstr ""
+
 #: centreon/www/install/dashboard_widgets.php
 msgid "Dashes"
 msgstr "Dashes"

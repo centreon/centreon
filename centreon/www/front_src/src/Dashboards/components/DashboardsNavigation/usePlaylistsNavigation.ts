@@ -10,6 +10,8 @@ import { equals, isNil } from 'ramda';
 import { useNavigate } from 'react-router';
 
 import { useIsPageAllowed } from '../../../Configuration/useIsPageAllowed';
+import { licenseDecoder } from '../../api/decoders';
+import type { License } from '../../api/models';
 import { DashboardLayout } from '../../models';
 
 export const playlistsRoute = `/home/dashboards/${DashboardLayout.Playlist}`;
@@ -21,10 +23,6 @@ const dashboardsMenuRoute = '/home/dashboards';
 // one, its page only tells so.
 const playlistsLicense = 'epp';
 export const playlistsLicenseEndpoint = `./api/internal.php?object=centreon_license_manager&action=licenseValid&productName=${playlistsLicense}`;
-
-interface License {
-  success: boolean;
-}
 
 interface UsePlaylistsNavigationState {
   canNavigateToPlaylists: boolean;
@@ -51,6 +49,7 @@ export const usePlaylistsNavigation = (): UsePlaylistsNavigationState => {
   );
 
   const { data: license } = useFetchQuery<License>({
+    decoder: licenseDecoder,
     getEndpoint: () => playlistsLicenseEndpoint,
     getQueryKey: () => ['license', playlistsLicense],
     queryOptions: { enabled: isServed && isAllowed, suspense: false }
