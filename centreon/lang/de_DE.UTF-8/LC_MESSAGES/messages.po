@@ -21712,7 +21712,7 @@ msgid "{{count}} identity provider rules will also be deleted."
 msgstr ""
 
 #: unknown
-msgid "Linked to {{links}}. They will lose the rights this gives them."
+msgid "Linked to {{links}}. Except administrators, they will lose the rights this gives them."
 msgstr ""
 
 #: unknown
@@ -22181,6 +22181,20 @@ msgstr ""
 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} action accesses.</strong> How many duplications would you like to make?"
+
+msgid "Expand {{name}}"
+msgstr ""
+
+#: unknown
+msgid "Collapse {{name}}"
+msgstr ""
+
+#: unknown
+msgid "The pages could not be loaded"
+msgstr ""
+
+#: unknown
+msgid "The actions could not be loaded"
 msgstr ""
 
 #: unknown
@@ -22224,7 +22238,7 @@ msgid "Service categories"
 msgstr ""
 
 #: unknown
-msgid "Narrows what is chosen above: only the resources that match every filter stay visible. An empty filter narrows nothing."
+msgid "Narrows the hosts and the services chosen above: only those that match every filter stay visible. An empty filter narrows nothing. The filters do not apply to meta services."
 msgstr ""
 
 #: unknown

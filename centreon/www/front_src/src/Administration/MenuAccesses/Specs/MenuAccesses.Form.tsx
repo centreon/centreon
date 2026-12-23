@@ -6,8 +6,11 @@ import { panelDataTestIds } from '../../../Configuration/ConfigurationBase/Panel
 import { labelAlreadyExists } from '../../../Configuration/ConfigurationBase/translatedLabels';
 import {
   labelAlias,
+  labelMainMenu,
   labelName,
   labelNoPageFound,
+  labelPagesNotLoaded,
+  labelReadOnly,
   labelRequired,
   labelRules,
   labelSearchPage
@@ -124,6 +127,33 @@ export default () => {
       await userEvent.type(search, 'nothing');
 
       expect(await screen.findByText(labelNoPageFound)).toBeVisible();
+    });
+
+    it('tells a page others opened to read only, and the sections of a menu', async () => {
+      await initializeListing();
+      await openRow('Operators', 1);
+
+      await click('page-toggle-100');
+      await click('page-toggle-110');
+
+      const page = screen.getByTestId('page-right-112').closest('li');
+
+      expect(
+        within(page as HTMLElement).getByText(labelReadOnly)
+      ).toBeVisible();
+      expect(screen.getByText(labelMainMenu)).toBeVisible();
+      expect(screen.getByText('Groups')).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Collapse Hosts' })
+      ).toBeVisible();
+    });
+
+    it('does not take a failure for an empty menu', async () => {
+      await initializeListing({ arePagesRefused: true });
+      await openCreationForm();
+
+      expect(await screen.findByText(labelPagesNotLoaded)).toBeVisible();
+      expect(screen.queryByText(labelNoPageFound)).toBeNull();
     });
 
     it('requires a name only', async () => {

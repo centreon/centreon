@@ -25,12 +25,13 @@ namespace App\Security\Infrastructure\ApiPlatform\Resource\MenuAccess;
 
 use App\Security\Domain\Aggregate\MenuAccess;
 use App\Security\Domain\Aggregate\MenuAccessName;
+use App\Security\Infrastructure\Validator\ExistingAccessGroups;
+use App\Security\Infrastructure\Validator\ExistingMenuPages;
 use App\Shared\Infrastructure\Validator\Constraints\IdList;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The name and the alias are trimmed. The uniqueness of the name and the existence of the access groups and of the
- * pages are checked by the command handler, as they need the stored ones.
+ * The name and the alias are trimmed. The command handler checks that the name is free, for a 409 rather than a 422.
  */
 final readonly class CreateMenuAccessInput
 {
@@ -57,12 +58,14 @@ final readonly class CreateMenuAccessInput
         #[Assert\Length(max: MenuAccess::COMMENT_MAX_BYTES, countUnit: Assert\Length::COUNT_BYTES)]
         public string $comment = '',
         public bool $activated = true,
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingAccessGroups()])]
         public array $accessGroupIds = [],
         #[Assert\Valid]
-        #[Assert\Count(max: self::MAX_LINKS)]
-        #[Assert\Unique(normalizer: [MenuAccessInputMapper::class, 'pageId'], message: self::DUPLICATED_PAGE_MESSAGE)]
+        #[Assert\Sequentially([
+            new Assert\Count(max: self::MAX_LINKS),
+            new Assert\Unique(normalizer: [MenuAccessInputMapper::class, 'pageId'], message: self::DUPLICATED_PAGE_MESSAGE),
+            new ExistingMenuPages(),
+        ])]
         public array $pages = [],
     ) {
     }

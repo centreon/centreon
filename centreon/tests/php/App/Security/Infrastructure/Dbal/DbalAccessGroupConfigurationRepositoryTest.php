@@ -68,6 +68,17 @@ final class DbalAccessGroupConfigurationRepositoryTest extends KernelTestCase
         self::assertEquals([$kept, $added], $stored);
     }
 
+    public function testAnUpdateDoesNotUndoAConcurrentChange(): void
+    {
+        $group = $this->add('renamed group');
+        $this->connection->update('acl_groups', ['acl_group_activate' => '0'], ['acl_group_id' => $group->id()->value]);
+
+        $this->repository->update($group->with(name: new AccessGroupName('new name')), $group);
+
+        $stored = $this->repository->getById($group->id());
+        self::assertSame(['new name', false], [$stored->name->value, $stored->isActivated]);
+    }
+
     public function testANameIsUsedByAnotherGroupOnly(): void
     {
         $group = $this->add('unique group');

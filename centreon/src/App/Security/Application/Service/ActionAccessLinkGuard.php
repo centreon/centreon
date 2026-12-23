@@ -23,20 +23,23 @@ declare(strict_types=1);
 
 namespace App\Security\Application\Service;
 
+use App\Security\Domain\Aggregate\AccessActionEnum;
 use App\Security\Domain\Aggregate\ActionAccess;
 use App\Security\Domain\Aggregate\LinkedAccessGroup;
 use App\Security\Domain\Exception\ActionAccessLinkNotFoundException;
+use App\Security\Domain\Repository\AccessActionRepository;
 use App\Security\Domain\Repository\LinkedAccessGroupRepository;
 
 final readonly class ActionAccessLinkGuard
 {
     public function __construct(
         private LinkedAccessGroupRepository $accessGroupRepository,
+        private AccessActionRepository $actionRepository,
     ) {
     }
 
     /**
-     * Checks the access groups of an action access; only those it did not have before its change, if any.
+     * Checks the access groups and the actions of an action access; only those it did not have before its change, if any.
      *
      * @throws ActionAccessLinkNotFoundException
      */
@@ -50,6 +53,15 @@ final readonly class ActionAccessLinkGuard
         $missingIds = array_values(array_diff($groupIds, $foundIds));
         if ($missingIds !== []) {
             throw ActionAccessLinkNotFoundException::forAccessGroups($missingIds);
+        }
+
+        $available = $this->actionRepository->findAvailable();
+        $unavailable = array_values(array_filter(
+            $previous instanceof ActionAccess ? $actionAccess->actionsNotIn($previous) : $actionAccess->actions,
+            static fn (AccessActionEnum $action): bool => ! in_array($action, $available, true),
+        ));
+        if ($unavailable !== []) {
+            throw ActionAccessLinkNotFoundException::forActions($unavailable);
         }
     }
 }

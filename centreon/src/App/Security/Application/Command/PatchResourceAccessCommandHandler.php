@@ -64,6 +64,12 @@ final readonly class PatchResourceAccessCommandHandler
             $previous->targets->replacing($command->targetIds, $command->includesAll),
         );
 
+        $isSameContent = $resourceAccess->hasSameContentAs($previous);
+
+        if ($isSameContent && $resourceAccess->isActivated === $previous->isActivated) {
+            return $previous;
+        }
+
         if (
             $resourceAccess->name->value !== $previous->name->value
             && $this->repository->isNameUsed($resourceAccess->name, $resourceAccess->id())
@@ -79,7 +85,7 @@ final readonly class PatchResourceAccessCommandHandler
         $this->repository->refreshMemberAccesses($resourceAccess->id());
 
         $eventClass = match (true) {
-            ! $command->changesStatusOnly() => ResourceAccessUpdated::class,
+            ! $isSameContent => ResourceAccessUpdated::class,
             $resourceAccess->isActivated => ResourceAccessEnabled::class,
             default => ResourceAccessDisabled::class,
         };

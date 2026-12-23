@@ -81,6 +81,17 @@ final readonly class ResourceAccessTargets
         return array_values(array_filter(ResourceAccessTargetTypeEnum::cases(), $this->includesAll(...)));
     }
 
+    public function equals(self $other): bool
+    {
+        foreach (ResourceAccessTargetTypeEnum::cases() as $type) {
+            if ($this->includesAll($type) !== $other->includesAll($type) || $this->of($type) !== $other->of($type)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /**
      * These targets with the given types replaced; the types left out are kept.
      *

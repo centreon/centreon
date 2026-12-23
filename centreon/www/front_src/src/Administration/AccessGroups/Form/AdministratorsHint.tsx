@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { FormValues } from '../models';
 import { labelAdministratorsHelper } from '../translatedLabels';
 
-// Links made before are kept, but said to be without effect.
+// Existing links to administrators are kept: this tells they have no effect.
 const AdministratorsHint = (): ReactElement | null => {
   const { t } = useTranslation();
   const { values } = useFormikContext<FormValues>();

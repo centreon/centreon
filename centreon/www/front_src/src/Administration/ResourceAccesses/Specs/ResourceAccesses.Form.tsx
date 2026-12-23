@@ -112,10 +112,14 @@ export default () => {
         comment: 'Around the clock',
         description: 'Operators description',
         excluded_host_ids: [31],
+        host_category_ids: [60],
         host_group_ids: [40],
         host_ids: [30],
+        meta_service_ids: [70],
         name: 'Operators',
-        poller_ids: [50]
+        poller_ids: [50],
+        service_category_ids: [80],
+        service_group_ids: [90]
       });
       expect(await screen.findByText('Resource access updated')).toBeVisible();
     });

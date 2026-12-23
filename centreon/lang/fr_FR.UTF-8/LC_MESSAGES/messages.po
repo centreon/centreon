@@ -24866,8 +24866,8 @@ msgid "{{count}} identity provider rules will also be deleted."
 msgstr "{{count}} règles de fournisseur d'identité seront également supprimées."
 
 #: unknown
-msgid "Linked to {{links}}. They will lose the rights this gives them."
-msgstr "Liée à : {{links}}. Les droits que cela leur donne seront perdus."
+msgid "Linked to {{links}}. Except administrators, they will lose the rights this gives them."
+msgstr "Liée à : {{links}}. Hors administrateurs, les droits que cela leur donne seront perdus."
 
 #: unknown
 msgid "Some of these access rules are linked to contacts or contact groups, which will lose the rights they give."
@@ -25374,8 +25374,8 @@ msgid "Service categories"
 msgstr "Catégories de services"
 
 #: unknown
-msgid "Narrows what is chosen above: only the resources that match every filter stay visible. An empty filter narrows nothing."
-msgstr "Restreint ce qui est choisi plus haut : seules les ressources qui correspondent à tous les filtres restent visibles. Un filtre vide ne restreint rien."
+msgid "Narrows the hosts and the services chosen above: only those that match every filter stay visible. An empty filter narrows nothing. The filters do not apply to meta services."
+msgstr "Restreint les hôtes et les services choisis plus haut : seuls ceux qui correspondent à tous les filtres restent visibles. Un filtre vide ne restreint rien. Les filtres ne s'appliquent pas aux méta-services."
 
 #: unknown
 msgid "Resource access created"
@@ -25536,3 +25536,18 @@ msgstr "Aucun utilisateur connecté. Les administrateurs ne sont pas listés : i
 #: unknown
 msgid "The connected users could not be loaded"
 msgstr "Les utilisateurs connectés n'ont pas pu être chargés"
+
+msgid "Expand {{name}}"
+msgstr "Déplier {{name}}"
+
+#: unknown
+msgid "Collapse {{name}}"
+msgstr "Replier {{name}}"
+
+#: unknown
+msgid "The pages could not be loaded"
+msgstr "Les pages n'ont pas pu être chargées"
+
+#: unknown
+msgid "The actions could not be loaded"
+msgstr "Les actions n'ont pas pu être chargées"

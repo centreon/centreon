@@ -58,6 +58,9 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
     use DbalCriteriaApplierTrait;
     private const TABLE_NAME = 'acl_groups';
 
+    /** Has the `centAcl` cron compute the accesses of the group on its next run. */
+    private const TO_COMPUTE = ['acl_group_changed' => '1'];
+
     /**
      * @param TransformerInterface<RowTypeAlias, AccessGroup> $transformer
      */
@@ -226,12 +229,13 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
         $qb = $this->connection->createQueryBuilder();
         $qb->update(self::TABLE_NAME)
             ->where($qb->expr()->eq('acl_group_id', $qb->createNamedParameter($accessGroup->id()->value, ParameterType::INTEGER)));
-        foreach ($this->columns($accessGroup) as $column => $value) {
+        // Only what changed: a concurrent change of another property is not undone, the links left out of the reads stay.
+        $changes = array_diff_assoc($this->columns($accessGroup), $this->columns($previous));
+        foreach ([...$changes, ...self::TO_COMPUTE] as $column => $value) {
             $qb->set($column, $qb->createNamedParameter($value));
         }
         $qb->executeStatement();
 
-        // Only what changed: the links left out of the reads stay in place.
         $this->deleteLinks($accessGroup->id(), $previous->links->without($accessGroup->links));
         $this->insertLinks($accessGroup->id(), $accessGroup->links->without($previous->links));
     }
@@ -371,7 +375,7 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
     {
         $qb = $this->connection->createQueryBuilder();
         $qb->insert(self::TABLE_NAME);
-        foreach ($this->columns($accessGroup) as $column => $value) {
+        foreach ([...$this->columns($accessGroup), ...self::TO_COMPUTE] as $column => $value) {
             $qb->setValue($column, $qb->createNamedParameter($value));
         }
         $qb->executeStatement();
@@ -407,8 +411,6 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
     }
 
     /**
-     * `acl_group_changed` has the `centAcl` cron compute the accesses of the group on its next run.
-     *
      * @return array<string, string>
      */
     private function columns(AccessGroup $accessGroup): array
@@ -417,7 +419,6 @@ final readonly class DbalAccessGroupConfigurationRepository extends DbalReposito
             'acl_group_name' => $accessGroup->name->value,
             'acl_group_alias' => $accessGroup->alias,
             'acl_group_activate' => $accessGroup->isActivated ? '1' : '0',
-            'acl_group_changed' => '1',
         ];
     }
 

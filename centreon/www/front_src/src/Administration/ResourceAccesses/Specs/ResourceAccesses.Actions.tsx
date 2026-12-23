@@ -93,12 +93,34 @@ export default () => {
     });
   });
 
+  describe('Refused by the API: ', () => {
+    it('puts the status switch of a row back', async () => {
+      await initializeListing({ isPatchRefused: true });
+
+      const toggle = within(
+        screen.getByTestId(listingDataTestIds.row.enableDisable(1))
+      ).getByRole('checkbox');
+
+      await userEvent.click(toggle);
+      await waitForRequest('@patchResourceAccess1');
+
+      expect(await screen.findByText('Refused')).toBeVisible();
+      await waitFor(() => expect(toggle).toBeChecked());
+      expect(screen.queryByText('Resource access disabled')).toBeNull();
+    });
+  });
+
   describe('Permissions: ', () => {
     it('opens a resource access read-only without write access', async () => {
       await initializeListing({ hasWriteAccess: false });
 
       expect(screen.queryByTestId('add-resource')).toBeNull();
       expect(screen.queryByTestId(listingDataTestIds.row.delete(1))).toBeNull();
+      expect(
+        within(
+          screen.getByTestId(listingDataTestIds.row.enableDisable(1))
+        ).getByRole('checkbox')
+      ).toBeDisabled();
 
       await openRow('Operators', 1);
 
@@ -108,6 +130,12 @@ export default () => {
 
       expect(allHosts).toBeChecked();
       expect(allHosts).toBeDisabled();
+    });
+
+    it('lets an administrator write whatever the menu gives', async () => {
+      await initializeListing({ hasWriteAccess: false, isAdmin: true });
+
+      expect(screen.getByTestId('add-resource')).toBeVisible();
     });
   });
 };

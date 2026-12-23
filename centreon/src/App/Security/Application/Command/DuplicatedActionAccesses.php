@@ -26,9 +26,6 @@ namespace App\Security\Application\Command;
 use App\Security\Domain\Aggregate\ActionAccess;
 use App\Shared\Domain\Collection;
 
-/**
- * The outcome of a duplication.
- */
 final readonly class DuplicatedActionAccesses
 {
     /**

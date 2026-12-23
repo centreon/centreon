@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { panelDataTestIds } from '../../../Configuration/ConfigurationBase/Panel/dataTestIds';
 import { labelAlreadyExists } from '../../../Configuration/ConfigurationBase/translatedLabels';
 import {
+  labelActionsNotLoaded,
   labelDescription,
   labelName,
   labelNoActionFound,
@@ -69,7 +70,7 @@ export default () => {
       expect(await screen.findByText('Action access created')).toBeVisible();
     });
 
-    it('edits an action access and keeps the actions it does not know', async () => {
+    it('edits an action access and keeps the actions it does not offer', async () => {
       await initializeListing();
       await openRow('Operators', 1);
 
@@ -83,7 +84,7 @@ export default () => {
       expect(request.body).toEqual({
         access_group_ids: [20],
         actions: [
-          'some_module_action',
+          'host_checks',
           'host_comment',
           'host_acknowledgement',
           'host_schedule_downtime'
@@ -98,9 +99,13 @@ export default () => {
       await initializeListing();
       await openCreationForm();
 
+      await userEvent.type(await getField(labelName), 'Night');
+
       const search = await screen.findByPlaceholderText(labelSearchAction);
 
       await userEvent.type(search, 'acknowledge{Enter}');
+
+      expect(screen.queryByText('Action access created')).toBeNull();
 
       expect(screen.getByText('Acknowledge a host')).toBeVisible();
       expect(screen.queryByText('Add/Delete a comment for a host')).toBeNull();
@@ -109,6 +114,14 @@ export default () => {
       await userEvent.type(search, 'nothing');
 
       expect(await screen.findByText(labelNoActionFound)).toBeVisible();
+    });
+
+    it('does not take a failure for an empty list', async () => {
+      await initializeListing({ areActionsRefused: true });
+      await openCreationForm();
+
+      expect(await screen.findByText(labelActionsNotLoaded)).toBeVisible();
+      expect(screen.queryByText(labelNoActionFound)).toBeNull();
     });
 
     it('requires a name only', async () => {

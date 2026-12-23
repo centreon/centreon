@@ -39,7 +39,8 @@ use App\Shared\Domain\Collection;
 interface ResourceAccessConfigurationRepository
 {
     /**
-     * Ordered by the criteria's sort, then by id; only the page its pagination asks for, if any.
+     * Ordered by the criteria's sort, then by id; only the page its pagination asks for, if any. The ids of the targets,
+     * which can be a lot, are left out: only the types included as a whole are read.
      *
      * @return \IteratorAggregate<int, ResourceAccess>&\Countable
      */

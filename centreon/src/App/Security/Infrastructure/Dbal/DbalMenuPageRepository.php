@@ -51,7 +51,7 @@ final readonly class DbalMenuPageRepository implements MenuPageRepository
             <<<'SQL'
                 SELECT topology_id, topology_name, topology_parent, topology_page, topology_group, topology_feature_flag, readonly
                 FROM topology
-                ORDER BY topology_group, topology_order, topology_id
+                ORDER BY topology_group, topology_order, topology_page, topology_id
                 SQL,
         );
 
@@ -79,7 +79,7 @@ final readonly class DbalMenuPageRepository implements MenuPageRepository
                     name: (string) $row['topology_name'],
                     parentId: $parentId,
                     section: $sections[$parentPage][(int) $row['topology_group']] ?? null,
-                    // The column tells that the page has no right of its own to only read.
+                    // '1' tells that the page has no separate right to only read.
                     hasReadOnlyRight: $row['readonly'] === '0',
                 );
                 $addChildren((int) $row['topology_page'], $id);

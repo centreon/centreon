@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { MenuNode, PageRight, PageRights } from '../../models';
 import {
-  labelCollapse,
-  labelExpand,
+  labelCollapsePage,
+  labelExpandPage,
   labelMainMenu
 } from '../../translatedLabels';
 import { getDescendants } from './menuTree';
@@ -58,7 +58,10 @@ const MenuNodeItem = ({
           {hasChildren && (
             <IconButton
               aria-expanded={isOpen}
-              aria-label={`${t(isOpen ? labelCollapse : labelExpand)} ${name}`}
+              aria-label={t(isOpen ? labelCollapsePage : labelExpandPage, {
+                interpolation: { escapeValue: false },
+                name
+              })}
               data-testid={`page-toggle-${id}`}
               disabled={isSearching}
               onClick={() => setIsExpanded((current) => !current)}

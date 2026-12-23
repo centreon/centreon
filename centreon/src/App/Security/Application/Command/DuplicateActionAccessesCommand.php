@@ -34,7 +34,6 @@ final readonly class DuplicateActionAccessesCommand
 
     /**
      * @param Collection<ActionAccessId> $ids
-     * @param int $copiesPerActionAccess how many copies of each action access to make
      */
     public function __construct(
         public Collection $ids,

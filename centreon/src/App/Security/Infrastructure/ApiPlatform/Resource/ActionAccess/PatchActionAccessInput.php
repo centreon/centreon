@@ -33,7 +33,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * Every key is optional: a key left out leaves the property untouched. None can be null.
  *
- * Do not add a `actionAccessId` property here: it would flip a missing-action-access 404 into a 422 via
+ * Do not add an `actionAccessId` property here: it would flip a missing-action-access 404 into a 422 via
  * InvalidReferenceExceptionListener.
  */
 final readonly class PatchActionAccessInput

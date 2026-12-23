@@ -40,6 +40,7 @@ import {
 interface Props {
   hasWriteAccess?: boolean;
   isAdmin?: boolean;
+  isCopyPartial?: boolean;
   isEmpty?: boolean;
   isNameTaken?: boolean;
   isPatchRefused?: boolean;
@@ -48,6 +49,7 @@ interface Props {
 const initialize = ({
   hasWriteAccess = true,
   isAdmin = false,
+  isCopyPartial = false,
   isEmpty = false,
   isNameTaken = false,
   isPatchRefused = false
@@ -128,7 +130,10 @@ const initialize = ({
     method: Method.POST,
     path: `**${duplicateAccessGroupsEndpoint}`,
     response: buildListingResponse([
-      { copy_id: 4, message: 'Duplicated', status: 204 }
+      { copy_id: 4, message: 'Duplicated', status: 204 },
+      ...(isCopyPartial
+        ? [{ message: 'Name too long', source_id: 2, status: 422 }]
+        : [])
     ])
   });
 

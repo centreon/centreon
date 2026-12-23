@@ -28,8 +28,9 @@ export const labelGeneralInformation = 'General information';
 export const labelAllowedActions = 'Allowed actions';
 export const labelSearchAction = 'Search an action';
 export const labelNoActionFound = 'No action found';
-export const labelExpand = 'Expand';
-export const labelCollapse = 'Collapse';
+export const labelActionsNotLoaded = 'The actions could not be loaded';
+export const labelExpandCategory = 'Expand {{name}}';
+export const labelCollapseCategory = 'Collapse {{name}}';
 
 export const categoryLabels: Record<ActionCategory, string> = {
   [ActionCategory.Administration]: 'Administration',
@@ -41,7 +42,6 @@ export const categoryLabels: Record<ActionCategory, string> = {
   [ActionCategory.Service]: 'Services'
 };
 
-// By name of action.
 export const actionLabels: Record<string, string> = {
   create_edit_poller_cfg: 'Create and edit pollers',
   delete_poller_cfg: 'Delete pollers',

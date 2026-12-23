@@ -89,6 +89,18 @@ final class MenuAccess extends AggregateRoot
     }
 
     /**
+     * Whether both hold the same values, their status aside.
+     */
+    public function hasSameContentAs(self $other): bool
+    {
+        return $this->name->value === $other->name->value
+            && $this->alias === $other->alias
+            && $this->comment === $other->comment
+            && $this->accessGroupIds === $other->accessGroupIds
+            && $this->pageRights->byPageId === $other->pageRights->byPageId;
+    }
+
+    /**
      * A copy of this menu access under another name, with no id until it is stored.
      */
     public function duplicate(MenuAccessName $name): self

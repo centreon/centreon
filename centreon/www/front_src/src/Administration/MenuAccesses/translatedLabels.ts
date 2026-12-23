@@ -27,11 +27,12 @@ export const labelAccessiblePages = 'Accessible pages';
 export const labelComments = 'Comments';
 export const labelSearchPage = 'Search a page';
 export const labelNoPageFound = 'No page found';
+export const labelPagesNotLoaded = 'The pages could not be loaded';
 export const labelNoAccess = 'No access';
 export const labelReadOnly = 'Read Only';
 export const labelReadWrite = 'Read/Write';
-export const labelExpand = 'Expand';
-export const labelCollapse = 'Collapse';
+export const labelExpandPage = 'Expand {{name}}';
+export const labelCollapsePage = 'Collapse {{name}}';
 export const labelMainMenu = 'Main Menu';
 export const labelPagesHelper =
   'Opening a page also opens the menus above it. A change on a menu applies to everything under it.';

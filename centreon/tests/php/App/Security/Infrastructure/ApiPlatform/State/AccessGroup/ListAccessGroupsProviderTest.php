@@ -100,24 +100,53 @@ final class ListAccessGroupsProviderTest extends AccessGroupApiTestCase
             self::assertResponseStatusCodeSame(403);
             $this->request('POST', self::URI . '/_duplicate', ['headers' => self::JSON, 'json' => ['ids' => [$id]]]);
             self::assertResponseStatusCodeSame(403);
+        } else {
+            $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['alias' => 'new']]);
+            self::assertResponseStatusCodeSame(200);
+            $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "n-{$this->tag}", 'alias' => 'n']]);
+            self::assertResponseStatusCodeSame(201);
+            $this->request('POST', self::URI . '/_duplicate', ['headers' => self::JSON, 'json' => ['ids' => [$id]]]);
+            self::assertResponseStatusCodeSame(200);
         }
         $this->request('DELETE', self::URI . "/{$id}", ['headers' => self::JSON]);
         self::assertResponseStatusCodeSame($deleteStatus);
         self::assertSame($deleteStatus === 403 ? 1 : 0, $this->countRows('acl_groups', ['acl_group_id' => $id, 'acl_group_activate' => '1']));
     }
 
-    public function testAnAdministratorIsToldApartToThoseWhoCanWriteOnly(): void
+    #[DataProvider('provideWriteAccess')]
+    public function testAnAdministratorIsToldApartToThoseWhoCanWriteOnly(int $accessRight, bool $isTold): void
     {
         $id = $this->insertGroup('ops');
         $this->link('acl_group_contacts_relations', 'contact_contact_id', $this->insertContact('boss', admin: true), $id);
 
-        $this->loginAsPageUser(self::ACL_ACCESS_READ_ONLY);
+        $this->loginAsPageUser($accessRight);
         $body = $this->request('GET', self::URI . "/{$id}", ['headers' => self::JSON])->toArray();
 
         Assert::isArray($body['contacts']);
         Assert::isArray($body['contacts'][0]);
         self::assertSame("boss-{$this->tag}", $body['contacts'][0]['name']);
-        self::assertArrayNotHasKey('is_administrator', $body['contacts'][0]);
+        self::assertSame($isTold, array_key_exists('is_administrator', $body['contacts'][0]));
+    }
+
+    /**
+     * @return iterable<string, array{int, bool}>
+     */
+    public static function provideWriteAccess(): iterable
+    {
+        yield 'read-only access' => [self::ACL_ACCESS_READ_ONLY, false];
+
+        yield 'read-write access' => [self::ACL_ACCESS_READ_WRITE, true];
+    }
+
+    public function testItReadsTheIncompleteRowsOfOlderVersions(): void
+    {
+        $this->insertGroup('no status');
+        $this->connection->executeStatement('UPDATE acl_groups SET acl_group_activate = NULL WHERE acl_group_name = ?', ["no status-{$this->tag}"]);
+        $this->insert('acl_groups', ['acl_group_name' => '', 'acl_group_alias' => "nameless-{$this->tag}"]);
+        $this->login();
+
+        self::assertSame(["no status-{$this->tag}"], $this->listNames(['search' => $this->tag]));
+        self::assertSame(["no status-{$this->tag}"], $this->listNames(['search' => $this->tag, 'activated' => 'false']));
     }
 
     /**
