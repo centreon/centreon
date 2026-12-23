@@ -2275,6 +2275,7 @@ jobs:
           mapfile -t cache_keys < <(gh cache list --ref "refs/heads/$REF_NAME" --json key -q '.[] | .key | select(startswith("pnpm-store-") | not)')
           echo $cache_keys
           while read row; do
+            # An empty list still gives one empty row.
             [[ -n "$row" ]] || continue
             gh cache delete $row
             echo "Cache $row was deleted."
