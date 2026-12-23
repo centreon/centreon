@@ -33,6 +33,7 @@ use CentreonModule\Application\DataRepresenter\UpdateAction;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
 use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\Infrastructure\Source\ModuleSource;
+use CentreonModule\Infrastructure\Source\WidgetSource;
 use CentreonModule\ServiceProvider;
 use Composer\InstalledVersions;
 use Symfony\Component\Lock\LockInterface;
@@ -148,11 +149,13 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        try {
-            // Released on return.
-            $lock = $this->lockChanges($id, $type);
-        } catch (\RuntimeException $e) {
-            return new Response(new UpdateAction(null, $e->getMessage()), false);
+        if (in_array($type, [ModuleSource::TYPE, WidgetSource::TYPE], true)) {
+            try {
+                // Released on return.
+                $lock = $this->lockChanges($id, $type);
+            } catch (\RuntimeException $e) {
+                return new Response(new UpdateAction(null, $e->getMessage()), false);
+            }
         }
 
         $status = false;
@@ -193,11 +196,13 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        try {
-            // Released on return.
-            $lock = $this->lockChanges($id, $type);
-        } catch (\RuntimeException $e) {
-            return new Response(new UpdateAction(null, $e->getMessage()), false);
+        if (in_array($type, [ModuleSource::TYPE, WidgetSource::TYPE], true)) {
+            try {
+                // Released on return.
+                $lock = $this->lockChanges($id, $type);
+            } catch (\RuntimeException $e) {
+                return new Response(new UpdateAction(null, $e->getMessage()), false);
+            }
         }
 
         $status = false;
@@ -308,11 +313,13 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        try {
-            // Released on return.
-            $lock = $this->lockChanges($id, $type);
-        } catch (\RuntimeException $e) {
-            return new Response($e->getMessage(), false);
+        if (in_array($type, [ModuleSource::TYPE, WidgetSource::TYPE], true)) {
+            try {
+                // Released on return.
+                $lock = $this->lockChanges($id, $type);
+            } catch (\RuntimeException $e) {
+                return new Response($e->getMessage(), false);
+            }
         }
 
         $status = false;

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace CentreonModule\Application\Webservice;
 
+use Adaptation\Log\LoggerUpgrade;
 use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
@@ -301,19 +302,49 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertSame('Another update is running: try again once it ends.', $message);
     }
 
-    public function testAWidgetUpdateHoldsTheUpdateLockAndReleasesIt(): void
+    #[DataProvider('widgetChanges')]
+    public function testAWidgetChangeHoldsTheUpdateLockAndReleasesIt(string $action, string $serviceMethod): void
     {
         $_GET = ['id' => 'engine-status', 'type' => 'widget'];
         $isHeld = null;
-        $this->moduleService->expects($this->once())->method('update')->willReturnCallback(function () use (&$isHeld): Module {
+        $this->moduleService->expects($this->once())->method($serviceMethod)->willReturnCallback(function () use (&$isHeld, $serviceMethod): Module|bool {
             $isHeld = ! $this->lockFactory->createLock('update-centreon')->acquire();
 
-            return $this->module('engine-status');
+            return $serviceMethod === 'remove' ? true : $this->module('engine-status');
         });
 
-        $this->assertTrue($this->webservice->postUpdate()->jsonSerialize()['status']);
-        $this->assertTrue($isHeld, 'The platform update upgrades the widgets too');
+        $this->assertTrue($this->webservice->{$action}()->jsonSerialize()['status']);
+        $this->assertTrue($isHeld, 'The platform update changes the widgets too');
         $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire());
+    }
+
+    public function testAnUnknownTypeIsRejectedWithoutWaitingForTheUpdateLock(): void
+    {
+        $_GET = ['id' => 'engine-status', 'type' => 'unknown'];
+        $runningUpdate = $this->lockFactory->createLock('update-centreon');
+        $runningUpdate->acquire();
+        $this->moduleService->expects($this->once())->method('install')->willThrowException(new \Exception('Unknown type'));
+
+        $response = $this->webservice->postInstall()->jsonSerialize();
+
+        $this->assertSame('Unknown type', $response['result']->jsonSerialize()['message']);
+        $this->assertSame(0, $this->pauses);
+    }
+
+    public function testLogsAChangeRefusedWhileAnotherUpdateRuns(): void
+    {
+        $_GET = ['id' => 'engine-status', 'type' => 'widget'];
+        $runningUpdate = $this->lockFactory->createLock('update-centreon');
+        $runningUpdate->acquire();
+        $logFile = LoggerUpgrade::logFile();
+        $offset = is_file($logFile) ? (int) filesize($logFile) : 0;
+
+        $this->webservice->postInstall();
+
+        $this->assertStringContainsString(
+            'upgrade.WARNING: Change of the "engine-status" widget refused: another update is running',
+            (string) file_get_contents($logFile, offset: $offset),
+        );
     }
 
     public function testUpdatingAWidgetDoesNotClearTheCaches(): void
