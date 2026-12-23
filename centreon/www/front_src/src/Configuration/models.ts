@@ -19,6 +19,7 @@ export enum ResourceType {
   ServiceGroup = 'service group',
   AdditionalConfiguration = 'additional configuration',
   Command = 'command',
+  AiProvider = 'AI provider',
   HostTemplate = 'host template',
   ServiceTemplate = 'service template'
 }

@@ -107,5 +107,7 @@ final class ConfigurationUrlGeneratorTest extends TestCase
         yield 'ServiceCategory' => [ConfigurationPageEnum::ServiceCategory, '/main.php?p=60209&o=c&sc_id=42'];
 
         yield 'ServiceSeverity' => [ConfigurationPageEnum::ServiceSeverity, '/main.php?p=60209&o=c&sc_id=42'];
+
+        yield 'AiProvider' => [ConfigurationPageEnum::AiProvider, '/administration/parameters/ai-providers?mode=edit&id=42'];
     }
 }

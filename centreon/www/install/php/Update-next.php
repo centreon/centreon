@@ -303,6 +303,55 @@ $createAiProviderConfigurationTable = function () use ($pearDB, &$errorMessage, 
     LoggerUpgrade::create()->info($version, 'ai_provider_configuration table created successfully');
 };
 
+$addAiProvidersTopology = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to add AI Providers topology entry';
+    LoggerUpgrade::create()->info($version, 'Adding AI Providers topology entry');
+
+    $alreadyExists = $pearDB->fetchOne(
+        $pearDB->createQueryBuilder()
+            ->select('1')
+            ->from('topology')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':topology_page'))
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::int('topology_page', 50116),
+        ])
+    );
+    if ($alreadyExists !== false) {
+        LoggerUpgrade::create()->info($version, 'AI Providers topology entry already exists, skipping insertion');
+
+        return;
+    }
+
+    $pearDB->insert(
+        $pearDB->createQueryBuilder()
+            ->insert('topology')
+            ->values([
+                'topology_name' => ':topology_name',
+                'topology_url' => ':topology_url',
+                '`readonly`' => ':readonly',
+                'is_react' => ':is_react',
+                'topology_parent' => ':topology_parent',
+                'topology_page' => ':topology_page',
+                'topology_order' => ':topology_order',
+                'topology_group' => ':topology_group',
+            ])
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::string('topology_name', 'AI Providers'),
+            QueryParameter::string('topology_url', '/administration/parameters/ai-providers'),
+            QueryParameter::string('readonly', '1'),
+            QueryParameter::string('is_react', '1'),
+            QueryParameter::int('topology_parent', 501),
+            QueryParameter::int('topology_page', 50116),
+            QueryParameter::int('topology_order', 110),
+            QueryParameter::int('topology_group', 1),
+        ])
+    );
+
+    LoggerUpgrade::create()->info($version, 'AI Providers topology entry added successfully');
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -328,6 +377,7 @@ try {
     $normalizeGeoCoords('meta_service', 'meta_id');
     $cleanHostSnmpVersions();
     $decodeContactPagerAndAddressHtmlEntities();
+    $addAiProvidersTopology();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

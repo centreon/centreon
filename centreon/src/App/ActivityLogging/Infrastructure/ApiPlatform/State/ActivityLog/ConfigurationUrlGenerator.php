@@ -37,6 +37,7 @@ final readonly class ConfigurationUrlGenerator
         return match ($page) {
             ConfigurationPageEnum::Command => $this->reactPage('/configuration/commands', $id),
             ConfigurationPageEnum::HostGroup => $this->reactPage('/configuration/hosts/groups', $id),
+            ConfigurationPageEnum::AiProvider => $this->reactPage('/administration/parameters/ai-providers', $id),
             ConfigurationPageEnum::TimePeriod => $this->legacyPage(60304, 'tp_id', $id),
             ConfigurationPageEnum::Contact => $this->legacyPage(60301, 'contact_id', $id),
             ConfigurationPageEnum::ContactGroup => $this->legacyPage(60302, 'cg_id', $id),
