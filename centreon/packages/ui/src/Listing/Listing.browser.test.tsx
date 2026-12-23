@@ -300,6 +300,69 @@ describe('Listing', () => {
     expect.hasAssertions();
   });
 
+  describe('Action bar', () => {
+    // Three actions that could wrap onto several lines: together they are too
+    // wide to share the row with the pagination.
+    const actions = (
+      <div>
+        {[1, 2, 3].map((index) => (
+          <span className="inline-block h-5 w-30" key={index}>
+            {`Action ${index}`}
+          </span>
+        ))}
+      </div>
+    );
+
+    const renderListing = (wrapPaginationBelowActions?: boolean): void => {
+      render(
+        <div className="w-150">
+          <Listing
+            actions={actions}
+            columns={defaultColumn}
+            currentPage={0}
+            limit={10}
+            onPaginate={rs.fn()}
+            rows={listingWithSubItems}
+            totalRows={100}
+            wrapPaginationBelowActions={wrapPaginationBelowActions}
+          />
+        </div>
+      );
+    };
+
+    it('wraps the pagination below actions too wide to share the row, instead of squeezing them, when wrapPaginationBelowActions is set', async () => {
+      renderListing(true);
+
+      const first = await screen.findByText('Action 1');
+      const last = screen.getByText('Action 3');
+      const pagination = await screen.findByText('1-10 of 100');
+
+      // the actions stay on a single line
+      expect(last.getBoundingClientRect().top).toBe(
+        first.getBoundingClientRect().top
+      );
+      expect(pagination.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        first.getBoundingClientRect().bottom
+      );
+    });
+
+    it('keeps the pagination on the row of the actions, which are squeezed, by default', async () => {
+      renderListing();
+
+      const first = await screen.findByText('Action 1');
+      const last = screen.getByText('Action 3');
+      const pagination = await screen.findByText('1-10 of 100');
+
+      // the actions wrap onto several lines to leave room for the pagination
+      expect(last.getBoundingClientRect().top).toBeGreaterThan(
+        first.getBoundingClientRect().top
+      );
+      expect(pagination.getBoundingClientRect().top).toBeLessThan(
+        last.getBoundingClientRect().top
+      );
+    });
+  });
+
   describe('Sub items', () => {
     it('expands the row when the corresponding icon is clicked', async () => {
       mountListingForSubItems({});

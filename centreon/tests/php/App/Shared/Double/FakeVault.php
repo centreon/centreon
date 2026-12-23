@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Shared\Double;
 
 use App\Shared\Domain\VaultInterface;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Configurable in-memory {@see VaultInterface} test double.
@@ -52,6 +53,9 @@ final class FakeVault implements VaultInterface
     /** @var array<string, ?string> value => UUID returned by extractUuid() */
     public array $extractedUuids = [];
 
+    /** When set, a write to a new entry lands under a valid UUID, as with a real vault, instead of "new-uuid". */
+    public bool $mintsUuids = false;
+
     public bool $vaultEnabled = true;
 
     public int $isEnabledCalls = 0;
@@ -64,6 +68,12 @@ final class FakeVault implements VaultInterface
     public bool $resolveThrows = false;
 
     public bool $deleteThrows = false;
+
+    /** Called with the uuid when an entry is deleted, to observe the state of the world at that moment. */
+    public ?\Closure $onDelete = null;
+
+    /** When set, the delete with this position (1 for the first one) fails, the other ones succeed. */
+    public ?int $deleteThrowsOnCall = null;
 
     public function isEnabled(string $featureFlag = 'vault'): bool
     {
@@ -135,7 +145,7 @@ final class FakeVault implements VaultInterface
         $paths = [];
         foreach (array_keys($secrets) as $key) {
             // Like a real vault, a write to an existing entry lands under that entry's uuid.
-            $paths[$key] = $this->writtenPaths[$key] ?? sprintf('secret::vault::%s/%s::%s', $customPath, $uuid ?? 'new-uuid', $key);
+            $paths[$key] = $this->writtenPaths[$key] ?? sprintf('secret::vault::%s/%s::%s', $customPath, $uuid ?? $this->newUuid(), $key);
         }
 
         return $paths;
@@ -148,7 +158,11 @@ final class FakeVault implements VaultInterface
             'uuid' => $uuid,
         ];
 
-        if ($this->deleteThrows) {
+        if ($this->onDelete instanceof \Closure) {
+            ($this->onDelete)($uuid);
+        }
+
+        if ($this->deleteThrows || \count($this->deleteCalls) === $this->deleteThrowsOnCall) {
             throw new \RuntimeException('Unable to delete vault entry');
         }
     }
@@ -160,5 +174,10 @@ final class FakeVault implements VaultInterface
             'uuid' => $uuid,
             'logContext' => $logContext,
         ];
+    }
+
+    private function newUuid(): string
+    {
+        return $this->mintsUuids ? (string) Uuid::v4() : 'new-uuid';
     }
 }

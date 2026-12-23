@@ -49,7 +49,7 @@ import {
   lazy,
   type RefObject,
   Suspense,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState
 } from 'react';
@@ -94,16 +94,30 @@ import SearchHelp from './SearchHelp';
 import useBackToVisualizationByAll from './useBackToVisualizationByAll';
 import useFilterByModule from './useFilterByModule';
 
-export const renderEndAdornmentFilter = (onClear) => (): JSX.Element => {
+// A stable module-level component (rather than a factory that returns a new
+// component on every render): SearchField renders EndAdornment as
+// `<EndAdornment />`, so a fresh function identity each render would remount
+// the whole subtree.
+const EndAdornmentFilter = (): JSX.Element => {
   const { t } = useTranslation();
   const { classes } = useStyles();
+
+  const clearFilter = useSetAtom(clearFilterDerivedAtom);
+  const setSelectedStatusByResourceType = useSetAtom(
+    selectedStatusByResourceTypeAtom
+  );
+
+  const clearFilters = (): void => {
+    clearFilter();
+    setSelectedStatusByResourceType(null);
+  };
 
   return (
     <div className={classes.End}>
       <IconButton
         ariaLabel={t(labelClearFilter) as string}
         data-testid={labelClearFilter}
-        onClick={onClear}
+        onClick={clearFilters}
         size="small"
         title={t(labelClearFilter) as string}
       >
@@ -181,19 +195,10 @@ const Filter = (): JSX.Element => {
   const applyCurrentFilter = useSetAtom(applyCurrentFilterDerivedAtom);
   const applyFilter = useSetAtom(applyFilterDerivedAtom);
   const setNewFilter = useSetAtom(setNewFilterDerivedAtom);
-  const clearFilter = useSetAtom(clearFilterDerivedAtom);
-  const setSelectedStatusByResourceType = useSetAtom(
-    selectedStatusByResourceTypeAtom
-  );
 
   useBackToVisualizationByAll();
 
   const open = Boolean(autocompleteAnchor);
-
-  const clearFilters = (): void => {
-    clearFilter();
-    setSelectedStatusByResourceType(null);
-  };
 
   const clearDebounceDynamicSuggestions = (): void => {
     if (dynamicSuggestionsDebounceRef.current) {
@@ -267,7 +272,10 @@ const Filter = (): JSX.Element => {
     }, debounceTimeInMs);
   };
 
-  useEffect(() => {
+  // The three effects below are layout effects so that what they set is rendered
+  // with the keystroke. Set from passive effects, it stays pending after each
+  // commit, and React stops fast typing with "Maximum update depth exceeded".
+  useLayoutEffect(() => {
     setSelectedSuggestionIndex(0);
 
     if (isEmpty(search.charAt(dec(cursorPosition)).trim())) {
@@ -308,11 +316,11 @@ const Filter = (): JSX.Element => {
     setCursorPosition(searchRef?.current?.selectionStart || 0);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     updateCursorPosition();
   }, [searchRef?.current?.selectionStart]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dynamicCriteriaParameters = getDynamicCriteriaParametersAndValue({
       cursorPosition,
       newSelectableCriterias,
@@ -577,7 +585,7 @@ const Filter = (): JSX.Element => {
               <Box className={classes.searchbarContainer}>
                 <SearchField
                   disabled={isCriteriasPanelOpen}
-                  EndAdornment={renderEndAdornmentFilter(clearFilters)}
+                  EndAdornment={EndAdornmentFilter}
                   fullWidth
                   inputRef={searchRef as RefObject<HTMLInputElement>}
                   onBlur={blurInput}
