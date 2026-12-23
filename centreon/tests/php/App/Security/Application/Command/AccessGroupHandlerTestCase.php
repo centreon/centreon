@@ -49,9 +49,9 @@ abstract class AccessGroupHandlerTestCase extends TestCase
         $this->actor = new ActingUser(new UserId(7), true);
     }
 
-    final protected function store(string $name, AccessGroupLinks $links = new AccessGroupLinks()): void
+    final protected function store(string $name, AccessGroupLinks $links = new AccessGroupLinks(), bool $isActivated = true): void
     {
-        $this->repository->add(new AccessGroup(null, new AccessGroupName($name), 'alias', true, $links));
+        $this->repository->add(new AccessGroup(null, new AccessGroupName($name), 'alias', $isActivated, $links));
         $this->repository->calls = [];
     }
 }

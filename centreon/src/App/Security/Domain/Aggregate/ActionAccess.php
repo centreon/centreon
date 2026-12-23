@@ -92,6 +92,17 @@ final class ActionAccess extends AggregateRoot
     }
 
     /**
+     * Whether both hold the same values, their status aside.
+     */
+    public function hasSameContentAs(self $other): bool
+    {
+        return $this->name->value === $other->name->value
+            && $this->description === $other->description
+            && $this->accessGroupIds === $other->accessGroupIds
+            && $this->actions === $other->actions;
+    }
+
+    /**
      * A copy of this action access under another name, with no id until it is stored.
      */
     public function duplicate(ActionAccessName $name): self

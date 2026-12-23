@@ -78,6 +78,7 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
             $value = $qb->createNamedParameter($this->containing($search));
             $qb->andWhere($qb->expr()->or(
                 $qb->expr()->like('m.acl_action_name', $value),
+                $qb->expr()->like('m.acl_action_name', $qb->createNamedParameter($this->containing($this->encode($search)))),
                 $qb->expr()->like('m.acl_action_description', $value),
             ));
         }
@@ -131,8 +132,7 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
             ->from(self::TABLE_NAME, 'm')
             ->where($qb->expr()->in(
                 'm.acl_action_name',
-                // Legacy stores the name of a new action access with HTML entities.
-                $qb->createNamedParameter([$name->value, htmlentities($name->value, \ENT_QUOTES, 'UTF-8')], ArrayParameterType::STRING),
+                $qb->createNamedParameter([$name->value, $this->encode($name->value)], ArrayParameterType::STRING),
             ))
             ->setMaxResults(1);
 
@@ -153,8 +153,20 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
     public function addCopy(ActionAccess $copy, ActionAccessId $originalId): void
     {
         $this->insertActionAccess($copy);
-        $this->insertActions($copy->id(), $copy->actions);
 
+        // From the stored ones: the reads leave some links and actions out.
+        $ids = ['copyId' => $copy->id()->value, 'originalId' => $originalId->value];
+        $types = ['copyId' => ParameterType::INTEGER, 'originalId' => ParameterType::INTEGER];
+        $this->connection->executeStatement(
+            <<<'SQL'
+                INSERT INTO acl_actions_rules (acl_action_rule_id, acl_action_name)
+                SELECT DISTINCT :copyId, r.acl_action_name
+                FROM acl_actions_rules r
+                WHERE r.acl_action_rule_id = :originalId
+                SQL,
+            $ids,
+            $types,
+        );
         $this->connection->executeStatement(
             <<<'SQL'
                 INSERT INTO acl_group_actions_relations (acl_group_id, acl_action_id)
@@ -162,17 +174,21 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
                 FROM acl_group_actions_relations l
                 WHERE l.acl_action_id = :originalId
                 SQL,
-            ['copyId' => $copy->id()->value, 'originalId' => $originalId->value],
-            ['copyId' => ParameterType::INTEGER, 'originalId' => ParameterType::INTEGER],
+            $ids,
+            $types,
         );
     }
 
     public function update(ActionAccess $actionAccess, ActionAccess $previous): void
     {
         $id = $actionAccess->id();
-        $this->connection->update(self::TABLE_NAME, $this->columns($actionAccess), ['acl_action_id' => $id->value]);
 
-        // Only what changed: the links left out of the reads stay in place.
+        // Only what changed: a concurrent change of another property is not undone, the links left out of the reads stay.
+        $changes = array_diff_assoc($this->columns($actionAccess), $this->columns($previous));
+        if ($changes !== []) {
+            $this->connection->update(self::TABLE_NAME, $changes, ['acl_action_id' => $id->value]);
+        }
+
         $this->deleteAccessGroups($id, array_diff($previous->accessGroupIds, $actionAccess->accessGroupIds));
         $this->insertAccessGroups($id, array_diff($actionAccess->accessGroupIds, $previous->accessGroupIds));
 
@@ -358,10 +374,26 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
     private function columns(ActionAccess $actionAccess): array
     {
         return [
-            'acl_action_name' => $actionAccess->name->value,
-            'acl_action_description' => $actionAccess->description,
+            'acl_action_name' => $this->toStored($actionAccess->name->value),
+            'acl_action_description' => $this->toStored($actionAccess->description),
             'acl_action_activate' => $actionAccess->isActivated ? '1' : '0',
         ];
+    }
+
+    /**
+     * A text with characters the inputs refuse comes from a copy: it is stored encoded, as its original.
+     */
+    private function toStored(string $text): string
+    {
+        return preg_match(ActionAccessName::FORBIDDEN_CHARACTERS_PATTERN, $text) === 1 ? $this->encode($text) : $text;
+    }
+
+    /**
+     * As legacy stores the name of a new action access.
+     */
+    private function encode(string $text): string
+    {
+        return htmlentities($text, \ENT_QUOTES, 'UTF-8');
     }
 
     private function containing(string $value): string

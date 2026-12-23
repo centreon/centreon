@@ -24,13 +24,14 @@ declare(strict_types=1);
 namespace App\Security\Infrastructure\ApiPlatform\Resource\AccessGroup;
 
 use App\Security\Domain\Aggregate\AccessGroup;
+use App\Security\Domain\Aggregate\AccessGroupLinkTypeEnum;
 use App\Security\Domain\Aggregate\AccessGroupName;
+use App\Security\Infrastructure\Validator\ExistingAccessGroupLinkTargets;
 use App\Shared\Infrastructure\Validator\Constraints\IdList;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The name and the alias are trimmed. The uniqueness of the name and the existence of the linked entities are checked
- * by the command handler, as they need the stored ones.
+ * The name and the alias are trimmed. The command handler checks that the name is free, for a 409 rather than a 422.
  */
 final readonly class CreateAccessGroupInput
 {
@@ -58,20 +59,35 @@ final readonly class CreateAccessGroupInput
         ])]
         public string $alias,
         public bool $activated = true,
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([
+            new Assert\Count(max: self::MAX_LINKS),
+            new IdList(),
+            new ExistingAccessGroupLinkTargets(AccessGroupLinkTypeEnum::Contact),
+        ])]
         public array $contactIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([
+            new Assert\Count(max: self::MAX_LINKS),
+            new IdList(),
+            new ExistingAccessGroupLinkTargets(AccessGroupLinkTypeEnum::ContactGroup),
+        ])]
         public array $contactGroupIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([
+            new Assert\Count(max: self::MAX_LINKS),
+            new IdList(),
+            new ExistingAccessGroupLinkTargets(AccessGroupLinkTypeEnum::MenuAccess),
+        ])]
         public array $menuAccessIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([
+            new Assert\Count(max: self::MAX_LINKS),
+            new IdList(),
+            new ExistingAccessGroupLinkTargets(AccessGroupLinkTypeEnum::ActionAccess),
+        ])]
         public array $actionAccessIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([
+            new Assert\Count(max: self::MAX_LINKS),
+            new IdList(),
+            new ExistingAccessGroupLinkTargets(AccessGroupLinkTypeEnum::ResourceAccess),
+        ])]
         public array $resourceAccessIds = [],
     ) {
     }

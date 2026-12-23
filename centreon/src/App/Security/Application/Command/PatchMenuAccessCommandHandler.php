@@ -64,6 +64,12 @@ final readonly class PatchMenuAccessCommandHandler
             $command->pageRights,
         );
 
+        $isSameContent = $menuAccess->hasSameContentAs($previous);
+
+        if ($isSameContent && $menuAccess->isActivated === $previous->isActivated) {
+            return $previous;
+        }
+
         if (
             $menuAccess->name->value !== $previous->name->value
             && $this->repository->isNameUsed($menuAccess->name, $menuAccess->id())
@@ -79,7 +85,7 @@ final readonly class PatchMenuAccessCommandHandler
         $this->repository->refreshMemberSessions($menuAccess->id());
 
         $eventClass = match (true) {
-            ! $command->changesStatusOnly() => MenuAccessUpdated::class,
+            ! $isSameContent => MenuAccessUpdated::class,
             $menuAccess->isActivated => MenuAccessEnabled::class,
             default => MenuAccessDisabled::class,
         };

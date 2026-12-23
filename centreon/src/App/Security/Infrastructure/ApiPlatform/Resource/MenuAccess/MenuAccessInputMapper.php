@@ -27,9 +27,6 @@ use App\Security\Domain\Aggregate\MenuPageRights;
 
 final readonly class MenuAccessInputMapper
 {
-    /**
-     * What makes an entry of the pages unique.
-     */
     public static function pageId(mixed $page): ?int
     {
         return $page instanceof MenuPageRightInput ? $page->id : null;

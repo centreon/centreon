@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Domain\Exception;
 
+use App\Security\Domain\Aggregate\AccessActionEnum;
 use App\Shared\Domain\Exception\AggregateNotFoundException;
 
 final class ActionAccessLinkNotFoundException extends AggregateNotFoundException
@@ -33,5 +34,15 @@ final class ActionAccessLinkNotFoundException extends AggregateNotFoundException
     public static function forAccessGroups(array $ids): self
     {
         return new self(['accessGroupIds' => $ids], sprintf('Access groups not found: %s.', implode(', ', $ids)));
+    }
+
+    /**
+     * @param list<AccessActionEnum> $actions
+     */
+    public static function forActions(array $actions): self
+    {
+        $ids = array_map(static fn (AccessActionEnum $action): string => $action->value, $actions);
+
+        return new self(['actions' => $ids], sprintf('Actions not available on this platform: %s.', implode(', ', $ids)));
     }
 }

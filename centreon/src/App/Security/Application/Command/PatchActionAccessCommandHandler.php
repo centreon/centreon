@@ -63,6 +63,12 @@ final readonly class PatchActionAccessCommandHandler
             $command->actions,
         );
 
+        $isSameContent = $actionAccess->hasSameContentAs($previous);
+
+        if ($isSameContent && $actionAccess->isActivated === $previous->isActivated) {
+            return $previous;
+        }
+
         if (
             $actionAccess->name->value !== $previous->name->value
             && $this->repository->isNameUsed($actionAccess->name, $actionAccess->id())
@@ -78,7 +84,7 @@ final readonly class PatchActionAccessCommandHandler
         $this->repository->refreshMemberSessions($actionAccess->id());
 
         $eventClass = match (true) {
-            ! $command->changesStatusOnly() => ActionAccessUpdated::class,
+            ! $isSameContent => ActionAccessUpdated::class,
             $actionAccess->isActivated => ActionAccessEnabled::class,
             default => ActionAccessDisabled::class,
         };

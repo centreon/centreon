@@ -1,4 +1,4 @@
-import { Button, ButtonGroup, Checkbox } from '@mui/material';
+import { Button, ButtonGroup, Checkbox, Typography } from '@mui/material';
 
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,18 +37,28 @@ const RightControl = ({
 
   if (!hasReadOnlyRight) {
     return (
-      <Checkbox
-        checked={right !== null}
-        disabled={disabled}
-        onChange={(_, checked) => onChange(checked ? PageRight.ReadOnly : null)}
-        size="small"
-        slotProps={{
-          input: {
-            'aria-label': name,
-            'data-testid': `page-right-${id}`
-          } as object
-        }}
-      />
+      <div className="flex items-center">
+        {/* This form does not give it, but other tools do. */}
+        {right === PageRight.ReadOnly && (
+          <Typography color="textSecondary" variant="caption">
+            {t(labelReadOnly)}
+          </Typography>
+        )}
+        <Checkbox
+          checked={right !== null}
+          disabled={disabled}
+          onChange={(_, checked) =>
+            onChange(checked ? PageRight.ReadOnly : null)
+          }
+          size="small"
+          slotProps={{
+            input: {
+              'aria-label': name,
+              'data-testid': `page-right-${id}`
+            } as object
+          }}
+        />
+      </div>
     );
   }
 

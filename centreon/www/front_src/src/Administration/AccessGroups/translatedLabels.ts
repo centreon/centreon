@@ -27,7 +27,7 @@ export const labelIdentityProviderRuleDeleted =
 export const labelIdentityProviderRulesDeleted =
   '{{count}} identity provider rules will also be deleted.';
 export const labelLosesRightsWarning =
-  'Linked to {{links}}. They will lose the rights this gives them.';
+  'Linked to {{links}}. Except administrators, they will lose the rights this gives them.';
 export const labelSomeLoseRightsWarning =
   'Some of these access rules are linked to contacts or contact groups, which will lose the rights they give.';
 

@@ -26,12 +26,13 @@ namespace App\Security\Infrastructure\ApiPlatform\Resource\ActionAccess;
 use App\Security\Domain\Aggregate\AccessActionEnum;
 use App\Security\Domain\Aggregate\ActionAccess;
 use App\Security\Domain\Aggregate\ActionAccessName;
+use App\Security\Infrastructure\Validator\ExistingAccessGroups;
 use App\Shared\Infrastructure\Validator\Constraints\IdList;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The name and the description are trimmed. The uniqueness of the name and the existence of the access groups are
- * checked by the command handler, as they need the stored ones.
+ * The name and the description are trimmed. The command handler checks that the name is free, for a 409 rather than a
+ * 422, and that the platform has the actions.
  */
 final readonly class CreateActionAccessInput
 {
@@ -55,8 +56,7 @@ final readonly class CreateActionAccessInput
         ])]
         public string $description = '',
         public bool $activated = true,
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingAccessGroups()])]
         public array $accessGroupIds = [],
         public array $actions = [],
     ) {

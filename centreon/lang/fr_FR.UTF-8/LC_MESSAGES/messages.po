@@ -24866,8 +24866,8 @@ msgid "{{count}} identity provider rules will also be deleted."
 msgstr "{{count}} règles de fournisseur d'identité seront également supprimées."
 
 #: unknown
-msgid "Linked to {{links}}. They will lose the rights this gives them."
-msgstr "Liée à : {{links}}. Les droits que cela leur donne seront perdus."
+msgid "Linked to {{links}}. Except administrators, they will lose the rights this gives them."
+msgstr "Liée à : {{links}}. Hors administrateurs, les droits que cela leur donne seront perdus."
 
 #: unknown
 msgid "Some of these access rules are linked to contacts or contact groups, which will lose the rights they give."
@@ -25496,3 +25496,18 @@ msgstr "Vous êtes sur le point de dupliquer l'accès aux ressources <strong>{{ 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} resource accesses.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux ressources.</strong> Combien de duplications souhaitez-vous effectuer ?"
+
+msgid "Expand {{name}}"
+msgstr "Déplier {{name}}"
+
+#: unknown
+msgid "Collapse {{name}}"
+msgstr "Replier {{name}}"
+
+#: unknown
+msgid "The pages could not be loaded"
+msgstr "Les pages n'ont pas pu être chargées"
+
+#: unknown
+msgid "The actions could not be loaded"
+msgstr "Les actions n'ont pas pu être chargées"
