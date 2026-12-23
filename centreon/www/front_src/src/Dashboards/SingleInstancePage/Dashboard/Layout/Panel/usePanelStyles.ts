@@ -16,34 +16,6 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
   panelContentWithDescription: {
     height: `calc(100% - ${theme.spacing(2.75)})`,
     overflow: 'auto'
-  },
-  panelHeader: {
-    '& span': {
-      fontSize: '14px',
-      fontWeight: theme.typography.fontWeightMedium,
-      lineHeight: 1
-    },
-    gap: theme.spacing(1),
-    height: theme.spacing(4.5),
-    padding: theme.spacing(0),
-    paddingTop: theme.spacing(1.25)
-  },
-  panelHeaderContent: {
-    marginTop: '-8px',
-    width: '45%'
-  },
-  panelLastRefresh: {
-    color: theme.palette.text.disabled,
-    fontSize: '12px',
-    whiteSpace: 'nowrap'
-  },
-  panelTitle: {
-    fontSize: '14px',
-    fontWeight: theme.typography.fontWeightMedium,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    width: '100%'
   }
 }));
 

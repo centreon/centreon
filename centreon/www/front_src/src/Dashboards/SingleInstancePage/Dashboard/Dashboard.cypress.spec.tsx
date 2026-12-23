@@ -65,6 +65,7 @@ import {
   labelManualRefreshOnly,
   labelMoreActions,
   labelPleaseContactYourAdministrator,
+  labelRefresh,
   labelSave,
   labelTitle,
   labelViewProperties,
@@ -600,6 +601,14 @@ const initializeMultiWidgetDashboard = (): {
   return { store };
 };
 
+// A test ending in edition leaves `edit=true` in the URL: the next test, or a
+// retry, would start in edition.
+beforeEach(() => {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('edit');
+  window.history.replaceState(window.history.state, '', url);
+});
+
 describe('Dashboard', () => {
   describe('Roles', () => {
     it('has access to the dashboard edition features when the user has the editor role', () => {
@@ -646,20 +655,20 @@ describe('Dashboard', () => {
       federatedWidgets.forEach((widget) => {
         const widgetName = widget.moduleName;
 
-        cy.findByLabelText(widgetName)
-          .parentsUntil('[data-can-move="false"]')
-          .last()
+        cy.contains('.react-grid-item .MuiCard-root', widgetName)
           .as('header')
           .scrollIntoView();
         waitWidgetData({ isExpanded: false, widgetName });
-        cy.get('@header').findByLabelText(labelMoreActions).click();
+        // The actions show while the widget is hovered.
+        cy.get('@header').realHover();
+        cy.get('@header').findByLabelText(labelExpand).should('be.visible');
 
         takeSnapshot({
           titleSnapshot: `${widgetName} with expand option`,
           widgetName: widgetName
         });
 
-        cy.findByRole('menuitem', { name: labelExpand }).click();
+        cy.get('@header').findByLabelText(labelExpand).click();
         cy.findByRole('dialog').as('modal');
         cy.get('@modal').should('be.visible');
 
@@ -770,8 +779,8 @@ describe('Dashboard', () => {
 
       cy.get('.react-grid-item')
         .eq(3)
-        .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 12, 240)');
-      cy.get('.react-grid-item').eq(3).should('have.css', 'width', '598px');
+        .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 4, 232)');
+      cy.get('.react-grid-item').eq(3).should('have.css', 'width', '610px');
 
       cy.get('.react-grid-item').eq(3).should('have.css', 'height', '444px');
       cy.findAllByLabelText(labelSave).eq(0).click();
@@ -821,9 +830,8 @@ describe('Dashboard', () => {
 
       cy.findByLabelText(labelEditDashboard).click();
 
-      cy.get('[data-can-move="true"]')
+      cy.get('.react-grid-item .MuiCard-root')
         .eq(0)
-        .parent()
         .should('have.css', 'height')
         .and('equal', '216px');
 
@@ -834,9 +842,8 @@ describe('Dashboard', () => {
         .realMouseMove(-70, -70)
         .realMouseUp();
 
-      cy.get('[data-can-move="true"]')
+      cy.get('.react-grid-item .MuiCard-root')
         .eq(0)
-        .parent()
         .should('have.css', 'height');
 
       cy.findAllByLabelText(labelSave).eq(0).click();
@@ -1004,6 +1011,7 @@ describe('Dashboard', () => {
   it('saves an empty dashbord when widgets are removed and the save button is clicked', () => {
     initializeAndMount(editorRoles);
 
+    cy.findByLabelText(labelEditDashboard).click();
     cy.findAllByLabelText(labelMoreActions).eq(0).click();
     cy.contains(labelDeleteWidget).click();
     cy.findByLabelText(labelDelete).click();
@@ -1068,6 +1076,7 @@ describe('Dashboard', () => {
         ...editorRoles
       });
 
+      cy.findByLabelText(labelEditDashboard).click();
       cy.findAllByLabelText(labelMoreActions).eq(0).click();
       cy.findByLabelText(labelDuplicate).click();
 
@@ -1089,6 +1098,7 @@ describe('Dashboard', () => {
         ...editorRoles
       });
 
+      cy.findByLabelText(labelEditDashboard).click();
       cy.findAllByLabelText(labelMoreActions).eq(0).click();
       cy.findByLabelText(labelDuplicate).click();
 
@@ -1127,7 +1137,7 @@ describe('Dashboard', () => {
       });
 
       cy.findAllByTestId('See more on the Resources Status page')
-        .eq(2)
+        .eq(1)
         .should(
           'have.attr',
           'href',
@@ -1168,7 +1178,7 @@ describe('Dashboard', () => {
     it('displays widget refresh buttons', () => {
       cy.findAllByTestId('Webpage Display').should('have.length', 2);
 
-      cy.findAllByTestId('UpdateIcon').should('have.length', 2);
+      cy.findAllByLabelText(labelRefresh).should('have.length', 2);
     });
   });
 
@@ -1291,6 +1301,7 @@ describe('Dashboard with complex layout', () => {
 
     cy.waitForRequest('@getDashboardDetails');
 
+    cy.findByLabelText(labelEditDashboard).click();
     cy.findByLabelText(labelAddAWidget).click();
     cy.findByLabelText(labelWidgetType).click();
     cy.contains('Allows you to add free text').click();
@@ -1298,13 +1309,16 @@ describe('Dashboard with complex layout', () => {
 
     cy.get('.react-grid-item')
       .eq(3)
-      .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 12, 240)');
+      .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 4, 232)');
   });
 
   describe('View mode', () => {
-    it('displays the widget form in editor mode when the user has editor role and the user is not editing the dashboard', () => {
+    it('displays the widget form in editor mode when the user has editor role and the user is editing the dashboard', () => {
       initializeAndMount(editorRoles);
 
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByLabelText(labelEditDashboard).click();
       cy.findAllByLabelText(labelMoreActions).eq(0).click();
 
       cy.findByLabelText(labelEditWidget).click();
@@ -1321,9 +1335,8 @@ describe('Dashboard with complex layout', () => {
     it('displays the widget form in view mode when the user has viewer role', () => {
       initializeAndMount(viewerRoles);
 
-      cy.findAllByLabelText(labelMoreActions).eq(0).click();
-
-      cy.findByLabelText(labelViewProperties).click();
+      cy.contains('.MuiCard-root', 'Widget text').realHover();
+      cy.findAllByLabelText(labelViewProperties).eq(0).click();
 
       cy.findByLabelText(labelWidgetType).should('be.disabled');
       cy.findByLabelText(labelCancel).should('not.exist');

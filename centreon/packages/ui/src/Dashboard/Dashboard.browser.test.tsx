@@ -155,6 +155,16 @@ describe('Dashboard item drag', () => {
     expect(screen.getAllByTestId(/_move_panel$/)).toHaveLength(4);
   });
 
+  it('keeps the actions visible on items that do not hide them', async () => {
+    initializeMovable();
+
+    const [actions] = await screen.findAllByText('actions');
+
+    expect(getComputedStyle(actions.parentElement as HTMLElement).opacity).toBe(
+      '1'
+    );
+  });
+
   it('starts a drag from the handle', async () => {
     initializeMovable();
 
@@ -175,12 +185,23 @@ describe('Dashboard item drag', () => {
   });
 
   it('reveals the item actions when one of them has the keyboard focus', async () => {
-    initializeMovable();
+    render(
+      <DashboardLayout.Layout layout={dashboardLayout}>
+        {dashboardLayout.map(({ i, content }) => (
+          <DashboardLayout.Item
+            hasActionsOnHover
+            id={i}
+            key={i}
+            overlayActions={<button type="button">actions</button>}
+          >
+            {[<Typography key="content">{content}</Typography>]}
+          </DashboardLayout.Item>
+        ))}
+      </DashboardLayout.Layout>
+    );
 
     const [actions] = await screen.findAllByText('actions');
-    const overlayActions = actions.closest(
-      '.cf-widget-overlay-actions'
-    ) as HTMLElement;
+    const overlayActions = actions.parentElement as HTMLElement;
 
     expect(getComputedStyle(overlayActions).opacity).toBe('0');
 
@@ -295,5 +316,43 @@ describe('Dashboard item drag', () => {
       expect(getGridItem('Panel 1')).toHaveClass('react-draggable-dragging')
     );
     fireEvent.touchEnd(handle, touch(handle, left + 300, top + 200));
+  });
+});
+
+describe('Dashboard edit zone', () => {
+  it('outlines the grid while editing, without moving the items', async () => {
+    expect.hasAssertions();
+
+    const getLayout = (displayGrid: boolean): JSX.Element => (
+      <DashboardLayout.Layout
+        displayGrid={displayGrid}
+        layout={dashboardLayout}
+      >
+        {dashboardLayout.map(({ i, content }) => (
+          <DashboardLayout.Item id={i} key={i}>
+            {[<Typography key="content">{content}</Typography>]}
+          </DashboardLayout.Item>
+        ))}
+      </DashboardLayout.Layout>
+    );
+    const getEditZone = (): HTMLElement =>
+      document.querySelector('[data-editing]') as HTMLElement;
+
+    const { rerender } = render(getLayout(false));
+
+    await waitFor(() => expect(panelBox('Panel 1').width).toBeGreaterThan(0));
+    const { left, top } = panelBox('Panel 1');
+    const { outlineColor } = getComputedStyle(getEditZone());
+
+    rerender(getLayout(true));
+
+    await waitFor(() =>
+      expect(getComputedStyle(getEditZone()).outlineColor).not.toBe(
+        outlineColor
+      )
+    );
+    expect(getComputedStyle(getEditZone()).outlineStyle).toBe('dashed');
+    expect(panelBox('Panel 1').left).toBe(left);
+    expect(panelBox('Panel 1').top).toBe(top);
   });
 });

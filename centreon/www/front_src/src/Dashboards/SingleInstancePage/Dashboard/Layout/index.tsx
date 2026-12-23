@@ -93,16 +93,19 @@ const DashboardPageLayout = (): JSX.Element => {
 
   return (
     <>
-      <PanelsLayout
-        canEdit={canEdit}
-        changeLayout={changeLayout}
-        containerPadding={dashboardGridPadding}
-        displayMoreActions
-        isEditing={isEditing}
-        isStatic={!isEditing || showDefaultLayout}
-        panels={panels}
-        setRefreshCount={setRefreshCount}
-      />
+      {/* Aligns the widgets, inside the grid padding, with the page. */}
+      <div className="-mx-1 mt-2 grid min-h-0 overflow-hidden">
+        <PanelsLayout
+          canEdit={canEdit}
+          changeLayout={changeLayout}
+          containerPadding={dashboardGridPadding}
+          displayMoreActions
+          isEditing={isEditing}
+          isStatic={!isEditing || showDefaultLayout}
+          panels={panels}
+          setRefreshCount={setRefreshCount}
+        />
+      </div>
       <AddEditWidgetModal />
     </>
   );

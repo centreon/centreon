@@ -4,7 +4,6 @@ import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { isEmpty } from 'ramda';
 
 import { useLastRefresh } from '../../hooks/useLastRefresh';
-import { usePanelHeaderStyles } from './usePanelStyles';
 
 interface Props {
   id: string;
@@ -12,10 +11,8 @@ interface Props {
 }
 
 // Time since the widget data was last fetched, in the floating overlay of
-// the widget. Refreshing is done from the widget menu.
+// the widget.
 const PanelLastRefresh = ({ id, path }: Props): JSX.Element | null => {
-  const { classes } = usePanelHeaderStyles();
-
   const widgetPrefixQuery = `${path}_${id}`;
 
   const queryClient = useQueryClient();
@@ -34,7 +31,7 @@ const PanelLastRefresh = ({ id, path }: Props): JSX.Element | null => {
   }
 
   return (
-    <Typography className={classes.panelLastRefresh}>
+    <Typography className="whitespace-nowrap text-text-secondary text-xs">
       {labelLastRefresh}
     </Typography>
   );

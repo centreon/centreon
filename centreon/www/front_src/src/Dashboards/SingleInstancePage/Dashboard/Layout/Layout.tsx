@@ -11,11 +11,13 @@ import { federatedWidgetsPropertiesAtom } from '../../../../federatedModules/ato
 import { AddWidgetPanel } from '../AddEditWidget';
 import useLinkToResourceStatus from '../hooks/useLinkToResourceStatus';
 import type { Panel } from '../models';
-import ExpandableButton from './Panel/ExpandableButton';
 import DashboardPanel from './Panel/Panel';
 import PanelHeader from './Panel/PanelHeader';
 import PanelLastRefresh from './Panel/PanelLastRefresh';
 import PanelMoreActionsButton from './Panel/PanelMoreActionsButton';
+import PanelPropertiesButton from './Panel/PanelPropertiesButton';
+import PanelRefreshButton from './Panel/PanelRefreshButton';
+import PanelViewActions from './Panel/PanelViewActions';
 
 interface Props {
   canEdit?: boolean;
@@ -73,62 +75,95 @@ const PanelsLayout = ({
             return !enableExpand ? undefined : headerData;
           };
 
+          const isEditable = canEdit && isEditing;
+
+          // Public and playlist pages have no link to the other pages.
+          const resourceStatusProps = {
+            changeViewMode: () => changeViewMode(options?.displayType),
+            linkToResourceStatus:
+              displayMoreActions && data?.resources
+                ? getLinkToResourceStatusPage(data, name, options)
+                : undefined,
+            pageType: getPageType(data)
+          };
+
+          const getOverlayActions = (headerData) => {
+            const expandableData = getExpandableData(headerData);
+
+            if (isEditable && !headerData.isExpanded) {
+              return <PanelMoreActionsButton id={i} />;
+            }
+
+            const hasResourceStatusIcon =
+              !hasTitle && resourceStatusProps.linkToResourceStatus;
+            // Public and playlist pages refresh on their own.
+            const hasRefresh = !isEditable && displayMoreActions;
+
+            // Users who can edit reach the properties from the edition menu.
+            const hasProperties =
+              !canEdit && displayMoreActions && !headerData.isExpanded;
+
+            if (
+              !expandableData &&
+              !hasResourceStatusIcon &&
+              !hasRefresh &&
+              !hasProperties
+            ) {
+              return null;
+            }
+
+            return (
+              <PanelViewActions
+                {...resourceStatusProps}
+                expandableData={expandableData}
+                hasTitle={hasTitle}
+              >
+                {hasProperties && <PanelPropertiesButton id={i} />}
+                {hasRefresh && (
+                  <PanelRefreshButton
+                    id={i}
+                    name={name}
+                    path={panelConfiguration?.path}
+                    setRefreshCount={setRefreshCount}
+                  />
+                )}
+              </PanelViewActions>
+            );
+          };
+
+          const getOverlayInfo = () => (
+            <PanelLastRefresh id={i} path={panelConfiguration?.path} />
+          );
+
           return (
             <DashboardLayout.Item
               additionalMemoProps={[dashboardId, panelConfiguration?.path]}
-              canMove={canEdit && isEditing && !isAddWidgetPanel}
+              canMove={isEditable && !isAddWidgetPanel}
               disablePadding={isAddWidgetPanel}
-              hasVisibleHeader={isAddWidgetPanel || hasTitle}
+              hasActionsOnHover={!isEditable}
               header={
                 isAddWidgetPanel || hasTitle
-                  ? () => <>{!isAddWidgetPanel && <PanelHeader id={i} />}</>
+                  ? () => (
+                      <>
+                        {!isAddWidgetPanel && (
+                          <PanelHeader
+                            id={i}
+                            {...(!isEditable && resourceStatusProps)}
+                          />
+                        )}
+                      </>
+                    )
                   : undefined
               }
               id={i}
               key={i}
-              overlayActions={
-                isAddWidgetPanel
-                  ? undefined
-                  : (headerData) => {
-                      const expandableData = getExpandableData(headerData);
-
-                      if (!displayMoreActions && !expandableData) {
-                        return null;
-                      }
-
-                      return !displayMoreActions ||
-                        expandableData?.isExpanded ? (
-                        <ExpandableButton expandableData={expandableData} />
-                      ) : (
-                        <PanelMoreActionsButton
-                          changeViewMode={() =>
-                            changeViewMode(options?.displayType)
-                          }
-                          expandableData={expandableData}
-                          id={i}
-                          linkToResourceStatus={
-                            data?.resources
-                              ? getLinkToResourceStatusPage(data, name, options)
-                              : undefined
-                          }
-                          name={name}
-                          pageType={getPageType(data)}
-                          path={panelConfiguration?.path}
-                          setRefreshCount={setRefreshCount}
-                        />
-                      );
-                    }
-              }
+              overlayActions={isAddWidgetPanel ? undefined : getOverlayActions}
               overlayInfo={
-                // No refresh time on public and playlist pages.
-                isAddWidgetPanel || !displayMoreActions
+                // No refresh time while editing, nor on public and playlist
+                // pages.
+                isAddWidgetPanel || isEditable || !displayMoreActions
                   ? undefined
-                  : () => (
-                      <PanelLastRefresh
-                        id={i}
-                        path={panelConfiguration?.path}
-                      />
-                    )
+                  : getOverlayInfo
               }
             >
               {({ isInViewport }) =>

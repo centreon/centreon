@@ -1,4 +1,4 @@
-import { CardHeader, Typography } from '@mui/material';
+import { Typography } from '@mui/material';
 
 import { useDeepCompare } from '@centreon/ui';
 import { Tooltip } from '@centreon/ui/components';
@@ -8,16 +8,28 @@ import { equals } from 'ramda';
 import { useMemo } from 'react';
 
 import { dashboardAtom } from '../../atoms';
-import { usePanelHeaderStyles } from './usePanelStyles';
+import useResourceStatusLink from './useResourceStatusLink';
 
 interface PanelHeaderProps {
+  changeViewMode?: () => void;
   id: string;
+  linkToResourceStatus?: string;
+  pageType?: string | null;
 }
 
 // Title strip of a titled widget. The refresh indicator, the menu and the
-// drag handle live in the floating overlay shared with titleless widgets.
-const PanelHeader = ({ id }: PanelHeaderProps): JSX.Element | null => {
-  const { classes } = usePanelHeaderStyles();
+// drag handle live in the floating overlay shared with titleless widgets. The
+// title opens the resources of the widget when it is given their link.
+const PanelHeader = ({
+  changeViewMode,
+  id,
+  linkToResourceStatus,
+  pageType
+}: PanelHeaderProps): JSX.Element | null => {
+  const { href, label } = useResourceStatusLink({
+    linkToResourceStatus,
+    pageType
+  });
 
   const dashboard = useAtomValue(dashboardAtom);
 
@@ -26,24 +38,44 @@ const PanelHeader = ({ id }: PanelHeaderProps): JSX.Element | null => {
     useDeepCompare([dashboard.layout])
   );
 
+  const title = panel?.options?.name || '';
+
   return (
-    <CardHeader
-      classes={{
-        content: classes.panelHeaderContent
-      }}
-      className={classes.panelHeader}
-      title={
+    <div className="flex h-9 items-center pt-1">
+      <div className="w-[45%]">
         <Tooltip
           followCursor={false}
-          label={panel?.options?.name}
+          label={
+            href ? (
+              <>
+                <div>{title}</div>
+                <div>{label}</div>
+              </>
+            ) : (
+              title
+            )
+          }
           placement="top"
         >
-          <Typography className={classes.panelTitle}>
-            {panel?.options?.name || ''}
+          <Typography className="truncate font-medium text-sm">
+            {href ? (
+              <a
+                className="text-inherit no-underline hover:underline focus-visible:underline"
+                data-testid={label}
+                href={href}
+                onClick={changeViewMode}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {title}
+              </a>
+            ) : (
+              title
+            )}
           </Typography>
         </Tooltip>
-      }
-    />
+      </div>
+    </div>
   );
 };
 

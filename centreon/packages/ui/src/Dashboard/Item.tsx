@@ -1,6 +1,7 @@
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import { Card, useTheme } from '@mui/material';
 
+import clsx from 'clsx';
 import { useAtomValue } from 'jotai';
 import { equals, isNil, omit, type } from 'ramda';
 import {
@@ -16,7 +17,6 @@ import ExpandableContainer from '../components/ExpandableContainer';
 import type { Parameters } from '../components/ExpandableContainer/models';
 import { useMemoComponent, useViewportIntersection } from '../utils';
 import { isResizingItemAtom } from './atoms';
-import { useDashboardItemStyles } from './Dashboard.styles';
 
 interface DashboardItemProps {
   additionalMemoProps?: Array<unknown>;
@@ -27,7 +27,8 @@ interface DashboardItemProps {
   >;
   className?: string;
   disablePadding?: boolean;
-  hasVisibleHeader?: boolean;
+  // Shows the actions only while the item is hovered or focused.
+  hasActionsOnHover?: boolean;
   header?: ReactElement | ((params: Parameters) => ReactElement);
   id: string;
   onMouseDown?: (e: MouseEvent<HTMLDivElement>) => void;
@@ -44,12 +45,12 @@ const Item = ({
   style,
   className,
   header,
-  hasVisibleHeader,
   onMouseDown,
   onMouseUp,
   onTouchEnd,
   id,
   disablePadding = false,
+  hasActionsOnHover = false,
   canMove = false,
   additionalMemoProps = [],
   overlayActions,
@@ -60,11 +61,7 @@ const Item = ({
     rootMargin: '140px 0px 140px 0px'
   });
   const hasHeader = !isNil(header);
-  const showHeaderSpace = hasVisibleHeader ?? hasHeader;
 
-  const { classes, cx } = useDashboardItemStyles({
-    hasHeader: showHeaderSpace
-  });
   const theme = useTheme();
 
   const isResizingItem = useAtomValue(isResizingItemAtom);
@@ -143,33 +140,41 @@ const Item = ({
               : (overlayInfo as ReactElement);
 
             return (
-              <div className={classes.widgetSubContainer} key={key}>
+              <div className="size-full" key={key}>
                 <Card
-                  className={classes.widgetContainer}
-                  data-padding={!disablePadding}
+                  className={clsx(
+                    'group/widget relative size-full rounded-lg border border-divider border-solid bg-background-widget bg-none',
+                    disablePadding && 'p-0'
+                  )}
                 >
                   {(childrenOverlayActions || childrenOverlayInfo) && (
                     <div
-                      className={cx(
-                        'cf-widget-overlay-corner',
-                        classes.widgetOverlayCorner
+                      className={clsx(
+                        // Above widget contents stacked on their own, such as
+                        // the clock.
+                        'absolute top-2 right-2 z-2 flex items-center gap-1 rounded-sm',
+                        // Without a header, the actions lie over the content.
+                        !hasHeader &&
+                          (hasActionsOnHover
+                            ? 'group-focus-within/widget:bg-background-widget group-hover/widget:bg-background-widget [@media(hover:none)]:bg-background-widget'
+                            : 'bg-background-widget')
                       )}
                       // Left out of the dashboard thumbnails.
                       data-thumbnail-exclude
                     >
                       {childrenOverlayActions && (
                         <div
-                          className={cx(
-                            'cf-widget-overlay-actions',
-                            classes.widgetOverlayActions
+                          className={clsx(
+                            'flex items-center gap-1',
+                            // Always visible on devices that cannot hover,
+                            // such as touch screens.
+                            hasActionsOnHover &&
+                              'opacity-0 transition-opacity group-focus-within/widget:opacity-100 group-hover/widget:opacity-100 [@media(hover:none)]:opacity-100'
                           )}
                         >
                           {canControl && (
                             <div
-                              className={cx(
-                                'cf-widget-drag-handle',
-                                classes.widgetOverlayDragHandle
-                              )}
+                              className="cf-widget-drag-handle flex cursor-move items-center justify-center rounded-full p-0.5 text-text-secondary transition-colors hover:bg-primary-main/6"
                               data-testid={`${id}_move_panel`}
                             >
                               <DragIndicatorIcon fontSize="small" />
@@ -178,32 +183,19 @@ const Item = ({
                           {childrenOverlayActions}
                         </div>
                       )}
-                      {childrenOverlayInfo && (
-                        <div
-                          className={cx(
-                            'cf-widget-overlay-info',
-                            classes.widgetOverlayInfo
-                          )}
-                        >
-                          {childrenOverlayInfo}
-                        </div>
-                      )}
+                      {childrenOverlayInfo}
                     </div>
                   )}
                   {childrenHeader && (
-                    <div
-                      className={cx(
-                        classes.widgetHeader,
-                        !showHeaderSpace && classes.widgetHeaderCollapsed
-                      )}
-                    >
+                    <div className="rounded-t-lg bg-background-default px-3">
                       {childrenHeader}
                     </div>
                   )}
                   <div
-                    className={cx(
-                      classes.widgetContent,
-                      !disablePadding && classes.widgetPadding
+                    className={clsx(
+                      hasHeader ? 'h-[calc(100%-2rem)]' : 'h-full',
+                      !disablePadding &&
+                        'relative overflow-x-auto px-3 pt-1 pb-3'
                     )}
                   >
                     {children.map((child) =>
@@ -224,7 +216,7 @@ const Item = ({
           style,
           className,
           header,
-          hasVisibleHeader,
+          hasActionsOnHover,
           overlayActions,
           overlayInfo,
           theme.palette.mode,

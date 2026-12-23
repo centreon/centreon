@@ -75,7 +75,11 @@ const DashboardLayout = <T extends LayoutItem>({
   return useMemoComponent({
     Component: (
       <Box
-        className={cx(classes.editZone, displayGrid && classes.editZoneActive)}
+        // An outline takes no room: toggling edition does not move the items.
+        className={cx(
+          'overflow-y-auto overflow-x-hidden rounded-lg outline outline-dashed -outline-offset-1 transition-[outline-color] ease-out',
+          displayGrid ? 'outline-primary-main' : 'outline-transparent'
+        )}
         data-editing={displayGrid}
       >
         <ParentSize>
