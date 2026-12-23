@@ -29,6 +29,12 @@ Apply the rule to every new or touched repository method that writes a secret.
 - Existing repositories, such as `DbalHostRepository`, comply when they are touched.
 - The rule is enforced in review.
 
+## Amendment: a retryable failure passes through
+
+- **Date:** 2026-12-09
+
+A repository may let a Doctrine `RetryableException` (deadlock, lock wait timeout) through untranslated: the transaction middleware replaces it, and logs the original, message included. That message quotes no value for a deadlock or lock wait (DBAL 4.6 maps only MySQL 1213, 1020 and 1205 to `RetryableException`, and a `DriverException` message carries no SQL parameters). The response and the bus failure log carry only `ConcurrentUpdateException`. See the amendment "answer a deadlock with a 409" of [ADR-0020](0020-apip-let-the-command-bus-own-the-transaction.md).
+
 ## When to Amend
 
 - MySQL and MariaDB stop quoting values in their error messages.

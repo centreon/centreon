@@ -24,11 +24,17 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\Messenger;
 
 use App\Shared\Application\Command\NonTransactionalCommand;
+use App\Shared\Domain\Exception\ConcurrentUpdateException;
+use App\Shared\Infrastructure\Logging\ExceptionFormatter;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\Exception as DriverLevelException;
 use Doctrine\DBAL\Exception as DbalException;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Exception\RetryableException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\WrappedExceptionsInterface;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 
@@ -57,8 +63,59 @@ final readonly class DoctrineTransactionMiddleware implements MiddlewareInterfac
         } catch (\Throwable $th) {
             $this->rollBackKeepingCause();
 
+            $found = $this->findRetryable($th);
+            if ($found !== null) {
+                [$retryable, $outer] = $found;
+                // The response stays generic, so this is where the original is kept. Error level: the web
+                // fingers_crossed handler only flushes a request's buffer from error up, a warning would vanish.
+                $this->logger->error('A retryable database failure became a concurrent update failure.', [
+                    'handler_message' => $envelope->getMessage()::class,
+                    'bus_type' => 'command.bus',
+                    'exception' => ExceptionFormatter::format($retryable),
+                    'sql_state' => $retryable instanceof DriverException ? $retryable->getSQLState() : null,
+                    'cause' => $outer instanceof \Throwable ? ExceptionFormatter::format($outer) : null,
+                ]);
+
+                throw new ConcurrentUpdateException();
+            }
+
             throw $th;
         }
+    }
+
+    /**
+     * The handler's exception reaches this middleware wrapped by the bus (HandlerFailedException), and a
+     * deadlock inside a nested transaction surfaces at the end of the previous chain of a failed savepoint
+     * rollback, behind a driver exception that is not a DBAL one. Only database exceptions are crossed, so a lock
+     * wait wrapped by an application exception (a vault failure, say) stays as is, wherever it sits in the chain.
+     *
+     * @return array{RetryableException, ?\Throwable}|null the retryable failure and, when it was found
+     *                                                     behind another DBAL exception, that outer one
+     */
+    private function findRetryable(\Throwable $throwable): ?array
+    {
+        $candidates = [$throwable];
+        if ($throwable instanceof WrappedExceptionsInterface) {
+            $candidates = [...$candidates, ...$throwable->getWrappedExceptions(recursive: true)];
+        }
+
+        foreach ($candidates as $candidate) {
+            if (! $candidate instanceof DbalException) {
+                continue;
+            }
+
+            for (
+                $current = $candidate;
+                $current instanceof DbalException || $current instanceof DriverLevelException || $current instanceof \PDOException;
+                $current = $current->getPrevious()
+            ) {
+                if ($current instanceof RetryableException) {
+                    return [$current, $current === $candidate ? null : $candidate];
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
