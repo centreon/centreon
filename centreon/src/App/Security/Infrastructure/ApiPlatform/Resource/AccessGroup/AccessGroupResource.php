@@ -41,8 +41,8 @@ use App\Security\Infrastructure\ApiPlatform\State\AccessGroup\ListAccessGroupsPr
 use App\Security\Infrastructure\ApiPlatform\State\AccessGroup\PatchAccessGroupProcessor;
 
 /**
- * A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
- * with the read-write access. The rules of Resource Access Management are not access groups here.
+ * A group of Administration > ACL > Access Groups. Reading takes at least the read-only right on this page, writing
+ * takes the read-write one. The rules of Resource Access Management are not access groups here.
  */
 #[ApiResource(
     shortName: 'AccessGroup',

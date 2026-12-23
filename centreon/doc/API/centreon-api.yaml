@@ -19473,8 +19473,8 @@ components:
     AccessGroup:
       type: object
       description: |-
-        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
-        with the read-write access. The rules of Resource Access Management are not access groups here.
+        A group of Administration > ACL > Access Groups. Reading takes at least the read-only right on this page, writing
+        takes the read-write one. The rules of Resource Access Management are not access groups here.
       properties:
         id:
           type: integer
@@ -19510,8 +19510,8 @@ components:
     AccessGroup.AccessGroupListItemOutput:
       type: object
       description: |-
-        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
-        with the read-write access. The rules of Resource Access Management are not access groups here.
+        A group of Administration > ACL > Access Groups. Reading takes at least the read-only right on this page, writing
+        takes the read-write one. The rules of Resource Access Management are not access groups here.
       properties:
         id:
           type: integer
@@ -19563,13 +19563,13 @@ components:
               description: 'How many rules of the identity providers give the group to the users who log in: they are deleted with it'
               type: integer
       description: |-
-        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
-        with the read-write access. The rules of Resource Access Management are not access groups here.
+        A group of Administration > ACL > Access Groups. Reading takes at least the read-only right on this page, writing
+        takes the read-write one. The rules of Resource Access Management are not access groups here.
     AccessGroup.CreateAccessGroupInput:
       type: object
       description: |-
-        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
-        with the read-write access. The rules of Resource Access Management are not access groups here.
+        A group of Administration > ACL > Access Groups. Reading takes at least the read-only right on this page, writing
+        takes the read-write one. The rules of Resource Access Management are not access groups here.
       required:
         - name
         - alias
@@ -19612,8 +19612,8 @@ components:
     AccessGroup.PatchAccessGroupInput.jsonMergePatch:
       type: object
       description: |-
-        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
-        with the read-write access. The rules of Resource Access Management are not access groups here.
+        A group of Administration > ACL > Access Groups. Reading takes at least the read-only right on this page, writing
+        takes the read-write one. The rules of Resource Access Management are not access groups here.
       properties:
         name:
           maxLength: 255
@@ -19705,8 +19705,8 @@ components:
               description: 'How many rules of the identity providers give the group to the users who log in: they are deleted with it'
               type: integer
       description: |-
-        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
-        with the read-write access. The rules of Resource Access Management are not access groups here.
+        A group of Administration > ACL > Access Groups. Reading takes at least the read-only right on this page, writing
+        takes the read-write one. The rules of Resource Access Management are not access groups here.
     AccessGroupContactOutput:
       type: object
       properties:
