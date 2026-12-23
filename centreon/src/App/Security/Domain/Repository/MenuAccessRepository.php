@@ -63,6 +63,11 @@ interface MenuAccessRepository
     public function isNameUsed(MenuAccessName $name, ?MenuAccessId $excludingId = null): bool;
 
     /**
+     * Whether the name fits in its column, where the characters refused in a new name take more room.
+     */
+    public function canStoreName(MenuAccessName $name): bool;
+
+    /**
      * Stores a new menu access with its links and its rights, and gives it its id.
      */
     public function add(MenuAccess $menuAccess): void;

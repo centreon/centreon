@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 
 import { menuPagesDecoder } from '../../api/decoders';
 import { menuAccessesBaseEndpoint, pagesEndpoint } from '../../api/endpoints';
-import type { FormValues, MenuNode } from '../../models';
+import type { FormValues } from '../../models';
 import {
   labelHiddenPages,
   labelNoPageFound,
@@ -45,23 +45,6 @@ const PageRightsInput = ({
     [search, t, tree]
   );
 
-  // A search hides pages, but a change on a menu still applies to all of them.
-  const findNode = (
-    searchedId: number,
-    from: Array<MenuNode>
-  ): MenuNode | undefined => {
-    for (const node of from) {
-      const found =
-        node.id === searchedId ? node : findNode(searchedId, node.children);
-
-      if (found) {
-        return found;
-      }
-    }
-
-    return undefined;
-  };
-
   const shownIds = new Set(data?.result.map(({ id }) => String(id)));
   const hiddenCount = Object.keys(values.pages).filter(
     (id) => !shownIds.has(id)
@@ -72,7 +55,7 @@ const PageRightsInput = ({
       'pages',
       setRight({
         ancestors,
-        node: findNode(node.id, tree) ?? node,
+        node,
         right,
         rights: values.pages
       })

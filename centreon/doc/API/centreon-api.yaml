@@ -19233,14 +19233,14 @@ components:
       description: |-
         An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
         takes the read-write one.
-    MenuAccessGroupOutput:
+    LinkedAccessGroupOutput:
       type: object
       properties:
         id:
           type: integer
         name:
           type: string
-    MenuAccessGroupOutput.jsonld:
+    LinkedAccessGroupOutput.jsonld:
       type: object
       properties:
         id:
@@ -19281,17 +19281,3 @@ components:
           enum:
             - read_only
             - read_write
-    LinkedAccessGroupOutput:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-    LinkedAccessGroupOutput.jsonld:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          type: string

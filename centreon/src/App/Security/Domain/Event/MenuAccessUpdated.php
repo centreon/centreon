@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Event;
 
 /**
- * The name, the alias or the links of the menu access changed.
+ * Any change other than the status alone.
  */
 final readonly class MenuAccessUpdated extends MenuAccessEvent
 {
