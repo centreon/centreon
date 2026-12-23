@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Security;
 
 /**
- * Granted by the Administration > ACL > Access Groups menu access, read-only or read-write.
+ * Granted by the read-only or the read-write right on the page Administration > ACL > Access Groups.
  */
 enum AccessGroupPermissionEnum: string
 {
