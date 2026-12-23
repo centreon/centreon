@@ -1,0 +1,73 @@
+import { Button, ButtonGroup, Checkbox } from '@mui/material';
+
+import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { PageRight } from '../../models';
+import {
+  labelNoAccess,
+  labelReadOnly,
+  labelReadWrite
+} from '../../translatedLabels';
+
+interface Props {
+  disabled: boolean;
+  hasReadOnlyRight: boolean;
+  id: number;
+  name: string;
+  onChange: (right: PageRight | null) => void;
+  right: PageRight | null;
+}
+
+const options = [
+  { label: labelNoAccess, value: null },
+  { label: labelReadOnly, value: PageRight.ReadOnly },
+  { label: labelReadWrite, value: PageRight.ReadWrite }
+];
+
+const RightControl = ({
+  disabled,
+  hasReadOnlyRight,
+  id,
+  name,
+  onChange,
+  right
+}: Props): ReactElement => {
+  const { t } = useTranslation();
+
+  if (!hasReadOnlyRight) {
+    return (
+      <Checkbox
+        checked={right !== null}
+        disabled={disabled}
+        onChange={(_, checked) => onChange(checked ? PageRight.ReadOnly : null)}
+        size="small"
+        slotProps={{
+          input: {
+            'aria-label': name,
+            'data-testid': `page-right-${id}`
+          } as object
+        }}
+      />
+    );
+  }
+
+  return (
+    <ButtonGroup aria-label={name} disabled={disabled} size="small">
+      {options.map(({ label, value }) => (
+        <Button
+          aria-pressed={right === value}
+          className="h-6 px-2 py-0 font-normal text-xs normal-case"
+          data-testid={`page-right-${id}-${value ?? 'none'}`}
+          key={label}
+          onClick={() => onChange(value)}
+          variant={right === value ? 'contained' : 'outlined'}
+        >
+          {t(label)}
+        </Button>
+      ))}
+    </ButtonGroup>
+  );
+};
+
+export default RightControl;

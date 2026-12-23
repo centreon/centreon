@@ -78,6 +78,10 @@ const reactRoutes = [
   {
     comp: lazy(() => import('../Administration/AccessGroups')),
     path: routeMap.accessGroups
+  },
+  {
+    comp: lazy(() => import('../Administration/MenuAccesses')),
+    path: routeMap.menuAccesses
   }
 ];
 

@@ -14,6 +14,7 @@ export type NamedEntity = {
 
 export enum ResourceType {
   AccessRule = 'access rule',
+  MenuAccess = 'menu access',
   Host = 'host',
   Service = 'service',
   HostGroup = 'host group',

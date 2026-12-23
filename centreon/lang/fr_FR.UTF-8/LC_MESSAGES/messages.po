@@ -25008,3 +25008,163 @@ msgstr "Vous êtes sur le point de dupliquer la règle d'accès <strong>{{ name 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} access rules.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} règles d'accès.</strong> Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "Define which pages of the menu the access rules open"
+msgstr "Définissez quelles pages du menu les règles d'accès ouvrent"
+
+#: unknown
+msgid "Welcome to the Menu access page"
+msgstr "Bienvenue sur la page des accès aux menus"
+
+#: unknown
+msgid "A menu access lists the pages users can open. Link it to access rules to give it to their members."
+msgstr "Un accès aux menus liste les pages que des utilisateurs peuvent ouvrir. Liez-le à des règles d'accès pour le donner à leurs membres."
+
+#: unknown
+msgid "Linked to {{count}} access rule: its members will lose these pages."
+msgstr "Lié à {{count}} règle d'accès : ses membres perdront ces pages."
+
+#: unknown
+msgid "Linked to {{count}} access rules: their members will lose these pages."
+msgstr "Lié à {{count}} règles d'accès : leurs membres perdront ces pages."
+
+#: unknown
+msgid "Some of these menu accesses are linked to access rules, whose members will lose their pages."
+msgstr "Certains de ces accès aux menus sont liés à des règles d'accès, dont les membres perdront les pages correspondantes."
+
+#: unknown
+msgid "Accessible pages"
+msgstr "Pages accessibles"
+
+#: unknown
+msgid "Search a page"
+msgstr "Rechercher une page"
+
+#: unknown
+msgid "No page found"
+msgstr "Aucune page trouvée"
+
+#: unknown
+msgid "Opening a page also opens the menus above it. A change on a menu applies to everything under it."
+msgstr "Ouvrir une page ouvre aussi les menus au-dessus. Un changement sur un menu s'applique à tout ce qu'il contient."
+
+#: unknown
+msgid "Add a menu access"
+msgstr "Ajouter un accès aux menus"
+
+#: unknown
+msgid "Modify a menu access"
+msgstr "Modifier un accès aux menus"
+
+#: unknown
+msgid "View a menu access"
+msgstr "Voir un accès aux menus"
+
+#: unknown
+msgid "Failed to update the menu access"
+msgstr "Échec de la mise à jour de l'accès aux menus"
+
+#: unknown
+msgid "Menu access created"
+msgstr "Accès aux menus créé"
+
+#: unknown
+msgid "Menu access updated"
+msgstr "Accès aux menus mis à jour"
+
+#: unknown
+msgid "Menu access deleted"
+msgstr "Accès aux menus supprimé"
+
+#: unknown
+msgid "Menu accesses deleted"
+msgstr "Accès aux menus supprimés"
+
+#: unknown
+msgid "Menu access duplicated"
+msgstr "Accès aux menus dupliqué"
+
+#: unknown
+msgid "Menu accesses duplicated"
+msgstr "Accès aux menus dupliqués"
+
+#: unknown
+msgid "Menu access enabled"
+msgstr "Accès aux menus activé"
+
+#: unknown
+msgid "Menu accesses enabled"
+msgstr "Accès aux menus activés"
+
+#: unknown
+msgid "Menu access disabled"
+msgstr "Accès aux menus désactivé"
+
+#: unknown
+msgid "Menu accesses disabled"
+msgstr "Accès aux menus désactivés"
+
+#: unknown
+msgid "Delete menu access"
+msgstr "Supprimer l'accès aux menus"
+
+#: unknown
+msgid "Delete menu accesses"
+msgstr "Supprimer les accès aux menus"
+
+#: unknown
+msgid "Failed to delete the menu access"
+msgstr "Échec de la suppression de l'accès aux menus"
+
+#: unknown
+msgid "Failed to delete the menu accesses"
+msgstr "Échec de la suppression des accès aux menus"
+
+#: unknown
+msgid "Duplicate menu access"
+msgstr "Dupliquer l'accès aux menus"
+
+#: unknown
+msgid "Duplicate menu accesses"
+msgstr "Dupliquer les accès aux menus"
+
+#: unknown
+msgid "Failed to duplicate the menu access"
+msgstr "Échec de la duplication de l'accès aux menus"
+
+#: unknown
+msgid "Failed to duplicate the menu accesses"
+msgstr "Échec de la duplication des accès aux menus"
+
+#: unknown
+msgid "Failed to enable the menu access"
+msgstr "Échec de l'activation de l'accès aux menus"
+
+#: unknown
+msgid "Failed to enable the menu accesses"
+msgstr "Échec de l'activation des accès aux menus"
+
+#: unknown
+msgid "Failed to disable the menu access"
+msgstr "Échec de la désactivation de l'accès aux menus"
+
+#: unknown
+msgid "Failed to disable the menu accesses"
+msgstr "Échec de la désactivation des accès aux menus"
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> menu access. This action cannot be undone. Do you want to delete it?"
+msgstr "Vous êtes sur le point de supprimer l'accès aux menus <strong>{{ name }}</strong>. Cette action est irréversible. Voulez-vous le supprimer ?"
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} menu accesses.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr "Vous êtes sur le point de supprimer <strong>{{ count }} accès aux menus.</strong> Cette action est irréversible. Voulez-vous les supprimer ?"
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> menu access. How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer l'accès aux menus <strong>{{ name }}</strong>. Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} menu accesses.</strong> How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux menus.</strong> Combien de duplications souhaitez-vous effectuer ?"

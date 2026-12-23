@@ -35,6 +35,7 @@ abstract class AccessGroupApiTestCase extends ApiTestCase
     protected const PATCH = ['accept' => 'application/json', 'content-type' => 'application/merge-patch+json'];
 
     // topology pages whose hierarchy builds ROLE_ADMINISTRATION_ACL_ACCESS_GROUPS_R[W] (www/install/insertTopology.sql)
+    /** @var list<int> */
     protected const TOPOLOGY_PAGES = [5, 502, 50203];
     protected const ACL_ACCESS_READ_WRITE = 1;
     protected const ACL_ACCESS_READ_ONLY = 2;
@@ -62,7 +63,7 @@ abstract class AccessGroupApiTestCase extends ApiTestCase
         if ($accessRight !== null) {
             $menuId = $this->insert('acl_topology', ['acl_topo_name' => 'page', 'acl_topo_activate' => '1']);
             $this->link('acl_group_topology_relations', 'acl_topology_id', $menuId, $groupId);
-            foreach (self::TOPOLOGY_PAGES as $page) {
+            foreach (static::TOPOLOGY_PAGES as $page) {
                 $topologyId = $this->connection->fetchOne('SELECT topology_id FROM topology WHERE topology_page = ?', [$page]);
                 Assert::integerish($topologyId);
                 $this->connection->insert('acl_topology_relations', ['topology_topology_id' => (int) $topologyId, 'acl_topo_id' => $menuId, 'access_right' => $accessRight]);

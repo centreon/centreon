@@ -168,6 +168,11 @@ tags:
   -
     name: AccessGroup
     description: "Resource 'AccessGroup' operations."
+  -
+    name: MenuAccess
+    description: |-
+      An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+      with the read-write access.
 security:
   -
     Token: []
@@ -8055,6 +8060,390 @@ paths:
           application/merge-patch+json:
             schema:
               $ref: '#/components/schemas/AccessGroup.PatchAccessGroupInput.jsonMergePatch'
+        required: true
+  /api/administration/menu_accesses:
+    get:
+      operationId: api_administrationmenu_accesses_get_collection
+      tags:
+        - MenuAccess
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list menu accesses'
+        '200':
+          description: 'MenuAccess collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'MenuAccess.MenuAccessListItemOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/MenuAccess.MenuAccessListItemOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MenuAccess.MenuAccessListItemOutput'
+      summary: 'List menu accesses'
+      description: 'List menu accesses'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the menu accesses whose name or alias contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: activated
+          in: query
+          description: 'Keeps the enabled menu accesses, or the disabled ones'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by one or several fields, in order of precedence (e.g. `sort[name]=asc`). Default: name ascending.'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              alias:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              activated:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_administrationmenu_accesses_post
+      tags:
+        - MenuAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create menu accesses'
+        '409':
+          description: 'An menu access already has this name'
+        '422':
+          description: 'Invalid input, or an access group or a page that does not exist'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'MenuAccess resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/MenuAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuAccess'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create an menu access'
+      description: 'A page is reachable when its parents are given too: they are not added.'
+      parameters: []
+      requestBody:
+        description: 'The new MenuAccess resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/MenuAccess.CreateMenuAccessInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuAccess.CreateMenuAccessInput'
+        required: true
+  /api/administration/menu_accesses/_duplicate:
+    post:
+      operationId: api_administrationmenu_accesses_duplicate_post
+      tags:
+        - MenuAccess
+      responses:
+        '200':
+          description: 'One member per copy made and one per menu access that could not be copied'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                properties:
+                  '@context': { type: string }
+                  '@id': { type: string }
+                  '@type': { type: string, example: Collection }
+                  totalItems: { type: integer }
+                  member: { type: array, items: { $ref: '#/components/schemas/DuplicateMenuAccess.jsonld' } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DuplicateMenuAccess'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to duplicate menu accesses'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate menu accesses'
+      description: 'Makes `nb_duplicates` copies of each menu access. A copy keeps everything but the name of its original, and is named after it with the first free "_<n>" suffix.'
+      parameters: []
+      requestBody:
+        description: 'The new DuplicateMenuAccess resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/DuplicateMenuAccess.DuplicateMenuAccessesInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateMenuAccess.DuplicateMenuAccessesInput'
+        required: true
+  /api/administration/menu_accesses/pages:
+    get:
+      operationId: api_administrationmenu_accessespages_get_collection
+      tags:
+        - MenuAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list pages'
+        '200':
+          description: 'MenuAccess collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'MenuAccess.MenuPageOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/MenuAccess.MenuPageOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MenuAccess.MenuPageOutput'
+      summary: 'List the pages a menu access can open'
+      description: 'The whole menu, a parent always before its children.'
+      parameters: []
+  '/api/administration/menu_accesses/{id}':
+    get:
+      operationId: api_administrationmenu_accesses_id_get
+      tags:
+        - MenuAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view menu accesses'
+        '404':
+          description: 'Menu access not found'
+        '200':
+          description: 'MenuAccess resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/MenuAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuAccess'
+      summary: 'Get an menu access'
+      description: 'Get an menu access'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'MenuAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_administrationmenu_accesses_id_delete
+      tags:
+        - MenuAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete menu accesses'
+        '404':
+          description: 'Menu access not found'
+        '204':
+          description: 'MenuAccess resource deleted'
+      summary: 'Delete an menu access'
+      description: 'The members of the linked access groups lose the pages it gave.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'MenuAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_administrationmenu_accesses_id_patch
+      tags:
+        - MenuAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update menu accesses'
+        '404':
+          description: 'Menu access not found'
+        '409':
+          description: 'An menu access already has this name'
+        '422':
+          description: 'Invalid input, or an access group or a page that does not exist'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'MenuAccess resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/MenuAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuAccess'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update an menu access'
+      description: 'Partially updates a menu access: a key left out is left untouched, a list sent replaces the current one. Returns the updated menu access.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'MenuAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated MenuAccess resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/MenuAccess.PatchMenuAccessInput.jsonMergePatch'
         required: true
 components:
   securitySchemes:
@@ -18573,3 +18962,322 @@ components:
                 - integer
                 - 'null'
       description: 'The outcome of one copy, or of one requested group that could not be copied'
+    DuplicateMenuAccess:
+      type: object
+      description: 'The outcome of one copy, or of one requested menu access that could not be copied'
+      properties:
+        copy_id:
+          description: 'The copy, absent when the duplication failed'
+          type:
+            - integer
+            - 'null'
+        status:
+          description: '204 for a copy, 404 for an unknown menu access, 422 when the name of a copy would be too long'
+          type: integer
+        message:
+          type: string
+        source_id:
+          description: 'The menu access that could not be copied, absent for a copy'
+          type:
+            - integer
+            - 'null'
+    DuplicateMenuAccess.DuplicateMenuAccessesInput:
+      type: object
+      description: 'The outcome of one copy, or of one requested menu access that could not be copied'
+      required:
+        - ids
+      properties:
+        ids:
+          maxItems: 100
+          type: array
+          items:
+            type: integer
+        nb_duplicates:
+          minimum: 1
+          maximum: 10
+          type: integer
+    DuplicateMenuAccess.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            copy_id:
+              description: 'The copy, absent when the duplication failed'
+              type:
+                - integer
+                - 'null'
+            status:
+              description: '204 for a copy, 404 for an unknown menu access, 422 when the name of a copy would be too long'
+              type: integer
+            message:
+              type: string
+            source_id:
+              description: 'The menu access that could not be copied, absent for a copy'
+              type:
+                - integer
+                - 'null'
+      description: 'The outcome of one copy, or of one requested menu access that could not be copied'
+    MenuAccess:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type: string
+        comment:
+          type: string
+        activated:
+          type: boolean
+        access_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuAccessGroupOutput'
+        pages:
+          description: 'The pages it opens, those the platform does not show included; any other is not accessible'
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuPageRightOutput'
+    MenuAccess.CreateMenuAccessInput:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        alias:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        comment:
+          maxLength: 65535
+          type: string
+        activated:
+          type: boolean
+        access_group_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        pages:
+          maxItems: 10000
+          uniqueItems: true
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuPageRightInput'
+    MenuAccess.MenuAccessListItemOutput:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type: string
+        activated:
+          type: boolean
+        access_groups_count:
+          type: integer
+    MenuAccess.MenuAccessListItemOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type: string
+            activated:
+              type: boolean
+            access_groups_count:
+              type: integer
+      description: |-
+        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+    MenuAccess.MenuPageOutput:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          description: 'In English'
+          type: string
+        parent_id:
+          description: 'Null for an entry of the first level'
+          type:
+            - integer
+            - 'null'
+        section:
+          description: 'The title of the section of the menu the page is in, if any'
+          type:
+            - string
+            - 'null'
+        has_read_only_right:
+          description: 'Whether the page tells reading from writing; otherwise it is either accessible or not'
+          type: boolean
+    MenuAccess.MenuPageOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              description: 'In English'
+              type: string
+            parent_id:
+              description: 'Null for an entry of the first level'
+              type:
+                - integer
+                - 'null'
+            section:
+              description: 'The title of the section of the menu the page is in, if any'
+              type:
+                - string
+                - 'null'
+            has_read_only_right:
+              description: 'Whether the page tells reading from writing; otherwise it is either accessible or not'
+              type: boolean
+      description: |-
+        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+    MenuAccess.PatchMenuAccessInput.jsonMergePatch:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+        activated:
+          type:
+            - boolean
+            - 'null'
+        access_group_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        pages:
+          maxItems: 10000
+          uniqueItems: true
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuPageRightInput'
+    MenuAccess.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type: string
+            comment:
+              type: string
+            activated:
+              type: boolean
+            access_groups:
+              type: array
+              items:
+                $ref: '#/components/schemas/MenuAccessGroupOutput.jsonld'
+            pages:
+              description: 'The pages it opens, those the platform does not show included; any other is not accessible'
+              type: array
+              items:
+                $ref: '#/components/schemas/MenuPageRightOutput.jsonld'
+      description: |-
+        An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+    MenuAccessGroupOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    MenuAccessGroupOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    MenuPageRightInput:
+      type: object
+      properties:
+        id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type: integer
+        right:
+          type: string
+          enum:
+            - read_only
+            - read_write
+    MenuPageRightOutput:
+      type: object
+      properties:
+        id:
+          description: 'The page, as listed by `/administration/menu_accesses/pages`'
+          type: integer
+        right:
+          type: string
+          enum:
+            - read_only
+            - read_write
+    MenuPageRightOutput.jsonld:
+      type: object
+      properties:
+        id:
+          description: 'The page, as listed by `/administration/menu_accesses/pages`'
+          type: integer
+        right:
+          type: string
+          enum:
+            - read_only
+            - read_write

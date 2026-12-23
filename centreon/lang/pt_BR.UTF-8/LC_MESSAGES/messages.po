@@ -24349,3 +24349,163 @@ msgstr ""
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} access rules.</strong> How many duplications would you like to make?"
 msgstr ""
+
+#: unknown
+msgid "Define which pages of the menu the access rules open"
+msgstr ""
+
+#: unknown
+msgid "Welcome to the Menu access page"
+msgstr ""
+
+#: unknown
+msgid "A menu access lists the pages users can open. Link it to access rules to give it to their members."
+msgstr ""
+
+#: unknown
+msgid "Linked to {{count}} access rule: its members will lose these pages."
+msgstr ""
+
+#: unknown
+msgid "Linked to {{count}} access rules: their members will lose these pages."
+msgstr ""
+
+#: unknown
+msgid "Some of these menu accesses are linked to access rules, whose members will lose their pages."
+msgstr ""
+
+#: unknown
+msgid "Accessible pages"
+msgstr ""
+
+#: unknown
+msgid "Search a page"
+msgstr ""
+
+#: unknown
+msgid "No page found"
+msgstr ""
+
+#: unknown
+msgid "Opening a page also opens the menus above it. A change on a menu applies to everything under it."
+msgstr ""
+
+#: unknown
+msgid "Add a menu access"
+msgstr ""
+
+#: unknown
+msgid "Modify a menu access"
+msgstr ""
+
+#: unknown
+msgid "View a menu access"
+msgstr ""
+
+#: unknown
+msgid "Failed to update the menu access"
+msgstr ""
+
+#: unknown
+msgid "Menu access created"
+msgstr ""
+
+#: unknown
+msgid "Menu access updated"
+msgstr ""
+
+#: unknown
+msgid "Menu access deleted"
+msgstr ""
+
+#: unknown
+msgid "Menu accesses deleted"
+msgstr ""
+
+#: unknown
+msgid "Menu access duplicated"
+msgstr ""
+
+#: unknown
+msgid "Menu accesses duplicated"
+msgstr ""
+
+#: unknown
+msgid "Menu access enabled"
+msgstr ""
+
+#: unknown
+msgid "Menu accesses enabled"
+msgstr ""
+
+#: unknown
+msgid "Menu access disabled"
+msgstr ""
+
+#: unknown
+msgid "Menu accesses disabled"
+msgstr ""
+
+#: unknown
+msgid "Delete menu access"
+msgstr ""
+
+#: unknown
+msgid "Delete menu accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to delete the menu access"
+msgstr ""
+
+#: unknown
+msgid "Failed to delete the menu accesses"
+msgstr ""
+
+#: unknown
+msgid "Duplicate menu access"
+msgstr ""
+
+#: unknown
+msgid "Duplicate menu accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the menu access"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the menu accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to enable the menu access"
+msgstr ""
+
+#: unknown
+msgid "Failed to enable the menu accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to disable the menu access"
+msgstr ""
+
+#: unknown
+msgid "Failed to disable the menu accesses"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> menu access. This action cannot be undone. Do you want to delete it?"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} menu accesses.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> menu access. How many duplications would you like to make?"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} menu accesses.</strong> How many duplications would you like to make?"
+msgstr ""

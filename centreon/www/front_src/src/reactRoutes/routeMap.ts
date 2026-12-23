@@ -16,6 +16,7 @@ const routeMap = {
   install: '/install/install.php',
   login: '/login',
   logout: '/logout',
+  menuAccesses: '/administration/acl/menu-access',
   notAllowedPage: '/not-allowed',
   pollerList: '/main.php?p=60901',
   pollerWizard: '/poller-wizard/1',
