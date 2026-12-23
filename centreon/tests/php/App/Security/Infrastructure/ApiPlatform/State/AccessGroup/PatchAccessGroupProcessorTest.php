@@ -212,4 +212,26 @@ final class PatchAccessGroupProcessorTest extends AccessGroupApiTestCase
         self::assertSame(1, $this->countRows('acl_groups', ['acl_group_id' => $id, 'acl_group_changed' => 0]));
         self::assertSame(0, $this->countRows('log_action', ['object_type' => 'access group', 'object_id' => $id, 'action_type' => 'enable']));
     }
+
+    public function testTheTextsOlderVersionsStoredEncodedAreReadAndKept(): void
+    {
+        $stored = ['acl_group_name' => "&Eacute;quipe R&amp;D {$this->tag}", 'acl_group_alias' => "L&#039;&eacute;quipe {$this->tag}"];
+        $id = $this->insert('acl_groups', [...$stored, 'acl_group_activate' => '1']);
+        $this->login();
+
+        $texts = ['name' => "Équipe R&D {$this->tag}", 'alias' => "L'équipe {$this->tag}"];
+        foreach ($texts as $text) {
+            $members = $this->request('GET', self::URI, ['headers' => self::JSON, 'query' => ['search' => $text]])->toArray();
+            self::assertSame([$id], array_column($members, 'id'), $text);
+        }
+
+        // as the form does: every property, though the status only changes
+        $body = $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => [...$texts, 'activated' => false]])->toArray();
+        self::assertResponseStatusCodeSame(200);
+        self::assertEquals($texts, array_intersect_key($body, $texts));
+        self::assertSame(1, $this->countRows('acl_groups', ['acl_group_id' => $id, ...$stored, 'acl_group_activate' => '0']));
+
+        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => $texts]);
+        self::assertResponseStatusCodeSame(409);
+    }
 }

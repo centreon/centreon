@@ -42,19 +42,11 @@ final readonly class ActionAccessTransformer implements TransformerInterface
     {
         return new ActionAccess(
             id: new ActionAccessId((int) $from['acl_action_id']),
-            name: new ActionAccessName($this->decode($from['acl_action_name'])),
-            description: $this->decode((string) $from['acl_action_description']),
+            name: new ActionAccessName(LegacyText::decode($from['acl_action_name'])),
+            description: LegacyText::decode((string) $from['acl_action_description']),
             isActivated: $from['acl_action_activate'] === '1',
             accessGroupIds: $from['access_group_ids'],
             actions: $from['actions'],
         );
-    }
-
-    /**
-     * Legacy stores some texts with HTML entities.
-     */
-    private function decode(string $text): string
-    {
-        return html_entity_decode($text, \ENT_QUOTES, 'UTF-8');
     }
 }

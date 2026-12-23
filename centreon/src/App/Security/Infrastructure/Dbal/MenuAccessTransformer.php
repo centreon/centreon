@@ -43,8 +43,8 @@ final readonly class MenuAccessTransformer implements TransformerInterface
     {
         return new MenuAccess(
             id: new MenuAccessId((int) $from['acl_topo_id']),
-            name: new MenuAccessName($from['acl_topo_name']),
-            alias: (string) $from['acl_topo_alias'],
+            name: new MenuAccessName(LegacyText::decode($from['acl_topo_name'])),
+            alias: LegacyText::decode((string) $from['acl_topo_alias']),
             comment: (string) $from['acl_comments'],
             isActivated: $from['acl_topo_activate'] === '1',
             accessGroupIds: $from['access_group_ids'],

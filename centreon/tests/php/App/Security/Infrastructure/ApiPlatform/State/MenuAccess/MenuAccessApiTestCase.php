@@ -48,6 +48,10 @@ abstract class MenuAccessApiTestCase extends AccessGroupApiTestCase
 
         yield 'name too long' => [['name' => str_repeat('a', 256)]];
 
+        yield 'alias too long' => [['alias' => str_repeat('a', 256)]];
+
+        yield 'too many pages' => [['pages' => array_map(static fn (int $id): array => ['id' => $id, 'right' => 'read_write'], range(1, 10001))]];
+
         yield 'forbidden characters in the alias' => [['alias' => '<b>ops</b>']];
 
         yield 'comment too long' => [['comment' => str_repeat('é', 32768)]];

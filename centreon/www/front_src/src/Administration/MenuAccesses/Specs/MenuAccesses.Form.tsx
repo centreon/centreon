@@ -126,6 +126,9 @@ export default () => {
       expect(screen.queryByText('Host groups')).toBeNull();
       expect(screen.queryByText('Reporting')).toBeNull();
 
+      // both pages of the menu, though one is hidden
+      expect(screen.getByText('0/2')).toBeVisible();
+
       await click('page-right-110');
       await userEvent.clear(search);
       await click('page-toggle-100');
@@ -182,6 +185,12 @@ export default () => {
       await openCreationForm();
 
       const name = await getField(labelName);
+
+      await userEvent.type(name, 'R&D');
+      await userEvent.tab();
+      await waitFor(() =>
+        expect(screen.queryByText(labelForbiddenCharacters)).toBeNull()
+      );
 
       for (const text of ['<b>', 'R&amp;D']) {
         await userEvent.clear(name);

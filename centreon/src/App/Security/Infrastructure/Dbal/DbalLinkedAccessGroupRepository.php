@@ -62,7 +62,10 @@ final readonly class DbalLinkedAccessGroupRepository extends DbalRepository impl
         $qb = $this->selectAccessGroups();
 
         if ($name !== null) {
-            $qb->andWhere($qb->expr()->like('g.acl_group_name', $qb->createNamedParameter($this->containing($name))));
+            $qb->andWhere($qb->expr()->or(
+                $qb->expr()->like('g.acl_group_name', $qb->createNamedParameter($this->containing($name))),
+                $qb->expr()->like('g.acl_group_name', $qb->createNamedParameter($this->containing(LegacyText::encode($name)))),
+            ));
         }
 
         if (! $pagination instanceof Pagination) {
@@ -98,7 +101,7 @@ final readonly class DbalLinkedAccessGroupRepository extends DbalRepository impl
         $rows = $qb->executeQuery()->fetchAllAssociative();
 
         return new Collection(
-            array_map(static fn (array $row): LinkedAccessGroup => new LinkedAccessGroup((int) $row['id'], $row['name']), $rows),
+            array_map(static fn (array $row): LinkedAccessGroup => new LinkedAccessGroup((int) $row['id'], LegacyText::decode($row['name'])), $rows),
             LinkedAccessGroup::class,
         );
     }
