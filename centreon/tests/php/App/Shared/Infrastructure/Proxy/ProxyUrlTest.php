@@ -109,7 +109,17 @@ final class ProxyUrlTest extends TestCase
 
         yield 'port that is no number' => ['proxy.internal', 'none', 'http://proxy.internal:0'];
 
-        yield 'two ports' => ['proxy.internal:80', '3128', 'http://proxy.internal:80:3128'];
+        yield 'dots alone' => ['..', '3128', 'http://..:3128'];
+
+        yield 'IPv6 address with an empty zone' => ['[::1%]', '3128', 'http://[::1%]:3128'];
+
+        yield 'IPv6 address with an empty encoded zone' => ['[::1%25]', '3128', 'http://[::1%25]:3128'];
+
+        yield 'IPv6 address with a zone too long' => ['[::1%25abcdefghijklmnop]', '3128', 'http://[::1%25abcdefghijklmnop]:3128'];
+
+        yield 'IPv6 address with a zone read as an encoded character' => ['[::1%aa]', '3128', 'http://[::1%aa]:3128'];
+
+        yield 'digit of another script in the port' => ['proxy.internal:1١', '', 'http://proxy.internal:1١'];
 
         yield 'wrong IPv6 address' => ['[1:2:3]', '3128', 'http://[1:2:3]:3128'];
 
@@ -135,6 +145,20 @@ final class ProxyUrlTest extends TestCase
         yield 'IPv4 address' => ['192.0.2.1', 'http://user:pass@192.0.2.1:3128'];
 
         yield 'IPv6 address' => ['[2001:db8::1]', 'http://user:pass@[2001:db8::1]:3128'];
+
+        yield 'IPv6 address with a zone' => ['[fe80::1%25eth0]', 'http://user:pass@[fe80::1%25eth0]:3128'];
+
+        yield 'IPv6 address with a bare zone' => ['[fe80::1%eth0]', 'http://user:pass@[fe80::1%eth0]:3128'];
+
+        yield 'port in the address too' => ['proxy.internal:8080', 'http://user:pass@proxy.internal:8080'];
+
+        yield 'port in the address too, with a trailing slash' => ['http://proxy.internal:8080/', 'http://user:pass@proxy.internal:8080'];
+
+        yield 'port after an IPv6 address too' => ['[2001:db8::1]:8080', 'http://user:pass@[2001:db8::1]:8080'];
+
+        yield 'trailing slash' => ['http://proxy.internal/', 'http://user:pass@proxy.internal:3128'];
+
+        yield 'path and query' => ['http://proxy.internal/path?x=1#y', 'http://user:pass@proxy.internal:3128'];
 
         yield 'credentials in the address too' => ['http://admin:secret@proxy.internal', 'http://user:pass@proxy.internal:3128'];
 
@@ -185,6 +209,19 @@ final class ProxyUrlTest extends TestCase
                 'proxy_password' => 'secret::hashicorp_vault::configuration/proxy::password',
             ])?->value
         );
+    }
+
+    public function testTheCredentialsOfTheAddressReplaceAVaultPassword(): void
+    {
+        $proxyUrl = ProxyUrl::fromOptions([
+            'proxy_url' => 'http://admin:secret@proxy.internal',
+            'proxy_user' => 'user',
+            'proxy_password' => 'secret::hashicorp_vault::configuration/proxy::password',
+        ]);
+
+        self::assertNotNull($proxyUrl);
+        self::assertSame('http://admin:secret@proxy.internal', $proxyUrl->value);
+        self::assertFalse($proxyUrl->vaultPasswordSkipped);
     }
 
     public function testASkippedVaultPasswordIsReported(): void
