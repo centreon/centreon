@@ -66,7 +66,7 @@ final readonly class LegacyModuleRepository implements ModuleRepository
         } catch (UpdatesFailedException $exception) {
             $failures = [];
             foreach ($exception->failures as $module => $reason) {
-                $failures[] = new ModuleUpdateFailure($module, $reason);
+                $failures[] = new ModuleUpdateFailure((string) $module, $reason);
             }
 
             throw new ModuleUpdatesFailedException(new Collection($failures, ModuleUpdateFailure::class), $exception);

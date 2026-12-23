@@ -94,7 +94,7 @@ final class LegacyModuleRepositoryTest extends TestCase
             }
         };
         $moduleService = $this->createMock(CentreonModuleService::class);
-        $moduleService->method('updateAll')->willThrowException(new UpdatesFailedException(['bam' => 'upgrade.sql failed', 'map' => 'conf.php unreadable']));
+        $moduleService->method('updateAll')->willThrowException(new UpdatesFailedException(['bam' => 'upgrade.sql failed', '123' => 'conf.php unreadable']));
 
         $container = new Container();
         $container[ServiceProvider::CENTREON_MODULE] = $moduleService;
@@ -105,7 +105,7 @@ final class LegacyModuleRepositoryTest extends TestCase
             self::fail('The failure must reach the modules_update step');
         } catch (ModuleUpdatesFailedException $exception) {
             self::assertEquals(
-                [new ModuleUpdateFailure('bam', 'upgrade.sql failed'), new ModuleUpdateFailure('map', 'conf.php unreadable')],
+                [new ModuleUpdateFailure('bam', 'upgrade.sql failed'), new ModuleUpdateFailure('123', 'conf.php unreadable')],
                 $exception->failures->toArray(),
             );
             self::assertInstanceOf(UpdatesFailedException::class, $exception->getPrevious());

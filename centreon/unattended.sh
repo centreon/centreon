@@ -1722,7 +1722,7 @@ function play_update_api () {
 		failed_modules=$(jq -r '.failed_modules[]? | "\(.module): \(.reason | gsub("\\s*\\n\\s*"; " "))"' "$api_body") || error_and_exit "Failed to parse the failed modules from the API response (invalid JSON)"
 		while IFS= read -r failed_module; do
 			if [ -n "${failed_module}" ]; then
-				log "WARN" "Module update failed, retry it from the Extension Manager: ${failed_module}"
+				log "WARN" "Module update failed, retry it from the Extension Manager: ${failed_module//\\/\\\\}"
 				if [ -n "${LOG_FILE:-}" ]; then
 					printf 'WARN: Module update failed, retry it from the Extension Manager: %s\n' "${failed_module}" >&3
 				fi

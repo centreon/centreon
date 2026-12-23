@@ -29,7 +29,7 @@ namespace CentreonModule\Infrastructure\Service;
 final class UpdatesFailedException extends \RuntimeException
 {
     /**
-     * @param non-empty-array<string, string> $failures the failure message of each one, by id
+     * @param non-empty-array<array-key, string> $failures the failure message of each one, by id
      */
     public function __construct(public readonly array $failures)
     {
