@@ -108,6 +108,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
         TargetTypeEnum::HostTemplate->value => 'host',
         TargetTypeEnum::MenuAccess->value => 'menu access',
         TargetTypeEnum::Poller->value => 'poller',
+        TargetTypeEnum::ResourceAccess->value => 'resource access',
         TargetTypeEnum::Service->value => 'service',
         TargetTypeEnum::ServiceCategory->value => 'servicecategories',
         TargetTypeEnum::ServiceGroup->value => 'servicegroup',

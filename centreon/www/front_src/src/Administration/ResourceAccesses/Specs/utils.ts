@@ -1,0 +1,65 @@
+const uri = '/centreon/api/administration/resource_accesses';
+
+const buildRow = (
+  id: number,
+  name: string,
+  overrides: Record<string, unknown> = {}
+) => ({
+  '@id': `${uri}/${id}`,
+  '@type': 'ResourceAccess',
+  access_groups_count: 0,
+  activated: true,
+  description: `${name} description`,
+  id,
+  includes_all: [],
+  name,
+  ...overrides
+});
+
+export const rows = [
+  buildRow(1, 'Operators', {
+    access_groups_count: 2,
+    includes_all: ['hosts', 'image_folders']
+  }),
+  buildRow(2, 'Guests', { access_groups_count: 1, activated: false }),
+  buildRow(3, 'Auditors')
+];
+
+export const buildListingResponse = (member: Array<object>) => ({
+  '@context': '/centreon/api/contexts/ResourceAccess',
+  '@id': uri,
+  '@type': 'Collection',
+  member,
+  totalItems: member.length
+});
+
+export const getDetailResponse = (id: number) => {
+  const { activated, description, name } = rows.find(
+    (row) => row.id === id
+  ) as (typeof rows)[number];
+
+  return {
+    access_groups: [{ id: 20, name: 'Day shift' }],
+    activated,
+    all_host_groups: false,
+    all_hosts: true,
+    all_image_folders: true,
+    all_service_groups: false,
+    comment: 'Around the clock',
+    description,
+    excluded_hosts: [{ id: 31, name: 'srv-lab' }],
+    host_categories: [],
+    host_groups: [{ id: 40, name: 'Linux' }],
+    hosts: [],
+    id,
+    image_folders: [],
+    meta_services: [],
+    name,
+    pollers: [{ id: 50, name: 'Central' }],
+    service_categories: [],
+    service_groups: []
+  };
+};
+
+export const host = { id: 30, name: 'srv-web' };
+export const accessGroup = { id: 21, name: 'Night shift' };

@@ -176,6 +176,11 @@ tags:
   -
     name: ActionAccess
     description: "Resource 'ActionAccess' operations."
+  -
+    name: ResourceAccess
+    description: |-
+      An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
+      with the read-write access.
 security:
   -
     Token: []
@@ -8831,6 +8836,362 @@ paths:
           application/merge-patch+json:
             schema:
               $ref: '#/components/schemas/ActionAccess.PatchActionAccessInput.jsonMergePatch'
+        required: true
+  /api/administration/resource_accesses:
+    get:
+      operationId: api_administrationresource_accesses_get_collection
+      tags:
+        - ResourceAccess
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list resource accesses'
+        '200':
+          description: 'ResourceAccess collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ResourceAccess.ResourceAccessListItemOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ResourceAccess.ResourceAccessListItemOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResourceAccess.ResourceAccessListItemOutput'
+      summary: 'List resource accesses'
+      description: 'List resource accesses'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the resource accesses whose name or description contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: activated
+          in: query
+          description: 'Keeps the enabled resource accesses, or the disabled ones'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by one or several fields, in order of precedence (e.g. `sort[name]=asc`). Default: name ascending.'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              description:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              activated:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_administrationresource_accesses_post
+      tags:
+        - ResourceAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create resource accesses'
+        '409':
+          description: 'A resource access already has this name'
+        '422':
+          description: 'Invalid input, or an access group or a target that does not exist'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'ResourceAccess resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ResourceAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceAccess'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create a resource access'
+      description: 'Create a resource access'
+      parameters: []
+      requestBody:
+        description: 'The new ResourceAccess resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/ResourceAccess.CreateResourceAccessInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceAccess.CreateResourceAccessInput'
+        required: true
+  /api/administration/resource_accesses/_duplicate:
+    post:
+      operationId: api_administrationresource_accesses_duplicate_post
+      tags:
+        - ResourceAccess
+      responses:
+        '200':
+          description: 'One member per copy made and one per resource access that could not be copied'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                properties:
+                  '@context': { type: string }
+                  '@id': { type: string }
+                  '@type': { type: string, example: Collection }
+                  totalItems: { type: integer }
+                  member: { type: array, items: { $ref: '#/components/schemas/DuplicateResourceAccess.jsonld' } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DuplicateResourceAccess'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to duplicate resource accesses'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate resource accesses'
+      description: 'Makes `nb_duplicates` copies of each resource access. A copy keeps everything but the name of its original, and is named after it with the first free "_<n>" suffix.'
+      parameters: []
+      requestBody:
+        description: 'The new DuplicateResourceAccess resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/DuplicateResourceAccess.DuplicateResourceAccessesInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateResourceAccess.DuplicateResourceAccessesInput'
+        required: true
+  '/api/administration/resource_accesses/{id}':
+    get:
+      operationId: api_administrationresource_accesses_id_get
+      tags:
+        - ResourceAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view resource accesses'
+        '404':
+          description: 'Resource access not found'
+        '200':
+          description: 'ResourceAccess resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ResourceAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceAccess'
+      summary: 'Get a resource access'
+      description: 'Get a resource access'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ResourceAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_administrationresource_accesses_id_delete
+      tags:
+        - ResourceAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete resource accesses'
+        '404':
+          description: 'Resource access not found'
+        '204':
+          description: 'ResourceAccess resource deleted'
+      summary: 'Delete a resource access'
+      description: 'The members of the linked access groups no longer see the resources it opened.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ResourceAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_administrationresource_accesses_id_patch
+      tags:
+        - ResourceAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update resource accesses'
+        '404':
+          description: 'Resource access not found'
+        '409':
+          description: 'A resource access already has this name'
+        '422':
+          description: 'Invalid input, or an access group or a target that does not exist'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'ResourceAccess resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ResourceAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceAccess'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update a resource access'
+      description: 'Partially updates a resource access: a key left out is left untouched, a list sent replaces the current one. Returns the updated resource access.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ResourceAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated ResourceAccess resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/ResourceAccess.PatchResourceAccessInput.jsonMergePatch'
         required: true
 components:
   securitySchemes:
@@ -20133,3 +20494,472 @@ components:
                 - integer
                 - 'null'
       description: 'The outcome of one copy, or of one requested action access that could not be copied'
+    DuplicateResourceAccess:
+      type: object
+      description: 'The outcome of one copy, or of one requested resource access that could not be copied'
+      properties:
+        copy_id:
+          description: 'The copy, absent when the duplication failed'
+          type:
+            - integer
+            - 'null'
+        status:
+          description: '204 for a copy, 404 for an unknown resource access, 422 when the name of a copy would be too long'
+          type: integer
+        message:
+          type: string
+        source_id:
+          description: 'The resource access that could not be copied, absent for a copy'
+          type:
+            - integer
+            - 'null'
+    DuplicateResourceAccess.DuplicateResourceAccessesInput:
+      type: object
+      description: 'The outcome of one copy, or of one requested resource access that could not be copied'
+      required:
+        - ids
+      properties:
+        ids:
+          maxItems: 100
+          type: array
+          items:
+            type: integer
+        nb_duplicates:
+          minimum: 1
+          maximum: 10
+          type: integer
+    DuplicateResourceAccess.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            copy_id:
+              description: 'The copy, absent when the duplication failed'
+              type:
+                - integer
+                - 'null'
+            status:
+              description: '204 for a copy, 404 for an unknown resource access, 422 when the name of a copy would be too long'
+              type: integer
+            message:
+              type: string
+            source_id:
+              description: 'The resource access that could not be copied, absent for a copy'
+              type:
+                - integer
+                - 'null'
+      description: 'The outcome of one copy, or of one requested resource access that could not be copied'
+    ResourceAccess:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        comment:
+          type: string
+        activated:
+          type: boolean
+        access_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkedAccessGroupOutput'
+        all_hosts:
+          description: 'Those created later included: `hosts` is then empty'
+          type: boolean
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+        all_host_groups:
+          description: 'Those created later included: `host_groups` is then empty'
+          type: boolean
+        host_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+        excluded_hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+        all_service_groups:
+          description: 'Those created later included: `service_groups` is then empty'
+          type: boolean
+        service_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+        meta_services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+        all_image_folders:
+          description: 'Those created later included: `image_folders` is then empty'
+          type: boolean
+        image_folders:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+        pollers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+        host_categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+        service_categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceAccessTargetOutput'
+    ResourceAccess.CreateResourceAccessInput:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        description:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        comment:
+          maxLength: 65535
+          type: string
+        activated:
+          type: boolean
+        access_group_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        all_hosts:
+          type: boolean
+        host_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        all_host_groups:
+          type: boolean
+        host_group_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        excluded_host_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        all_service_groups:
+          type: boolean
+        service_group_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        meta_service_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        all_image_folders:
+          type: boolean
+        image_folder_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        poller_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        host_category_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        service_category_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+    ResourceAccess.PatchResourceAccessInput.jsonMergePatch:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        description:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 65535
+          type:
+            - string
+            - 'null'
+        activated:
+          type:
+            - boolean
+            - 'null'
+        access_group_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        all_hosts:
+          type:
+            - boolean
+            - 'null'
+        host_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        all_host_groups:
+          type:
+            - boolean
+            - 'null'
+        host_group_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        excluded_host_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        all_service_groups:
+          type:
+            - boolean
+            - 'null'
+        service_group_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        meta_service_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        all_image_folders:
+          type:
+            - boolean
+            - 'null'
+        image_folder_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        poller_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        host_category_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        service_category_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+    ResourceAccess.ResourceAccessListItemOutput:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        activated:
+          type: boolean
+        access_groups_count:
+          type: integer
+        includes_all:
+          description: 'The types of targets it opens as a whole, those created later included'
+          type: array
+          items:
+            type: string
+            enum:
+              - hosts
+              - host_groups
+              - excluded_hosts
+              - service_groups
+              - meta_services
+              - image_folders
+              - pollers
+              - host_categories
+              - service_categories
+    ResourceAccess.ResourceAccessListItemOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            description:
+              type: string
+            activated:
+              type: boolean
+            access_groups_count:
+              type: integer
+            includes_all:
+              description: 'The types of targets it opens as a whole, those created later included'
+              type: array
+              items:
+                type: string
+                enum:
+                  - hosts
+                  - host_groups
+                  - excluded_hosts
+                  - service_groups
+                  - meta_services
+                  - image_folders
+                  - pollers
+                  - host_categories
+                  - service_categories
+      description: |-
+        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+    ResourceAccess.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            description:
+              type: string
+            comment:
+              type: string
+            activated:
+              type: boolean
+            access_groups:
+              type: array
+              items:
+                $ref: '#/components/schemas/LinkedAccessGroupOutput.jsonld'
+            all_hosts:
+              description: 'Those created later included: `hosts` is then empty'
+              type: boolean
+            hosts:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+            all_host_groups:
+              description: 'Those created later included: `host_groups` is then empty'
+              type: boolean
+            host_groups:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+            excluded_hosts:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+            all_service_groups:
+              description: 'Those created later included: `service_groups` is then empty'
+              type: boolean
+            service_groups:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+            meta_services:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+            all_image_folders:
+              description: 'Those created later included: `image_folders` is then empty'
+              type: boolean
+            image_folders:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+            pollers:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+            host_categories:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+            service_categories:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
+      description: |-
+        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+    ResourceAccessTargetOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ResourceAccessTargetOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string

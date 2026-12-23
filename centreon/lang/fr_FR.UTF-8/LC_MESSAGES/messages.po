@@ -25332,3 +25332,167 @@ msgstr "Vous êtes sur le point de dupliquer l'accès aux actions <strong>{{ nam
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} action accesses.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux actions.</strong> Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "Define which resources the access rules let users see"
+msgstr "Définissez les ressources que les règles d'accès rendent visibles aux utilisateurs"
+
+#: unknown
+msgid "Welcome to the Resource access page"
+msgstr "Bienvenue sur la page des accès aux ressources"
+
+#: unknown
+msgid "A resource access lists what users can see: hosts, services, image folders... Link it to access rules to give it to their members."
+msgstr "Un accès aux ressources liste ce que des utilisateurs peuvent voir : hôtes, services, dossiers d'images... Liez-le à des règles d'accès pour le donner à leurs membres."
+
+#: unknown
+msgid "Linked to {{count}} access rule: its members will no longer see these resources."
+msgstr "Lié à {{count}} règle d'accès : ses membres ne verront plus ces ressources."
+
+#: unknown
+msgid "Linked to {{count}} access rules: their members will no longer see these resources."
+msgstr "Lié à {{count}} règles d'accès : leurs membres ne verront plus ces ressources."
+
+#: unknown
+msgid "Some of these resource accesses are linked to access rules, whose members will no longer see their resources."
+msgstr "Certains de ces accès aux ressources sont liés à des règles d'accès, dont les membres ne verront plus les ressources correspondantes."
+
+#: unknown
+msgid "Fully included"
+msgstr "Inclus en totalité"
+
+#: unknown
+msgid "Hosts to exclude from the host groups"
+msgstr "Hôtes à exclure des groupes d'hôtes"
+
+#: unknown
+msgid "Meta services"
+msgstr "Méta-services"
+
+#: unknown
+msgid "Service categories"
+msgstr "Catégories de services"
+
+#: unknown
+msgid "Narrows what is chosen above: only the resources that match every filter stay visible. An empty filter narrows nothing."
+msgstr "Restreint ce qui est choisi plus haut : seules les ressources qui correspondent à tous les filtres restent visibles. Un filtre vide ne restreint rien."
+
+#: unknown
+msgid "Resource access created"
+msgstr "Accès aux ressources créé"
+
+#: unknown
+msgid "Resource access updated"
+msgstr "Accès aux ressources mis à jour"
+
+#: unknown
+msgid "Resource access deleted"
+msgstr "Accès aux ressources supprimé"
+
+#: unknown
+msgid "Resource accesses deleted"
+msgstr "Accès aux ressources supprimés"
+
+#: unknown
+msgid "Resource access duplicated"
+msgstr "Accès aux ressources dupliqué"
+
+#: unknown
+msgid "Resource accesses duplicated"
+msgstr "Accès aux ressources dupliqués"
+
+#: unknown
+msgid "Resource access enabled"
+msgstr "Accès aux ressources activé"
+
+#: unknown
+msgid "Resource accesses enabled"
+msgstr "Accès aux ressources activés"
+
+#: unknown
+msgid "Resource access disabled"
+msgstr "Accès aux ressources désactivé"
+
+#: unknown
+msgid "Resource accesses disabled"
+msgstr "Accès aux ressources désactivés"
+
+#: unknown
+msgid "Delete resource access"
+msgstr "Supprimer l'accès aux ressources"
+
+#: unknown
+msgid "Delete resource accesses"
+msgstr "Supprimer les accès aux ressources"
+
+#: unknown
+msgid "Failed to delete the resource access"
+msgstr "Échec de la suppression de l'accès aux ressources"
+
+#: unknown
+msgid "Failed to delete the resource accesses"
+msgstr "Échec de la suppression des accès aux ressources"
+
+#: unknown
+msgid "Duplicate resource access"
+msgstr "Dupliquer l'accès aux ressources"
+
+#: unknown
+msgid "Duplicate resource accesses"
+msgstr "Dupliquer les accès aux ressources"
+
+#: unknown
+msgid "Failed to duplicate the resource access"
+msgstr "Échec de la duplication de l'accès aux ressources"
+
+#: unknown
+msgid "Failed to duplicate the resource accesses"
+msgstr "Échec de la duplication des accès aux ressources"
+
+#: unknown
+msgid "Failed to enable the resource access"
+msgstr "Échec de l'activation de l'accès aux ressources"
+
+#: unknown
+msgid "Failed to enable the resource accesses"
+msgstr "Échec de l'activation des accès aux ressources"
+
+#: unknown
+msgid "Failed to disable the resource access"
+msgstr "Échec de la désactivation de l'accès aux ressources"
+
+#: unknown
+msgid "Failed to disable the resource accesses"
+msgstr "Échec de la désactivation des accès aux ressources"
+
+#: unknown
+msgid "Failed to update the resource access"
+msgstr "Échec de la mise à jour de l'accès aux ressources"
+
+#: unknown
+msgid "Add a resource access"
+msgstr "Ajouter un accès aux ressources"
+
+#: unknown
+msgid "Modify a resource access"
+msgstr "Modifier un accès aux ressources"
+
+#: unknown
+msgid "View a resource access"
+msgstr "Voir un accès aux ressources"
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> resource access. This action cannot be undone. Do you want to delete it?"
+msgstr "Vous êtes sur le point de supprimer l'accès aux ressources <strong>{{ name }}</strong>. Cette action est irréversible. Voulez-vous le supprimer ?"
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} resource accesses.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr "Vous êtes sur le point de supprimer <strong>{{ count }} accès aux ressources.</strong> Cette action est irréversible. Voulez-vous les supprimer ?"
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> resource access. How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer l'accès aux ressources <strong>{{ name }}</strong>. Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} resource accesses.</strong> How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux ressources.</strong> Combien de duplications souhaitez-vous effectuer ?"

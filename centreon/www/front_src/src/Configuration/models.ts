@@ -16,6 +16,7 @@ export enum ResourceType {
   AccessRule = 'access rule',
   MenuAccess = 'menu access',
   ActionAccess = 'action access',
+  ResourceAccess = 'resource access',
   Host = 'host',
   Service = 'service',
   HostGroup = 'host group',

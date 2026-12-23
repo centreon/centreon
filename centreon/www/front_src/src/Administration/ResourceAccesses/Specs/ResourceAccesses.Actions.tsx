@@ -1,0 +1,113 @@
+import { waitForRequest } from '@test-setup/api';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { listingDataTestIds } from '../../../Configuration/ConfigurationBase/Listing/dataTestIds';
+import { labelSomeHideResourcesWarning } from '../translatedLabels';
+import { initializeListing, openRow } from './initialize';
+
+const openDeletion = async (id: number): Promise<HTMLElement> => {
+  await userEvent.click(screen.getByTestId(listingDataTestIds.row.delete(id)));
+
+  return screen.findByRole('dialog');
+};
+
+export default () => {
+  describe('Actions: ', () => {
+    it('deletes a resource access, telling who no longer sees its resources', async () => {
+      await initializeListing();
+
+      const dialog = await openDeletion(1);
+
+      expect(
+        within(dialog).getByText(
+          'Linked to 2 access rules: their members will no longer see these resources.'
+        )
+      ).toBeVisible();
+
+      await userEvent.click(screen.getByTestId('confirm'));
+      await waitForRequest('@deleteResourceAccess1');
+
+      expect(await screen.findByText('Resource access deleted')).toBeVisible();
+    });
+
+    it('warns of nothing when the resource access is disabled or not linked', async () => {
+      await initializeListing();
+
+      const disabled = await openDeletion(2);
+
+      expect(within(disabled).queryByText(/Linked to/)).toBeNull();
+
+      await userEvent.click(screen.getByTestId('cancel'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      const notLinked = await openDeletion(3);
+
+      expect(within(notLinked).queryByText(/Linked to/)).toBeNull();
+    });
+
+    it('warns of a deletion of several resource accesses without a total', async () => {
+      await initializeListing();
+
+      await userEvent.click(screen.getByLabelText('Select all'));
+
+      const moreActions = screen.getByTestId(listingDataTestIds.moreActions);
+
+      await waitFor(() => expect(moreActions).toBeEnabled());
+      await userEvent.click(moreActions);
+      await userEvent.click(
+        await screen.findByTestId(listingDataTestIds.massive.delete)
+      );
+
+      expect(
+        await screen.findByText(labelSomeHideResourcesWarning)
+      ).toBeVisible();
+    });
+
+    it('duplicates a resource access', async () => {
+      await initializeListing();
+
+      await userEvent.click(
+        screen.getByTestId(listingDataTestIds.row.duplicate(1))
+      );
+      await userEvent.click(await screen.findByTestId('confirm'));
+
+      const { request } = await waitForRequest('@duplicateResourceAccesses');
+
+      expect(request.body).toEqual({ ids: [1], nb_duplicates: 1 });
+      expect(
+        await screen.findByText('Resource access duplicated')
+      ).toBeVisible();
+    });
+
+    it('disables a resource access from its row', async () => {
+      await initializeListing();
+
+      await userEvent.click(
+        screen.getByTestId(listingDataTestIds.row.enableDisable(1))
+      );
+
+      const { request } = await waitForRequest('@patchResourceAccess1');
+
+      expect(request.body).toEqual({ activated: false });
+    });
+  });
+
+  describe('Permissions: ', () => {
+    it('opens a resource access read-only without write access', async () => {
+      await initializeListing({ hasWriteAccess: false });
+
+      expect(screen.queryByTestId('add-resource')).toBeNull();
+      expect(screen.queryByTestId(listingDataTestIds.row.delete(1))).toBeNull();
+
+      await openRow('Operators', 1);
+
+      const allHosts = await screen.findByRole('checkbox', {
+        name: 'All hosts'
+      });
+
+      expect(allHosts).toBeChecked();
+      expect(allHosts).toBeDisabled();
+    });
+  });
+};

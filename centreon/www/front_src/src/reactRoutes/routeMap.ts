@@ -23,6 +23,7 @@ const routeMap = {
   pollerWizard: '/poller-wizard/1',
   publicPages: '/public/*',
   resetPassword: '/reset-password',
+  resourceAccesses: '/administration/acl/resource-access',
   resourceAccessManagement: '/administration/resource-access/rules',
   resources: '/monitoring/resources',
   upgrade: '/install/upgrade.php',
