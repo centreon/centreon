@@ -9,6 +9,7 @@ import {
   labelDuplicateResource,
   labelDuplications,
   labelEnable,
+  labelFailedToDisableResources,
   labelResourceDeleted,
   labelResourceDisabled,
   labelResourceDuplicated,
@@ -320,6 +321,22 @@ export default (resourceType) => {
         cy.makeSnapshot(
           `${resourceType}: sends a disable request for a single resource and displays a success message`
         );
+      });
+
+      it('puts the switch back and displays an error message when the resource is not disabled', () => {
+        mockActionsRequests(resourceType.replace(' ', '_'), true);
+        cy.waitForRequest('@getAll');
+
+        cy.findByTestId(listingDataTestIds.row.enableDisable(1)).click();
+
+        cy.waitForRequest('@disable');
+
+        cy.contains(labelFailedToDisableResources(resourceType)).should(
+          'be.visible'
+        );
+        cy.findByTestId(listingDataTestIds.row.enableDisable(1))
+          .find('input')
+          .should('be.checked');
       });
 
       it('sends a disbale request for multiple resources and displays a success message', () => {

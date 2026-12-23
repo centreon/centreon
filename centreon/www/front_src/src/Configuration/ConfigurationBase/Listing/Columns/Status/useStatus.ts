@@ -37,7 +37,7 @@ const useStatus = ({ row, onChanged }): Props => {
 
   const handleBulkResponse = useBulkResponse();
 
-  const { showSuccessMessage } = useSnackbar();
+  const { showErrorMessage, showSuccessMessage } = useSnackbar();
 
   const configuration = useAtomValue(configurationAtom);
   const resourceType = configuration?.resourceType;
@@ -64,7 +64,7 @@ const useStatus = ({ row, onChanged }): Props => {
 
   const labelErrorMessage = t(
     (checked ? labelFailedToDisableResources : labelFailedToEnableResources)(
-      labelResourceType
+      resourceType as string
     )
   );
 
@@ -83,17 +83,22 @@ const useStatus = ({ row, onChanged }): Props => {
       return;
     }
 
-    if (equals(method, Method.PATCH)) {
-      showSuccessMessage(labelSuccessMessage);
-      onChanged?.(!checked);
-
-      return;
-    }
-
     const failedResponses = results?.filter(complement(propEq(204, 'status')));
 
     if (isNotEmpty(failedResponses)) {
       setChecked(checked);
+
+      // A PATCH has shown its own error; a bulk endpoint answers it as a success.
+      if (!equals(method, Method.PATCH)) {
+        showErrorMessage(labelErrorMessage);
+      }
+
+      return;
+    }
+
+    if (equals(method, Method.PATCH)) {
+      showSuccessMessage(labelSuccessMessage);
+      onChanged?.(!checked);
 
       return;
     }

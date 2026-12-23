@@ -100,6 +100,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
     // log_action_modification.field_value is a TEXT column: 65,535 bytes at most.
     private const MAX_FIELD_VALUE_BYTES = 65535;
     private const TARGET_TYPE_VALUE_MAP = [
+        TargetTypeEnum::AccessGroup->value => 'access group',
         TargetTypeEnum::Command->value => 'command',
         TargetTypeEnum::Host->value => 'host',
         // host templates share the host object type

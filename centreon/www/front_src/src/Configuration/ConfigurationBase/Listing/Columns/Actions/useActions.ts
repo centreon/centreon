@@ -29,7 +29,8 @@ const useActions = (row: ResourceRow): UseActionsState => {
 
   const hostGroupEntity = pick(['id', 'name'], row) as NamedEntity;
 
-  const openDeleteModal = (): void => setResourcesToDelete([hostGroupEntity]);
+  const openDeleteModal = (): void =>
+    setResourcesToDelete([{ ...row, ...hostGroupEntity }]);
   const openDuplicateModal = (): void =>
     configuration?.api?.isDuplicateWithName
       ? setResourceToDuplicateWithName(hostGroupEntity)

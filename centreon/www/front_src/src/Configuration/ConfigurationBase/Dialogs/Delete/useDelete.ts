@@ -47,6 +47,7 @@ interface UseDeleteState {
   isOpened: boolean;
   headerContent: string;
   bodyContent: { label: string; value: object };
+  warning: string | null;
 }
 
 const useDelete = (): UseDeleteState => {
@@ -167,6 +168,10 @@ const useDelete = (): UseDeleteState => {
     value: equals(count, 1) ? { name } : { count }
   };
 
+  const warning = isOpened
+    ? (configuration?.actions?.getDeleteWarning?.(resourcesToDelete) ?? null)
+    : null;
+
   const headerContent = useMemo(
     () => t(labelDeleteResource(labelResourceType)),
     [labelResourceType]
@@ -178,7 +183,8 @@ const useDelete = (): UseDeleteState => {
     confirm,
     headerContent,
     isMutating: isMutating || isMutatingOne,
-    isOpened
+    isOpened,
+    warning
   };
 };
 

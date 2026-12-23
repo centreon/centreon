@@ -40,6 +40,6 @@ final class IdList extends Compound
      */
     protected function getConstraints(array $options): array
     {
-        return [new Assert\All([new Assert\Type('integer'), new Assert\Positive()])];
+        return [new Assert\All([new Assert\NotNull(), new Assert\Type('integer'), new Assert\Positive()])];
     }
 }

@@ -306,7 +306,7 @@ msgstr "Groupe d'accès"
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 msgid "Access groups"
-msgstr "Groupe d'accès"
+msgstr "Groupes d'accès"
 
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 msgid "Access list groups"
@@ -24828,3 +24828,183 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: unknown
+msgid "Define who can access which resources, menus and actions"
+msgstr "Définissez qui a accès à quels menus, actions et ressources"
+
+#: unknown
+msgid "Welcome to the Rules page"
+msgstr "Bienvenue sur la page des règles"
+
+#: unknown
+msgid "An access rule links users to what they can see and do: resources, menus and actions."
+msgstr "Une règle d'accès relie des utilisateurs à ce qu'ils peuvent voir et faire : ressources, menus et actions."
+
+#: unknown
+msgid "{{count}} contact"
+msgstr "{{count}} contact"
+
+#: unknown
+msgid "{{count}} contacts"
+msgstr "{{count}} contacts"
+
+#: unknown
+msgid "{{count}} contact group"
+msgstr "{{count}} groupe de contacts"
+
+#: unknown
+msgid "{{count}} contact groups"
+msgstr "{{count}} groupes de contacts"
+
+#: unknown
+msgid "{{count}} identity provider rule will also be deleted."
+msgstr "{{count}} règle de fournisseur d'identité sera également supprimée."
+
+#: unknown
+msgid "{{count}} identity provider rules will also be deleted."
+msgstr "{{count}} règles de fournisseur d'identité seront également supprimées."
+
+#: unknown
+msgid "Linked to {{links}}. They will lose the rights this gives them."
+msgstr "Liée à : {{links}}. Les droits que cela leur donne seront perdus."
+
+#: unknown
+msgid "Some of these access rules are linked to contacts or contact groups, which will lose the rights they give."
+msgstr "Certaines de ces règles d'accès sont liées à des contacts ou à des groupes de contacts, qui perdront les droits correspondants."
+
+#: unknown
+msgid "{{name}} (administrator)"
+msgstr "{{name}} (administrateur)"
+
+#: unknown
+msgid "Administrators already have every right: linking them to a rule has no effect."
+msgstr "Les administrateurs ont déjà tous les droits : les lier à une règle est sans effet."
+
+#: unknown
+msgid "At most {{max}} characters"
+msgstr "{{max}} caractères au maximum"
+
+#: unknown
+msgid "Must not contain <, > nor control characters"
+msgstr "Ne doit contenir ni <, ni >, ni caractères de contrôle"
+
+#: unknown
+msgid "{{ count }} could not be duplicated"
+msgstr "Duplication impossible pour {{ count }} élément(s)"
+
+#: unknown
+msgid "Add an access rule"
+msgstr "Ajouter une règle d'accès"
+
+#: unknown
+msgid "Modify an access rule"
+msgstr "Modifier une règle d'accès"
+
+#: unknown
+msgid "View an access rule"
+msgstr "Voir une règle d'accès"
+
+#: unknown
+msgid "Access rule created"
+msgstr "Règle d'accès créée"
+
+#: unknown
+msgid "Access rule updated"
+msgstr "Règle d'accès mise à jour"
+
+#: unknown
+msgid "Access rule deleted"
+msgstr "Règle d'accès supprimée"
+
+#: unknown
+msgid "Access rules deleted"
+msgstr "Règles d'accès supprimées"
+
+#: unknown
+msgid "Access rule duplicated"
+msgstr "Règle d'accès dupliquée"
+
+#: unknown
+msgid "Access rules duplicated"
+msgstr "Règles d'accès dupliquées"
+
+#: unknown
+msgid "Access rule enabled"
+msgstr "Règle d'accès activée"
+
+#: unknown
+msgid "Access rules enabled"
+msgstr "Règles d'accès activées"
+
+#: unknown
+msgid "Access rule disabled"
+msgstr "Règle d'accès désactivée"
+
+#: unknown
+msgid "Access rules disabled"
+msgstr "Règles d'accès désactivées"
+
+#: unknown
+msgid "Delete access rule"
+msgstr "Supprimer la règle d'accès"
+
+#: unknown
+msgid "Delete access rules"
+msgstr "Supprimer les règles d'accès"
+
+#: unknown
+msgid "Duplicate access rule"
+msgstr "Dupliquer la règle d'accès"
+
+#: unknown
+msgid "Duplicate access rules"
+msgstr "Dupliquer les règles d'accès"
+
+#: unknown
+msgid "Failed to delete the access rule"
+msgstr "Échec de la suppression de la règle d'accès"
+
+#: unknown
+msgid "Failed to delete the access rules"
+msgstr "Échec de la suppression des règles d'accès"
+
+#: unknown
+msgid "Failed to duplicate the access rule"
+msgstr "Échec de la duplication de la règle d'accès"
+
+#: unknown
+msgid "Failed to duplicate the access rules"
+msgstr "Échec de la duplication des règles d'accès"
+
+#: unknown
+msgid "Failed to enable the access rule"
+msgstr "Échec de l'activation de la règle d'accès"
+
+#: unknown
+msgid "Failed to enable the access rules"
+msgstr "Échec de l'activation des règles d'accès"
+
+#: unknown
+msgid "Failed to disable the access rule"
+msgstr "Échec de la désactivation de la règle d'accès"
+
+#: unknown
+msgid "Failed to disable the access rules"
+msgstr "Échec de la désactivation des règles d'accès"
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> access rule. This action cannot be undone. Do you want to delete it?"
+msgstr "Vous êtes sur le point de supprimer la règle d'accès <strong>{{ name }}</strong>. Cette action est irréversible. Voulez-vous la supprimer ?"
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} access rules.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr "Vous êtes sur le point de supprimer <strong>{{ count }} règles d'accès.</strong> Cette action est irréversible. Voulez-vous les supprimer ?"
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> access rule. How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer la règle d'accès <strong>{{ name }}</strong>. Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} access rules.</strong> How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} règles d'accès.</strong> Combien de duplications souhaitez-vous effectuer ?"

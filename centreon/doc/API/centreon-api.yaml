@@ -165,6 +165,9 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: AccessGroup
+    description: "Resource 'AccessGroup' operations."
 security:
   -
     Token: []
@@ -7697,6 +7700,362 @@ paths:
             type: string
           style: simple
           explode: false
+  /api/administration/access_groups:
+    get:
+      operationId: api_administrationaccess_groups_get_collection
+      tags:
+        - AccessGroup
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list access groups'
+        '200':
+          description: 'AccessGroup collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'AccessGroup.AccessGroupListItemOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/AccessGroup.AccessGroupListItemOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccessGroup.AccessGroupListItemOutput'
+      summary: 'List access groups'
+      description: 'List access groups'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the groups whose name or alias contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: activated
+          in: query
+          description: 'Keeps the enabled groups, or the disabled ones'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by one or several fields, in order of precedence (e.g. `sort[name]=asc`). Default: name ascending.'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              alias:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              activated:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_administrationaccess_groups_post
+      tags:
+        - AccessGroup
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create access groups'
+        '409':
+          description: 'An access group already has this name'
+        '422':
+          description: 'Invalid input, or a linked entity that does not exist'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'AccessGroup resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AccessGroup.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGroup'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create an access group'
+      description: 'The resources the group gives access to are computed within a minute.'
+      parameters: []
+      requestBody:
+        description: 'The new AccessGroup resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/AccessGroup.CreateAccessGroupInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessGroup.CreateAccessGroupInput'
+        required: true
+  /api/administration/access_groups/_duplicate:
+    post:
+      operationId: api_administrationaccess_groups_duplicate_post
+      tags:
+        - AccessGroup
+      responses:
+        '200':
+          description: 'One member per copy made and one per group that could not be copied'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                properties:
+                  '@context': { type: string }
+                  '@id': { type: string }
+                  '@type': { type: string, example: Collection }
+                  totalItems: { type: integer }
+                  member: { type: array, items: { $ref: '#/components/schemas/DuplicateAccessGroup.jsonld' } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DuplicateAccessGroup'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to duplicate access groups'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate access groups'
+      description: 'Makes `nb_duplicates` copies of each group. A copy keeps the alias, the status and the links of its original, and is named after it with the first free "_<n>" suffix. The rules of the identity providers are not copied.'
+      parameters: []
+      requestBody:
+        description: 'The new DuplicateAccessGroup resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/DuplicateAccessGroup.DuplicateAccessGroupsInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateAccessGroup.DuplicateAccessGroupsInput'
+        required: true
+  '/api/administration/access_groups/{id}':
+    get:
+      operationId: api_administrationaccess_groups_id_get
+      tags:
+        - AccessGroup
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view access groups'
+        '404':
+          description: 'Access group not found'
+        '200':
+          description: 'AccessGroup resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AccessGroup.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGroup'
+      summary: 'Get an access group'
+      description: 'Get an access group'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AccessGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_administrationaccess_groups_id_delete
+      tags:
+        - AccessGroup
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete access groups'
+        '404':
+          description: 'Access group not found'
+        '204':
+          description: 'AccessGroup resource deleted'
+      summary: 'Delete an access group'
+      description: 'Its members lose the accesses it gave, and the rules of the identity providers that gave the group are deleted.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AccessGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_administrationaccess_groups_id_patch
+      tags:
+        - AccessGroup
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update access groups'
+        '404':
+          description: 'Access group not found'
+        '409':
+          description: 'An access group already has this name'
+        '422':
+          description: 'Invalid input, or a linked entity that does not exist'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'AccessGroup resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AccessGroup.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGroup'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update an access group'
+      description: 'Partially updates a group: a key left out is left untouched, a list sent replaces the current one. Returns the updated group.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AccessGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated AccessGroup resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/AccessGroup.PatchAccessGroupInput.jsonMergePatch'
+        required: true
 components:
   securitySchemes:
     Token:
@@ -17882,3 +18241,335 @@ components:
           type:
             - integer
             - 'null'
+    AccessGroup:
+      type: object
+      description: |-
+        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
+        with the read-write access. The rules of Resource Access Management are not access groups here.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type: string
+        activated:
+          type: boolean
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGroupContactOutput'
+        contact_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGroupLinkOutput'
+        menu_accesses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGroupLinkOutput'
+        action_accesses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGroupLinkOutput'
+        resource_accesses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGroupLinkOutput'
+        identity_provider_rules_count:
+          description: 'How many rules of the identity providers give the group to the users who log in: they are deleted with it'
+          type: integer
+    AccessGroup.AccessGroupListItemOutput:
+      type: object
+      description: |-
+        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
+        with the read-write access. The rules of Resource Access Management are not access groups here.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type: string
+        activated:
+          type: boolean
+        contacts_count:
+          type: integer
+        contact_groups_count:
+          type: integer
+        menu_accesses_count:
+          type: integer
+        action_accesses_count:
+          type: integer
+        resource_accesses_count:
+          type: integer
+        identity_provider_rules_count:
+          description: 'How many rules of the identity providers give the group to the users who log in: they are deleted with it'
+          type: integer
+    AccessGroup.AccessGroupListItemOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type: string
+            activated:
+              type: boolean
+            contacts_count:
+              type: integer
+            contact_groups_count:
+              type: integer
+            menu_accesses_count:
+              type: integer
+            action_accesses_count:
+              type: integer
+            resource_accesses_count:
+              type: integer
+            identity_provider_rules_count:
+              description: 'How many rules of the identity providers give the group to the users who log in: they are deleted with it'
+              type: integer
+      description: |-
+        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
+        with the read-write access. The rules of Resource Access Management are not access groups here.
+    AccessGroup.CreateAccessGroupInput:
+      type: object
+      description: |-
+        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
+        with the read-write access. The rules of Resource Access Management are not access groups here.
+      required:
+        - name
+        - alias
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        alias:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        activated:
+          type: boolean
+        contact_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        contact_group_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        menu_access_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        action_access_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        resource_access_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+    AccessGroup.PatchAccessGroupInput.jsonMergePatch:
+      type: object
+      description: |-
+        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
+        with the read-write access. The rules of Resource Access Management are not access groups here.
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        activated:
+          type:
+            - boolean
+            - 'null'
+        contact_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        contact_group_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        menu_access_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        action_access_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        resource_access_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+    AccessGroup.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type: string
+            activated:
+              type: boolean
+            contacts:
+              type: array
+              items:
+                $ref: '#/components/schemas/AccessGroupContactOutput.jsonld'
+            contact_groups:
+              type: array
+              items:
+                $ref: '#/components/schemas/AccessGroupLinkOutput.jsonld'
+            menu_accesses:
+              type: array
+              items:
+                $ref: '#/components/schemas/AccessGroupLinkOutput.jsonld'
+            action_accesses:
+              type: array
+              items:
+                $ref: '#/components/schemas/AccessGroupLinkOutput.jsonld'
+            resource_accesses:
+              type: array
+              items:
+                $ref: '#/components/schemas/AccessGroupLinkOutput.jsonld'
+            identity_provider_rules_count:
+              description: 'How many rules of the identity providers give the group to the users who log in: they are deleted with it'
+              type: integer
+      description: |-
+        A group of Administration > ACL > Access Groups. Readable with the menu access, read-only or read-write; writable
+        with the read-write access. The rules of Resource Access Management are not access groups here.
+    AccessGroupContactOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_administrator:
+          description: 'No access group restricts an administrator: the link has no effect. Absent without the read-write access.'
+          type:
+            - boolean
+            - 'null'
+    AccessGroupContactOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_administrator:
+          description: 'No access group restricts an administrator: the link has no effect. Absent without the read-write access.'
+          type:
+            - boolean
+            - 'null'
+    AccessGroupLinkOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    AccessGroupLinkOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    DuplicateAccessGroup:
+      type: object
+      description: 'The outcome of one copy, or of one requested group that could not be copied'
+      properties:
+        copy_id:
+          description: 'The copy, absent when the duplication failed'
+          type:
+            - integer
+            - 'null'
+        status:
+          description: '204 for a copy, 404 for an unknown group, 422 when the name of a copy would be too long'
+          type: integer
+        message:
+          type: string
+        source_id:
+          description: 'The group that could not be copied, absent for a copy'
+          type:
+            - integer
+            - 'null'
+    DuplicateAccessGroup.DuplicateAccessGroupsInput:
+      type: object
+      description: 'The outcome of one copy, or of one requested group that could not be copied'
+      required:
+        - ids
+      properties:
+        ids:
+          maxItems: 100
+          type: array
+          items:
+            type: integer
+        nb_duplicates:
+          minimum: 1
+          maximum: 10
+          type: integer
+    DuplicateAccessGroup.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            copy_id:
+              description: 'The copy, absent when the duplication failed'
+              type:
+                - integer
+                - 'null'
+            status:
+              description: '204 for a copy, 404 for an unknown group, 422 when the name of a copy would be too long'
+              type: integer
+            message:
+              type: string
+            source_id:
+              description: 'The group that could not be copied, absent for a copy'
+              type:
+                - integer
+                - 'null'
+      description: 'The outcome of one copy, or of one requested group that could not be copied'

@@ -1,5 +1,6 @@
 const routeMap = {
   about: '/administration/about',
+  accessGroups: '/administration/acl/access-groups',
   additionalConnectorConfiguration:
     '/configuration/additional-connector-configurations',
   agentConfigurations: '/configuration/pollers/agent-configurations',

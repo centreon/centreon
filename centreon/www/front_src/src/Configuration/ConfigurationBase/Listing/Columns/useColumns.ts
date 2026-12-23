@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { configurationAtom } from '../../atoms';
 import { labelActions, labelEnableDisable } from '../../translatedLabels';
 import { Actions } from './Actions';
+import ActionsAndStatus from './ActionsAndStatus';
 import Status from './Status/Status';
 
 interface Props {
@@ -41,10 +42,20 @@ const useColumns = (): Props => {
     width: 'max-content'
   };
 
+  const actionsAndStatusColumn: Column = {
+    ...actionsColumn,
+    Component: ActionsAndStatus,
+    horizontalAlign: 'end'
+  };
+
   const hasRowActions =
     actions?.delete ||
     actions?.duplicate ||
     !isEmpty(actions?.rowActions ?? []);
+
+  if (actions?.isStatusInActionsColumn) {
+    return { staticColumns: [actionsAndStatusColumn] };
+  }
 
   const staticColumns = [
     ...(hasRowActions ? [actionsColumn] : []),

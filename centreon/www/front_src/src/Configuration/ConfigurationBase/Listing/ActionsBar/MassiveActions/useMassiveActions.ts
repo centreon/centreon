@@ -52,10 +52,8 @@ const useMassiveActions = (): UseMassiveActions => {
 
   const count = selectedRowsIds.length;
 
-  const labelResourceType = pluralize(
-    capitalize(resourceType as string),
-    count
-  );
+  const labelLowercaseType = pluralize(resourceType as string, count);
+  const labelResourceType = capitalize(labelLowercaseType);
 
   const resetSelectedRows = (): void => setSelectedRows([]);
 
@@ -73,7 +71,7 @@ const useMassiveActions = (): UseMassiveActions => {
       handleBulkResponse({
         data: results,
         items: selectedResources,
-        labelFailed: t(labelFailedToEnableResources(labelResourceType)),
+        labelFailed: t(labelFailedToEnableResources(labelLowercaseType)),
         labelSuccess: t(labelResourceEnabled(labelResourceType)),
         labelWarning: t(labelFailedToEnableSomeResources)
       });
@@ -93,7 +91,7 @@ const useMassiveActions = (): UseMassiveActions => {
       handleBulkResponse({
         data: results,
         items: selectedResources,
-        labelFailed: t(labelFailedToDisableResources(labelResourceType)),
+        labelFailed: t(labelFailedToDisableResources(labelLowercaseType)),
         labelSuccess: t(labelResourceDisabled(labelResourceType)),
         labelWarning: t(labelFailedToDisableSomeResources)
       });
@@ -102,8 +100,7 @@ const useMassiveActions = (): UseMassiveActions => {
     });
   };
 
-  const openDeleteModal = (): void =>
-    setResourcesToDelete(selectedRowsEntities);
+  const openDeleteModal = (): void => setResourcesToDelete(selectedResources);
   const openDuplicateModal = (): void =>
     setResourcesToDuplicate(selectedRowsEntities);
 

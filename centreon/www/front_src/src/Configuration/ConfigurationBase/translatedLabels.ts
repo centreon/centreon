@@ -56,6 +56,8 @@ export const labelFailedToDisableResources = (type: string) =>
 
 export const labelFailedToDeleteSomeResources = 'Failed to delete';
 export const labelFailedToDuplicateSomeResources = 'Failed to duplicate';
+export const labelResourcesNotDuplicated =
+  '{{ count }} could not be duplicated';
 export const labelFailedToEnableSomeResources = 'Failed to enable';
 export const labelFailedToDisableSomeResources = 'Failed to disable';
 

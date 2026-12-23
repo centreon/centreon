@@ -46,6 +46,7 @@ use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Domain\Aggregate\Role;
 use App\Security\Domain\Aggregate\UserId;
+use App\Security\Domain\Security\AccessGroupPermissionEnum;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
@@ -97,6 +98,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_CONTACTS__USERS_RW' => NotificationContactPermissionEnum::CanReadAndWrite->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_R' => TimePeriodPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
+        'ROLE_ADMINISTRATION_ACL_ACCESS_GROUPS_R' => AccessGroupPermissionEnum::CanRead->value,
+        'ROLE_ADMINISTRATION_ACL_ACCESS_GROUPS_RW' => AccessGroupPermissionEnum::CanReadAndWrite->value,
         'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];

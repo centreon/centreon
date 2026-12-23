@@ -46,6 +46,21 @@ const ListingHeaderCell = ({
 
   const getTooltipLabel = ifElse(isNil, always(''), always(column.label));
 
+  // Centred or at the end, the label takes its place in the cell: the drag
+  // handle, shown on hover only, is laid over the cell rather than pushing the
+  // label aside.
+  const isAtStart = equals(column.horizontalAlign ?? 'start', 'start');
+  const dragHandleClass = {
+    center: 'absolute right-0',
+    end: 'absolute left-0',
+    start: ''
+  }[column.horizontalAlign ?? 'start'];
+  const justifyClass = {
+    center: 'relative justify-center',
+    end: 'relative justify-end',
+    start: 'justify-between'
+  }[column.horizontalAlign ?? 'start'];
+
   const sort = (): void => {
     const isDesc = and(
       equals(columnSortField, sortField),
@@ -76,7 +91,9 @@ const ListingHeaderCell = ({
         height: dataStyle.header.height
       }}
     >
-      <div className="flex items-center h-full justify-between text-text-primary p-0">
+      <div
+        className={`flex items-center h-full text-text-primary p-0 ${justifyClass}`}
+      >
         {column.sortable ? (
           <TableSortLabel
             active={sortField === columnSortField}
@@ -91,7 +108,9 @@ const ListingHeaderCell = ({
             {headerContent}
           </TableSortLabel>
         ) : (
-          <div className="mr-4 inline-flex items-center select-none">
+          <div
+            className={`inline-flex items-center select-none ${isAtStart ? 'mr-4' : ''}`}
+          >
             {headerContent}
           </div>
         )}
@@ -99,7 +118,7 @@ const ListingHeaderCell = ({
         {columnConfiguration?.sortable && areColumnsEditable && (
           <DraggableIconButton
             {...props}
-            className={`p-0 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} text-text-primary  opacity-0 hover:opacity-100 focus:opacity-100`}
+            className={`p-0 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} text-text-primary  opacity-0 hover:opacity-100 focus:opacity-100 ${dragHandleClass}`}
             columnLabel={columnLabel}
           />
         )}

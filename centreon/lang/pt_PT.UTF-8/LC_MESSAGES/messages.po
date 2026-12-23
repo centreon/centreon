@@ -24038,3 +24038,187 @@ msgstr ""
 #: unknown
 msgid "Service template updated"
 msgstr ""
+
+#: unknown
+msgid "Define who can access which resources, menus and actions"
+msgstr ""
+
+#: unknown
+msgid "Welcome to the Rules page"
+msgstr ""
+
+#: unknown
+msgid "An access rule links users to what they can see and do: resources, menus and actions."
+msgstr ""
+
+#: unknown
+msgid "{{count}} contact"
+msgstr ""
+
+#: unknown
+msgid "{{count}} contacts"
+msgstr ""
+
+#: unknown
+msgid "{{count}} contact group"
+msgstr ""
+
+#: unknown
+msgid "{{count}} contact groups"
+msgstr ""
+
+#: unknown
+msgid "{{count}} identity provider rule will also be deleted."
+msgstr ""
+
+#: unknown
+msgid "{{count}} identity provider rules will also be deleted."
+msgstr ""
+
+#: unknown
+msgid "Linked to {{links}}. They will lose the rights this gives them."
+msgstr ""
+
+#: unknown
+msgid "Some of these access rules are linked to contacts or contact groups, which will lose the rights they give."
+msgstr ""
+
+#: unknown
+msgid "{{name}} (administrator)"
+msgstr ""
+
+#: unknown
+msgid "Members"
+msgstr ""
+
+#: unknown
+msgid "Administrators already have every right: linking them to a rule has no effect."
+msgstr ""
+
+#: unknown
+msgid "At most {{max}} characters"
+msgstr ""
+
+#: unknown
+msgid "Must not contain <, > nor control characters"
+msgstr ""
+
+#: unknown
+msgid "{{ count }} could not be duplicated"
+msgstr ""
+
+#: unknown
+msgid "Add an access rule"
+msgstr ""
+
+#: unknown
+msgid "Modify an access rule"
+msgstr ""
+
+#: unknown
+msgid "View an access rule"
+msgstr ""
+
+#: unknown
+msgid "Access rule created"
+msgstr ""
+
+#: unknown
+msgid "Access rule updated"
+msgstr ""
+
+#: unknown
+msgid "Access rule deleted"
+msgstr ""
+
+#: unknown
+msgid "Access rules deleted"
+msgstr ""
+
+#: unknown
+msgid "Access rule duplicated"
+msgstr ""
+
+#: unknown
+msgid "Access rules duplicated"
+msgstr ""
+
+#: unknown
+msgid "Access rule enabled"
+msgstr ""
+
+#: unknown
+msgid "Access rules enabled"
+msgstr ""
+
+#: unknown
+msgid "Access rule disabled"
+msgstr ""
+
+#: unknown
+msgid "Access rules disabled"
+msgstr ""
+
+#: unknown
+msgid "Delete access rule"
+msgstr ""
+
+#: unknown
+msgid "Delete access rules"
+msgstr ""
+
+#: unknown
+msgid "Duplicate access rule"
+msgstr ""
+
+#: unknown
+msgid "Duplicate access rules"
+msgstr ""
+
+#: unknown
+msgid "Failed to delete the access rule"
+msgstr ""
+
+#: unknown
+msgid "Failed to delete the access rules"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the access rule"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the access rules"
+msgstr ""
+
+#: unknown
+msgid "Failed to enable the access rule"
+msgstr ""
+
+#: unknown
+msgid "Failed to enable the access rules"
+msgstr ""
+
+#: unknown
+msgid "Failed to disable the access rule"
+msgstr ""
+
+#: unknown
+msgid "Failed to disable the access rules"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> access rule. This action cannot be undone. Do you want to delete it?"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} access rules.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> access rule. How many duplications would you like to make?"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} access rules.</strong> How many duplications would you like to make?"
+msgstr ""

@@ -13,6 +13,7 @@ export type NamedEntity = {
 };
 
 export enum ResourceType {
+  AccessRule = 'access rule',
   Host = 'host',
   Service = 'service',
   HostGroup = 'host group',
@@ -81,6 +82,8 @@ export interface Actions {
   edit?: boolean;
   // Whether an opened resource can be changed; every one by default.
   editable?: (resource: ResourceRow) => boolean;
+  // A consequence the delete confirmation spells out, given the rows deleted.
+  getDeleteWarning?: (rows: Array<ResourceRow>) => string | null;
   // Whether a row can be checked, select-all included; every row by default.
   selectable?: (row: ResourceRow) => boolean;
   viewDetails?: boolean;
@@ -89,6 +92,9 @@ export interface Actions {
   // Keep the per-row cells on screen without write access and let each decide
   // what it shows. Modules gating on write access alone leave this off.
   rowActionsWithoutWriteAccess?: boolean;
+  // Show the status switch at the end of the actions column, aligned to the
+  // right, instead of in a column of its own. The status is then not sortable.
+  isStatusInActionsColumn?: boolean;
 }
 
 // Theme spacing units, or `full` to match the search field's width.
