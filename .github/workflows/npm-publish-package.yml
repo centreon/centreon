@@ -23,7 +23,6 @@ jobs:
 
     env:
       PACKAGE_DIRECTORY: ${{ inputs.package_directory }}
-      tag: ${{ github.ref_name == 'develop' && 'latest' || github.head_ref || github.ref_name }}
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -43,10 +42,9 @@ jobs:
           CURRENT_VERSION: ${{ steps.get-package-info.outputs.current_package_version }}
           PACKAGE_NAME: ${{ steps.get-package-info.outputs.package_name }}
           PACKAGE_DIRECTORY: ${{ inputs.package_directory }}
-          TAG: ${{ env.tag }}
+          TAG: ${{ github.ref_name == 'develop' && 'latest' || github.head_ref || github.ref_name }}
           STABILITY: ${{ needs.get-environment.outputs.stability }}
           MAJOR_VERSION: ${{ needs.get-environment.outputs.major_version }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
         with:
           script: |
             const getPackageInformations = async () => {
@@ -55,7 +53,9 @@ jobs:
             }
 
             try {
-              const tag = process.env.TAG;
+              // a semver prerelease only accepts alphanumerics, dots and hyphens
+              const tag = process.env.TAG.replace(/[^0-9A-Za-z.-]+/g, '-');
+              core.setOutput("tag", tag);
 
               const package = await getPackageInformations();
               const existingPackageVersion = package['dist-tags'][tag];
@@ -72,10 +72,10 @@ jobs:
                 }
                 core.setOutput("package_version", `${semverMajorVersion}.${minorVersion}`);
               } else {
-                while (`${process.env.CURRENT_VERSION}-${process.env.BRANCH_NAME}.${minorVersion}` in package.versions) {
+                while (`${process.env.CURRENT_VERSION}-${tag}.${minorVersion}` in package.versions) {
                   minorVersion++;
                 }
-                core.setOutput("package_version", `${process.env.CURRENT_VERSION}-${process.env.BRANCH_NAME}.${minorVersion}`);
+                core.setOutput("package_version", `${process.env.CURRENT_VERSION}-${tag}.${minorVersion}`);
               }
             } catch (error) {
               core.setFailed(error.message);
@@ -90,8 +90,10 @@ jobs:
         run: npm version "$PACKAGE_VERSION" --no-commit-hooks --no-git-tag-version --no-workspaces-update
         working-directory: ${{ env.PACKAGE_DIRECTORY }}
 
-      - name: Publish npm package ${{ steps.get-package-info.outputs.package_name }}@${{ steps.get-next-package-version.outputs.package_version }} (${{ env.tag }})
-        run: npm publish --access=public --tag="$tag"
+      - name: Publish npm package ${{ steps.get-package-info.outputs.package_name }}@${{ steps.get-next-package-version.outputs.package_version }} (${{ steps.get-next-package-version.outputs.tag }})
+        env:
+          TAG: ${{ steps.get-next-package-version.outputs.tag }}
+        run: npm publish --access=public --tag="$TAG"
         working-directory: ${{ env.PACKAGE_DIRECTORY }}
 
   set-skip-label:
