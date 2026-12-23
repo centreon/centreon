@@ -55,6 +55,25 @@ final class MigrationBaseClassesTest extends TestCase
         self::assertSame(['DELETE FROM t'], array_map(static fn ($query): string => $query->getStatement(), $dml->getSql()));
     }
 
+    public function testMigrationsQualifyTheTablesOfTheRealtimeDatabase(): void
+    {
+        foreach ([$this->ddlMigration([]), $this->dmlMigration([])] as $migration) {
+            $migration->setRealtimeDatabase('centreon_storage');
+
+            self::assertSame('centreon_storage', (fn (): string => $this->realtimeDatabase())->call($migration));
+            self::assertSame('"centreon_storage"."logs"', (fn (): string => $this->realtimeTable('logs'))->call($migration));
+        }
+    }
+
+    public function testAMigrationRunOutsideTheEngineHasNoRealtimeDatabase(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('was not given the real-time database: only the migration engine runs it.');
+
+        $migration = $this->ddlMigration([]);
+        (fn (): string => $this->realtimeTable('logs'))->call($migration);
+    }
+
     public function testMigrationsCannotHandStatementsOverBypassingAddSql(): void
     {
         self::assertTrue((new \ReflectionMethod(DdlMigration::class, 'getSql'))->isFinal());
