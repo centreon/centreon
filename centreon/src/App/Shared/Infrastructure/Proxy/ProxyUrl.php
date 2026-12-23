@@ -109,6 +109,10 @@ final readonly class ProxyUrl
         if (! \in_array($protocol, self::PROTOCOLS, true) || preg_match(self::ADDRESS, $address, $matches) !== 1) {
             return false;
         }
+        // What is left of a protocol typed twice, or with a slash missing: not a host to send the credentials to
+        if (\in_array(mb_strtolower(explode(':', $address, 2)[0]), self::PROTOCOLS, true)) {
+            return false;
+        }
         $ipv6 = $matches[1] ?? '';
         $port = $matches[2] ?? '';
 
