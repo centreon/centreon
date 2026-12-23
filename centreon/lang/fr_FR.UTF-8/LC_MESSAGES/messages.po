@@ -25168,3 +25168,167 @@ msgstr "Vous êtes sur le point de dupliquer l'accès aux menus <strong>{{ name 
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} menu accesses.</strong> How many duplications would you like to make?"
 msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux menus.</strong> Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "Define what the access rules allow users to do"
+msgstr "Définissez ce que les règles d'accès autorisent à faire"
+
+#: unknown
+msgid "Welcome to the Action access page"
+msgstr "Bienvenue sur la page des accès aux actions"
+
+#: unknown
+msgid "An action access lists what users can do: acknowledge, check, deploy... Link it to access rules to give it to their members."
+msgstr "Un accès aux actions liste ce que des utilisateurs peuvent faire : acquitter, contrôler, déployer... Liez-le à des règles d'accès pour le donner à leurs membres."
+
+#: unknown
+msgid "Linked to {{count}} access rule: its members will no longer be able to do these actions."
+msgstr "Lié à {{count}} règle d'accès : ses membres ne pourront plus faire ces actions."
+
+#: unknown
+msgid "Linked to {{count}} access rules: their members will no longer be able to do these actions."
+msgstr "Lié à {{count}} règles d'accès : leurs membres ne pourront plus faire ces actions."
+
+#: unknown
+msgid "Some of these action accesses are linked to access rules, whose members will no longer be able to do their actions."
+msgstr "Certains de ces accès aux actions sont liés à des règles d'accès, dont les membres ne pourront plus faire les actions correspondantes."
+
+#: unknown
+msgid "Allowed actions"
+msgstr "Actions autorisées"
+
+#: unknown
+msgid "Search an action"
+msgstr "Rechercher une action"
+
+#: unknown
+msgid "No action found"
+msgstr "Aucune action trouvée"
+
+#: unknown
+msgid "Disacknowledge a host"
+msgstr "Supprimer l'acquittement de l'incident de l'hôte"
+
+#: unknown
+msgid "Interface"
+msgstr "Interface"
+
+#: unknown
+msgid "Action access created"
+msgstr "Accès aux actions créé"
+
+#: unknown
+msgid "Action access updated"
+msgstr "Accès aux actions mis à jour"
+
+#: unknown
+msgid "Action access deleted"
+msgstr "Accès aux actions supprimé"
+
+#: unknown
+msgid "Action accesses deleted"
+msgstr "Accès aux actions supprimés"
+
+#: unknown
+msgid "Action access duplicated"
+msgstr "Accès aux actions dupliqué"
+
+#: unknown
+msgid "Action accesses duplicated"
+msgstr "Accès aux actions dupliqués"
+
+#: unknown
+msgid "Action access enabled"
+msgstr "Accès aux actions activé"
+
+#: unknown
+msgid "Action accesses enabled"
+msgstr "Accès aux actions activés"
+
+#: unknown
+msgid "Action access disabled"
+msgstr "Accès aux actions désactivé"
+
+#: unknown
+msgid "Action accesses disabled"
+msgstr "Accès aux actions désactivés"
+
+#: unknown
+msgid "Delete action access"
+msgstr "Supprimer l'accès aux actions"
+
+#: unknown
+msgid "Delete action accesses"
+msgstr "Supprimer les accès aux actions"
+
+#: unknown
+msgid "Failed to delete the action access"
+msgstr "Échec de la suppression de l'accès aux actions"
+
+#: unknown
+msgid "Failed to delete the action accesses"
+msgstr "Échec de la suppression des accès aux actions"
+
+#: unknown
+msgid "Duplicate action access"
+msgstr "Dupliquer l'accès aux actions"
+
+#: unknown
+msgid "Duplicate action accesses"
+msgstr "Dupliquer les accès aux actions"
+
+#: unknown
+msgid "Failed to duplicate the action access"
+msgstr "Échec de la duplication de l'accès aux actions"
+
+#: unknown
+msgid "Failed to duplicate the action accesses"
+msgstr "Échec de la duplication des accès aux actions"
+
+#: unknown
+msgid "Failed to enable the action access"
+msgstr "Échec de l'activation de l'accès aux actions"
+
+#: unknown
+msgid "Failed to enable the action accesses"
+msgstr "Échec de l'activation des accès aux actions"
+
+#: unknown
+msgid "Failed to disable the action access"
+msgstr "Échec de la désactivation de l'accès aux actions"
+
+#: unknown
+msgid "Failed to disable the action accesses"
+msgstr "Échec de la désactivation des accès aux actions"
+
+#: unknown
+msgid "Failed to update the action access"
+msgstr "Échec de la mise à jour de l'accès aux actions"
+
+#: unknown
+msgid "Add an action access"
+msgstr "Ajouter un accès aux actions"
+
+#: unknown
+msgid "Modify an action access"
+msgstr "Modifier un accès aux actions"
+
+#: unknown
+msgid "View an action access"
+msgstr "Voir un accès aux actions"
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> action access. This action cannot be undone. Do you want to delete it?"
+msgstr "Vous êtes sur le point de supprimer l'accès aux actions <strong>{{ name }}</strong>. Cette action est irréversible. Voulez-vous le supprimer ?"
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} action accesses.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr "Vous êtes sur le point de supprimer <strong>{{ count }} accès aux actions.</strong> Cette action est irréversible. Voulez-vous les supprimer ?"
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> action access. How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer l'accès aux actions <strong>{{ name }}</strong>. Combien de duplications souhaitez-vous effectuer ?"
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} action accesses.</strong> How many duplications would you like to make?"
+msgstr "Vous êtes sur le point de dupliquer <strong>{{ count }} accès aux actions.</strong> Combien de duplications souhaitez-vous effectuer ?"

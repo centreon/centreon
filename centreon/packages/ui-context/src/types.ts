@@ -152,6 +152,7 @@ export interface UserPermissions {
   configuration_service_group_write: boolean;
   administration_access_group_write: boolean;
   administration_menu_access_write: boolean;
+  administration_action_access_write: boolean;
   see_check_commands: boolean;
   manage_check_commands: boolean;
   see_notification_commands: boolean;

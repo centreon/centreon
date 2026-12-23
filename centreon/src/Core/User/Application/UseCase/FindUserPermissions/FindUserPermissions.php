@@ -42,6 +42,7 @@ final class FindUserPermissions
         'configuration_service_group_write' => Contact::ROLE_CONFIGURATION_SERVICES_SERVICE_GROUPS_READ_WRITE,
         'administration_access_group_write' => Contact::ROLE_ADMINISTRATION_ACL_ACCESS_GROUPS_READ_WRITE,
         'administration_menu_access_write' => Contact::ROLE_ADMINISTRATION_ACL_MENUS_ACCESS_READ_WRITE,
+        'administration_action_access_write' => Contact::ROLE_ADMINISTRATION_ACL_ACTIONS_ACCESS_READ_WRITE,
         'see_check_commands' => Contact::ROLE_SEE_CHECK_COMMANDS,
         'manage_check_commands' => Contact::ROLE_MANAGE_CHECK_COMMANDS,
         'see_notification_commands' => Contact::ROLE_SEE_NOTIFICATION_COMMANDS,

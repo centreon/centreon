@@ -24509,3 +24509,167 @@ msgstr ""
 #: unknown
 msgid "You are about to duplicate <strong>{{ count }} menu accesses.</strong> How many duplications would you like to make?"
 msgstr ""
+
+#: unknown
+msgid "Define what the access rules allow users to do"
+msgstr ""
+
+#: unknown
+msgid "Welcome to the Action access page"
+msgstr ""
+
+#: unknown
+msgid "An action access lists what users can do: acknowledge, check, deploy... Link it to access rules to give it to their members."
+msgstr ""
+
+#: unknown
+msgid "Linked to {{count}} access rule: its members will no longer be able to do these actions."
+msgstr ""
+
+#: unknown
+msgid "Linked to {{count}} access rules: their members will no longer be able to do these actions."
+msgstr ""
+
+#: unknown
+msgid "Some of these action accesses are linked to access rules, whose members will no longer be able to do their actions."
+msgstr ""
+
+#: unknown
+msgid "Allowed actions"
+msgstr ""
+
+#: unknown
+msgid "Search an action"
+msgstr ""
+
+#: unknown
+msgid "No action found"
+msgstr ""
+
+#: unknown
+msgid "Disacknowledge a host"
+msgstr ""
+
+#: unknown
+msgid "Interface"
+msgstr ""
+
+#: unknown
+msgid "Action access created"
+msgstr ""
+
+#: unknown
+msgid "Action access updated"
+msgstr ""
+
+#: unknown
+msgid "Action access deleted"
+msgstr ""
+
+#: unknown
+msgid "Action accesses deleted"
+msgstr ""
+
+#: unknown
+msgid "Action access duplicated"
+msgstr ""
+
+#: unknown
+msgid "Action accesses duplicated"
+msgstr ""
+
+#: unknown
+msgid "Action access enabled"
+msgstr ""
+
+#: unknown
+msgid "Action accesses enabled"
+msgstr ""
+
+#: unknown
+msgid "Action access disabled"
+msgstr ""
+
+#: unknown
+msgid "Action accesses disabled"
+msgstr ""
+
+#: unknown
+msgid "Delete action access"
+msgstr ""
+
+#: unknown
+msgid "Delete action accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to delete the action access"
+msgstr ""
+
+#: unknown
+msgid "Failed to delete the action accesses"
+msgstr ""
+
+#: unknown
+msgid "Duplicate action access"
+msgstr ""
+
+#: unknown
+msgid "Duplicate action accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the action access"
+msgstr ""
+
+#: unknown
+msgid "Failed to duplicate the action accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to enable the action access"
+msgstr ""
+
+#: unknown
+msgid "Failed to enable the action accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to disable the action access"
+msgstr ""
+
+#: unknown
+msgid "Failed to disable the action accesses"
+msgstr ""
+
+#: unknown
+msgid "Failed to update the action access"
+msgstr ""
+
+#: unknown
+msgid "Add an action access"
+msgstr ""
+
+#: unknown
+msgid "Modify an action access"
+msgstr ""
+
+#: unknown
+msgid "View an action access"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete the <strong>{{ name }}</strong> action access. This action cannot be undone. Do you want to delete it?"
+msgstr ""
+
+#: unknown
+msgid "You are about to delete <strong>{{ count }} action accesses.</strong> This action cannot be undone. Do you want to delete them?"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate the <strong>{{ name }}</strong> action access. How many duplications would you like to make?"
+msgstr ""
+
+#: unknown
+msgid "You are about to duplicate <strong>{{ count }} action accesses.</strong> How many duplications would you like to make?"
+msgstr ""

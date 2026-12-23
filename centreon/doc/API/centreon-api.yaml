@@ -173,6 +173,9 @@ tags:
     description: |-
       An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
       with the read-write access.
+  -
+    name: ActionAccess
+    description: "Resource 'ActionAccess' operations."
 security:
   -
     Token: []
@@ -8444,6 +8447,390 @@ paths:
           application/merge-patch+json:
             schema:
               $ref: '#/components/schemas/MenuAccess.PatchMenuAccessInput.jsonMergePatch'
+        required: true
+  /api/administration/action_accesses:
+    get:
+      operationId: api_administrationaction_accesses_get_collection
+      tags:
+        - ActionAccess
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list action accesses'
+        '200':
+          description: 'ActionAccess collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ActionAccess.ActionAccessListItemOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ActionAccess.ActionAccessListItemOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActionAccess.ActionAccessListItemOutput'
+      summary: 'List action accesses'
+      description: 'List action accesses'
+      parameters:
+        -
+          name: search
+          in: query
+          description: 'Plain text: keeps the action accesses whose name or description contains it'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: activated
+          in: query
+          description: 'Keeps the enabled action accesses, or the disabled ones'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: sort
+          in: query
+          description: 'Sort by one or several fields, in order of precedence (e.g. `sort[name]=asc`). Default: name ascending.'
+          required: false
+          deprecated: false
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              description:
+                type: string
+                enum:
+                  - asc
+                  - desc
+              activated:
+                type: string
+                enum:
+                  - asc
+                  - desc
+          style: deepObject
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_administrationaction_accesses_post
+      tags:
+        - ActionAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create action accesses'
+        '409':
+          description: 'An action access already has this name'
+        '422':
+          description: 'Invalid input, or an access group that does not exist'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'ActionAccess resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ActionAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionAccess'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create an action access'
+      description: 'Create an action access'
+      parameters: []
+      requestBody:
+        description: 'The new ActionAccess resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/ActionAccess.CreateActionAccessInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionAccess.CreateActionAccessInput'
+        required: true
+  /api/administration/action_accesses/_duplicate:
+    post:
+      operationId: api_administrationaction_accesses_duplicate_post
+      tags:
+        - ActionAccess
+      responses:
+        '200':
+          description: 'One member per copy made and one per action access that could not be copied'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                properties:
+                  '@context': { type: string }
+                  '@id': { type: string }
+                  '@type': { type: string, example: Collection }
+                  totalItems: { type: integer }
+                  member: { type: array, items: { $ref: '#/components/schemas/DuplicateActionAccess.jsonld' } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DuplicateActionAccess'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to duplicate action accesses'
+        '422':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Duplicate action accesses'
+      description: 'Makes `nb_duplicates` copies of each action access. A copy keeps everything but the name of its original, and is named after it with the first free "_<n>" suffix.'
+      parameters: []
+      requestBody:
+        description: 'The new DuplicateActionAccess resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/DuplicateActionAccess.DuplicateActionAccessesInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateActionAccess.DuplicateActionAccessesInput'
+        required: true
+  /api/administration/action_accesses/actions:
+    get:
+      operationId: api_administrationaction_accessesactions_get_collection
+      tags:
+        - ActionAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list actions'
+        '200':
+          description: 'ActionAccess collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'ActionAccess.AccessActionOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/ActionAccess.AccessActionOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActionAccess.AccessActionOutput'
+      summary: 'List the actions an action access can allow'
+      description: 'Those that can be done from this platform.'
+      parameters: []
+  '/api/administration/action_accesses/{id}':
+    get:
+      operationId: api_administrationaction_accesses_id_get
+      tags:
+        - ActionAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view action accesses'
+        '404':
+          description: 'Action access not found'
+        '200':
+          description: 'ActionAccess resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ActionAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionAccess'
+      summary: 'Get an action access'
+      description: 'Get an action access'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ActionAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    delete:
+      operationId: api_administrationaction_accesses_id_delete
+      tags:
+        - ActionAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete action accesses'
+        '404':
+          description: 'Action access not found'
+        '204':
+          description: 'ActionAccess resource deleted'
+      summary: 'Delete an action access'
+      description: 'The members of the linked access groups can no longer do the actions it allowed.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ActionAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    patch:
+      operationId: api_administrationaction_accesses_id_patch
+      tags:
+        - ActionAccess
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update action accesses'
+        '404':
+          description: 'Action access not found'
+        '409':
+          description: 'An action access already has this name'
+        '422':
+          description: 'Invalid input, or an access group that does not exist'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'ActionAccess resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ActionAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionAccess'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update an action access'
+      description: 'Partially updates an action access: a key left out is left untouched, a list sent replaces the current one. Returns the updated action access.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'ActionAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated ActionAccess resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/ActionAccess.PatchActionAccessInput.jsonMergePatch'
         required: true
 components:
   securitySchemes:
@@ -19233,20 +19620,6 @@ components:
       description: |-
         An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
         with the read-write access.
-    MenuAccessGroupOutput:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-    MenuAccessGroupOutput.jsonld:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
     MenuPageRightInput:
       type: object
       properties:
@@ -19295,3 +19668,468 @@ components:
           type: integer
         name:
           type: string
+    ActionAccess:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        activated:
+          type: boolean
+        access_groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkedAccessGroupOutput'
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - top_counter
+              - poller_stats
+              - poller_listing
+              - create_edit_poller_cfg
+              - delete_poller_cfg
+              - generate_cfg
+              - generate_trap
+              - see_check_commands
+              - manage_check_commands
+              - see_notification_commands
+              - manage_notification_commands
+              - see_discovery_commands
+              - manage_discovery_commands
+              - see_miscellaneous_commands
+              - manage_miscellaneous_commands
+              - service_checks
+              - service_notifications
+              - service_acknowledgement
+              - service_disacknowledgement
+              - service_schedule_check
+              - service_schedule_forced_check
+              - service_schedule_downtime
+              - service_comment
+              - service_event_handler
+              - service_flap_detection
+              - service_passive_checks
+              - service_submit_result
+              - service_display_command
+              - host_checks
+              - host_notifications
+              - host_acknowledgement
+              - host_disacknowledgement
+              - host_schedule_check
+              - host_schedule_forced_check
+              - host_schedule_downtime
+              - host_comment
+              - host_event_handler
+              - host_flap_detection
+              - host_checks_for_services
+              - host_notifications_for_services
+              - host_submit_result
+              - global_shutdown
+              - global_restart
+              - global_notifications
+              - global_service_checks
+              - global_service_passive_checks
+              - global_host_checks
+              - global_host_passive_checks
+              - global_event_handler
+              - global_flap_detection
+              - global_service_obsess
+              - global_host_obsess
+              - global_perf_data
+              - manage_tokens
+    ActionAccess.AccessActionOutput:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        id:
+          type: string
+        category:
+          description: 'What the action bears on'
+          type: string
+          enum:
+            - global
+            - poller
+            - command
+            - service
+            - host
+            - engine
+            - administration
+    ActionAccess.AccessActionOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: string
+            category:
+              description: 'What the action bears on'
+              type: string
+              enum:
+                - global
+                - poller
+                - command
+                - service
+                - host
+                - engine
+                - administration
+      description: |-
+        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+    ActionAccess.ActionAccessListItemOutput:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        activated:
+          type: boolean
+        access_groups_count:
+          type: integer
+    ActionAccess.ActionAccessListItemOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            description:
+              type: string
+            activated:
+              type: boolean
+            access_groups_count:
+              type: integer
+      description: |-
+        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+    ActionAccess.CreateActionAccessInput:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        description:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type: string
+        activated:
+          type: boolean
+        access_group_ids:
+          maxItems: 10000
+          type: array
+          items:
+            type: integer
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - top_counter
+              - poller_stats
+              - poller_listing
+              - create_edit_poller_cfg
+              - delete_poller_cfg
+              - generate_cfg
+              - generate_trap
+              - see_check_commands
+              - manage_check_commands
+              - see_notification_commands
+              - manage_notification_commands
+              - see_discovery_commands
+              - manage_discovery_commands
+              - see_miscellaneous_commands
+              - manage_miscellaneous_commands
+              - service_checks
+              - service_notifications
+              - service_acknowledgement
+              - service_disacknowledgement
+              - service_schedule_check
+              - service_schedule_forced_check
+              - service_schedule_downtime
+              - service_comment
+              - service_event_handler
+              - service_flap_detection
+              - service_passive_checks
+              - service_submit_result
+              - service_display_command
+              - host_checks
+              - host_notifications
+              - host_acknowledgement
+              - host_disacknowledgement
+              - host_schedule_check
+              - host_schedule_forced_check
+              - host_schedule_downtime
+              - host_comment
+              - host_event_handler
+              - host_flap_detection
+              - host_checks_for_services
+              - host_notifications_for_services
+              - host_submit_result
+              - global_shutdown
+              - global_restart
+              - global_notifications
+              - global_service_checks
+              - global_service_passive_checks
+              - global_host_checks
+              - global_host_passive_checks
+              - global_event_handler
+              - global_flap_detection
+              - global_service_obsess
+              - global_host_obsess
+              - global_perf_data
+              - manage_tokens
+    ActionAccess.PatchActionAccessInput.jsonMergePatch:
+      type: object
+      description: |-
+        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+      properties:
+        name:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        description:
+          maxLength: 255
+          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          type:
+            - string
+            - 'null'
+        activated:
+          type:
+            - boolean
+            - 'null'
+        access_group_ids:
+          maxItems: 10000
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        actions:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+            enum:
+              - top_counter
+              - poller_stats
+              - poller_listing
+              - create_edit_poller_cfg
+              - delete_poller_cfg
+              - generate_cfg
+              - generate_trap
+              - see_check_commands
+              - manage_check_commands
+              - see_notification_commands
+              - manage_notification_commands
+              - see_discovery_commands
+              - manage_discovery_commands
+              - see_miscellaneous_commands
+              - manage_miscellaneous_commands
+              - service_checks
+              - service_notifications
+              - service_acknowledgement
+              - service_disacknowledgement
+              - service_schedule_check
+              - service_schedule_forced_check
+              - service_schedule_downtime
+              - service_comment
+              - service_event_handler
+              - service_flap_detection
+              - service_passive_checks
+              - service_submit_result
+              - service_display_command
+              - host_checks
+              - host_notifications
+              - host_acknowledgement
+              - host_disacknowledgement
+              - host_schedule_check
+              - host_schedule_forced_check
+              - host_schedule_downtime
+              - host_comment
+              - host_event_handler
+              - host_flap_detection
+              - host_checks_for_services
+              - host_notifications_for_services
+              - host_submit_result
+              - global_shutdown
+              - global_restart
+              - global_notifications
+              - global_service_checks
+              - global_service_passive_checks
+              - global_host_checks
+              - global_host_passive_checks
+              - global_event_handler
+              - global_flap_detection
+              - global_service_obsess
+              - global_host_obsess
+              - global_perf_data
+              - manage_tokens
+    ActionAccess.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            description:
+              type: string
+            activated:
+              type: boolean
+            access_groups:
+              type: array
+              items:
+                $ref: '#/components/schemas/LinkedAccessGroupOutput.jsonld'
+            actions:
+              type: array
+              items:
+                type: string
+                enum:
+                  - top_counter
+                  - poller_stats
+                  - poller_listing
+                  - create_edit_poller_cfg
+                  - delete_poller_cfg
+                  - generate_cfg
+                  - generate_trap
+                  - see_check_commands
+                  - manage_check_commands
+                  - see_notification_commands
+                  - manage_notification_commands
+                  - see_discovery_commands
+                  - manage_discovery_commands
+                  - see_miscellaneous_commands
+                  - manage_miscellaneous_commands
+                  - service_checks
+                  - service_notifications
+                  - service_acknowledgement
+                  - service_disacknowledgement
+                  - service_schedule_check
+                  - service_schedule_forced_check
+                  - service_schedule_downtime
+                  - service_comment
+                  - service_event_handler
+                  - service_flap_detection
+                  - service_passive_checks
+                  - service_submit_result
+                  - service_display_command
+                  - host_checks
+                  - host_notifications
+                  - host_acknowledgement
+                  - host_disacknowledgement
+                  - host_schedule_check
+                  - host_schedule_forced_check
+                  - host_schedule_downtime
+                  - host_comment
+                  - host_event_handler
+                  - host_flap_detection
+                  - host_checks_for_services
+                  - host_notifications_for_services
+                  - host_submit_result
+                  - global_shutdown
+                  - global_restart
+                  - global_notifications
+                  - global_service_checks
+                  - global_service_passive_checks
+                  - global_host_checks
+                  - global_host_passive_checks
+                  - global_event_handler
+                  - global_flap_detection
+                  - global_service_obsess
+                  - global_host_obsess
+                  - global_perf_data
+                  - manage_tokens
+      description: |-
+        An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
+        with the read-write access.
+    DuplicateActionAccess:
+      type: object
+      description: 'The outcome of one copy, or of one requested action access that could not be copied'
+      properties:
+        copy_id:
+          description: 'The copy, absent when the duplication failed'
+          type:
+            - integer
+            - 'null'
+        status:
+          description: '204 for a copy, 404 for an unknown action access, 422 when the name of a copy would be too long'
+          type: integer
+        message:
+          type: string
+        source_id:
+          description: 'The action access that could not be copied, absent for a copy'
+          type:
+            - integer
+            - 'null'
+    DuplicateActionAccess.DuplicateActionAccessesInput:
+      type: object
+      description: 'The outcome of one copy, or of one requested action access that could not be copied'
+      required:
+        - ids
+      properties:
+        ids:
+          maxItems: 100
+          type: array
+          items:
+            type: integer
+        nb_duplicates:
+          minimum: 1
+          maximum: 10
+          type: integer
+    DuplicateActionAccess.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            copy_id:
+              description: 'The copy, absent when the duplication failed'
+              type:
+                - integer
+                - 'null'
+            status:
+              description: '204 for a copy, 404 for an unknown action access, 422 when the name of a copy would be too long'
+              type: integer
+            message:
+              type: string
+            source_id:
+              description: 'The action access that could not be copied, absent for a copy'
+              type:
+                - integer
+                - 'null'
+      description: 'The outcome of one copy, or of one requested action access that could not be copied'

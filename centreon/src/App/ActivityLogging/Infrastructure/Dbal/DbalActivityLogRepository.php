@@ -101,6 +101,7 @@ final readonly class DbalActivityLogRepository extends DbalRepository implements
     private const MAX_FIELD_VALUE_BYTES = 65535;
     private const TARGET_TYPE_VALUE_MAP = [
         TargetTypeEnum::AccessGroup->value => 'access group',
+        TargetTypeEnum::ActionAccess->value => 'action access',
         TargetTypeEnum::Command->value => 'command',
         TargetTypeEnum::Host->value => 'host',
         // host templates share the host object type
