@@ -29,8 +29,8 @@ final readonly class ProxyUrl
 {
     private const PROTOCOLS = ['http', 'https', 'socks4', 'socks4a', 'socks5', 'socks5h'];
 
-    /** An optional user, a host name or an IPv6 address, an optional port and path. */
-    private const ADDRESS = '~^(?:[^/\s@[:cntrl:]]*@)?(?:[\p{L}\p{M}\p{N}._-]+|\[[0-9a-f:.]+\])(?::(\d{1,5}))?(?:/[^\s@[:cntrl:]]*)?$~iuD';
+    /** A host name or an IPv6 address, then an optional port and path. */
+    private const ADDRESS = '~^(?:[\p{L}\p{M}\p{N}._-]+|\[([^\]]+)\])(?::(\d{1,5}))?(?:/[^\s[:cntrl:]]*)?$~uD';
 
     /**
      * @param string $value protocol://[user:password@]host[:port]
@@ -64,7 +64,15 @@ final readonly class ProxyUrl
             $url = $matches[2];
         }
 
+        // The user and password the address itself may hold: those of the settings win over them
         $credentials = '';
+        $separator = mb_strrpos($url, '@');
+        if ($separator !== false) {
+            [$user, $password] = [...explode(':', mb_substr($url, 0, $separator), 2), ''];
+            $credentials = self::credentials(rawurldecode($user), rawurldecode($password));
+            $url = mb_substr($url, $separator + 1);
+        }
+
         $user = trim((string) ($options['proxy_user'] ?? ''));
         $password = (string) ($options['proxy_password'] ?? '');
         // vault-stored proxy passwords can not be resolved in this container
@@ -72,13 +80,7 @@ final readonly class ProxyUrl
         // vault path as a password
         $vaultPasswordSkipped = $user !== '' && str_starts_with($password, 'secret::');
         if ($user !== '' && ! $vaultPasswordSkipped) {
-            $credentials = rawurlencode($user);
-            if ($password !== '') {
-                $credentials .= ':' . rawurlencode($password);
-            }
-            $credentials .= '@';
-            // Those of the settings win over the ones the address holds: it can not carry both
-            $url = self::withoutCredentials($url);
+            $credentials = self::credentials($user, $password);
         }
 
         $port = trim((string) ($options['proxy_port'] ?? ''));
@@ -87,21 +89,25 @@ final readonly class ProxyUrl
         // The HTTP client quotes the whole address when it refuses it: it is given no credentials to quote
         if (! self::isUsable($protocol, $url . $portSuffix)) {
             $credentials = '';
-            $url = self::withoutCredentials($url);
         }
 
         return new self("{$protocol}://{$credentials}{$url}{$portSuffix}", $vaultPasswordSkipped);
     }
 
-    private static function withoutCredentials(string $address): string
+    private static function credentials(string $user, #[\SensitiveParameter] string $password): string
     {
-        return (string) preg_replace('~^.*@~s', '', $address);
+        return rawurlencode($user) . ($password !== '' ? ':' . rawurlencode($password) : '') . '@';
     }
 
     private static function isUsable(string $protocol, string $address): bool
     {
-        return \in_array($protocol, self::PROTOCOLS, true)
-            && preg_match(self::ADDRESS, $address, $matches) === 1
-            && (! isset($matches[1]) || ((int) $matches[1] >= 1 && (int) $matches[1] <= 65535));
+        if (! \in_array($protocol, self::PROTOCOLS, true) || preg_match(self::ADDRESS, $address, $matches) !== 1) {
+            return false;
+        }
+        $ipv6 = $matches[1] ?? '';
+        $port = $matches[2] ?? '';
+
+        return ($ipv6 === '' || filter_var($ipv6, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV6) !== false)
+            && ($port === '' || ((int) $port >= 1 && (int) $port <= 65535));
     }
 }
