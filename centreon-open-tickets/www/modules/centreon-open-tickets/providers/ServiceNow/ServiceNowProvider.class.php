@@ -96,6 +96,8 @@ class ServiceNowProvider extends AbstractProvider
      * Test the service
      *
      * @param TokenInfo $info The post information from webservice
+     *
+     * @throws Exception if an argument is missing or if the authentication fails
      * @return bool
      */
     public static function test($info)
@@ -111,28 +113,23 @@ class ServiceNowProvider extends AbstractProvider
             throw new Exception('Missing arguments.');
         }
 
-        try {
-            $tokens = self::getAccessToken(
-                [
-                    'instance' => $info['instance'],
-                    'server_address' => $info['serverAddress'] ?? self::DEFAULT_SERVER_ADDRESS,
-                    'client_id' => $info['clientId'],
-                    'client_secret' => $info['clientSecret'],
-                    'username' => $info['username'],
-                    'password' => $info['password'],
-                    'proxy_address' => $info['proxyAddress'],
-                    'proxy_port' => $info['proxyPort'],
-                    'proxy_username' => $info['proxyUsername'],
-                    'proxy_password' => $info['proxyPassword'],
-                    'peer_verify' => $info['peerVerify'] ?? true,
-                    'ca_cert_path' => $info['caCertPath'] ?? '',
-                ]
-            );
+        // Errors are not caught here so that the user knows why the test failed
+        self::getAccessToken([
+            'instance' => $info['instance'],
+            'server_address' => $info['serverAddress'] ?? self::DEFAULT_SERVER_ADDRESS,
+            'client_id' => $info['clientId'],
+            'client_secret' => $info['clientSecret'],
+            'username' => $info['username'],
+            'password' => $info['password'],
+            'proxy_address' => $info['proxyAddress'],
+            'proxy_port' => $info['proxyPort'],
+            'proxy_username' => $info['proxyUsername'],
+            'proxy_password' => $info['proxyPassword'],
+            'peer_verify' => $info['peerVerify'] ?? true,
+            'ca_cert_path' => $info['caCertPath'] ?? '',
+        ]);
 
-            return true;
-        } catch (Exception $e) {
-            return false;
-        }
+        return true;
     }
 
     /**
