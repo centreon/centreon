@@ -6,3 +6,4 @@ packages:
 
 overrides:
   react-resizable: 3.0.5
+  browserslist@<4.28.7: ~4.28.7
