@@ -9,6 +9,12 @@ on:
   pull_request:
     paths:
       - "php-tools/**"
+      - "centreon/phpstan.*.neon"
+      - "centreon-awie/phpstan.*.neon"
+      - "centreon-dsm/phpstan.*.neon"
+      - "centreon-open-tickets/phpstan.*.neon"
+      - "centreon/doc/php/adr/**"
+      - "!**/phpstan.*.baseline.neon"
   push:
     branches:
       - develop
@@ -17,6 +23,12 @@ on:
       - "[2-9][0-9].[0-9][0-9].x"
     paths:
       - "php-tools/**"
+      - "centreon/phpstan.*.neon"
+      - "centreon-awie/phpstan.*.neon"
+      - "centreon-dsm/phpstan.*.neon"
+      - "centreon-open-tickets/phpstan.*.neon"
+      - "centreon/doc/php/adr/**"
+      - "!**/phpstan.*.baseline.neon"
 
 jobs:
   dependency-scan:
