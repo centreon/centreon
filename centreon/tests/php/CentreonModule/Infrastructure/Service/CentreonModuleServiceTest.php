@@ -169,7 +169,7 @@ class CentreonModuleServiceTest extends TestCase
     public function testUpdateInternalWidgetsAttemptsEveryInternalWidgetThenReturnsTheFailures(): void
     {
         $source = $this->createMock(WidgetSource::class);
-        $source->method('getList')->willReturn([
+        $source->expects($this->once())->method('getList')->with(null, true, null)->willReturn([
             $this->module('grid-map', updated: true, internal: true),
             $this->module('third-party', updated: false),
             $this->module('single-metric', updated: true, internal: true),
@@ -188,6 +188,15 @@ class CentreonModuleServiceTest extends TestCase
 
         $this->assertSame(['grid-map: Unknown type : compare found in configuration file'], $failures);
         $this->assertSame(['single-metric'], $updatedWidgets, 'A failing widget does not stop the others, and only internal ones are updated');
+    }
+
+    public function testUpdateInternalWidgetsReturnsNoFailureWhenEveryWidgetIsUpdated(): void
+    {
+        $source = $this->createMock(WidgetSource::class);
+        $source->method('getList')->willReturn([$this->module('grid-map', updated: true, internal: true)]);
+        $source->expects($this->once())->method('update')->with('grid-map')->willReturn($this->module('grid-map', updated: true, internal: true));
+
+        $this->assertSame([], $this->service($source, WidgetSource::TYPE)->updateInternalWidgets());
     }
 
     private function service(ModuleSource|WidgetSource $source, string $type = ModuleSource::TYPE): CentreonModuleService

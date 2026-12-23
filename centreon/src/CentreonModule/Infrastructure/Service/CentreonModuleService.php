@@ -221,10 +221,10 @@ class CentreonModuleService
             } catch (\Throwable $exception) {
                 LoggerUpgrade::create()->error(
                     InstalledVersions::getRootPackage()['pretty_version'],
-                    \sprintf('The update of the "%s" widget failed', $widget->getId()),
+                    sprintf('The update of the "%s" widget failed', $widget->getId()),
                     $exception
                 );
-                $failures[] = \sprintf('%s: %s', $widget->getId(), $exception->getMessage());
+                $failures[] = sprintf('%s: %s', $widget->getId(), $exception->getMessage());
             }
         }
 

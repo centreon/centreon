@@ -74,7 +74,6 @@ try {
         "Post-update phase completed in {$durationMs}ms"
     );
 
-    // Like a failed module, a failed widget does not block the upgrade.
     if ($widgetFailures !== []) {
         echo json_encode(
             [

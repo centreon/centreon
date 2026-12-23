@@ -209,8 +209,8 @@ table.StyleDottedHr th {
 }
 .warning-msg {
     background-color: #fff3cd;
-    border: 1px solid var(--color-warning-light);
-    color: var(--color-warning-dark);
+    border: 1px solid #ffe69c;
+    color: #664d03;
     padding: 6px 10px;
     border-radius: 4px;
 }
