@@ -21712,7 +21712,7 @@ msgid "{{count}} identity provider rules will also be deleted."
 msgstr ""
 
 #: unknown
-msgid "Linked to {{links}}. They will lose the rights this gives them."
+msgid "Linked to {{links}}. Except administrators, they will lose the rights this gives them."
 msgstr ""
 
 #: unknown

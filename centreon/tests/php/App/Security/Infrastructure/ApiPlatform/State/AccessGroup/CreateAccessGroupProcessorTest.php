@@ -135,6 +135,39 @@ final class CreateAccessGroupProcessorTest extends AccessGroupApiTestCase
         $response = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "ops-{$this->tag}", 'alias' => 'Ops', 'contact_ids' => range(1, 10001)]]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('10000', $response->getContent(false));
+        self::assertStringContainsString('10000 elements or less', $response->getContent(false));
+    }
+
+    public function testItReportsEveryListWithAnUnknownId(): void
+    {
+        $this->login();
+
+        $response = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "ops-{$this->tag}", 'alias' => 'Ops', 'contact_ids' => [999999], 'menu_access_ids' => [999999]]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString('contact_ids', $response->getContent(false));
+        self::assertStringContainsString('menu_access_ids', $response->getContent(false));
+    }
+
+    public function testItRefusesTheNameOfACloudRule(): void
+    {
+        $this->insertGroup('ops', ['cloud_specific' => 1]);
+        $this->login();
+
+        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "ops-{$this->tag}", 'alias' => 'Ops']]);
+
+        self::assertResponseStatusCodeSame(409);
+    }
+
+    public function testItRefusesTheTargetsThePageDoesNotOffer(): void
+    {
+        $managedId = $this->insert('acl_resources', ['acl_res_name' => 'managed', 'locked' => 1]);
+        $templateId = $this->insertContact('template', register: 0);
+        $this->login();
+
+        foreach ([['resource_access_ids' => [$managedId]], ['contact_ids' => [$templateId]]] as $links) {
+            $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "ops-{$this->tag}", 'alias' => 'Ops', ...$links]]);
+            self::assertResponseStatusCodeSame(422);
+        }
     }
 }

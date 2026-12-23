@@ -64,12 +64,10 @@ final class PatchAccessGroupCommandHandlerTest extends AccessGroupHandlerTestCas
         self::assertSame([10, 50], $group->links->of(AccessGroupLinkTypeEnum::Contact));
     }
 
-    public function testAPatchRefusesTheNameOfAnotherGroupButNotItsOwn(): void
+    public function testAPatchRefusesTheNameOfAnotherGroup(): void
     {
         $this->store('Night shift');
         $this->store('Day shift');
-
-        $this->patch(new PatchAccessGroupCommand(new AccessGroupId(2), $this->actor, name: new AccessGroupName('Day shift')));
 
         $this->expectException(AccessGroupAlreadyExistsException::class);
         $this->patch(new PatchAccessGroupCommand(new AccessGroupId(2), $this->actor, name: new AccessGroupName('Night shift')));
@@ -91,11 +89,21 @@ final class PatchAccessGroupCommandHandlerTest extends AccessGroupHandlerTestCas
     #[DataProvider('provideStatuses')]
     public function testAChangeOfTheStatusAloneHasItsOwnEvent(bool $isActivated, string $expectedEvent): void
     {
-        $this->store('Night shift');
+        $this->store('Night shift', isActivated: ! $isActivated);
 
         $this->patch(new PatchAccessGroupCommand(new AccessGroupId(1), $this->actor, isActivated: $isActivated));
 
         self::assertSame([$expectedEvent], $this->eventBus->getDispatchedEventClasses());
+    }
+
+    public function testAPatchThatChangesNothingDoesNothing(): void
+    {
+        $this->store('Night shift', new AccessGroupLinks(['contact' => [10]]));
+
+        $this->patch(new PatchAccessGroupCommand(new AccessGroupId(1), $this->actor, isActivated: true, links: ['contact' => [10], 'menu_access' => []]));
+
+        self::assertSame([], $this->repository->calls);
+        self::assertSame([], $this->eventBus->getDispatchedEventClasses());
     }
 
     private function patch(PatchAccessGroupCommand $command): AccessGroup

@@ -8,7 +8,7 @@ import { labelName } from '../translatedLabels';
 import { getPanel, initializeListing, openRow } from './initialize';
 
 const warning =
-  'Linked to 2 contacts, 1 contact group. They will lose the rights this gives them. 3 identity provider rules will also be deleted.';
+  'Linked to 2 contacts, 1 contact group. Except administrators, they will lose the rights this gives them. 3 identity provider rules will also be deleted.';
 
 const selectRow = async (id: number): Promise<void> => {
   await userEvent.click(screen.getByLabelText(`Select row ${id}`));
@@ -100,6 +100,20 @@ export default () => {
 
       expect(request.body).toEqual({ ids: [1], nb_duplicates: 1 });
       expect(await screen.findByText('Access rule duplicated')).toBeVisible();
+    });
+
+    it('names the group that could not be duplicated', async () => {
+      await initializeListing({ isCopyPartial: true });
+
+      await userEvent.click(screen.getByLabelText('Select all'));
+      await openMoreActions();
+      await userEvent.click(
+        await screen.findByTestId(listingDataTestIds.massive.duplicate)
+      );
+      await userEvent.click(await screen.findByTestId('confirm'));
+      await waitForRequest('@duplicateAccessGroups');
+
+      expect(await screen.findByText(/Guests \(Name too long\)/)).toBeVisible();
     });
 
     it('disables and enables a group from its row', async () => {
