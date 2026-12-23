@@ -37,12 +37,7 @@ interface AccessRulesReloadRepository
     public function findConnectedUsers(): Collection;
 
     /**
-     * Has the visible resources of every access rule computed again, by the next run of the centAcl cron.
-     */
-    public function requestResourcesComputation(): void;
-
-    /**
-     * Has the sessions of the users load their rights again, at their next page.
+     * Has the sessions of the users load their rights again, at their next request.
      *
      * @param ?Collection<UserId> $userIds null for every connected user
      */

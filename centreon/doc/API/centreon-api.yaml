@@ -9236,7 +9236,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           links: {}
       summary: 'Reload the access rules'
-      description: 'Has the visible resources of every access rule computed again in the background, within a minute, and the sessions of the users load their rights again at their next page.'
+      description: 'Has the visible resources of every access rule computed again in the background, within a minute, and the sessions of the users load their rights again at their next request.'
       parameters: []
       requestBody:
         description: 'The new AccessRulesReload resource'
@@ -21071,10 +21071,11 @@ components:
             - 'null'
           format: date-time
         is_reload_pending:
-          description: 'Whether the user has yet to load their new rights, at their next page'
+          description: 'Whether a session of the user has yet to load their new rights, at its next request'
           type: boolean
     AccessRulesReload.ReloadAccessRulesInput:
       type: object
+      additionalProperties: false
       properties:
         user_ids:
           minItems: 1
@@ -21104,5 +21105,5 @@ components:
                 - 'null'
               format: date-time
             is_reload_pending:
-              description: 'Whether the user has yet to load their new rights, at their next page'
+              description: 'Whether a session of the user has yet to load their new rights, at its next request'
               type: boolean

@@ -5,12 +5,12 @@ import userEvent from '@testing-library/user-event';
 import {
   labelConnectedUsersLoadFailed,
   labelNoConnectedUser,
+  labelNoReloadPending,
   labelReloadForEveryone,
   labelReloadForSelection,
   labelReloadPending,
   labelReloadRequested,
-  labelRetry,
-  labelUpToDate
+  labelRetry
 } from '../translatedLabels';
 import initialize, { interceptUsers } from './initialize';
 
@@ -35,7 +35,7 @@ describe('Reload access rules: ', () => {
 
     expect(alice.getByText('2')).toBeVisible();
     expect(alice.getByText(/March 2, 2026/)).toBeVisible();
-    expect(alice.getByText(labelUpToDate)).toBeVisible();
+    expect(alice.getByText(labelNoReloadPending)).toBeVisible();
     expect(
       within(await getRow('bob')).getByText(labelReloadPending)
     ).toBeVisible();
@@ -80,6 +80,18 @@ describe('Reload access rules: ', () => {
     const { request } = await waitForRequest('@reload');
 
     expect(request.body).toEqual({ user_ids: [11] });
+  });
+
+  it('reads the status again once the reload is accepted', async () => {
+    initialize();
+    const alice = within(await getRow('alice'));
+
+    expect(alice.getByText(labelNoReloadPending)).toBeVisible();
+
+    interceptUsers({ isEveryonePending: true });
+    await userEvent.click(await getButton(labelReloadForEveryone));
+
+    expect(await alice.findByText(labelReloadPending)).toBeVisible();
   });
 
   it('keeps the selection when the API refuses the reload', async () => {

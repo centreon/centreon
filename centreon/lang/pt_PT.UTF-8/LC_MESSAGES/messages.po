@@ -24738,7 +24738,11 @@ msgid "Last activity"
 msgstr ""
 
 #: unknown
-msgid "Reload at next page"
+msgid "Reload pending"
+msgstr ""
+
+#: unknown
+msgid "No reload pending"
 msgstr ""
 
 #: unknown

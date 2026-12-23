@@ -46,9 +46,17 @@ export const users = [
 
 export const interceptUsers = ({
   hasFailed = false,
-  isEmpty = false
-}: Pick<Props, 'hasFailed' | 'isEmpty'> = {}): void => {
-  const member = isEmpty ? [] : users;
+  isEmpty = false,
+  isEveryonePending = false
+}: Pick<Props, 'hasFailed' | 'isEmpty'> & {
+  isEveryonePending?: boolean;
+} = {}): void => {
+  const member = isEmpty
+    ? []
+    : users.map((user) => ({
+        ...user,
+        is_reload_pending: user.is_reload_pending || isEveryonePending
+      }));
 
   interceptAPIRequest({
     alias: 'getUsers',

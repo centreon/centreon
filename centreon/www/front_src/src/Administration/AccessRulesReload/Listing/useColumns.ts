@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import {
   labelActions,
   labelLastActivity,
+  labelNoReloadPending,
   labelReloadPending,
   labelSessions,
   labelStatus,
-  labelUpToDate,
   labelUser
 } from '../translatedLabels';
 import ReloadCell from './ReloadCell';
@@ -53,7 +53,7 @@ export const useColumns = ({ canReload }: Props): Array<Column> => {
         t(
           toConnectedUser(row).isReloadPending
             ? labelReloadPending
-            : labelUpToDate
+            : labelNoReloadPending
         ),
       id: 'status',
       label: t(labelStatus),

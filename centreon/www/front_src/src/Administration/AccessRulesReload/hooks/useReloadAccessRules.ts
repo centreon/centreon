@@ -40,7 +40,8 @@ export const useReloadAccessRules = (): ReloadAccessRulesState => {
 
     queryClient.invalidateQueries({ queryKey: [connectedUsersQueryKey] });
 
-    if ((response as ResponseError)?.isError) {
+    // The API client resolves to null when the server could not be reached.
+    if (response === null || (response as ResponseError)?.isError) {
       return false;
     }
 

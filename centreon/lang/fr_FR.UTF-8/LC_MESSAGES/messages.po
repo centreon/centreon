@@ -25510,8 +25510,12 @@ msgid "Last activity"
 msgstr "Dernière activité"
 
 #: unknown
-msgid "Reload at next page"
-msgstr "Rechargement à la prochaine page"
+msgid "Reload pending"
+msgstr "Rechargement en attente"
+
+#: unknown
+msgid "No reload pending"
+msgstr "Aucun rechargement en attente"
 
 #: unknown
 msgid "Reload for everyone"

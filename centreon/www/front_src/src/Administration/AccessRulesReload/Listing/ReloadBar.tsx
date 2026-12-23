@@ -17,7 +17,6 @@ interface Props {
   selectedUsers: Array<ConnectedUser>;
 }
 
-// One button, whose label tells who it reloads the access rules for.
 const ReloadBar = ({ onReloaded, selectedUsers }: Props): ReactElement => {
   const { t } = useTranslation();
   const { isReloading, reload } = useReloadAccessRules();

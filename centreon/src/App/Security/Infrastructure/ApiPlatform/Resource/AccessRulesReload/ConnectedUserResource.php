@@ -54,12 +54,14 @@ use App\Security\Infrastructure\ApiPlatform\State\AccessRulesReload\ReloadAccess
             uriTemplate: '/administration/access_rules_reload',
             input: ReloadAccessRulesInput::class,
             output: false,
+            // a misspelled `user_ids` must not reload everyone
+            denormalizationContext: ['allow_extra_attributes' => false],
             status: 204,
             processor: ReloadAccessRulesProcessor::class,
             openapi: new Model\Operation(
                 summary: 'Reload the access rules',
                 description: 'Has the visible resources of every access rule computed again in the background, within a '
-                    . 'minute, and the sessions of the users load their rights again at their next page.',
+                    . 'minute, and the sessions of the users load their rights again at their next request.',
                 responses: [
                     204 => new Model\Response('Reload requested'),
                     401 => new Model\Response('Authentication required'),
@@ -81,7 +83,7 @@ final readonly class ConnectedUserResource
         public int $sessionsCount,
         #[ApiProperty(description: 'When the user last contacted the server; null when unknown')]
         public ?\DateTimeImmutable $lastActivity,
-        #[ApiProperty(description: 'Whether the user has yet to load their new rights, at their next page')]
+        #[ApiProperty(description: 'Whether a session of the user has yet to load their new rights, at its next request')]
         public bool $isReloadPending,
     ) {
     }

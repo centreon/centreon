@@ -78,11 +78,6 @@ final readonly class DbalAccessRulesReloadRepository extends DbalRepository impl
         return new Collection(array_map($this->transformer->transform(...), $rows), ConnectedUser::class);
     }
 
-    public function requestResourcesComputation(): void
-    {
-        $this->connection->executeStatement("UPDATE acl_resources SET changed = '1'");
-    }
-
     public function refreshSessions(?Collection $userIds): void
     {
         $qb = $this->connection->createQueryBuilder()

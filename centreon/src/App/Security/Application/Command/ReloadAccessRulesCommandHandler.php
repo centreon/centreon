@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Application\Command;
 
 use App\Security\Domain\Repository\AccessRulesReloadRepository;
+use App\Security\Domain\Repository\ResourceAccessRepository;
 use App\Shared\Application\Command\AsCommandHandler;
 
 /**
@@ -33,13 +34,14 @@ use App\Shared\Application\Command\AsCommandHandler;
 final readonly class ReloadAccessRulesCommandHandler
 {
     public function __construct(
+        private ResourceAccessRepository $resourceAccessRepository,
         private AccessRulesReloadRepository $repository,
     ) {
     }
 
     public function __invoke(ReloadAccessRulesCommand $command): void
     {
-        $this->repository->requestResourcesComputation();
+        $this->resourceAccessRepository->flagAllResourcesAsChanged();
         $this->repository->refreshSessions($command->userIds);
     }
 }

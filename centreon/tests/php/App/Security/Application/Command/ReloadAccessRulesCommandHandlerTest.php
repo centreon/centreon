@@ -26,28 +26,38 @@ namespace Tests\App\Security\Application\Command;
 use App\Security\Application\Command\ReloadAccessRulesCommand;
 use App\Security\Application\Command\ReloadAccessRulesCommandHandler;
 use App\Security\Domain\Aggregate\UserId;
-use App\Security\Domain\Repository\AccessRulesReloadRepository;
 use App\Shared\Domain\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\App\Security\Infrastructure\Double\FakeAccessRulesReloadRepository;
+use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
 
 final class ReloadAccessRulesCommandHandlerTest extends TestCase
 {
-    public function testItComputesTheResourcesAgainAndRefreshesTheSessions(): void
+    /**
+     * @return iterable<string, array{?list<int>}>
+     */
+    public static function provideUserIds(): iterable
     {
-        $userIds = new Collection([new UserId(3)], UserId::class);
-        $repository = $this->createMock(AccessRulesReloadRepository::class);
-        $repository->expects(self::once())->method('requestResourcesComputation');
-        $repository->expects(self::once())->method('refreshSessions')->with($userIds);
+        yield 'some users' => [[3, 4]];
 
-        (new ReloadAccessRulesCommandHandler($repository))(new ReloadAccessRulesCommand($userIds));
+        yield 'everyone' => [null];
     }
 
-    public function testItRefreshesEverySessionWithoutUsers(): void
+    /**
+     * @param ?list<int> $ids
+     */
+    #[DataProvider('provideUserIds')]
+    public function testItComputesTheResourcesAgainAndRefreshesTheSessions(?array $ids): void
     {
-        $repository = $this->createMock(AccessRulesReloadRepository::class);
-        $repository->expects(self::once())->method('requestResourcesComputation');
-        $repository->expects(self::once())->method('refreshSessions')->with(null);
+        $resourceAccesses = new FakeResourceAccessRepository();
+        $repository = new FakeAccessRulesReloadRepository();
 
-        (new ReloadAccessRulesCommandHandler($repository))(new ReloadAccessRulesCommand(null));
+        (new ReloadAccessRulesCommandHandler($resourceAccesses, $repository))(new ReloadAccessRulesCommand(
+            $ids === null ? null : new Collection(array_map(static fn (int $id): UserId => new UserId($id), $ids), UserId::class),
+        ));
+
+        self::assertTrue($resourceAccesses->allResourcesFlaggedAsChanged);
+        self::assertSame([$ids], $repository->refreshes);
     }
 }
