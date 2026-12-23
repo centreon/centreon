@@ -49,15 +49,4 @@ final readonly class PatchResourceAccessCommand
         public array $includesAll = [],
     ) {
     }
-
-    public function changesStatusOnly(): bool
-    {
-        return $this->isActivated !== null
-            && ! $this->name instanceof ResourceAccessName
-            && $this->description === null
-            && $this->comment === null
-            && $this->accessGroupIds === null
-            && $this->targetIds === []
-            && $this->includesAll === [];
-    }
 }

@@ -25374,8 +25374,8 @@ msgid "Service categories"
 msgstr "Catégories de services"
 
 #: unknown
-msgid "Narrows what is chosen above: only the resources that match every filter stay visible. An empty filter narrows nothing."
-msgstr "Restreint ce qui est choisi plus haut : seules les ressources qui correspondent à tous les filtres restent visibles. Un filtre vide ne restreint rien."
+msgid "Narrows the hosts and the services chosen above: only those that match every filter stay visible. An empty filter narrows nothing. The filters do not apply to meta services."
+msgstr "Restreint les hôtes et les services choisis plus haut : seuls ceux qui correspondent à tous les filtres restent visibles. Un filtre vide ne restreint rien. Les filtres ne s'appliquent pas aux méta-services."
 
 #: unknown
 msgid "Resource access created"

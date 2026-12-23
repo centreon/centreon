@@ -48,16 +48,16 @@ export const getDetailResponse = (id: number) => {
     comment: 'Around the clock',
     description,
     excluded_hosts: [{ id: 31, name: 'srv-lab' }],
-    host_categories: [],
+    host_categories: [{ id: 60, name: 'Paris' }],
     host_groups: [{ id: 40, name: 'Linux' }],
     hosts: [],
     id,
     image_folders: [],
-    meta_services: [],
+    meta_services: [{ id: 70, name: 'Mean load' }],
     name,
     pollers: [{ id: 50, name: 'Central' }],
-    service_categories: [],
-    service_groups: []
+    service_categories: [{ id: 80, name: 'Disks' }],
+    service_groups: [{ id: 90, name: 'Web' }]
   };
 };
 

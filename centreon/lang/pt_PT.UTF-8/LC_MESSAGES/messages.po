@@ -24602,7 +24602,7 @@ msgid "Service categories"
 msgstr ""
 
 #: unknown
-msgid "Narrows what is chosen above: only the resources that match every filter stay visible. An empty filter narrows nothing."
+msgid "Narrows the hosts and the services chosen above: only those that match every filter stay visible. An empty filter narrows nothing. The filters do not apply to meta services."
 msgstr ""
 
 #: unknown

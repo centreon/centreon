@@ -39,7 +39,7 @@ export const labelImageFolders = 'Image folders';
 export const labelAllImageFolders = 'All image folders';
 export const labelFilters = 'Filters';
 export const labelFiltersHelper =
-  'Narrows what is chosen above: only the resources that match every filter stay visible. An empty filter narrows nothing.';
+  'Narrows the hosts and the services chosen above: only those that match every filter stay visible. An empty filter narrows nothing. The filters do not apply to meta services.';
 export const labelPollers = 'Pollers';
 export const labelHostCategories = 'Host categories';
 export const labelServiceCategories = 'Service categories';

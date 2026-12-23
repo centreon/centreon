@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Event;
 
 /**
- * The name, a text, the links or the targets of the resource access changed.
+ * Any change other than the status alone.
  */
 final readonly class ResourceAccessUpdated extends ResourceAccessEvent
 {

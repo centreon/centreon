@@ -26,13 +26,15 @@ namespace App\Security\Infrastructure\ApiPlatform\Resource\ResourceAccess;
 use App\Security\Domain\Aggregate\ResourceAccess;
 use App\Security\Domain\Aggregate\ResourceAccessName;
 use App\Security\Domain\Aggregate\ResourceAccessTargetTypeEnum;
+use App\Security\Infrastructure\Validator\ExistingAccessGroups;
+use App\Security\Infrastructure\Validator\ExistingResourceAccessTargets;
 use App\Shared\Infrastructure\Validator\Constraints\IdList;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * An `all…` flag includes every target of its type, those created later too: the ids of that type are then ignored.
- * The name and the description are trimmed. The uniqueness of the name and the existence of the access groups and
- * of the targets are checked by the command handler, as they need the stored ones.
+ * An `all…` flag includes every target of its type, those created later too: the ids of that type are then not kept.
+ * The name and the description are trimmed. The command handler checks that the name is free, for a 409 rather than a
+ * 422.
  */
 final readonly class CreateResourceAccessInput
 {
@@ -66,39 +68,29 @@ final readonly class CreateResourceAccessInput
         #[Assert\Length(max: ResourceAccess::COMMENT_MAX_BYTES, countUnit: Assert\Length::COUNT_BYTES)]
         public string $comment = '',
         public bool $activated = true,
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingAccessGroups()])]
         public array $accessGroupIds = [],
         public bool $allHosts = false,
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::Host)])]
         public array $hostIds = [],
         public bool $allHostGroups = false,
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::HostGroup)])]
         public array $hostGroupIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ExcludedHost)])]
         public array $excludedHostIds = [],
         public bool $allServiceGroups = false,
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ServiceGroup)])]
         public array $serviceGroupIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::MetaService)])]
         public array $metaServiceIds = [],
         public bool $allImageFolders = true,
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ImageFolder)])]
         public array $imageFolderIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::Poller)])]
         public array $pollerIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::HostCategory)])]
         public array $hostCategoryIds = [],
-        #[IdList]
-        #[Assert\Count(max: self::MAX_LINKS)]
+        #[Assert\Sequentially([new Assert\Count(max: self::MAX_LINKS), new IdList(), new ExistingResourceAccessTargets(ResourceAccessTargetTypeEnum::ServiceCategory)])]
         public array $serviceCategoryIds = [],
     ) {
     }

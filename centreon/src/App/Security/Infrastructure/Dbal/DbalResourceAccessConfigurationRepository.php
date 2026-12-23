@@ -63,6 +63,9 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
     private const GROUP_TABLE_NAME = 'acl_res_group_relations';
     private const INSERT_BATCH_SIZE = 500;
 
+    /** Has the `centAcl` cron compute what it opens on its next run. */
+    private const TO_COMPUTE = ['changed' => '1'];
+
     /**
      * @param TransformerInterface<RowTypeAlias, ResourceAccess> $transformer
      */
@@ -82,6 +85,7 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
             $value = $qb->createNamedParameter($this->containing($search));
             $qb->andWhere($qb->expr()->or(
                 $qb->expr()->like('m.acl_res_name', $value),
+                $qb->expr()->like('m.acl_res_name', $qb->createNamedParameter($this->containing($this->encode($search)))),
                 $qb->expr()->like('m.acl_res_alias', $value),
             ));
         }
@@ -97,13 +101,13 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
 
         $pagination = $criteria->getPagination();
         if (! $pagination instanceof Pagination) {
-            return $this->createResourceAccesses($qb);
+            return $this->createResourceAccesses($qb, withTargetIds: false);
         }
 
         $this->applyPagination($qb, $pagination);
 
         return new InMemoryPaginator(
-            items: $this->createResourceAccesses($qb),
+            items: $this->createResourceAccesses($qb, withTargetIds: false),
             totalItems: $this->countMatching($qb, 'COUNT(m.acl_res_id)'),
             currentPage: $pagination->page,
             itemsPerPage: $pagination->itemsPerPage,
@@ -135,8 +139,7 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
             ->from(self::TABLE_NAME, 'm')
             ->where($qb->expr()->in(
                 'm.acl_res_name',
-                // Older versions stored the name with HTML entities.
-                $qb->createNamedParameter([$name->value, htmlentities($name->value, \ENT_QUOTES, 'UTF-8')], ArrayParameterType::STRING),
+                $qb->createNamedParameter([$name->value, $this->encode($name->value)], ArrayParameterType::STRING),
             ))
             ->setMaxResults(1);
 
@@ -184,9 +187,11 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
     public function update(ResourceAccess $resourceAccess, ResourceAccess $previous): void
     {
         $id = $resourceAccess->id();
-        $this->connection->update(self::TABLE_NAME, $this->columns($resourceAccess), ['acl_res_id' => $id->value]);
 
-        // Only what changed: the links left out of the reads stay in place.
+        // Only what changed: a concurrent change of another property is not undone, the links left out of the reads stay.
+        $changes = array_diff_assoc($this->columns($resourceAccess), $this->columns($previous));
+        $this->connection->update(self::TABLE_NAME, [...$changes, ...self::TO_COMPUTE], ['acl_res_id' => $id->value]);
+
         $this->deleteLinks(self::GROUP_TABLE_NAME, 'acl_group_id', $id, array_diff($previous->accessGroupIds, $resourceAccess->accessGroupIds));
         $this->insertAccessGroups($id, array_diff($resourceAccess->accessGroupIds, $previous->accessGroupIds));
 
@@ -263,13 +268,13 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
     /**
      * @return Collection<ResourceAccess>
      */
-    private function createResourceAccesses(QueryBuilder $qb): Collection
+    private function createResourceAccesses(QueryBuilder $qb, bool $withTargetIds = true): Collection
     {
         /** @var list<array{acl_res_id: int|string, acl_res_name: string, acl_res_alias: string|null, acl_res_comment: string|null, acl_res_activate: string|null, all_hosts: string|null, all_hostgroups: string|null, all_servicegroups: string|null, all_image_folders: int|string}> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
         $ids = array_map(static fn (array $row): int => (int) $row['acl_res_id'], $rows);
         $accessGroupIds = $this->findAccessGroupIds($ids);
-        $targetIds = $this->findTargetIds($ids);
+        $targetIds = $withTargetIds ? $this->findTargetIds($ids) : [];
 
         return new Collection(
             array_map(
@@ -357,7 +362,7 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
 
     private function insertResourceAccess(ResourceAccess $resourceAccess): void
     {
-        $this->connection->insert(self::TABLE_NAME, $this->columns($resourceAccess));
+        $this->connection->insert(self::TABLE_NAME, [...$this->columns($resourceAccess), ...self::TO_COMPUTE]);
 
         $this->setId($resourceAccess, new ResourceAccessId((int) $this->connection->lastInsertId()));
     }
@@ -443,8 +448,6 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
     }
 
     /**
-     * `changed` has the `centAcl` cron compute what it opens on its next run.
-     *
      * @return array<string, string>
      */
     private function columns(ResourceAccess $resourceAccess): array
@@ -452,16 +455,31 @@ final readonly class DbalResourceAccessConfigurationRepository extends DbalRepos
         $targets = $resourceAccess->targets;
 
         return [
-            'acl_res_name' => $resourceAccess->name->value,
-            'acl_res_alias' => $resourceAccess->description,
+            'acl_res_name' => $this->toStored($resourceAccess->name->value),
+            'acl_res_alias' => $this->toStored($resourceAccess->description),
             'acl_res_comment' => $resourceAccess->comment,
             'acl_res_activate' => $resourceAccess->isActivated ? '1' : '0',
             'all_hosts' => $targets->includesAll(ResourceAccessTargetTypeEnum::Host) ? '1' : '0',
             'all_hostgroups' => $targets->includesAll(ResourceAccessTargetTypeEnum::HostGroup) ? '1' : '0',
             'all_servicegroups' => $targets->includesAll(ResourceAccessTargetTypeEnum::ServiceGroup) ? '1' : '0',
             'all_image_folders' => $targets->includesAll(ResourceAccessTargetTypeEnum::ImageFolder) ? '1' : '0',
-            'changed' => '1',
         ];
+    }
+
+    /**
+     * A text with characters the inputs refuse comes from a copy: it is stored encoded, as its original.
+     */
+    private function toStored(string $text): string
+    {
+        return preg_match(ResourceAccessName::FORBIDDEN_CHARACTERS_PATTERN, $text) === 1 ? $this->encode($text) : $text;
+    }
+
+    /**
+     * As older versions stored the name.
+     */
+    private function encode(string $text): string
+    {
+        return htmlentities($text, \ENT_QUOTES, 'UTF-8');
     }
 
     private function containing(string $value): string
