@@ -24827,7 +24827,7 @@ msgstr "Les listes en mode Remplacer écraseront les listes correspondantes de t
 
 #: unknown
 msgid "\"None\" can't be combined with other options. Set this list to Replace, or service templates with other options won't be updated."
-msgstr "« Aucun » ne peut pas être combiné avec d'autres options. Passez cette liste en mode Remplacer, sinon les modèles de service ayant d'autres options ne seront pas mis à jour."
+msgstr "« Aucune » ne peut pas être combinée avec d'autres options. Passez cette liste en mode Remplacer, sinon les modèles de service ayant d'autres options ne seront pas mis à jour."
 
 #: unknown
 msgid "Service templates updated"
