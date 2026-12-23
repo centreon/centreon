@@ -18,4 +18,5 @@ export const labelNoConnectedUser =
   'No connected user. Administrators are not listed: they see everything.';
 export const labelConnectedUsersLoadFailed =
   'The connected users could not be loaded';
+export const labelReloadFailed = 'The reload could not be requested';
 export const labelRetry = 'Retry';

@@ -25555,3 +25555,7 @@ msgstr "Les pages n'ont pas pu être chargées"
 #: unknown
 msgid "The actions could not be loaded"
 msgstr "Les actions n'ont pas pu être chargées"
+
+#: unknown
+msgid "The reload could not be requested"
+msgstr "Le rechargement n'a pas pu être demandé"

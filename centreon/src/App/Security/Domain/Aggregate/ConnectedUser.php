@@ -32,7 +32,7 @@ final readonly class ConnectedUser
 {
     /**
      * @param ?\DateTimeImmutable $lastActivity null when no session recorded one
-     * @param bool $isReloadPending a session of the user has yet to load their new rights, at its next request
+     * @param bool $isReloadPending a reload was requested that no session of the user has taken into account yet
      */
     public function __construct(
         public UserId $id,

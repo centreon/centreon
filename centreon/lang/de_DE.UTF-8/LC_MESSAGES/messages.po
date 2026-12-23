@@ -22404,3 +22404,7 @@ msgstr ""
 #: unknown
 msgid "The connected users could not be loaded"
 msgstr ""
+
+#: unknown
+msgid "The reload could not be requested"
+msgstr ""

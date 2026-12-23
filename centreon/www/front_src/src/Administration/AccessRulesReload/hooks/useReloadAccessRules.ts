@@ -12,19 +12,19 @@ import {
   accessRulesReloadBaseEndpoint,
   accessRulesReloadEndpoint
 } from '../api/endpoints';
-import { labelReloadRequested } from '../translatedLabels';
+import { labelReloadFailed, labelReloadRequested } from '../translatedLabels';
 import { connectedUsersQueryKey } from './useConnectedUsers';
 
 interface ReloadAccessRulesState {
   isReloading: boolean;
   // For every connected user without ids. Resolves with whether the API
-  // accepted the request; the API client shows its errors.
+  // accepted the request.
   reload: (userIds?: Array<number>) => Promise<boolean>;
 }
 
 export const useReloadAccessRules = (): ReloadAccessRulesState => {
   const { t } = useTranslation();
-  const { showSuccessMessage } = useSnackbar();
+  const { showErrorMessage, showSuccessMessage } = useSnackbar();
   const queryClient = useQueryClient();
 
   const { isMutating, mutateAsync } = useMutationQuery<object, undefined>({
@@ -40,8 +40,14 @@ export const useReloadAccessRules = (): ReloadAccessRulesState => {
 
     queryClient.invalidateQueries({ queryKey: [connectedUsersQueryKey] });
 
-    // The API client resolves to null when the server could not be reached.
-    if (response === null || (response as ResponseError)?.isError) {
+    // A refusal whose body is not JSON resolves to null, with no message.
+    if (response === null) {
+      showErrorMessage(t(labelReloadFailed));
+
+      return false;
+    }
+
+    if ((response as ResponseError)?.isError) {
       return false;
     }
 

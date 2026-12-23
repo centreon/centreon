@@ -14,7 +14,10 @@ const ReloadCell = ({ row }: ComponentColumnProps): ReactElement => {
   const { t } = useTranslation();
   const { isReloading, reload } = useReloadAccessRules();
   const { id, name } = toConnectedUser(row);
-  const label = t(labelReloadForUser, { name });
+  const label = t(labelReloadForUser, {
+    interpolation: { escapeValue: false },
+    name
+  });
 
   return (
     <IconButton

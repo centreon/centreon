@@ -23,8 +23,12 @@ const Listing = ({ isFetching, users }: Props): ReactElement => {
   const columns = useColumns({ canReload });
   const [selectedIds, setSelectedIds] = useState<Array<number>>([]);
 
-  // From the current rows: a user who logged out leaves the selection.
   const selectedUsers = users.filter(({ id }) => selectedIds.includes(id));
+
+  // A user who logged out leaves the selection, for good.
+  if (selectedUsers.length < selectedIds.length) {
+    setSelectedIds(selectedUsers.map(({ id }) => id));
+  }
 
   return (
     <ListingComponent<ConnectedUser>

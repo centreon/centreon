@@ -37,7 +37,7 @@ interface AccessRulesReloadRepository
     public function findConnectedUsers(): Collection;
 
     /**
-     * Has the sessions of the users load their rights again, at their next request.
+     * Has the sessions of the users load their rights again, at their next page.
      *
      * @param ?Collection<UserId> $userIds null for every connected user
      */

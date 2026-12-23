@@ -29,12 +29,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class ReloadAccessRulesInput
 {
+    private const MAX_USERS = 10000;
+
     /**
      * @param ?list<int> $userIds
      */
     public function __construct(
         #[ApiProperty(description: 'The users whose sessions load their rights again; null or absent for every connected user')]
-        #[Assert\Count(min: 1)]
+        #[Assert\Count(min: 1, max: self::MAX_USERS)]
         #[IdList]
         public ?array $userIds = null,
     ) {

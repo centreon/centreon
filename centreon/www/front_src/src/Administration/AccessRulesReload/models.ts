@@ -1,6 +1,6 @@
 export interface ConnectedUser {
   id: number;
-  // A session of the user has yet to load the new rights, at its next request.
+  // A reload was requested that no session of the user took into account yet.
   isReloadPending: boolean;
   lastActivity: string | null;
   name: string;

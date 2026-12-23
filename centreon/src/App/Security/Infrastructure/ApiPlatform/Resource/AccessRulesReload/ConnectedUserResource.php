@@ -61,7 +61,7 @@ use App\Security\Infrastructure\ApiPlatform\State\AccessRulesReload\ReloadAccess
             openapi: new Model\Operation(
                 summary: 'Reload the access rules',
                 description: 'Has the visible resources of every access rule computed again in the background, within a '
-                    . 'minute, and the sessions of the users load their rights again at their next request.',
+                    . 'minute, and the sessions of the users load their rights again at their next page.',
                 responses: [
                     204 => new Model\Response('Reload requested'),
                     401 => new Model\Response('Authentication required'),
@@ -83,7 +83,7 @@ final readonly class ConnectedUserResource
         public int $sessionsCount,
         #[ApiProperty(description: 'When the user last contacted the server; null when unknown')]
         public ?\DateTimeImmutable $lastActivity,
-        #[ApiProperty(description: 'Whether a session of the user has yet to load their new rights, at its next request')]
+        #[ApiProperty(description: 'Whether a reload was requested that no session of the user has taken into account yet')]
         public bool $isReloadPending,
     ) {
     }

@@ -90,6 +90,8 @@ final class ReloadAccessRulesProcessorTest extends AccessRulesReloadApiTestCase
         // an emptied selection must not reload everyone
         yield 'none' => [[]];
 
+        yield 'too many' => [range(1, 10001)];
+
         yield 'zero' => [[0]];
 
         yield 'text' => [['all']];

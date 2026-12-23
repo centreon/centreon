@@ -6,11 +6,12 @@ import {
 } from '@centreon/ui-context';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { interceptAPIRequest, Method } from '@test-setup/api';
+import { interceptAPIRequest, interceptRequest, Method } from '@test-setup/api';
 import { render } from '@test-setup/render';
 import type { RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
+import { HttpResponse } from 'msw';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter as Router } from 'react-router';
 
@@ -25,6 +26,7 @@ interface Props {
   hasWriteAccess?: boolean;
   isEmpty?: boolean;
   isReloadRefused?: boolean;
+  isReloadUnreadable?: boolean;
 }
 
 export const users = [
@@ -32,7 +34,7 @@ export const users = [
     id: 11,
     is_reload_pending: false,
     last_activity: '2026-03-02T10:15:00+00:00',
-    name: 'alice',
+    name: "alice d'arc",
     sessions_count: 2
   },
   {
@@ -47,16 +49,20 @@ export const users = [
 export const interceptUsers = ({
   hasFailed = false,
   isEmpty = false,
-  isEveryonePending = false
+  isEveryonePending = false,
+  userIds = users.map(({ id }) => id)
 }: Pick<Props, 'hasFailed' | 'isEmpty'> & {
   isEveryonePending?: boolean;
+  userIds?: Array<number>;
 } = {}): void => {
   const member = isEmpty
     ? []
-    : users.map((user) => ({
-        ...user,
-        is_reload_pending: user.is_reload_pending || isEveryonePending
-      }));
+    : users
+        .filter(({ id }) => userIds.includes(id))
+        .map((user) => ({
+          ...user,
+          is_reload_pending: user.is_reload_pending || isEveryonePending
+        }));
 
   interceptAPIRequest({
     alias: 'getUsers',
@@ -73,7 +79,8 @@ const initialize = ({
   hasFailed,
   hasWriteAccess = true,
   isEmpty,
-  isReloadRefused = false
+  isReloadRefused = false,
+  isReloadUnreadable = false
 }: Props = {}): RenderResult => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
@@ -96,6 +103,15 @@ const initialize = ({
     response: isReloadRefused ? { code: 403, message: 'Refused' } : undefined,
     statusCode: isReloadRefused ? 403 : 204
   });
+
+  if (isReloadUnreadable) {
+    interceptRequest(
+      Method.POST,
+      `**${accessRulesReloadEndpoint}`,
+      () => new HttpResponse(null, { status: 502 }),
+      'reload'
+    );
+  }
 
   // A client of its own, so no cache leaks from one test to the next.
   const queryClient = new QueryClient({

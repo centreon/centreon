@@ -6,6 +6,7 @@ import {
   labelConnectedUsersLoadFailed,
   labelNoConnectedUser,
   labelNoReloadPending,
+  labelReloadFailed,
   labelReloadForEveryone,
   labelReloadForSelection,
   labelReloadPending,
@@ -31,10 +32,11 @@ describe('Reload access rules: ', () => {
   it('lists the connected users with their sessions and status', async () => {
     initialize();
 
-    const alice = within(await getRow('alice'));
+    const alice = within(await getRow("alice d'arc"));
 
     expect(alice.getByText('2')).toBeVisible();
     expect(alice.getByText(/March 2, 2026/)).toBeVisible();
+    expect(within(await getRow('bob')).queryByText(/19(69|70)/)).toBeNull();
     expect(alice.getByText(labelNoReloadPending)).toBeVisible();
     expect(
       within(await getRow('bob')).getByText(labelReloadPending)
@@ -49,7 +51,7 @@ describe('Reload access rules: ', () => {
 
   it('reloads for everyone without a selection', async () => {
     initialize();
-    await getRow('alice');
+    await getRow("alice d'arc");
 
     await userEvent.click(await getButton(labelReloadForEveryone));
 
@@ -73,9 +75,9 @@ describe('Reload access rules: ', () => {
 
   it('reloads for one user from their row', async () => {
     initialize();
-    await getRow('alice');
+    await getRow("alice d'arc");
 
-    await userEvent.click(await getButton('Reload for alice'));
+    await userEvent.click(await getButton("Reload for alice d'arc"));
 
     const { request } = await waitForRequest('@reload');
 
@@ -84,7 +86,7 @@ describe('Reload access rules: ', () => {
 
   it('reads the status again once the reload is accepted', async () => {
     initialize();
-    const alice = within(await getRow('alice'));
+    const alice = within(await getRow("alice d'arc"));
 
     expect(alice.getByText(labelNoReloadPending)).toBeVisible();
 
@@ -106,14 +108,41 @@ describe('Reload access rules: ', () => {
     expect(await getButton(labelReloadForSelection)).toBeVisible();
   });
 
+  it('tells a failure the API does not explain', async () => {
+    initialize({ isReloadUnreadable: true });
+
+    await userEvent.click(within(await getRow('bob')).getByRole('checkbox'));
+    await userEvent.click(await getButton(labelReloadForSelection));
+
+    expect(await screen.findByText(labelReloadFailed)).toBeVisible();
+    expect(screen.queryByText(labelReloadRequested)).toBeNull();
+    expect(await getButton(labelReloadForSelection)).toBeVisible();
+  });
+
+  it('forgets a selected user who logged out', async () => {
+    initialize();
+    await userEvent.click(within(await getRow('bob')).getByRole('checkbox'));
+
+    interceptUsers({ userIds: [11] });
+    await userEvent.click(await getButton("Reload for alice d'arc"));
+
+    expect(await getButton(labelReloadForEveryone)).toBeVisible();
+    expect(screen.queryByText('bob')).toBeNull();
+
+    interceptUsers();
+    await userEvent.click(await getButton("Reload for alice d'arc"));
+
+    expect(within(await getRow('bob')).getByRole('checkbox')).not.toBeChecked();
+  });
+
   it('only shows the list without write access', async () => {
     initialize({ hasWriteAccess: false });
-    await getRow('alice');
+    await getRow("alice d'arc");
 
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryByText(labelReloadForEveryone)).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Reload for alice' })
+      screen.queryByRole('button', { name: "Reload for alice d'arc" })
     ).toBeNull();
   });
 
@@ -127,6 +156,6 @@ describe('Reload access rules: ', () => {
     interceptUsers();
     await userEvent.click(await getButton(labelRetry));
 
-    expect(await getRow('alice')).toBeVisible();
+    expect(await getRow("alice d'arc")).toBeVisible();
   });
 });
