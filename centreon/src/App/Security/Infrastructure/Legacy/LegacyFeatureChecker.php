@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\Security\Infrastructure\Legacy;
 
+use App\Security\Infrastructure\FeatureCheckerInterface;
 use App\Shared\Infrastructure\Legacy\LegacyContainer;
 use Core\Common\Infrastructure\FeatureFlags;
 use Webmozart\Assert\Assert;
@@ -31,16 +32,13 @@ use Webmozart\Assert\Assert;
  * Resolves the legacy flags per call, never in the constructor: LegacyContainer boots the legacy kernel on first use
  * and is only spared by its #[Lazy] proxy.
  */
-final readonly class LegacyFeatureChecker
+final readonly class LegacyFeatureChecker implements FeatureCheckerInterface
 {
     public function __construct(
         private LegacyContainer $legacyContainer,
     ) {
     }
 
-    /**
-     * Whether the platform has this feature: false for an unknown one.
-     */
     public function isEnabled(string $feature): bool
     {
         $flags = $this->legacyContainer->get(FeatureFlags::class);

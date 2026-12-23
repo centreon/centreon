@@ -45,7 +45,7 @@ final class DuplicateMenuAccessesCommandHandlerTest extends MenuAccessHandlerTes
 
         $result = (new DuplicateMenuAccessesCommandHandler($this->repository, $this->eventBus, new MockClock()))(
             new DuplicateMenuAccessesCommand(
-                new Collection([new MenuAccessId(1), new MenuAccessId(3), new MenuAccessId(404)], MenuAccessId::class),
+                new Collection([new MenuAccessId(1), new MenuAccessId(1), new MenuAccessId(3), new MenuAccessId(404)], MenuAccessId::class),
                 $this->actor,
                 2,
             ),

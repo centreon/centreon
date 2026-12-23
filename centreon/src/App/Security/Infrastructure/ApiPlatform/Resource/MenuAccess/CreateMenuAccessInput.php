@@ -36,7 +36,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class CreateMenuAccessInput
 {
     public const MAX_LINKS = 10000;
-    public const FORBIDDEN_CHARACTERS_MESSAGE = 'This value must not contain "<", ">" nor control characters.';
+    public const FORBIDDEN_CHARACTERS_MESSAGE = 'This value must not contain "<", ">", control characters nor HTML entities.';
     public const DUPLICATED_PAGE_MESSAGE = 'A page can only be given one right.';
 
     /**

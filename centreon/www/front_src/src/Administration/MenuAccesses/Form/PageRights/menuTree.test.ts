@@ -93,6 +93,11 @@ describe('Menu tree', () => {
     expect(found.id).toBe(1);
     expect(found.children.map(({ id }) => id)).toEqual([11]);
     expect(found.children[0].children.map(({ id }) => id)).toEqual([112]);
+    // a menu found by its own name keeps all that is under it
+    expect(search('page 11')[0].children[0].children).toEqual([
+      readable,
+      simple
+    ]);
     expect(search('nothing')).toEqual([]);
     expect(search('')).toEqual([root, other]);
   });

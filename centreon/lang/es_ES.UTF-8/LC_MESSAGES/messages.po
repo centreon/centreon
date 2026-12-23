@@ -25965,3 +25965,7 @@ msgstr ""
 #: unknown
 msgid "The pages could not be loaded"
 msgstr ""
+
+#: unknown
+msgid "Pages also open, which this platform does not show: {{number}}"
+msgstr ""

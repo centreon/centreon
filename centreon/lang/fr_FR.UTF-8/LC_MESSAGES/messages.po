@@ -25180,3 +25180,7 @@ msgstr "Replier {{name}}"
 #: unknown
 msgid "The pages could not be loaded"
 msgstr "Les pages n'ont pas pu être chargées"
+
+#: unknown
+msgid "Pages also open, which this platform does not show: {{number}}"
+msgstr "Pages également ouvertes, que cette plateforme n'affiche pas : {{number}}"

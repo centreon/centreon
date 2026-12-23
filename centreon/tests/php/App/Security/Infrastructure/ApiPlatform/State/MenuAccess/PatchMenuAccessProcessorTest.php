@@ -138,7 +138,7 @@ final class PatchMenuAccessProcessorTest extends MenuAccessApiTestCase
      */
     public static function provideProperties(): iterable
     {
-        foreach (['name', 'alias', 'activated', 'access_group_ids', 'pages'] as $property) {
+        foreach (['name', 'alias', 'comment', 'activated', 'access_group_ids', 'pages'] as $property) {
             yield $property => [$property];
         }
     }
@@ -152,5 +152,18 @@ final class PatchMenuAccessProcessorTest extends MenuAccessApiTestCase
         $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => [$property => null]]);
 
         self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testAPatchStoresEveryText(): void
+    {
+        $id = $this->insertMenuAccess('ops');
+        $this->login();
+
+        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['name' => " Équipe {$this->tag} ", 'alias' => ' Nuit ', 'comment' => "Jour\n<3", 'activated' => false]]);
+        self::assertResponseStatusCodeSame(200);
+
+        $body = $this->request('GET', self::URI . "/{$id}", ['headers' => self::JSON])->toArray();
+        $expected = ['name' => "Équipe {$this->tag}", 'alias' => 'Nuit', 'comment' => "Jour\n<3", 'activated' => false];
+        self::assertEquals($expected, array_intersect_key($body, $expected));
     }
 }

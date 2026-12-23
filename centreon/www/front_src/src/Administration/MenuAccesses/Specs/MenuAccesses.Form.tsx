@@ -6,6 +6,7 @@ import { panelDataTestIds } from '../../../Configuration/ConfigurationBase/Panel
 import { labelAlreadyExists } from '../../../Configuration/ConfigurationBase/translatedLabels';
 import {
   labelAlias,
+  labelForbiddenCharacters,
   labelMainMenu,
   labelName,
   labelNoPageFound,
@@ -83,6 +84,12 @@ export default () => {
       await initializeListing();
       await openRow('Operators', 1);
 
+      expect(
+        await screen.findByText(
+          'Pages also open, which this platform does not show: 1'
+        )
+      ).toBeVisible();
+
       await click('page-right-200');
       await click('page-toggle-100');
       await click('page-right-110');
@@ -111,7 +118,9 @@ export default () => {
 
       const search = await screen.findByPlaceholderText(labelSearchPage);
 
-      await userEvent.type(search, 'templates{Enter}');
+      expect(screen.queryByText(/does not show/)).toBeNull();
+
+      await userEvent.type(search, 'templates');
 
       expect(screen.getByText('Host templates')).toBeVisible();
       expect(screen.queryByText('Host groups')).toBeNull();
@@ -165,6 +174,27 @@ export default () => {
       await userEvent.tab();
 
       expect(await screen.findByText(labelRequired)).toBeVisible();
+      expect(screen.getByTestId(panelDataTestIds.save)).toBeDisabled();
+    });
+
+    it('refuses the characters and the length the API refuses', async () => {
+      await initializeListing();
+      await openCreationForm();
+
+      const name = await getField(labelName);
+
+      for (const text of ['<b>', 'R&amp;D']) {
+        await userEvent.clear(name);
+        await userEvent.type(name, text);
+        await userEvent.tab();
+        expect(await screen.findByText(labelForbiddenCharacters)).toBeVisible();
+      }
+
+      await userEvent.clear(name);
+      await userEvent.click(name);
+      await userEvent.paste('n'.repeat(256));
+      await userEvent.tab();
+      expect(await screen.findByText(/255/)).toBeVisible();
       expect(screen.getByTestId(panelDataTestIds.save)).toBeDisabled();
     });
 

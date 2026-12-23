@@ -37,7 +37,7 @@ use Tests\App\ActivityLogging\Infrastructure\Double\FakeActivityLogRepository;
 
 final class LogMenuAccessEventHandlerTest extends TestCase
 {
-    public function testItWritesOneLineForOneCreated(): void
+    public function testItWritesOneLineForACreatedMenuAccess(): void
     {
         $repository = new FakeActivityLogRepository();
         $handler = new LogMenuAccessEventHandler($repository, new MenuAccessActivityLogFactory());
