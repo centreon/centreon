@@ -19,10 +19,10 @@ export const useStyles = makeStyles()((theme) => ({
   thumbnailFallbackIcon: {
     backgroundColor: theme.palette.background.default,
     borderRadius: '50%',
-    bottom: theme.spacing(1),
     height: theme.spacing(3),
+    left: theme.spacing(1),
     position: 'absolute',
-    right: theme.spacing(1),
+    top: theme.spacing(1),
     width: theme.spacing(3)
   }
 }));

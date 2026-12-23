@@ -5,10 +5,10 @@ const useFavoriteFilterStyles = makeStyles()((theme) => ({
     border: `1px solid ${theme.palette.divider}`
   },
   containerActive: {
-    borderColor: theme.palette.error.main
+    borderColor: theme.palette.success.main
   },
   iconActive: {
-    color: theme.palette.error.main
+    color: theme.palette.success.main
   }
 }));
 

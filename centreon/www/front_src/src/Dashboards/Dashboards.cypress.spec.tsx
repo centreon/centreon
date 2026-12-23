@@ -404,12 +404,12 @@ describe('Dashboards', () => {
 
       cy.findByTestId(labelListView).should(
         'have.attr',
-        'data-selected',
+        'aria-pressed',
         'true'
       );
       cy.findByTestId(labelCardsView).should(
         'have.attr',
-        'data-selected',
+        'aria-pressed',
         'false'
       );
 
@@ -427,7 +427,7 @@ describe('Dashboards', () => {
 
       cy.findByTestId(labelCardsView).should(
         'have.attr',
-        'data-selected',
+        'aria-pressed',
         'true'
       );
 

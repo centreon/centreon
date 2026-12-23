@@ -93,13 +93,14 @@ const DashboardsOverview = (): ReactElement => {
             <DataTable.Item
               Actions={
                 <DashboardCardActions
+                  canEdit={hasEditPermission(dashboard)}
                   dashboard={dashboard}
                   isFetchingListing={isLoading}
                   refetch={refetch}
                 />
               }
               description={dashboard.description ?? undefined}
-              hasActions={hasEditPermission(dashboard)}
+              hasActions
               hasCardAction
               onClick={navigateToDashboard(dashboard)}
               thumbnail={

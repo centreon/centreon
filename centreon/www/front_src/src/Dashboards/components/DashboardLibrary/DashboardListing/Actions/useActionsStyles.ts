@@ -5,8 +5,8 @@ export const useActionsStyles = makeStyles()((theme) => ({
   actions: {
     alignItems: 'center',
     display: 'flex',
-    height: theme.spacing(4),
     marginBottom: '3px',
+    minHeight: theme.spacing(4),
     width: '100%'
   },
   // Centered on the whole toolbar, pagination included: positioned against
@@ -35,16 +35,5 @@ export const useActionsStyles = makeStyles()((theme) => ({
     alignItems: 'center',
     display: 'flex',
     gap: theme.spacing(2)
-  },
-  viewMode: {
-    '& [data-selected="true"]': {
-      backgroundColor: theme.palette.background.paper
-    },
-    alignItems: 'center',
-    backgroundColor: theme.palette.action.hover,
-    borderRadius: theme.shape.borderRadius,
-    display: 'flex',
-    gap: theme.spacing(0.25),
-    padding: theme.spacing(0.25)
   }
 }));
