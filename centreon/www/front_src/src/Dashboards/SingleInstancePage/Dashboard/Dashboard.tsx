@@ -140,7 +140,9 @@ const Dashboard = (): ReactElement => {
               </HeaderButton>
             )}
             {!isEditing && (
-              <span className={`inline-flex ${headerFrameClassName}`}>
+              <span
+                className={`inline-flex size-8 items-center justify-center ${headerFrameClassName}`}
+              >
                 <FavoriteAction
                   dashboardId={dashboard?.id as number}
                   isFavorite={dashboard?.isFavorite as boolean}
@@ -191,6 +193,7 @@ const Dashboard = (): ReactElement => {
                 {isEditing && (
                   <Divider
                     className="border-dashed"
+                    flexItem
                     orientation="vertical"
                     variant="middle"
                   />

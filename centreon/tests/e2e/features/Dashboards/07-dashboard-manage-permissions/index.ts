@@ -102,7 +102,7 @@ Then(
 
     cy.visitDashboard(dashboards.fromDashboardAdministratorUser.name);
 
-    cy.getByTestId({ testId: 'edit' }).should('be.enabled');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('be.enabled');
     cy.getByTestId({ testId: 'share' }).should('be.enabled');
   }
 );
@@ -146,7 +146,7 @@ Then(
       loginViaApi: true
     });
     cy.visitDashboard(dashboards.fromDashboardAdministratorUser.name);
-    cy.getByTestId({ testId: 'edit' }).should('not.exist');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('not.exist');
     cy.getByTestId({ testId: 'share' }).should('not.exist');
   }
 );
@@ -256,6 +256,6 @@ Then('the restored user retains the same rights on the dashboard', () => {
   });
   cy.visitDashboard(dashboards.fromDashboardAdministratorUser.name);
   cy.url().should('match', /\/dashboards\/library\/\d+$/);
-  cy.getByTestId({ testId: 'edit' }).should('not.exist');
+  cy.getByTestId({ testId: 'edit_dashboard' }).should('not.exist');
   cy.getByTestId({ testId: 'share' }).should('not.exist');
 });

@@ -34,7 +34,9 @@ import {
 } from '../../testsUtils';
 import {
   labelAddAContact,
+  labelCreateADashboard,
   labelDashboardAddedToFavorites,
+  labelDashboards,
   labelDashboardUpdated,
   labelDelete,
   labelExpand,
@@ -59,11 +61,13 @@ import {
   labelDuplicate,
   labelEditDashboard,
   labelEditWidget,
+  labelEnterFullscreen,
   labelGlobalRefreshInterval,
   labelIfYouClickOnDiscard,
   labelInterval,
   labelManualRefreshOnly,
   labelMoreActions,
+  labelName,
   labelPleaseContactYourAdministrator,
   labelSave,
   labelTitle,
@@ -600,7 +604,108 @@ const initializeMultiWidgetDashboard = (): {
   return { store };
 };
 
+// A test ending in edition mode leaves `edit=true` in the URL: the next test,
+// or a retry, would start in edition mode.
+beforeEach(() => {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('edit');
+  window.history.replaceState(window.history.state, '', url);
+});
+
 describe('Dashboard', () => {
+  describe('Header', () => {
+    it('opens the quick access to the other dashboards from the start of the header', () => {
+      initializeAndMount(editorRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByTestId('quickaccess').as('quickAccess').should('be.visible');
+      cy.findByLabelText('page header title').then(([title]) => {
+        cy.get('@quickAccess').then(([quickAccess]) => {
+          expect(quickAccess.getBoundingClientRect().right).to.be.lessThan(
+            title.getBoundingClientRect().left
+          );
+        });
+      });
+
+      cy.get('@quickAccess').click();
+
+      cy.findByTestId('quickaccess-elements')
+        .contains('My Dashboard 2')
+        .should('be.visible');
+      cy.findByRole('button', { name: labelDashboards }).should('be.visible');
+      cy.findByRole('button', { name: labelCreateADashboard }).should(
+        'be.visible'
+      );
+    });
+
+    it('has header buttons of the same height', () => {
+      initializeAndMount(editorRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByTestId('share').then(([share]) => {
+        const { height } = share.getBoundingClientRect();
+
+        cy.findByTestId('quickaccess').then(([quickAccess]) => {
+          expect(quickAccess.getBoundingClientRect().height).to.equal(height);
+        });
+        cy.findByLabelText('FavoriteIconButton')
+          .parentsUntil('[data-testid="header-actions"]')
+          .last()
+          .then(([favorite]) => {
+            expect(favorite.getBoundingClientRect().height).to.equal(height);
+          });
+      });
+    });
+
+    it('offers fullscreen, but neither sharing nor settings, to a viewer', () => {
+      initializeAndMount(viewerRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByLabelText(labelEnterFullscreen).should('be.visible');
+      cy.findByTestId('share').should('not.exist');
+      cy.findByTestId('dashboard-settings').should('not.exist');
+    });
+
+    it('saves the name changed in the header along with the widgets', () => {
+      initializeAndMount(editorRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByLabelText(labelEditDashboard).click();
+      cy.findByLabelText(labelSave).should('be.disabled');
+
+      cy.findByTestId('dashboard-name-edit').click();
+      cy.findByLabelText(labelName).type('{selectall}Renamed{enter}');
+      cy.findByLabelText(labelSave).click();
+
+      cy.waitForRequest('@updateDashboard').then(({ request }) => {
+        const formData = new URLSearchParams(request.body);
+
+        expect(formData.get('name')).to.equal('Renamed');
+        expect(formData.has('description')).to.equal(false);
+      });
+    });
+
+    it('forgets the name changed in the header when the edition is cancelled', () => {
+      initializeAndMount(editorRoles);
+
+      cy.waitForRequest('@getDashboardDetails');
+
+      cy.findByLabelText(labelEditDashboard).click();
+      cy.findByTestId('dashboard-name-edit').click();
+      cy.findByLabelText(labelName).type('{selectall}Renamed{enter}');
+      cy.findByLabelText(labelCancel).click();
+
+      cy.findByLabelText('page header title').should(
+        'have.text',
+        'My Dashboard'
+      );
+    });
+  });
+
   describe('Roles', () => {
     it('has access to the dashboard edition features when the user has the editor role', () => {
       initializeAndMount(editorRoles);
@@ -912,7 +1017,8 @@ describe('Dashboard', () => {
 
       cy.waitForRequest('@getDashboardDetails');
 
-      cy.findByLabelText('edit').click();
+      cy.findByLabelText(labelEditDashboard).click();
+      cy.findByTestId('dashboard-settings').click();
 
       cy.contains(labelGlobalRefreshInterval).should('be.visible');
       cy.contains(labelManualRefreshOnly).should('be.visible');
@@ -927,7 +1033,8 @@ describe('Dashboard', () => {
 
       cy.waitForRequest('@getDashboardDetails');
 
-      cy.findByLabelText('edit').click();
+      cy.findByLabelText(labelEditDashboard).click();
+      cy.findByTestId('dashboard-settings').click();
 
       cy.contains(labelGlobalRefreshInterval).should('be.visible');
       cy.contains(labelManualRefreshOnly).should('be.visible');
@@ -1291,6 +1398,7 @@ describe('Dashboard with complex layout', () => {
 
     cy.waitForRequest('@getDashboardDetails');
 
+    cy.findByLabelText(labelEditDashboard).click();
     cy.findByLabelText(labelAddAWidget).click();
     cy.findByLabelText(labelWidgetType).click();
     cy.contains('Allows you to add free text').click();
