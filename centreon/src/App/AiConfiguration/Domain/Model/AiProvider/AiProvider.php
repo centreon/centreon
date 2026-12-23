@@ -128,6 +128,15 @@ final class AiProvider extends AggregateRoot
     }
 
     /**
+     * @throws InvalidAiProviderConfigurationException when the stored endpoint is one the rules of the type refuse
+     */
+    public function activate(): void
+    {
+        $this->usableEndpoint();
+        $this->isActivated = true;
+    }
+
+    /**
      * The endpoint the provider sends to: the official one of a fixed-endpoint type, whatever is stored, the
      * stored one of the other types if the rules of the type still accept it.
      *
@@ -136,6 +145,11 @@ final class AiProvider extends AggregateRoot
     public function usableEndpoint(): EndpointUrl
     {
         return $this->type->resolveEndpoint($this->endpointUrl->value);
+    }
+
+    public function deactivate(): void
+    {
+        $this->isActivated = false;
     }
 
     /**

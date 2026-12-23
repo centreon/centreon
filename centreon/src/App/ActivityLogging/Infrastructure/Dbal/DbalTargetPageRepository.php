@@ -76,6 +76,8 @@ final readonly class DbalTargetPageRepository implements TargetPageRepository
             TargetTypeEnum::HostSeverity => $this->exists('hostcategories', 'hc_id', $id, 'level IS NOT NULL') ? ConfigurationPageEnum::HostSeverity : null,
             TargetTypeEnum::ServiceCategory => $this->exists('service_categories', 'sc_id', $id, 'level IS NULL') ? ConfigurationPageEnum::ServiceCategory : null,
             TargetTypeEnum::ServiceSeverity => $this->exists('service_categories', 'sc_id', $id, 'level IS NOT NULL') ? ConfigurationPageEnum::ServiceSeverity : null,
+            // no page edits an AI provider yet
+            TargetTypeEnum::AiProvider => null,
         };
     }
 

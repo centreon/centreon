@@ -26,6 +26,7 @@ namespace Tests\App\AiConfiguration\Infrastructure\Double;
 use App\AiConfiguration\Domain\Llm\Exception\LlmException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 
 final class FakeLlmClientFactory implements LlmClientFactoryInterface
 {
@@ -41,6 +42,11 @@ final class FakeLlmClientFactory implements LlmClientFactoryInterface
     {
         ++$this->activatedProviderCalls;
 
+        return $this->getClientOrThrow();
+    }
+
+    public function forProvider(AiProvider $aiProvider): LlmClientInterface
+    {
         return $this->getClientOrThrow();
     }
 

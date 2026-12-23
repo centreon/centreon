@@ -73,7 +73,8 @@ final class ListActivityLogsProviderLogicTest extends TestCase
     private const TYPE_VALUES = '"Command", "TimePeriod", "Contact", "ContactGroup", "Host", "HostGroup", "Service", "ServiceGroup", '
         . '"Trap", "TrapGroup", "Escalation", "HostDependency", "HostGroupDependency", "ServiceDependency", "ServiceGroupDependency", '
         . '"MetaServiceDependency", "Poller", "Engine", "Broker", "Resource", "MetaService", "AccessGroup", "MenuAccess", '
-        . '"ResourceAccess", "ActionAccess", "Manufacturer", "HostCategory", "ServiceCategory", "HostSeverity", "ServiceSeverity"';
+        . '"ResourceAccess", "ActionAccess", "Manufacturer", "HostCategory", "ServiceCategory", "HostSeverity", "ServiceSeverity", '
+        . '"AiProvider"';
 
     private FakeActivityLogRepository $repository;
 

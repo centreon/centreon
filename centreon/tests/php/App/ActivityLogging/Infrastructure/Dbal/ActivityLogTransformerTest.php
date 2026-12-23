@@ -168,6 +168,7 @@ final class ActivityLogTransformerTest extends TestCase
             'servicecategories' => TargetTypeEnum::ServiceCategory,
             'hostseverity' => TargetTypeEnum::HostSeverity,
             'serviceseverity' => TargetTypeEnum::ServiceSeverity,
+            'ai_provider' => TargetTypeEnum::AiProvider,
         ];
         foreach ($tokens as $token => $type) {
             yield $token => [$token, $type];

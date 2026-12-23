@@ -23,10 +23,17 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Infrastructure\Llm;
 
+use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Llm\LlmClientInterface;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
+use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
+use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
+use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 use App\Shared\Infrastructure\Proxy\HttpProxyProviderInterface;
 use App\Shared\Infrastructure\Proxy\ProxyUrl;
 use Psr\Log\LoggerInterface;
@@ -36,6 +43,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final readonly class LlmClientFactory implements LlmClientFactoryInterface
 {
     public function __construct(
+        private AiProviderRepository $repository,
         #[Autowire(service: 'ai_configuration.http_client')]
         private HttpClientInterface $httpClient,
         #[Autowire(service: 'http_client')]
@@ -43,7 +51,6 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
         private HttpProxyProviderInterface $proxyProvider,
         private LoggerInterface $logger,
         private HostLookupInterface $hostLookup,
-        private EnvAiProviderConfiguration $configuration,
     ) {
     }
 
@@ -52,17 +59,73 @@ final readonly class LlmClientFactory implements LlmClientFactoryInterface
      */
     public function forActivatedProvider(): LlmClientInterface
     {
-        $connection = $this->configuration->connection()
+        $aiProvider = $this->repository->findActivated()
             ?? throw LlmConfigurationException::noActivatedProvider();
 
-        return new OpenAiCompatibleLlmClient(
-            httpClient: $this->httpClientFor($connection->endpointUrl),
-            endpointUrl: $connection->endpointUrl,
-            apiToken: $connection->apiToken,
-            defaultModel: $connection->model,
-            fastModel: null,
-            logger: $this->logger,
+        return $this->forProvider($aiProvider);
+    }
+
+    /**
+     * @throws LlmConfigurationException when the AI provider configuration does not allow the request
+     */
+    public function forProvider(AiProvider $aiProvider): LlmClientInterface
+    {
+        // checked on every use, so that the token is never sent to an endpoint a later rule refuses
+        try {
+            $endpointUrl = $aiProvider->usableEndpoint();
+        } catch (InvalidAiProviderConfigurationException $exception) {
+            // the exception is expected, so the bus only warns, which the web log drops: log an error here
+            $this->logger->error('The stored endpoint of an AI provider is no longer allowed.', [
+                'ai_provider_id' => $aiProvider->id()->value,
+                'type' => $aiProvider->type()->value,
+                'exception' => $exception,
+            ]);
+
+            throw LlmConfigurationException::endpointNotAllowed($exception);
+        }
+
+        return $this->buildClient(
+            $aiProvider->type(),
+            $endpointUrl,
+            $aiProvider->apiToken(),
+            $aiProvider->defaultModel(),
+            $aiProvider->fastModel(),
         );
+    }
+
+    /**
+     * @throws LlmConfigurationException when a type that needs a token is given none
+     */
+    private function buildClient(
+        AiProviderTypeEnum $type,
+        EndpointUrl $endpointUrl,
+        ?StoredApiToken $storedApiToken,
+        ModelName $defaultModel,
+        ?ModelName $fastModel,
+    ): LlmClientInterface {
+        $apiToken = $storedApiToken instanceof StoredApiToken ? $this->getApiToken($storedApiToken) : null;
+        if (! $apiToken instanceof ApiToken && $type->requiresApiToken()) {
+            throw LlmConfigurationException::noApiToken();
+        }
+        $httpClient = $this->httpClientFor($endpointUrl);
+
+        $openAiCompatible = fn (): OpenAiCompatibleLlmClient => new OpenAiCompatibleLlmClient(
+            $httpClient,
+            $endpointUrl,
+            $apiToken,
+            $defaultModel,
+            $fastModel,
+            $type->chatCompletionsPath(),
+            $type->chatMaxTokensField(),
+            $this->logger,
+        );
+
+        return $openAiCompatible();
+    }
+
+    private function getApiToken(StoredApiToken $storedApiToken): ApiToken
+    {
+        return $storedApiToken->plainToken();
     }
 
     /**

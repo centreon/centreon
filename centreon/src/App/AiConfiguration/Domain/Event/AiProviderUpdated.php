@@ -21,24 +21,10 @@
 
 declare(strict_types=1);
 
-namespace App\AiConfiguration\Infrastructure\Llm;
+namespace App\AiConfiguration\Domain\Event;
 
-use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
-use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
-use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
-use App\Shared\Domain\Logging\Attribute\Sensitive;
+use App\Shared\Domain\Event\AggregateUpdated;
 
-/**
- * The values of a complete and valid EnvAiProviderConfiguration.
- */
-final readonly class EnvAiProviderConnection
+final readonly class AiProviderUpdated extends AggregateUpdated
 {
-    public function __construct(
-        public EndpointUrl $endpointUrl,
-        public ModelName $model,
-        #[\SensitiveParameter]
-        #[Sensitive]
-        public ApiToken $apiToken,
-    ) {
-    }
 }

@@ -26,7 +26,9 @@ namespace App\AiAssistance\Infrastructure\ApiPlatform\State;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\AiAssistance\Infrastructure\ApiPlatform\Resource\AiAvailabilityResource;
-use App\AiConfiguration\Infrastructure\Llm\EnvAiProviderConfiguration;
+use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
+use App\AiConfiguration\Domain\Repository\AiProviderRepository;
 
 /**
  * @implements ProviderInterface<AiAvailabilityResource>
@@ -34,13 +36,23 @@ use App\AiConfiguration\Infrastructure\Llm\EnvAiProviderConfiguration;
 final readonly class GetAiAvailabilityProvider implements ProviderInterface
 {
     public function __construct(
-        private EnvAiProviderConfiguration $configuration,
+        private AiProviderRepository $repository,
     ) {
     }
 
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): AiAvailabilityResource
     {
-        if (! $this->configuration->isConfigured()) {
+        $aiProvider = $this->repository->findActivated();
+
+        if (! $aiProvider instanceof AiProvider) {
+            return new AiAvailabilityResource(isAvailable: false, reason: 'no_provider');
+        }
+
+        // a stored endpoint the rules now refuse gets no client: every AI action would be a 409.
+        // The frontend decoder only accepts 'no_provider', so it is reported as no usable provider.
+        try {
+            $aiProvider->usableEndpoint();
+        } catch (InvalidAiProviderConfigurationException) {
             return new AiAvailabilityResource(isAvailable: false, reason: 'no_provider');
         }
 

@@ -134,6 +134,8 @@ final class DbalTargetPageRepositoryTest extends KernelTestCase
         yield 'resourceaccess' => [TargetTypeEnum::ResourceAccess, static fn (self $test, string $name): int => $test->insert('acl_resources', ['acl_res_name' => $name]), ConfigurationPageEnum::ResourceAccess];
 
         yield 'actionaccess' => [TargetTypeEnum::ActionAccess, static fn (self $test, string $name): int => $test->insert('acl_actions', ['acl_action_name' => $name]), ConfigurationPageEnum::ActionAccess];
+
+        yield 'ai provider' => [TargetTypeEnum::AiProvider, static fn (self $test, string $name): int => random_int(1, PHP_INT_MAX), null];
     }
 
     /**

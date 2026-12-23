@@ -76,7 +76,7 @@ parameters:
               - { type: classNameRegex, value: '#^Adaptation\\Log\\#' }
 
     ruleset:
-        ActivityLogging: [ MonitoringConfiguration, Security, Shared, Vendors, TypeAliases, PhpNative ]
+        ActivityLogging: [ AiConfiguration, MonitoringConfiguration, Security, Shared, Vendors, TypeAliases, PhpNative ]
         AiAssistance: [ AiConfiguration, Security, Shared, Vendors, TypeAliases, PhpNative ]
         AiConfiguration: [ Security, Shared, Vendors, TypeAliases, PhpNative ]
         MonitoringConfiguration: [ Security, Shared, Vendors, TypeAliases, PhpNative, AdaptationLog ]
