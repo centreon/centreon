@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import { stackedColumns, twoColumnsFromWide } from '../../ResourceForm/grid';
 import {
   schedulingColumns,
   stackedColumns,
