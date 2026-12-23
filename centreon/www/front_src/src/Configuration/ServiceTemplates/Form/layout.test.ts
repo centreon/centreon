@@ -1,6 +1,9 @@
 import type { TFunction } from 'i18next';
 
-import { labelGeneralInformation } from '../translatedLabels';
+import {
+  labelGeneralInformation,
+  labelServiceMonitoringProperties
+} from '../translatedLabels';
 import { getPlacedBlockIds, layout, placeBlocks } from './layout';
 import {
   getAvailableSections,
@@ -59,6 +62,7 @@ describe('layout', () => {
     const shown = getSectionLabels({ isCloudPlatform: false, t });
 
     expect(shown[0]).toBe(labelGeneralInformation);
+    expect(shown[1]).toBe(labelServiceMonitoringProperties);
     expect(shown).toEqual(
       layout.map(({ label }) => label).filter((label) => shown.includes(label))
     );
