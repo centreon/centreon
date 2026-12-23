@@ -7798,6 +7798,67 @@ paths:
       summary: 'Get the AI features availability'
       description: 'AI features are available when an AI provider is enabled and its spend limit is not reached. The frontend hides the AI features when no provider is enabled, and disables them when the budget is exhausted.'
       parameters: []
+  /api/ai/graph-explanation:
+    post:
+      operationId: api_aigraph-explanation_post
+      tags:
+        - AiAssistance
+      responses:
+        '403':
+          description: 'The user has no access to the Resources Status page'
+        '409':
+          description: 'No AI provider is enabled, or its spend limit is reached'
+        '502':
+          description: 'The AI provider could not be reached or rejected the request, or its API token could not be read from the vault'
+        '200':
+          description: 'AiAssistance resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ExplainGraphResource.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplainGraphResource'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '422':
+          description: 'An error occurred'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+      summary: 'Explain a performance graph'
+      description: 'Produce a plain-text explanation of a performance graph (what the metrics show over the displayed window, whether it looks healthy, where it is heading, suggested next steps) from the metric summary displayed in the details panel. The explanation is produced by the enabled AI provider: the provided figures are sent to it.'
+      parameters: []
+      requestBody:
+        description: 'The new AiAssistance resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/ExplainGraphResource.ExplainGraphInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExplainGraphResource.ExplainGraphInput'
+        required: true
   /api/ai/incident-summary:
     post:
       operationId: api_aiincident-summary_post
@@ -19782,6 +19843,78 @@ components:
         is_in_downtime:
           description: 'Whether the resource is in downtime'
           type: boolean
+    ExplainGraphResource:
+      type: object
+      properties:
+        explanation:
+          description: 'Plain-text explanation of the performance graph'
+          type: string
+        model:
+          description: 'Model that produced the explanation'
+          type: string
+          example: claude-sonnet-4-6
+        truncated:
+          description: 'Whether the explanation was cut at the length limit of the answer: it is then incomplete'
+          type: boolean
+    ExplainGraphResource.ExplainGraphInput:
+      type: object
+      properties:
+        name:
+          minLength: 1
+          maxLength: 255
+          description: 'Name of the resource'
+          type: string
+          example: Ping
+        resource_type:
+          minLength: 1
+          maxLength: 50
+          description: 'Type of the resource'
+          type: string
+          example: service
+        metrics:
+          minItems: 1
+          maxItems: 50
+          description: 'The graph metrics summarised over the displayed window'
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphMetricInput'
+        parent_name:
+          maxLength: 255
+          description: 'Name of the parent host, for services'
+          type:
+            - string
+            - 'null'
+          example: db-server-01
+        time_range:
+          maxLength: 255
+          description: 'Human-readable label of the displayed time window'
+          type:
+            - string
+            - 'null'
+          example: '2026-06-14 13:00 → 2026-06-15 13:00'
+        performance_data:
+          maxLength: 10000
+          description: 'Latest performance data, carrying thresholds'
+          type:
+            - string
+            - 'null'
+    ExplainGraphResource.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            explanation:
+              description: 'Plain-text explanation of the performance graph'
+              type: string
+            model:
+              description: 'Model that produced the explanation'
+              type: string
+              example: claude-sonnet-4-6
+            truncated:
+              description: 'Whether the explanation was cut at the length limit of the answer: it is then incomplete'
+              type: boolean
     ExplainResourceResource:
       type: object
       properties:
@@ -19872,6 +20005,40 @@ components:
             truncated:
               description: 'Whether the explanation was cut at the length limit of the answer: it is then incomplete'
               type: boolean
+    GraphMetricInput:
+      type: object
+      properties:
+        name:
+          minLength: 1
+          maxLength: 255
+          type: string
+          example: 'Round-Trip-Time Average (ms)'
+        unit:
+          maxLength: 50
+          type:
+            - string
+            - 'null'
+          example: ms
+        minimum:
+          description: 'Minimum value over the displayed window'
+          type:
+            - number
+            - 'null'
+        maximum:
+          description: 'Maximum value over the displayed window'
+          type:
+            - number
+            - 'null'
+        average:
+          description: 'Average value over the displayed window'
+          type:
+            - number
+            - 'null'
+        current:
+          description: 'Most recent value in the displayed window'
+          type:
+            - number
+            - 'null'
     IncidentEventInput:
       type: object
       properties:

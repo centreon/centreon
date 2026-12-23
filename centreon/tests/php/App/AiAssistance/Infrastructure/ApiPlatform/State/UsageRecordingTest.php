@@ -66,6 +66,15 @@ final class UsageRecordingTest extends AiAssistanceApiTestCase
     {
         yield 'resource explanation' => ['/api/ai/resource-explanation', self::PAYLOAD, 'resource_explanation'];
 
+        yield 'graph explanation' => ['/api/ai/graph-explanation', [
+            'name' => 'Ping',
+            'resource_type' => 'service',
+            'time_range' => 'the last 24 hours',
+            'metrics' => [
+                ['name' => 'Round-Trip-Time Average (ms)', 'unit' => 'ms', 'minimum' => 2, 'maximum' => 12, 'average' => 6.5, 'current' => 5],
+            ],
+        ], 'performance_graph_explanation'];
+
         yield 'alert correlation' => ['/api/ai/alert-correlation', [
             'resources' => [
                 ['name' => 'Ping', 'resource_type' => 'service', 'status' => 'CRITICAL'],

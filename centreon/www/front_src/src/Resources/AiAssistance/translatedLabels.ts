@@ -44,3 +44,10 @@ export const labelAnalyzeMinSelection =
   'Select at least one resource to analyze';
 export const labelAnalyzeMostSevere =
   'Only the {{max}} most severe of the selected resources are analyzed';
+
+export const labelExplainGraph = 'Explain graph';
+export const labelAiGraphExplanationOf = 'AI graph explanation — {{name}}';
+export const labelAiGraphExplanationDisclaimer =
+  'AI-generated from the displayed metrics: verify before acting.';
+export const labelOnlyFirstMetricsAnalyzed =
+  'Only the first {{max}} metrics were analyzed';

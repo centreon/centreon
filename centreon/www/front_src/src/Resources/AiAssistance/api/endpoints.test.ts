@@ -1,6 +1,7 @@
 import {
   aiAlertCorrelationEndpoint,
   aiAvailabilityEndpoint,
+  aiGraphExplanationEndpoint,
   aiIncidentSummaryEndpoint,
   aiResourceExplanationEndpoint,
   aiResourceFilterEndpoint,
@@ -12,6 +13,7 @@ describe('AI assistance endpoints', () => {
     const urls = [
       aiAlertCorrelationEndpoint,
       aiAvailabilityEndpoint,
+      aiGraphExplanationEndpoint,
       aiIncidentSummaryEndpoint,
       aiResourceExplanationEndpoint,
       aiResourceFilterEndpoint

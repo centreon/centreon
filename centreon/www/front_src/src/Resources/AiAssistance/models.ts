@@ -39,6 +39,12 @@ export interface CorrelateAlertsResult {
   truncated?: boolean;
 }
 
+export interface ExplainGraphResult {
+  explanation: string;
+  model: string;
+  truncated?: boolean;
+}
+
 // What the result dialog shows, whatever the feature.
 export interface AiResult {
   content: string;
