@@ -207,3 +207,10 @@ table.StyleDottedHr th {
 .link-group b {
 	margin-left: 52px;
 }
+.warning-msg {
+    background-color: #fff3cd;
+    border: 1px solid var(--color-warning-light);
+    color: var(--color-warning-dark);
+    padding: 6px 10px;
+    border-radius: 4px;
+}
