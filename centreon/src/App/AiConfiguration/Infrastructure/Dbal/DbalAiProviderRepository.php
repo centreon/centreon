@@ -84,7 +84,15 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
      */
     public function getById(AiProviderId $id): AiProvider
     {
-        return $this->fetchById($id);
+        return $this->fetchById($id, false);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getByIdForUpdate(AiProviderId $id): AiProvider
+    {
+        return $this->fetchById($id, true);
     }
 
     public function findOneByName(AiProviderName $name): ?AiProvider
@@ -105,7 +113,12 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
 
     public function findActivated(): ?AiProvider
     {
-        return $this->fetchActivated();
+        return $this->fetchActivated(false);
+    }
+
+    public function findActivatedForUpdate(): ?AiProvider
+    {
+        return $this->fetchActivated(true);
     }
 
     /**
@@ -290,7 +303,7 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
         ];
     }
 
-    private function fetchById(AiProviderId $id): AiProvider
+    private function fetchById(AiProviderId $id, bool $lock): AiProvider
     {
         $qb = $this->connection->createQueryBuilder();
 
@@ -299,6 +312,9 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
             ->where('ap.id = :id')
             ->setParameter('id', $id->value)
             ->setMaxResults(1);
+        if ($lock) {
+            $qb->forUpdate();
+        }
 
         /** @var RowTypeAlias|false $row */
         $row = $qb->executeQuery()->fetchAssociative();
@@ -309,7 +325,7 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
         return $this->transformer->transform($row);
     }
 
-    private function fetchActivated(): ?AiProvider
+    private function fetchActivated(bool $lock): ?AiProvider
     {
         $qb = $this->connection->createQueryBuilder();
 
@@ -318,6 +334,9 @@ final readonly class DbalAiProviderRepository extends DbalRepository implements 
             // the unique key on the marker: a locking read takes one index record, not a scan of the table
             ->where('ap.activated_marker = 1')
             ->setMaxResults(1);
+        if ($lock) {
+            $qb->forUpdate();
+        }
 
         /** @var RowTypeAlias|false $row */
         $row = $qb->executeQuery()->fetchAssociative();

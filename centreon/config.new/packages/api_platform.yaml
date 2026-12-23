@@ -24,7 +24,9 @@ api_platform:
         App\AiConfiguration\Domain\Exception\AiProviderCanNotBeUpdatedException: 422
         App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException: 409 # no provider enabled, it has no API token, or its stored endpoint is now refused
         App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException: 502
+        App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException: 502 # the vault (an upstream dependency) could not give the stored token back
         App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException: 422
+        App\AiConfiguration\Domain\Exception\VaultWriteFailedException: 502 # nothing was saved, the vault (an upstream dependency) failed first
         App\Security\Domain\Exception\CredentialDisabledException: 401
         App\Upgrade\Domain\Exception\MigrationSetBusyException: 409
 

@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
@@ -42,6 +43,7 @@ final readonly class TestAiProviderCommandHandler
 
     /**
      * @throws AiProviderNotFoundException when the provider to test does not exist
+     * @throws ApiTokenUnavailableException when the stored token can not be read from the vault
      * @throws LlmConfigurationException when the AI provider configuration does not allow the request
      */
     public function __invoke(TestAiProviderCommand $command): TestAiProviderResult
@@ -53,7 +55,8 @@ final readonly class TestAiProviderCommandHandler
         try {
             $response = $client->complete(LlmRequest::connectionTest($command->model));
         } catch (LlmRequestFailedException $exception) {
-            // an expected provider error is the test result
+            // an expected provider error is the test result; a platform
+            // failure (vault) propagates
             return new TestAiProviderResult(success: false, message: $exception->getMessage());
         }
 

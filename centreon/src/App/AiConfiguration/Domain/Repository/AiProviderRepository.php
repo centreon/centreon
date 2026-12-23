@@ -44,6 +44,22 @@ interface AiProviderRepository
     public function findActivated(): ?AiProvider;
 
     /**
+     * Same as {@see self::getById()}, locking the row until the end of the transaction: for a save
+     * that rewrites or deletes the row, so that a concurrent change is not overwritten with a stale
+     * copy (a token replaced and purged meanwhile would be referenced again). Call it before any plain
+     * read of the transaction.
+     *
+     * @throws AiProviderNotFoundException
+     */
+    public function getByIdForUpdate(AiProviderId $id): AiProvider;
+
+    /**
+     * Same as {@see self::findActivated()}, locking the row until the end of the transaction: for a
+     * save that rewrites or deletes it. Call it before any plain read of the transaction.
+     */
+    public function findActivatedForUpdate(): ?AiProvider;
+
+    /**
      * @return \IteratorAggregate<int, AiProvider>&\Countable
      */
     public function findAll(?AiProviderCriteria $criteria): \IteratorAggregate&\Countable;

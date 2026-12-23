@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Llm;
 
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 
@@ -32,10 +33,12 @@ interface LlmClientFactoryInterface
      * Build a client for the enabled AI provider configuration.
      *
      * @throws LlmConfigurationException when the AI provider configuration does not allow the request
+     * @throws ApiTokenUnavailableException when the API token can not be read from the vault
      */
     public function forActivatedProvider(): LlmClientInterface;
 
     /**
+     * @throws ApiTokenUnavailableException when the API token can not be read from the vault
      * @throws LlmConfigurationException when the AI provider configuration does not allow the request
      */
     public function forProvider(AiProvider $aiProvider): LlmClientInterface;
@@ -44,6 +47,7 @@ interface LlmClientFactoryInterface
      * Build a client for a configuration-time check (connection test, model
      * discovery), usable before the provider is saved.
      *
+     * @throws ApiTokenUnavailableException when the API token can not be read from the vault
      * @throws LlmConfigurationException when a type that needs a token is given none
      */
     public function forConnectionTest(ConnectionSpec $spec): LlmClientInterface;

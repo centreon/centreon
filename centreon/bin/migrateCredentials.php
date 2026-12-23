@@ -59,32 +59,41 @@ function migrateAndUpdateDatabaseCredentials(WriteVaultRepositoryInterface $writ
 }
 
 /**
- * Execute Symfony command to migrate web and modules credentials.
+ * Execute Symfony command to migrate web and modules credentials, and the ones of the new kernel (AI providers).
  *
  * @throws ProcessFailedException
+ * @throws Exception when a kernel lists no migrate command
  */
 function migrateApplicationCredentials(): void
 {
     echo('Migration of application credentials' . PHP_EOL);
-    $process = Process::fromShellCommandline(
-        'sudo -u apache php ' . _CENTREON_PATH_ . '/bin/console list vault:migrate-credentials'
-    );
-    $process->setWorkingDirectory(_CENTREON_PATH_);
-    $process->mustRun();
-
-    preg_match_all('/\S*vault:migrate-credentials:\S*/', $process->getOutput(), $matches);
-    foreach ($matches[0] as $migrationCommand) {
+    // The commands of both kernels: the new one has vault commands of its own
+    foreach (['console', 'console.new'] as $console) {
         $process = Process::fromShellCommandline(
-            'sudo -u apache php ' . _CENTREON_PATH_ . '/bin/console ' . $migrationCommand
+            'sudo -u apache php ' . _CENTREON_PATH_ . '/bin/' . $console . ' list vault:migrate-credentials'
         );
         $process->setWorkingDirectory(_CENTREON_PATH_);
-        $process->mustRun(function ($type, $buffer): void {
-            if (Process::ERR === $type) {
-                echo 'ERROR: ' . $buffer . PHP_EOL;
-            } else {
-                echo $buffer;
-            }
-        });
+        $process->mustRun();
+
+        preg_match_all('/\bvault:migrate-credentials:[A-Za-z0-9_.-]+/', $process->getOutput(), $matches);
+        // Each kernel always has a migrate command (web credentials, AI providers): none found means the parsing
+        // broke, and credentials would be left in the database
+        if ($matches[0] === []) {
+            throw new Exception('No vault:migrate-credentials command found in the output of ' . $console . ' list');
+        }
+        foreach ($matches[0] as $migrationCommand) {
+            $process = Process::fromShellCommandline(
+                'sudo -u apache php ' . _CENTREON_PATH_ . '/bin/' . $console . ' ' . $migrationCommand
+            );
+            $process->setWorkingDirectory(_CENTREON_PATH_);
+            $process->mustRun(function ($type, $buffer): void {
+                if (Process::ERR === $type) {
+                    echo 'ERROR: ' . $buffer . PHP_EOL;
+                } else {
+                    echo $buffer;
+                }
+            });
+        }
     }
     echo('Migration of application credentials completed' . PHP_EOL);
 }

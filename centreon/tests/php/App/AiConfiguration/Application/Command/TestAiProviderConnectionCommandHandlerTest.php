@@ -25,6 +25,7 @@ namespace Tests\App\AiConfiguration\Application\Command;
 
 use App\AiConfiguration\Application\Command\TestAiProviderConnectionCommand;
 use App\AiConfiguration\Application\Command\TestAiProviderConnectionCommandHandler;
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmResponse;
 use App\AiConfiguration\Domain\Llm\LlmUsage;
@@ -246,6 +247,21 @@ final class TestAiProviderConnectionCommandHandlerTest extends TestCase
         $result = $handler($this->command(apiToken: null));
 
         self::assertFalse($result->success);
+    }
+
+    public function testAnUnavailableVaultTokenPropagates(): void
+    {
+        // a platform failure, not a provider answer: it must be mapped and logged as such
+        $provider = $this->aiProvider();
+        $this->repository->add($provider);
+        $handler = new TestAiProviderConnectionCommandHandler(
+            $this->repository,
+            new FakeLlmClientFactory(exception: ApiTokenUnavailableException::fromVault())
+        );
+
+        $this->expectException(ApiTokenUnavailableException::class);
+
+        $handler($this->command(apiToken: null, id: $provider->id()->value));
     }
 
     public function testTheCommandRunsInTheBusTransaction(): void

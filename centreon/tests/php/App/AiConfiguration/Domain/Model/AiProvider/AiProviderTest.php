@@ -375,6 +375,53 @@ final class AiProviderTest extends TestCase
         self::assertFalse($aiProvider->canReuseApiTokenFor(AiProviderTypeEnum::Anthropic, new EndpointUrl('https://attacker.example.net')));
     }
 
+    public function testReplacingTheStoredTokenNeedsOneStoredToReplace(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::OpenAiCompatible);
+        $aiProvider->retarget($aiProvider->endpointUrl(), null, removeApiToken: true);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $aiProvider->replaceStoredToken(new StoredApiToken('secret::vault::configuration/aiProviders/abc::_AI_API_TOKEN'));
+    }
+
+    #[DataProvider('storageMovesThatMoveNothing')]
+    public function testReplacingTheStoredTokenIsOnlyAStorageMove(?string $moveFirst, string $new): void
+    {
+        // the provider stores the plain token 'stored-token'
+        $aiProvider = $this->aiProvider();
+        if ($moveFirst !== null) {
+            $aiProvider->replaceStoredToken(new StoredApiToken($moveFirst));
+        }
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $aiProvider->replaceStoredToken(new StoredApiToken($new));
+    }
+
+    /**
+     * @return iterable<string, array{string|null, string}>
+     */
+    public static function storageMovesThatMoveNothing(): iterable
+    {
+        $reference = 'secret::vault::configuration/aiProviders/abc::_AI_API_TOKEN';
+
+        yield 'a vault reference for a vault reference' => [$reference, 'secret::vault::configuration/aiProviders/def::_AI_API_TOKEN'];
+
+        yield 'a plain token for a plain one' => [null, 'plain-two'];
+    }
+
+    public function testReplacingTheStoredTokenChecksNothingAndKeepsTheTarget(): void
+    {
+        $aiProvider = $this->aiProvider(AiProviderTypeEnum::Anthropic, 'https://llm.example.org');
+
+        $aiProvider->replaceStoredToken(new StoredApiToken('secret::vault::configuration/aiProviders/abc::_AI_API_TOKEN'));
+
+        self::assertSame('secret::vault::configuration/aiProviders/abc::_AI_API_TOKEN', $aiProvider->apiToken()?->value);
+        self::assertSame('https://llm.example.org', $aiProvider->endpointUrl()->value);
+        self::assertSame(AiProviderTypeEnum::Anthropic, $aiProvider->type());
+    }
+
     public function testActivation(): void
     {
         $aiProvider = $this->aiProvider();

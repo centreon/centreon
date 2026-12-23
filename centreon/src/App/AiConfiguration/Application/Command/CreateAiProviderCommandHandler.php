@@ -29,10 +29,12 @@ use App\AiConfiguration\Domain\Exception\AiProviderActivationConflictException;
 use App\AiConfiguration\Domain\Exception\AiProviderAlreadyExistsException;
 use App\AiConfiguration\Domain\Exception\AiProviderWriteFailedException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Exception\VaultWriteFailedException;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProvider;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Repository\AiProviderRepository;
+use App\AiConfiguration\Domain\Repository\AiProviderTokenStorageInterface;
 use App\Shared\Application\Command\AsCommandHandler;
 use App\Shared\Domain\Event\EventBus;
 use Psr\Clock\ClockInterface;
@@ -42,6 +44,7 @@ final readonly class CreateAiProviderCommandHandler
 {
     public function __construct(
         private AiProviderRepository $repository,
+        private AiProviderTokenStorageInterface $tokenStorage,
         private EventBus $eventBus,
         private ClockInterface $clock,
     ) {
@@ -52,10 +55,13 @@ final readonly class CreateAiProviderCommandHandler
      * @throws AiProviderActivationConflictException when another provider was enabled concurrently
      * @throws AiProviderWriteFailedException
      * @throws InvalidAiProviderConfigurationException when the endpoint does not fit the type
+     * @throws VaultWriteFailedException
      */
     public function __invoke(CreateAiProviderCommand $command): AiProvider
     {
-        $currentlyActivated = $this->repository->findActivated();
+        // locked unconditionally and before any plain read: countAll() decides later whether this provider is
+        // enabled, and a locking read of a row changed since the read view opened fails with snapshot isolation
+        $currentlyActivated = $this->repository->findActivatedForUpdate();
 
         if ($this->repository->findOneByName($command->name) instanceof AiProvider) {
             throw new AiProviderAlreadyExistsException(
@@ -68,26 +74,40 @@ final readonly class CreateAiProviderCommandHandler
         // The first configuration is always activated.
         $isActivated = $command->isActivated || $this->repository->countAll() === 0;
 
-        $apiToken = $command->apiToken instanceof ApiToken ? StoredApiToken::plain($command->apiToken) : null;
-
-        $aiProvider = AiProvider::create(
-            name: $command->name,
-            type: $command->type,
-            endpointUrl: $command->endpointUrl,
-            apiToken: $apiToken,
-            defaultModel: $command->defaultModel,
-            fastModel: $command->fastModel,
-            description: $command->description,
-            isActivated: $isActivated,
-        );
-
-        // at most one provider is activated: enabling this one disables the current one
-        if ($isActivated && $currentlyActivated instanceof AiProvider) {
-            $currentlyActivated->deactivate();
-            $this->repository->update($currentlyActivated);
+        // written before the configuration is saved, so that an unreachable vault saves nothing
+        try {
+            $apiToken = $command->apiToken instanceof ApiToken ? $this->tokenStorage->persist($command->apiToken) : null;
+        } catch (\Throwable $exception) {
+            throw VaultWriteFailedException::forCreation($exception);
         }
 
-        $this->repository->add($aiProvider);
+        try {
+            $aiProvider = AiProvider::create(
+                name: $command->name,
+                type: $command->type,
+                endpointUrl: $command->endpointUrl,
+                apiToken: $apiToken,
+                defaultModel: $command->defaultModel,
+                fastModel: $command->fastModel,
+                description: $command->description,
+                isActivated: $isActivated,
+            );
+
+            // at most one provider is activated: enabling this one disables the current one
+            if ($isActivated && $currentlyActivated instanceof AiProvider) {
+                $currentlyActivated->deactivate();
+                $this->repository->update($currentlyActivated);
+            }
+
+            $this->repository->add($aiProvider);
+        } catch (\Throwable $exception) {
+            if ($apiToken instanceof StoredApiToken) {
+                // nothing references the written token
+                $this->tokenStorage->discard($apiToken, null);
+            }
+
+            throw $exception;
+        }
 
         $this->eventBus->fire(new AiProviderCreated($aiProvider, $command->creatorId, $this->clock->now()));
         if ($isActivated && $currentlyActivated instanceof AiProvider) {

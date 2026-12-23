@@ -59,10 +59,24 @@ final class ApiTokenTest extends TestCase
         self::assertSame('a-token', $stored->plainToken()->value);
     }
 
+    public function testAStoredVaultReference(): void
+    {
+        $stored = StoredApiToken::vaultReference('secret::vault::configuration/aiProviders/abc-123::_AI_API_TOKEN');
+
+        self::assertTrue($stored->isVaultReference());
+    }
+
     public function testAVaultReferenceIsNotAPlainToken(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
         new StoredApiToken('secret::vault::configuration/aiProviders/abc-123::_AI_API_TOKEN')->plainToken();
+    }
+
+    public function testAVaultReferenceMustHaveThePrefix(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        StoredApiToken::vaultReference('a-token');
     }
 }

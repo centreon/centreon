@@ -26,6 +26,7 @@ namespace App\AiConfiguration\Application\Command;
 use App\AiConfiguration\Domain\Exception\AiProviderNotFoundException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmRequestFailedException;
 use App\AiConfiguration\Domain\Llm\LlmClientFactoryInterface;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderId;
@@ -47,6 +48,7 @@ final readonly class DiscoverModelsCommandHandler
 
     /**
      * @throws AiProviderNotFoundException when the provider to reuse does not exist
+     * @throws ApiTokenUnavailableException when the stored token can not be read from the vault
      * @throws InvalidAiProviderConfigurationException when the endpoint is not acceptable for the type
      */
     public function __invoke(DiscoverModelsCommand $command): DiscoverModelsResult
@@ -78,7 +80,8 @@ final readonly class DiscoverModelsCommandHandler
         } catch (LlmRequestFailedException $exception) {
             // an expected provider error (bad token, unreachable, ...) is
             // returned as data, like the connection-test handlers; the
-            // processor turns it into a 422.
+            // processor turns it into a 422. A platform failure (vault)
+            // propagates.
             return new DiscoverModelsResult(models: [], error: $exception->getMessage());
         }
 

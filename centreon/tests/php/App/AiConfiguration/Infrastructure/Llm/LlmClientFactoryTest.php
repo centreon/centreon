@@ -26,6 +26,7 @@ namespace Tests\App\AiConfiguration\Infrastructure\Llm;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\AiConfiguration\Domain\Llm\AiFeatureEnum;
 use App\AiConfiguration\Domain\Llm\ConnectionSpec;
+use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
 use App\AiConfiguration\Domain\Llm\Exception\LlmConfigurationException;
 use App\AiConfiguration\Domain\Llm\LlmMessage;
 use App\AiConfiguration\Domain\Llm\LlmRequest;
@@ -53,17 +54,23 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeHostLookup;
 use Tests\App\Shared\Double\FakeHttpProxyProvider;
+use Tests\App\Shared\Double\FakeVault;
 use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 
 final class LlmClientFactoryTest extends TestCase
 {
+    private const STORED_TOKEN = 'secret::vault::configuration/aiProviders/abc-123::_AI_API_TOKEN';
+
     private FakeAiProviderRepository $repository;
+
+    private FakeVault $vault;
 
     private LlmClientFactory $factory;
 
     protected function setUp(): void
     {
         $this->repository = new FakeAiProviderRepository();
+        $this->vault = new FakeVault();
         $this->factory = $this->createFactory(new MockHttpClient());
     }
 
@@ -114,6 +121,51 @@ final class LlmClientFactoryTest extends TestCase
         $this->factory->forActivatedProvider();
     }
 
+    public function testAVaultStoredTokenIsReadBackFromTheVault(): void
+    {
+        $this->vault->resolved[self::STORED_TOKEN] = 'the-real-token';
+
+        $sentKeys = [];
+        $httpClient = new MockHttpClient(
+            function (string $method, string $url, array $options) use (&$sentKeys): MockResponse {
+                /** @var array{normalized_headers: array<string, list<string>>} $options */
+                $sentKeys = $options['normalized_headers']['x-api-key'] ?? [];
+
+                return new MockResponse(json_encode([
+                    'content' => [['type' => 'text', 'text' => 'pong']],
+                    'model' => 'claude-sonnet-5-5',
+                    'usage' => ['input_tokens' => 1, 'output_tokens' => 1],
+                ], \JSON_THROW_ON_ERROR));
+            }
+        );
+
+        $this->createFactory($httpClient)
+            ->forConnectionTest(new ConnectionSpec(
+                AiProviderTypeEnum::Anthropic,
+                new EndpointUrl('https://api.anthropic.com'),
+                new StoredApiToken(self::STORED_TOKEN),
+                new ModelName('claude-sonnet-5-5'),
+            ))
+            ->complete(new LlmRequest(
+                messages: [new LlmMessage(LlmRoleEnum::User, 'ping')],
+                feature: AiFeatureEnum::ConnectionTest,
+                maxTokens: 16,
+            ));
+
+        // the provider receives the token itself, never the vault reference
+        self::assertSame(['x-api-key: the-real-token'], $sentKeys);
+    }
+
+    public function testAnUnresolvableVaultTokenIsAPlatformError(): void
+    {
+        $this->vault->resolveThrows = true;
+
+        // not a configuration problem the user can fix in the form: the vault failed
+        $this->expectException(ApiTokenUnavailableException::class);
+
+        $this->factory->forProvider($this->createAiProvider(AiProviderTypeEnum::Anthropic, token: self::STORED_TOKEN));
+    }
+
     public function testAServerThatNeedsNoTokenIsSentNoAuthorizationHeader(): void
     {
         $headers = null;
@@ -160,7 +212,7 @@ final class LlmClientFactoryTest extends TestCase
     }
 
     /**
-     * A provider stored before the rule, or edited by hand: a configuration problem.
+     * A provider stored before the rule, or edited by hand: a configuration problem, not a vault outage.
      */
     #[DataProvider('provideTypesThatNeedAToken')]
     public function testAHostedProviderWithoutATokenIsRefusedBeforeAnyRequest(AiProviderTypeEnum $type): void
@@ -536,6 +588,7 @@ final class LlmClientFactoryTest extends TestCase
             $httpClient,
             $unguardedHttpClient ?? $httpClient,
             $proxyProvider ?? new FakeHttpProxyProvider(),
+            $this->vault,
             $logger ?? new NullLogger(),
             $hostLookup ?? new FakeHostLookup(['api.anthropic.com' => '198.51.100.10', 'llm.example.org' => '198.51.100.7']),
         );
