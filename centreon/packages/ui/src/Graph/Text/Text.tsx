@@ -1,7 +1,7 @@
 import { useTheme } from '@mui/material';
 
 import { isNil } from 'ramda';
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import useResizeObserver from 'use-resize-observer';
 
 import type { LineChartData, Thresholds } from '../common/models';
@@ -17,8 +17,8 @@ const valueWidthBudget = 140;
 
 // Every size below is relative to the widget (cqi and cqh), so that the value
 // takes the height left by the thresholds, which stay right under it.
-// Regular text averages about 0.55em a character, and 16px separate the two
-// thresholds: long ones get smaller to stay on one line.
+// `length` counts the characters at the size of the threshold numbers, and 20px
+// separate the two thresholds: long ones get smaller to stay on one line.
 const getThresholdFontSize = ({
   length,
   min,
@@ -28,7 +28,7 @@ const getThresholdFontSize = ({
   min: string;
   pref: number;
 }): string =>
-  `clamp(${min}, min(${pref / 2}cqi, (100cqi - 16px) / ${(Math.max(length, 1) * 0.55).toFixed(2)}), 30px)`;
+  `clamp(${min}, min(${pref * 0.625}cqi, (100cqi - 20px) / ${(Math.max(length, 1) * 0.6).toFixed(2)}), 38px)`;
 
 const getValueFontSize = ({
   length,
@@ -52,6 +52,66 @@ const splitUnit = (text: string): { amount: string; unit: string } => {
 
   return { amount, unit: text.slice(amount.length) };
 };
+
+// The unit is half the size of the digits.
+const getLength = (text: string): number => {
+  const { amount, unit } = splitUnit(text);
+
+  return amount.length + unit.length / 2;
+};
+
+const thresholdLabelRatio = 0.6;
+
+const getThresholdLength = ({ label, values }: Threshold): number =>
+  label.length * thresholdLabelRatio +
+  values.reduce((length, value) => length + getLength(value), 0) +
+  // The separator of a range.
+  (values.length - 1) * 2;
+
+const Amount = ({ text }: { text: string }): ReactElement => {
+  const { amount, unit } = splitUnit(text);
+
+  return (
+    <>
+      {amount}
+      {unit && (
+        // Raised by the difference in height, to line up with the top of the
+        // digits.
+        <span className="align-[0.7em] text-[0.5em]">{unit}</span>
+      )}
+    </>
+  );
+};
+
+interface Threshold {
+  label: string;
+  values: Array<string>;
+}
+
+const ThresholdText = ({
+  className,
+  label,
+  values
+}: Threshold & { className: string }): ReactElement => (
+  <span>
+    {label && (
+      <span
+        className="text-text-secondary"
+        style={{ fontSize: `${thresholdLabelRatio}em` }}
+      >
+        {`${label} `}
+      </span>
+    )}
+    <span className={`font-bold ${className}`}>
+      {values.map((value, index) => (
+        <Fragment key={value}>
+          {index > 0 && ' – '}
+          <Amount text={value} />
+        </Fragment>
+      ))}
+    </span>
+  </span>
+);
 
 export interface Props {
   baseColor?: string;
@@ -108,8 +168,8 @@ export const Text = ({
   );
 
   const canDisplayThresholdLabel = width > 150;
-  const warningLabel = canDisplayThresholdLabel ? `${labels.warning}: ` : '';
-  const criticalLabel = canDisplayThresholdLabel ? `${labels.critical}: ` : '';
+  const warningLabel = canDisplayThresholdLabel ? labels.warning : '';
+  const criticalLabel = canDisplayThresholdLabel ? labels.critical : '';
 
   const value =
     formatMetricValueWithUnit({
@@ -118,13 +178,13 @@ export const Text = ({
       value: metricValue
     }) || '';
 
-  const { amount, unit } = splitUnit(value);
-  const warningText = `${warningLabel}${warningThresholdLabels.join(' - ')}`;
-  const criticalText = `${criticalLabel}${criticalThresholdLabels.join(' - ')}`;
+  const warning = { label: warningLabel, values: warningThresholdLabels };
+  const critical = { label: criticalLabel, values: criticalThresholdLabels };
   const thresholdFontSize = getThresholdFontSize({
-    length: warningText.length + criticalText.length,
+    length: getThresholdLength(warning) + getThresholdLength(critical),
     min: minThresholds,
-    pref: prefThresholds
+    // Without labels, the numbers take the room these leave.
+    pref: canDisplayThresholdLabel ? prefThresholds : prefThresholds * 1.8
   });
 
   return (
@@ -136,32 +196,29 @@ export const Text = ({
           style={{
             color,
             fontSize: getValueFontSize({
-              // The unit is half the size of the digits.
-              length: amount.length + unit.length / 2,
+              length: getLength(value),
               thresholdFontSize: thresholds.enabled
                 ? thresholdFontSize
                 : undefined
             })
           }}
         >
-          {amount}
-          {unit && (
-            // Raised by the difference in height, to line up with the top of
-            // the digits.
-            <span className="align-[0.7em] text-[0.5em]">{unit}</span>
-          )}
+          <Amount text={value} />
         </div>
         {thresholds.enabled && (
           <div
-            className="flex gap-4 leading-normal"
+            className="flex gap-5 leading-normal"
+            data-testid="single-metric-thresholds"
             style={{ fontSize: thresholdFontSize }}
           >
-            <span className="text-[var(--color-warning-main)]">
-              {warningText}
-            </span>
-            <span className="text-[var(--color-error-main)]">
-              {criticalText}
-            </span>
+            <ThresholdText
+              className="text-[var(--color-warning-main)]"
+              {...warning}
+            />
+            <ThresholdText
+              className="text-[var(--color-error-main)]"
+              {...critical}
+            />
           </div>
         )}
       </div>

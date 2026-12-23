@@ -1,5 +1,5 @@
 import { render } from '@test-setup/render';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 
 import type { LineChartData } from '../common/models';
 import { successThresholds } from '../common/testUtils';
@@ -82,9 +82,9 @@ const getFontSize = (element: HTMLElement): number =>
   Number.parseFloat(getComputedStyle(element).fontSize);
 
 const getThresholds = (): Array<HTMLElement> =>
-  [/^(Warning: )?0\.5/, /^(Critical: )?1\.5/].map((label) =>
-    screen.getByText(label)
-  );
+  Array.from(
+    screen.getByTestId('single-metric-thresholds').children
+  ) as Array<HTMLElement>;
 
 describe('Text', () => {
   beforeEach(() => {
@@ -94,8 +94,10 @@ describe('Text', () => {
   describe.each(sizes)('in a $label widget ($width×$height)', (size) => {
     it.each(values)(
       'fits $text on one line, with its thresholds',
-      ({ text, unit, value }) => {
+      async ({ text, unit, value }) => {
         initialize({ ...size, unit, value });
+        // The labels show once the width is measured.
+        await screen.findByText('Warning');
 
         const widget = screen.getByTestId('widget');
         const valueText = screen.getByTestId('single-metric-value');
@@ -107,6 +109,8 @@ describe('Text', () => {
         expectWithin(warning, widget);
         expectWithin(critical, widget);
 
+        expect(warning).toHaveTextContent(/^Warning 0\.5/);
+        expect(critical).toHaveTextContent(/^Critical 1\.5/);
         expect(warning.getBoundingClientRect().top).toBe(
           critical.getBoundingClientRect().top
         );
@@ -133,10 +137,37 @@ describe('Text', () => {
 
     const valueText = screen.getByTestId('single-metric-value');
 
-    expect(getFontSize(screen.getByText('ms'))).toBeCloseTo(
+    expect(getFontSize(within(valueText).getByText('ms'))).toBeCloseTo(
       getFontSize(valueText) / 2,
       1
     );
+  });
+
+  it('displays the threshold numbers larger than their label and unit', async () => {
+    initialize({ height: 400, unit: 's', value: 0.41, width: 900 });
+
+    const label = await screen.findByText('Warning');
+    const [warning] = getThresholds();
+    const numberSize = getFontSize(screen.getByText('0.5'));
+
+    expect(warning).toHaveTextContent('Warning 0.5 s');
+    expect(getFontSize(label)).toBeLessThan(numberSize);
+    expect(getComputedStyle(screen.getByText('0.5')).fontWeight).toBe('700');
+  });
+
+  it('displays only the threshold numbers in a narrow widget', async () => {
+    initialize({ height: 95, unit: '%', value: 34, width: 114 });
+
+    const widget = screen.getByTestId('widget');
+    const [warning, critical] = getThresholds();
+
+    await waitFor(() => {
+      expect(getFontSize(warning)).toBeGreaterThanOrEqual(12);
+    });
+    expect(screen.queryByText('Warning')).not.toBeInTheDocument();
+    expectNoOverflow(widget);
+    expectWithin(warning, widget);
+    expectWithin(critical, widget);
   });
 
   it('displays the thresholds right under the value', () => {
