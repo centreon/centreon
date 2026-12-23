@@ -28,6 +28,7 @@ use Composer\InstalledVersions;
 
 session_start();
 require_once __DIR__ . '/../../steps/functions.php';
+adoptUpgradeRunId();
 require_once __DIR__ . '/../../../class/centreonDB.class.php';
 
 set_time_limit(0);

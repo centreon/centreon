@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Upgrade\Infrastructure\Log;
+namespace Tests\App\Upgrade\Infrastructure\Logging;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
