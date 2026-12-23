@@ -109,6 +109,12 @@ final class ProxyUrlTest extends TestCase
 
         yield 'port that is no number' => ['proxy.internal', 'none', 'http://proxy.internal:0'];
 
+        yield 'port too large in the address, a good one in the settings' => ['proxy.internal:99999', '3128', 'http://proxy.internal:99999'];
+
+        yield 'IPv6 address without brackets' => ['2001:db8::1', '3128', 'http://2001:db8::1:3128'];
+
+        yield 'IPv6 address without brackets, ending with colons' => ['fe80::', '3128', 'http://fe80:::3128'];
+
         yield 'dots alone' => ['..', '3128', 'http://..:3128'];
 
         yield 'IPv6 address with an empty zone' => ['[::1%]', '3128', 'http://[::1%]:3128'];
@@ -157,6 +163,10 @@ final class ProxyUrlTest extends TestCase
         yield 'port after an IPv6 address too' => ['[2001:db8::1]:8080', 'http://user:pass@[2001:db8::1]:8080'];
 
         yield 'trailing slash' => ['http://proxy.internal/', 'http://user:pass@proxy.internal:3128'];
+
+        yield 'colon without a port' => ['proxy.internal:', 'http://user:pass@proxy.internal:3128'];
+
+        yield 'colon without a port, with a trailing slash' => ['http://proxy.internal:/', 'http://user:pass@proxy.internal:3128'];
 
         yield 'path and query' => ['http://proxy.internal/path?x=1#y', 'http://user:pass@proxy.internal:3128'];
 
