@@ -1,3 +1,5 @@
+import { InputType } from '@centreon/ui';
+
 import type { TFunction } from 'i18next';
 import { object } from 'yup';
 
@@ -79,6 +81,33 @@ describe('getTemplateBlock', () => {
     expect(
       optional.toPayload({ template: null }, { isCloudPlatform: false })
     ).toEqual({ template_id: null });
+  });
+
+  it('renders the plain selector unless given a component of its own', () => {
+    const Component = (): null => null;
+    const getColumn = (block: ReturnType<typeof getTemplateBlock>) =>
+      block.getInputs({ isCloudPlatform: false, t }).templates?.grid
+        ?.columns[0];
+
+    expect(getColumn(optional)?.type).toBe(
+      InputType.SingleConnectedAutocomplete
+    );
+
+    const column = getColumn(
+      getTemplateBlock({
+        Component,
+        endpoint: '/templates',
+        label: 'Template',
+        payloadKey: 'template_id',
+        resource
+      })
+    );
+
+    expect(column?.type).toBe(InputType.Custom);
+    expect(column?.custom?.Component).toBe(Component);
+    // The same field, under the same test id.
+    expect(column?.fieldName).toBe('template');
+    expect(column?.dataTestId).toBe('resource-form-template');
   });
 
   it('is left out of a mass change', () => {

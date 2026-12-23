@@ -11,6 +11,7 @@
   `DatabaseTLSResolver`).
 - Details: [src/App/ARCHITECTURE.md](src/App/ARCHITECTURE.md), [src/Core/ARCHITECTURE.md](src/Core/ARCHITECTURE.md),
   [www/ARCHITECTURE.md](www/ARCHITECTURE.md) (legacy).
+- Quality tools, their scopes and the custom rules they check: [php-tools/README.md](../php-tools/README.md).
 
 ### Kernels
 
