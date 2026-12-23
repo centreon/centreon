@@ -37,6 +37,11 @@ final class ActionAccessSelectorsTest extends ActionAccessApiTestCase
         self::assertSame(['id' => 'top_counter', 'category' => 'global'], $actions[0]);
         self::assertCount(count(AccessActionEnum::cases()), $actions);
 
+        $body = $this->request('GET', self::URI . '/actions', ['headers' => ['accept' => 'application/ld+json']])->toArray();
+        self::assertSame(count(AccessActionEnum::cases()), $body['totalItems']);
+        self::assertIsArray($body['member']);
+        self::assertCount(count(AccessActionEnum::cases()), $body['member']);
+
         $this->connection->insert('informations', ['`key`' => 'isRemote', '`value`' => 'yes']);
 
         /** @var list<array{id: string, category: string}> $actions */

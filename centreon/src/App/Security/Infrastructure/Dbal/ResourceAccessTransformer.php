@@ -43,20 +43,12 @@ final readonly class ResourceAccessTransformer implements TransformerInterface
     {
         return new ResourceAccess(
             id: new ResourceAccessId((int) $from['acl_res_id']),
-            name: new ResourceAccessName($this->decode($from['acl_res_name'])),
-            description: $this->decode((string) $from['acl_res_alias']),
-            comment: $this->decode((string) $from['acl_res_comment']),
+            name: new ResourceAccessName(LegacyText::decode($from['acl_res_name'])),
+            description: LegacyText::decode((string) $from['acl_res_alias']),
+            comment: (string) $from['acl_res_comment'],
             isActivated: $from['acl_res_activate'] === '1',
             accessGroupIds: $from['access_group_ids'],
             targets: new ResourceAccessTargets($from['target_ids'], $from['includes_all']),
         );
-    }
-
-    /**
-     * Legacy stores some texts with HTML entities.
-     */
-    private function decode(string $text): string
-    {
-        return html_entity_decode($text, \ENT_QUOTES, 'UTF-8');
     }
 }

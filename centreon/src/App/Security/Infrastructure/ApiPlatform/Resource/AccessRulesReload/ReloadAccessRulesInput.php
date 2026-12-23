@@ -35,10 +35,10 @@ final readonly class ReloadAccessRulesInput
      * @param ?list<int> $userIds
      */
     public function __construct(
-        #[ApiProperty(description: 'The users whose sessions load their rights again; null or absent for every connected user')]
+        #[ApiProperty(description: 'The users whose sessions load their rights again; null for every connected user')]
         #[Assert\Count(min: 1, max: self::MAX_USERS)]
         #[IdList]
-        public ?array $userIds = null,
+        public ?array $userIds,
     ) {
     }
 }

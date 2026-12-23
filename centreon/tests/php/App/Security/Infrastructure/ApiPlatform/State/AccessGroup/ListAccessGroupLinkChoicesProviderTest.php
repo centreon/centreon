@@ -76,4 +76,14 @@ final class ListAccessGroupLinkChoicesProviderTest extends AccessGroupApiTestCas
             self::assertSame(["beta-{$this->tag}"], array_column($body['member'], 'name'), $selector);
         }
     }
+
+    public function testANameLegacyStoredEncodedIsReadAndFoundDecoded(): void
+    {
+        $id = $this->insert('acl_actions', ['acl_action_name' => "&Eacute;quipe {$this->tag}", 'acl_action_activate' => '1']);
+        $this->login();
+
+        $body = $this->request('GET', self::URI . '/action_accesses', ['headers' => self::JSON, 'query' => ['name' => ['lk' => "Équipe {$this->tag}"]]])->toArray();
+
+        self::assertSame([[$id, "Équipe {$this->tag}"]], array_map(null, array_column($body, 'id'), array_column($body, 'name')));
+    }
 }

@@ -54,8 +54,8 @@ use App\Security\Infrastructure\ApiPlatform\State\AccessRulesReload\ReloadAccess
             uriTemplate: '/administration/access_rules_reload',
             input: ReloadAccessRulesInput::class,
             output: false,
-            // a misspelled `user_ids` must not reload everyone
-            denormalizationContext: ['allow_extra_attributes' => false],
+            // an absent or misspelled `user_ids` must not reload everyone
+            denormalizationContext: ['allow_extra_attributes' => false, 'require_all_properties' => true],
             status: 204,
             processor: ReloadAccessRulesProcessor::class,
             openapi: new Model\Operation(

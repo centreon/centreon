@@ -26,7 +26,7 @@ interface Props {
   hasWriteAccess?: boolean;
   isEmpty?: boolean;
   isReloadRefused?: boolean;
-  isReloadUnreadable?: boolean;
+  unreadableReload?: 'empty' | 'html';
 }
 
 export const users = [
@@ -80,7 +80,7 @@ const initialize = ({
   hasWriteAccess = true,
   isEmpty,
   isReloadRefused = false,
-  isReloadUnreadable = false
+  unreadableReload
 }: Props = {}): RenderResult => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
@@ -104,11 +104,14 @@ const initialize = ({
     statusCode: isReloadRefused ? 403 : 204
   });
 
-  if (isReloadUnreadable) {
+  if (unreadableReload) {
     interceptRequest(
       Method.POST,
       `**${accessRulesReloadEndpoint}`,
-      () => new HttpResponse(null, { status: 502 }),
+      () =>
+        unreadableReload === 'html'
+          ? HttpResponse.html('<h1>Bad Gateway</h1>', { status: 502 })
+          : new HttpResponse(null, { status: 502 }),
       'reload'
     );
   }

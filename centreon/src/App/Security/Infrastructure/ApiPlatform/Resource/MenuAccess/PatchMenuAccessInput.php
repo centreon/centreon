@@ -66,8 +66,10 @@ final readonly class PatchMenuAccessInput
         public ?array $accessGroupIds = null,
         #[NotNullWhenProvided]
         #[Assert\Valid]
-        #[Assert\Count(max: CreateMenuAccessInput::MAX_LINKS)]
-        #[Assert\Unique(normalizer: [MenuAccessInputMapper::class, 'pageId'], message: CreateMenuAccessInput::DUPLICATED_PAGE_MESSAGE)]
+        #[Assert\Sequentially([
+            new Assert\Count(max: CreateMenuAccessInput::MAX_LINKS),
+            new Assert\Unique(normalizer: [MenuAccessInputMapper::class, 'pageId'], message: CreateMenuAccessInput::DUPLICATED_PAGE_MESSAGE),
+        ])]
         public ?array $pages = null,
     ) {
     }

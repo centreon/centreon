@@ -102,4 +102,25 @@ final class DuplicateAccessGroupsProcessorTest extends AccessGroupApiTestCase
 
         self::assertResponseStatusCodeSame(422);
     }
+
+    public function testACopyKeepsTheTextsEncodedAsTheirOriginal(): void
+    {
+        $alias = str_pad("&lt;{$this->tag}&gt;", 255, 'a');
+        $id = $this->insert('acl_groups', ['acl_group_name' => "&lt;ops&gt; {$this->tag}", 'acl_group_alias' => $alias, 'acl_group_activate' => '1']);
+        $this->login();
+
+        $this->request('POST', self::URI . '/_duplicate', ['headers' => self::JSON, 'json' => ['ids' => [$id]]]);
+
+        self::assertSame(1, $this->countRows('acl_groups', ['acl_group_name' => "&lt;ops&gt; {$this->tag}_1", 'acl_group_alias' => $alias]));
+    }
+
+    public function testItRefusesACopyWhoseEncodedNameWouldBeTooLong(): void
+    {
+        $id = $this->insert('acl_groups', ['acl_group_name' => str_pad("&lt;{$this->tag}", 254, 'n'), 'acl_group_activate' => '1']);
+        $this->login();
+
+        $outcomes = $this->request('POST', self::URI . '/_duplicate', ['headers' => self::JSON, 'json' => ['ids' => [$id]]])->toArray();
+
+        self::assertSame([[422, $id]], array_map(null, array_column($outcomes, 'status'), array_column($outcomes, 'source_id')));
+    }
 }

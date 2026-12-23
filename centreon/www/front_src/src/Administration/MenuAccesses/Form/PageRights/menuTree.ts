@@ -18,8 +18,12 @@ export const buildTree = (pages: Array<MenuPage>): Array<MenuNode> => {
   return roots;
 };
 
+// Those a search leaves out included.
 export const getDescendants = (node: MenuNode): Array<MenuNode> =>
-  node.children.flatMap((child) => [child, ...getDescendants(child)]);
+  (node.whole ?? node).children.flatMap((child) => [
+    child,
+    ...getDescendants(child)
+  ]);
 
 // A page that does not tell reading from writing is fully open, or not at all.
 const getApplicableRight = (page: MenuPage, right: PageRight): PageRight =>
@@ -92,6 +96,6 @@ export const filterTree = ({
 
     const children = filterTree({ getName, nodes: node.children, search });
 
-    return children.length > 0 ? [{ ...node, children }] : [];
+    return children.length > 0 ? [{ ...node, children, whole: node }] : [];
   });
 };

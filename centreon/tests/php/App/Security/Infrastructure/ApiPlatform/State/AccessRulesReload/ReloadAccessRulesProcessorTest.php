@@ -40,26 +40,12 @@ final class ReloadAccessRulesProcessorTest extends AccessRulesReloadApiTestCase
         self::assertSame(1, $this->countRows('acl_resources', ['acl_res_id' => $resourceId, 'changed' => 1]));
     }
 
-    /**
-     * @return iterable<string, array{array<string, null>|\ArrayObject<int, never>}>
-     */
-    public static function everyone(): iterable
-    {
-        yield 'left out' => [new \ArrayObject()];
-
-        yield 'null' => [['user_ids' => null]];
-    }
-
-    /**
-     * @param array<string, null>|\ArrayObject<int, never> $input
-     */
-    #[DataProvider('everyone')]
-    public function testItReloadsTheRulesForEveryone(array|\ArrayObject $input): void
+    public function testItReloadsTheRulesForEveryone(): void
     {
         [$first, $second, $resourceId] = $this->insertReloadable();
 
         $this->login();
-        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => $input]);
+        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['user_ids' => null]]);
 
         self::assertResponseStatusCodeSame(204);
         self::assertSame(1, $this->countRows('session', ['user_id' => $first, 'update_acl' => '1']));
@@ -97,14 +83,30 @@ final class ReloadAccessRulesProcessorTest extends AccessRulesReloadApiTestCase
         yield 'text' => [['all']];
     }
 
-    public function testAMisspelledPropertyDoesNotReloadEveryone(): void
+    /**
+     * @return iterable<string, array{array<string, list<int>>|\ArrayObject<int, never>, int}>
+     */
+    public static function withoutUserIds(): iterable
+    {
+        yield 'left out' => [new \ArrayObject(), 422];
+
+        yield 'another name' => [['ids' => [1]], 400];
+
+        yield 'another case' => [['User_ids' => [1]], 422];
+    }
+
+    /**
+     * @param array<string, list<int>>|\ArrayObject<int, never> $input
+     */
+    #[DataProvider('withoutUserIds')]
+    public function testAnAbsentOrMisspelledPropertyDoesNotReloadEveryone(array|\ArrayObject $input, int $status): void
     {
         [$user] = $this->insertReloadable();
         $this->login();
 
-        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['ids' => [$user]]]);
+        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => $input]);
 
-        self::assertResponseStatusCodeSame(400);
+        self::assertResponseStatusCodeSame($status);
         self::assertSame(1, $this->countRows('session', ['user_id' => $user, 'update_acl' => '0']));
     }
 
@@ -113,7 +115,7 @@ final class ReloadAccessRulesProcessorTest extends AccessRulesReloadApiTestCase
     {
         $this->loginAsPageUser($accessRight);
 
-        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => new \ArrayObject()]);
+        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['user_ids' => null]]);
         self::assertResponseStatusCodeSame($reloadStatus);
     }
 
@@ -131,7 +133,7 @@ final class ReloadAccessRulesProcessorTest extends AccessRulesReloadApiTestCase
 
     public function testItRequiresAuthentication(): void
     {
-        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => new \ArrayObject()]);
+        $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['user_ids' => null]]);
 
         self::assertResponseStatusCodeSame(401);
     }

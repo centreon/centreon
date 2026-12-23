@@ -68,6 +68,11 @@ interface AccessGroupConfigurationRepository
     public function isNameUsed(AccessGroupName $name, ?AccessGroupId $excludingId = null): bool;
 
     /**
+     * Whether the name fits in its column, where the characters refused in a new name take more room.
+     */
+    public function canStoreName(AccessGroupName $name): bool;
+
+    /**
      * The entities of the given type among the ids, by name; an unknown id is left out.
      *
      * @param list<int> $ids

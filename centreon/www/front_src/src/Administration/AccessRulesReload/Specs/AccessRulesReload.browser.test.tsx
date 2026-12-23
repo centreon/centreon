@@ -32,8 +32,12 @@ describe('Reload access rules: ', () => {
   it('lists the connected users with their sessions and status', async () => {
     initialize();
 
+    const { request } = await waitForRequest('@getUsers');
     const alice = within(await getRow("alice d'arc"));
 
+    expect(request.url.pathname).toContain(
+      '/api/administration/access_rules_reload/users'
+    );
     expect(alice.getByText('2')).toBeVisible();
     expect(alice.getByText(/March 2, 2026/)).toBeVisible();
     expect(within(await getRow('bob')).queryByText(/19(69|70)/)).toBeNull();
@@ -57,7 +61,10 @@ describe('Reload access rules: ', () => {
 
     const { request } = await waitForRequest('@reload');
 
-    expect(request.body).toEqual({});
+    expect(request.url.pathname).toContain(
+      '/api/administration/access_rules_reload'
+    );
+    expect(request.body).toEqual({ user_ids: null });
     expect(await screen.findByText(labelReloadRequested)).toBeVisible();
   });
 
@@ -108,16 +115,19 @@ describe('Reload access rules: ', () => {
     expect(await getButton(labelReloadForSelection)).toBeVisible();
   });
 
-  it('tells a failure the API does not explain', async () => {
-    initialize({ isReloadUnreadable: true });
+  it.each(['empty', 'html'] as const)(
+    'tells a failure the API does not explain: %s',
+    async (unreadableReload) => {
+      initialize({ unreadableReload });
 
-    await userEvent.click(within(await getRow('bob')).getByRole('checkbox'));
-    await userEvent.click(await getButton(labelReloadForSelection));
+      await userEvent.click(within(await getRow('bob')).getByRole('checkbox'));
+      await userEvent.click(await getButton(labelReloadForSelection));
 
-    expect(await screen.findByText(labelReloadFailed)).toBeVisible();
-    expect(screen.queryByText(labelReloadRequested)).toBeNull();
-    expect(await getButton(labelReloadForSelection)).toBeVisible();
-  });
+      expect(await screen.findByText(labelReloadFailed)).toBeVisible();
+      expect(screen.queryByText(labelReloadRequested)).toBeNull();
+      expect(await getButton(labelReloadForSelection)).toBeVisible();
+    }
+  );
 
   it('forgets a selected user who logged out', async () => {
     initialize();

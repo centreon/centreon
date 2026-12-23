@@ -67,20 +67,64 @@ final class PatchResourceAccessProcessorTest extends ResourceAccessApiTestCase
         self::assertSame(['1', '1', '0'], array_map(fn (int $contactId): mixed => $this->connection->fetchOne('SELECT update_acl FROM session WHERE user_id = ?', [$contactId]), [$leavingId, $joiningId, $otherId]));
     }
 
-    public function testTheHostsTheCronListedAreClearedOnceAllHostsAreNoLongerIncluded(): void
+    /**
+     * @return iterable<string, array{string, string, string, string, array<string, int|string>}>
+     */
+    public static function provideTargetsTheCronLists(): iterable
     {
-        $id = $this->insertResourceAccess('ops', ['all_hosts' => '1']);
-        [$first, $second] = [$this->insertHost('first'), $this->insertHost('second')];
-        $this->target('acl_resources_host_relations', 'host_host_id', $id, $first, $second);
+        yield 'hosts' => ['host', 'all_hosts', 'acl_resources_host_relations', 'host_host_id', ['host_name' => 'x', 'host_register' => '1']];
+
+        yield 'host groups' => ['host_group', 'all_hostgroups', 'acl_resources_hg_relations', 'hg_hg_id', ['hg_name' => 'x']];
+
+        yield 'service groups' => ['service_group', 'all_servicegroups', 'acl_resources_sg_relations', 'sg_id', ['sg_name' => 'x', 'sg_alias' => 'x']];
+    }
+
+    /**
+     * @param array<string, int|string> $columns
+     */
+    #[DataProvider('provideTargetsTheCronLists')]
+    public function testWhatTheCronListedIsHiddenThenClearedOnceNoLongerIncludedAsAWhole(string $type, string $flagColumn, string $table, string $idColumn, array $columns): void
+    {
+        $targetTable = str_replace('_', '', $type);
+        $id = $this->insertResourceAccess('ops', [$flagColumn => '1']);
+        [$first, $second] = [$this->insert($targetTable, $columns), $this->insert($targetTable, $columns)];
+        $this->target($table, $idColumn, $id, $first, $second);
+        [$otherType, $otherTable, $otherColumn, $otherId] = $type === 'host'
+            ? ['host_groups', 'acl_resources_hg_relations', 'hg_hg_id', $this->insert('hostgroup', ['hg_name' => 'x'])]
+            : ['hosts', 'acl_resources_host_relations', 'host_host_id', $this->insertHost('listed')];
+        $this->target($otherTable, $otherColumn, $id, $otherId);
         $this->login();
 
-        self::assertSame([], $this->request('GET', self::URI . "/{$id}", ['headers' => self::JSON])->toArray()['hosts']);
+        $body = $this->request('GET', self::URI . "/{$id}", ['headers' => self::JSON])->toArray();
+        self::assertSame([[], true], [$body["{$type}s"], $body["all_{$type}s"]]);
+        self::assertSame([$otherId], array_column((array) $body[$otherType], 'id'));
 
         $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['description' => 'x']]);
-        self::assertSame([$first, $second], $this->storedTargets('acl_resources_host_relations', 'host_host_id', $id), 'another change leaves them');
+        self::assertSame([$first, $second], $this->storedTargets($table, $idColumn, $id), 'another change leaves them');
 
-        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['all_hosts' => false, 'host_ids' => [$second]]]);
-        self::assertSame([$second], $this->storedTargets('acl_resources_host_relations', 'host_host_id', $id));
+        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ["all_{$type}s" => false, "{$type}_ids" => [$second]]]);
+        self::assertSame([$second], $this->storedTargets($table, $idColumn, $id));
+
+        $body = $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ["all_{$type}s" => true]])->toArray();
+        self::assertSame([], $body["{$type}s"]);
+        self::assertSame([$second], $this->storedTargets($table, $idColumn, $id), 'it stays open until the cron lists the others');
+    }
+
+    public function testItChangesTheExcludedHosts(): void
+    {
+        $id = $this->insertResourceAccess('ops');
+        [$included, $old, $new] = [$this->insertHost('included'), $this->insertHost('old'), $this->insertHost('new')];
+        $this->target('acl_resources_host_relations', 'host_host_id', $id, $included);
+        $this->target('acl_resources_hostex_relations', 'host_host_id', $id, $old);
+        $this->login();
+
+        foreach ([[$new], []] as $excluded) {
+            $body = $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['excluded_host_ids' => $excluded]])->toArray();
+
+            self::assertSame($excluded, array_column((array) $body['excluded_hosts'], 'id'));
+            self::assertSame($excluded, $this->storedTargets('acl_resources_hostex_relations', 'host_host_id', $id));
+            self::assertSame([$included], $this->storedTargets('acl_resources_host_relations', 'host_host_id', $id));
+        }
     }
 
     public function testTheImageFoldersOfTheSystemAreAlwaysLinkedButNotShown(): void
@@ -94,7 +138,8 @@ final class PatchResourceAccessProcessorTest extends ResourceAccessApiTestCase
         $body = $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['image_folder_ids' => [$folder]]])->toArray();
 
         self::assertSame([$folder], array_column((array) $body['image_folders'], 'id'));
-        self::assertContains($systemFolder, $this->storedTargets('acl_resources_image_folder_relations', 'dir_id', $id));
+        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['description' => 'x']]);
+        self::assertSame(1, $this->countRows('acl_resources_image_folder_relations', ['acl_res_id' => $id, 'dir_id' => $systemFolder]), 'linked once');
 
         $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['image_folder_ids' => [$systemFolder]]]);
         self::assertResponseStatusCodeSame(422);
@@ -226,11 +271,11 @@ final class PatchResourceAccessProcessorTest extends ResourceAccessApiTestCase
         $id = $this->insertResourceAccess('ops');
         $this->login();
 
-        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['name' => " Équipe {$this->tag} ", 'description' => ' Nuit ', 'comment' => "Jour\n<3", 'activated' => false]]);
+        $this->request('PATCH', self::URI . "/{$id}", ['headers' => self::PATCH, 'json' => ['name' => " Équipe {$this->tag} ", 'description' => ' Nuit ', 'comment' => "Jour\n<3 &lt;", 'activated' => false]]);
         self::assertResponseStatusCodeSame(200);
 
         $body = $this->request('GET', self::URI . "/{$id}", ['headers' => self::JSON])->toArray();
-        $expected = ['name' => "Équipe {$this->tag}", 'description' => 'Nuit', 'comment' => "Jour\n<3", 'activated' => false];
+        $expected = ['name' => "Équipe {$this->tag}", 'description' => 'Nuit', 'comment' => "Jour\n<3 &lt;", 'activated' => false];
         self::assertEquals($expected, array_intersect_key($body, $expected));
     }
 }

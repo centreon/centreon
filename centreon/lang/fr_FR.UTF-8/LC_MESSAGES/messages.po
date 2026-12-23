@@ -25541,6 +25541,7 @@ msgstr "Aucun utilisateur connecté. Les administrateurs ne sont pas listés : i
 msgid "The connected users could not be loaded"
 msgstr "Les utilisateurs connectés n'ont pas pu être chargés"
 
+#: unknown
 msgid "Expand {{name}}"
 msgstr "Déplier {{name}}"
 
@@ -25560,5 +25561,6 @@ msgstr "Les actions n'ont pas pu être chargées"
 msgid "The reload could not be requested"
 msgstr "Le rechargement n'a pas pu être demandé"
 
+#: unknown
 msgid "Pages also open, which this platform does not show: {{number}}"
 msgstr "Pages également ouvertes, que cette plateforme n'affiche pas : {{number}}"

@@ -29,18 +29,20 @@ export const useReloadAccessRules = (): ReloadAccessRulesState => {
 
   const { isMutating, mutateAsync } = useMutationQuery<object, undefined>({
     baseEndpoint: accessRulesReloadBaseEndpoint,
+    defaultFailureMessage: t(labelReloadFailed),
     getEndpoint: () => accessRulesReloadEndpoint,
     method: Method.POST
   });
 
   const reload = async (userIds?: Array<number>): Promise<boolean> => {
     const response = await mutateAsync({
-      payload: userIds ? { user_ids: userIds } : {}
+      payload: { user_ids: userIds ?? null }
     });
 
     queryClient.invalidateQueries({ queryKey: [connectedUsersQueryKey] });
 
-    // A refusal whose body is not JSON resolves to null, with no message.
+    // An answer that cannot be read as JSON resolves to null, and the API
+    // client then shows nothing.
     if (response === null) {
       showErrorMessage(t(labelReloadFailed));
 

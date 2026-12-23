@@ -62,4 +62,14 @@ final class MenuAccessSelectorsTest extends MenuAccessApiTestCase
 
         self::assertSame([['id' => $id, 'name' => "ops-{$this->tag}"]], $body);
     }
+
+    public function testAnAccessGroupStoredEncodedIsReadAndFoundDecoded(): void
+    {
+        $id = $this->insert('acl_groups', ['acl_group_name' => "&Eacute;quipe {$this->tag}", 'acl_group_activate' => '1']);
+        $this->login();
+
+        $body = $this->request('GET', self::URI . '/access_groups', ['headers' => self::JSON, 'query' => ['name' => ['lk' => "Équipe {$this->tag}"]]])->toArray();
+
+        self::assertSame([['id' => $id, 'name' => "Équipe {$this->tag}"]], $body);
+    }
 }

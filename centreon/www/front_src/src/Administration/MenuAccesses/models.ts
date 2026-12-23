@@ -17,6 +17,8 @@ export interface MenuPage extends NamedEntity {
 
 export interface MenuNode extends MenuPage {
   children: Array<MenuNode>;
+  // The same menu with all its pages, when a search leaves some out.
+  whole?: MenuNode;
 }
 
 export interface MenuAccessListItem extends NamedEntity {
