@@ -112,19 +112,21 @@ jobs:
                 per_page: 100,
               });
 
+              const teams = new Set(
+                files.flatMap(({ filename }) => rules.find(({ regex }) => regex.test(filename))?.teams ?? [])
+              );
+              console.log(`Teams owning the changed files: ${[...teams].join(', ')}`);
+
               // the API lists at most 3000 files
-              if (files.length === 0 || files.length >= 3000) {
-                core.warning('Cannot list all the files of the PR. Assuming that this PR needs approval by the QA team.');
+              if (teams.size === 0 || files.length >= 3000) {
+                core.warning('Cannot find the owners of all the changed files. Assuming that this PR needs approval by the QA team.');
                 needsQaApproval = true;
               }
 
-              for (const { filename } of files) {
-                const teams = rules.find(({ regex }) => regex.test(filename))?.teams ?? [];
-                const team = teams.find((name) => teamsWithQaApproval.includes(name));
-                if (team) {
-                  console.log(`This PR needs approval by the QA team because ${filename} is owned by ${team}.`);
+              for (const team of teamsWithQaApproval) {
+                if (teams.has(team)) {
+                  console.log(`This PR needs approval by the QA team because team ${team} is impacted.`);
                   needsQaApproval = true;
-                  break;
                 }
               }
             } catch (e) {
