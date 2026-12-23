@@ -18,6 +18,8 @@ const contentClassName = [
   '[&_table]:border-collapse',
   '[&_:is(td,th)]:border [&_:is(td,th)]:border-divider',
   '[&_:is(td,th)]:px-2 [&_:is(td,th)]:py-0.5',
+  // the base styles remove the markers
+  '[&_ul]:list-disc [&_ol]:list-decimal',
   '[&_:is(ul,ol)]:my-1 [&_:is(ul,ol)]:pl-5'
 ].join(' ');
 
