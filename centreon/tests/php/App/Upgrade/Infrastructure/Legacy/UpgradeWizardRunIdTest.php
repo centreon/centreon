@@ -23,8 +23,12 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
+use Adaptation\Log\LoggerUpgrade;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Process\Process;
 
 final class UpgradeWizardRunIdTest extends TestCase
 {
@@ -62,6 +66,33 @@ final class UpgradeWizardRunIdTest extends TestCase
     {
         self::assertStringContainsString('$_SESSION[\'UPGRADE_RUN_ID\'] ??= ', (string) file_get_contents(self::WIZARD . '/step1.php'));
         self::assertStringContainsString('session_destroy();', (string) file_get_contents(self::WIZARD . '/process/process_step5.php'));
+    }
+
+    public function testAWizardRequestLogsUnderTheRunOfItsSession(): void
+    {
+        $logDirectory = sys_get_temp_dir() . '/wizard-run-id-' . bin2hex(random_bytes(8));
+        $filesystem = new Filesystem();
+        $filesystem->mkdir($logDirectory);
+
+        try {
+            $code = sprintf(
+                "define('_CENTREON_LOG_', %s); \$_SESSION = ['UPGRADE_RUN_ID' => 'run-of-the-wizard']; include 'www/install/steps/functions.php'; "
+                . "adoptUpgradeRunId(); %s::create()->info('26.12.0', 'a wizard step'); echo getenv('%s');",
+                var_export($logDirectory, true),
+                LoggerUpgrade::class,
+                UpgradeRunIdProcessor::ENV,
+            );
+            $adopted = (new Process([PHP_BINARY, '-r', $code], dirname(__DIR__, 6)))->mustRun()->getOutput();
+            $logged = '';
+            foreach (glob($logDirectory . '/*.upgrade.log') ?: [] as $log) {
+                $logged .= (string) file_get_contents($log);
+            }
+
+            self::assertSame('run-of-the-wizard', $adopted);
+            self::assertStringContainsString('"run_id":"run-of-the-wizard"', $logged);
+        } finally {
+            $filesystem->remove($logDirectory);
+        }
     }
 
     /**

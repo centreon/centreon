@@ -27,27 +27,39 @@ use App\Upgrade\Infrastructure\Doctrine\MigrationStepLogger;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 
 final class MigrationStepLoggerTest extends TestCase
 {
-    public function testGivesTheLineEndingAMigrationTheContextOfACompletedUpgradeStep(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function directions(): iterable
+    {
+        yield 'migrate' => ['migrated'];
+
+        yield 'rollback' => ['reverted'];
+    }
+
+    #[DataProvider('directions')]
+    public function testGivesTheLineEndingAMigrationTheContextOfACompletedUpgradeStep(string $direction): void
     {
         $logger = new RecordingLogger();
 
         (new MigrationStepLogger($logger, '26.12.0', 'migrations:realtime'))->info(
             'Migration {version} {direction} (took {time}ms, used {memory} memory)',
-            ['version' => 'Centreon\Migrations\Realtime\Version20261201000000', 'time' => 12.5, 'memory' => '2M', 'direction' => 'migrated'],
+            ['version' => 'Centreon\Migrations\Realtime\Version20261201000000', 'time' => 12.5, 'memory' => '2M', 'direction' => $direction],
         );
 
         self::assertSame(
             [
                 'level' => 'info',
-                'message' => 'Migration Centreon\Migrations\Realtime\Version20261201000000 migrated (took 12.5ms, used 2M memory)',
+                'message' => 'Migration Centreon\Migrations\Realtime\Version20261201000000 ' . $direction . ' (took 12.5ms, used 2M memory)',
                 'context' => [
                     'memory' => '2M',
-                    'direction' => 'migrated',
+                    'direction' => $direction,
                     'migration_version' => 'Centreon\Migrations\Realtime\Version20261201000000',
                     'duration_ms' => 13,
                     'event' => 'upgrade.migration',
@@ -80,6 +92,15 @@ final class MigrationStepLoggerTest extends TestCase
 
         self::assertSame('failure', $logger->lastRecord()['context']['status'] ?? null);
         self::assertSame('Migration Version1 failed', $logger->lastRecord()['message']);
+    }
+
+    public function testNeverMarksAFailedLineAsCompleted(): void
+    {
+        $logger = new RecordingLogger();
+
+        (new MigrationStepLogger($logger, '26.12.0', 'migrations:configuration'))->error('Migration {version} {direction}', ['version' => 'Version1', 'direction' => 'migrated']);
+
+        self::assertSame('failure', $logger->lastRecord()['context']['status'] ?? null);
     }
 
     public function testKeepsTheReasonOfASkipAndMarksItAsAFailure(): void
