@@ -42,7 +42,7 @@ final class Version20261218170000 extends DdlMigration
         // Never shrink a column already enlarged.
         $columns = array_values(array_filter(
             self::COLUMNS,
-            static fn (string $column): bool => ($table->getColumn($column)->getLength() ?? 0) < self::LENGTH,
+            static fn (string $column): bool => ($table->getColumn($column)->getLength() ?? PHP_INT_MAX) < self::LENGTH,
         ));
         if ($columns === []) {
             $this->write('The pager and address columns of contacts are already enlarged');

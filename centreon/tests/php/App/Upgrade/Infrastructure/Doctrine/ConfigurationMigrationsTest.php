@@ -118,7 +118,7 @@ final class ConfigurationMigrationsTest extends TestCase
     {
         $this->connection->executeStatement(
             'ALTER TABLE `contact` MODIFY COLUMN `contact_pager` VARCHAR(1024) DEFAULT NULL, '
-            . 'MODIFY COLUMN `contact_address2` VARCHAR(1024) DEFAULT NULL, MODIFY COLUMN `contact_address3` VARCHAR(1024) DEFAULT NULL, '
+            . 'MODIFY COLUMN `contact_address2` LONGTEXT DEFAULT NULL, MODIFY COLUMN `contact_address3` VARCHAR(1024) DEFAULT NULL, '
             . 'MODIFY COLUMN `contact_address4` VARCHAR(1024) DEFAULT NULL, MODIFY COLUMN `contact_address5` VARCHAR(1024) DEFAULT NULL, '
             . 'MODIFY COLUMN `contact_address6` VARCHAR(1024) DEFAULT NULL'
         );
@@ -126,6 +126,7 @@ final class ConfigurationMigrationsTest extends TestCase
         $this->migrate();
 
         self::assertContains('The pager and address columns of contacts are already enlarged', array_column($this->logger->records(), 'message'));
+        self::assertNull($this->connection->createSchemaManager()->introspectTableByUnquotedName('contact')->getColumn('contact_address2')->getLength());
     }
 
     public function testTheGeographicCoordinatesAreNormalizedOrCleared(): void

@@ -56,7 +56,12 @@ final class Version20261218170002 extends DmlMigration
             return;
         }
 
-        $this->addSql(sprintf('UPDATE `host` SET `host_snmp_version` = NULL WHERE `host_id` IN (%s)', implode(', ', array_map(intval(...), array_keys($invalid)))));
+        $this->addSql(<<<'SQL'
+            UPDATE `host`
+            SET `host_snmp_version` = NULL
+            WHERE `host_snmp_version` IS NOT NULL
+                AND BINARY LOWER(TRIM(`host_snmp_version`)) NOT IN ('1', '2c', '3')
+            SQL);
         $this->warnIf(true, sprintf(
             'Reset %d invalid SNMP versions of hosts and host templates to NULL (host_id => previous value: [%s])',
             count($invalid),

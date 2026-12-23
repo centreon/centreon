@@ -261,10 +261,10 @@ jobs:
             centreon/www/install/sql/centstorage/Update-CSTG-*.sql
 
       - name: Refuse new legacy update scripts
-        if: steps.added_scripts.outputs.added_files != ''
+        if: steps.added_scripts.outputs.added_files != '' || steps.added_scripts.outputs.copied_files != '' || steps.added_scripts.outputs.renamed_files != ''
         shell: bash
         env:
-          ADDED_SCRIPTS: ${{ steps.added_scripts.outputs.added_files }}
+          ADDED_SCRIPTS: ${{ steps.added_scripts.outputs.added_files }} ${{ steps.added_scripts.outputs.copied_files }} ${{ steps.added_scripts.outputs.renamed_files }}
         run: |
           echo "::error::Database changes are Doctrine migrations (centreon/doc/php/adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md): fixing an existing legacy update script is allowed, adding one is not. Added: ${ADDED_SCRIPTS}"
           echo "::notice::To bypass this check, add the 'skip-update-files-check' label on the pull request and re-run all jobs."
