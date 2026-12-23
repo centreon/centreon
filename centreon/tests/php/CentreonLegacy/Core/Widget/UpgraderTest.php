@@ -175,4 +175,15 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
 
         $this->assertEquals($upgraded, true);
     }
+
+    public function testAFailedUpgradeThrowsItsCause(): void
+    {
+        $this->container->registerProvider(new ConfigurationDBProvider($this->db));
+        $upgrader = new Upgrader(new Container($this->container), $this->information, 'MyWidget', $this->utils);
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Query is not set.');
+
+        $upgrader->upgrade();
+    }
 }
