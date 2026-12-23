@@ -114,6 +114,16 @@ final class PatchMenuAccessCommandHandlerTest extends MenuAccessHandlerTestCase
         self::assertSame([], $this->eventBus->getDispatchedEventClasses());
     }
 
+    public function testAChangeOfTheStatusAndOfATextIsAnUpdate(): void
+    {
+        $this->store('Operators');
+
+        $this->patch(new PatchMenuAccessCommand(new MenuAccessId(1), $this->actor, alias: 'other', isActivated: false));
+
+        self::assertSame(['refresh 1', 'update 1', 'refresh 1'], $this->repository->calls);
+        self::assertSame([MenuAccessUpdated::class], $this->eventBus->getDispatchedEventClasses());
+    }
+
     private function patch(PatchMenuAccessCommand $command): MenuAccess
     {
         $handler = new PatchMenuAccessCommandHandler($this->repository, new MenuAccessLinkGuard(new FakeLinkedAccessGroupRepository([10, 11]), $this->repository), $this->eventBus, new MockClock());

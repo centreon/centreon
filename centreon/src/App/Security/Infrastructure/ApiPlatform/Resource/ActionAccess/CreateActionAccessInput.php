@@ -37,7 +37,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class CreateActionAccessInput
 {
     public const MAX_LINKS = 10000;
-    public const FORBIDDEN_CHARACTERS_MESSAGE = 'This value must not contain "<", ">" nor control characters.';
+    public const FORBIDDEN_CHARACTERS_MESSAGE = 'This value must not contain "<", ">", control characters nor HTML entities.';
 
     /**
      * @param list<int> $accessGroupIds

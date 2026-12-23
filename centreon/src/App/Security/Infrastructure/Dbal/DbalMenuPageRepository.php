@@ -25,7 +25,7 @@ namespace App\Security\Infrastructure\Dbal;
 
 use App\Security\Domain\Aggregate\MenuPage;
 use App\Security\Domain\Repository\MenuPageRepository;
-use App\Security\Infrastructure\Legacy\LegacyFeatureChecker;
+use App\Security\Infrastructure\FeatureCheckerInterface;
 use App\Shared\Domain\Collection;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -40,7 +40,7 @@ final readonly class DbalMenuPageRepository implements MenuPageRepository
     public function __construct(
         #[Autowire(service: 'doctrine.dbal.default_connection')]
         private Connection $connection,
-        private LegacyFeatureChecker $featureChecker,
+        private FeatureCheckerInterface $featureChecker,
     ) {
     }
 

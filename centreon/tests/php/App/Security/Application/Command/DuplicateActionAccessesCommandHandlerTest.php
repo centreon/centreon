@@ -44,7 +44,7 @@ final class DuplicateActionAccessesCommandHandlerTest extends ActionAccessHandle
 
         $result = (new DuplicateActionAccessesCommandHandler($this->repository, $this->eventBus, new MockClock()))(
             new DuplicateActionAccessesCommand(
-                new Collection([new ActionAccessId(1), new ActionAccessId(3), new ActionAccessId(404)], ActionAccessId::class),
+                new Collection([new ActionAccessId(1), new ActionAccessId(1), new ActionAccessId(3), new ActionAccessId(404)], ActionAccessId::class),
                 $this->actor,
                 2,
             ),

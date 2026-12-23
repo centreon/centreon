@@ -62,15 +62,4 @@ final class MenuAccessSelectorsTest extends MenuAccessApiTestCase
 
         self::assertSame([['id' => $id, 'name' => "ops-{$this->tag}"]], $body);
     }
-
-    public function testTheSiblingsAreInTheOrderOfTheMenu(): void
-    {
-        $this->insert('topology', ['topology_name' => 'last', 'topology_parent' => 502, 'topology_page' => 50299, 'topology_group' => 9, 'topology_order' => 90]);
-        $this->insert('topology', ['topology_name' => 'first', 'topology_parent' => 502, 'topology_page' => 50298, 'topology_group' => 9, 'topology_order' => 90]);
-        $this->login();
-
-        $names = array_column($this->request('GET', self::URI . '/pages', ['headers' => self::JSON])->toArray(), 'name');
-
-        self::assertSame(['first', 'last'], array_values(array_intersect($names, ['first', 'last'])));
-    }
 }

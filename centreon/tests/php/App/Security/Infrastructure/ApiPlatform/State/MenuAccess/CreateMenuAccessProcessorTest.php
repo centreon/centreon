@@ -104,4 +104,14 @@ final class CreateMenuAccessProcessorTest extends MenuAccessApiTestCase
 
         self::assertResponseStatusCodeSame(422);
     }
+
+    public function testItCanBeCreatedDisabled(): void
+    {
+        $this->login();
+
+        $body = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "ops-{$this->tag}", 'activated' => false]])->toArray();
+
+        self::assertFalse($body['activated']);
+        self::assertSame(1, $this->countRows('acl_topology', ['acl_topo_activate' => '0', 'acl_topo_name' => "ops-{$this->tag}"]));
+    }
 }

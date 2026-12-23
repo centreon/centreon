@@ -42,8 +42,8 @@ use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\ListMenuPagesProvid
 use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProcessor;
 
 /**
- * An entry of Administration > ACL > Menus Access. Readable with the menu access, read-only or read-write; writable
- * with the read-write access.
+ * An entry of Administration > ACL > Menus Access. Reading takes at least the read-only right on this page, writing
+ * takes the read-write one.
  */
 #[ApiResource(
     shortName: 'MenuAccess',
@@ -145,7 +145,7 @@ use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProc
             processor: CreateMenuAccessProcessor::class,
             openapi: new Model\Operation(
                 summary: 'Create a menu access',
-                description: 'A page is reachable when its parents are given too: they are not added.',
+                description: 'The parents of a page are not added: send them too, or the page stays out of reach.',
                 responses: [
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to create menu accesses'),
@@ -166,7 +166,8 @@ use App\Security\Infrastructure\ApiPlatform\State\MenuAccess\PatchMenuAccessProc
             openapi: new Model\Operation(
                 summary: 'Update a menu access',
                 description: 'Partially updates a menu access: a key left out is left untouched, a list sent replaces the '
-                    . 'current one. Returns the updated menu access.',
+                    . 'current one. The parents of a page are not added: send them too, or the page stays out of reach. '
+                    . 'Returns the updated menu access.',
                 responses: [
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to update menu accesses'),

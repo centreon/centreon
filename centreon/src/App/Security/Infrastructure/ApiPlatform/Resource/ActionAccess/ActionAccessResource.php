@@ -43,8 +43,8 @@ use App\Security\Infrastructure\ApiPlatform\State\ActionAccess\PatchActionAccess
 use App\Security\Infrastructure\ApiPlatform\State\LinkedAccessGroup\ListLinkedAccessGroupChoicesProvider;
 
 /**
- * An entry of Administration > ACL > Actions Access. Readable with the menu access, read-only or read-write; writable
- * with the read-write access.
+ * An entry of Administration > ACL > Actions Access. Reading takes at least the read-only right on this page, writing
+ * takes the read-write one.
  */
 #[ApiResource(
     shortName: 'ActionAccess',
@@ -150,7 +150,7 @@ use App\Security\Infrastructure\ApiPlatform\State\LinkedAccessGroup\ListLinkedAc
                     401 => new Model\Response('Authentication required'),
                     403 => new Model\Response('You are not allowed to create action accesses'),
                     409 => new Model\Response('An action access already has this name'),
-                    422 => new Model\Response('Invalid input, or an access group that does not exist'),
+                    422 => new Model\Response('Invalid input, an access group that does not exist, or an action this platform does not have'),
                 ],
             ),
             security: self::CAN_WRITE,
@@ -172,7 +172,7 @@ use App\Security\Infrastructure\ApiPlatform\State\LinkedAccessGroup\ListLinkedAc
                     403 => new Model\Response('You are not allowed to update action accesses'),
                     404 => new Model\Response('Action access not found'),
                     409 => new Model\Response('An action access already has this name'),
-                    422 => new Model\Response('Invalid input, or an access group that does not exist'),
+                    422 => new Model\Response('Invalid input, an access group that does not exist, or an action this platform does not have'),
                 ],
             ),
             security: self::CAN_WRITE,

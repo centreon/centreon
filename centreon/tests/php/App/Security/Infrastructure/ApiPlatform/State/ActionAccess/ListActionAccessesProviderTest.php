@@ -31,7 +31,7 @@ final class ListActionAccessesProviderTest extends ActionAccessApiTestCase
     public function testItListsTheActionAccesses(): void
     {
         $first = $this->insertActionAccess('beta', ['acl_action_description' => "x{$this->tag}"]);
-        $this->insertActionAccess('alpha', ['acl_action_activate' => '0']);
+        $this->insertActionAccess('alpha', ['acl_action_description' => 'z', 'acl_action_activate' => '0']);
         $this->link('acl_group_actions_relations', 'acl_action_id', $first, $this->insertGroup('ops'));
         $this->link('acl_group_actions_relations', 'acl_action_id', $first, $this->insertGroup('rule', ['cloud_specific' => 1]));
         $this->login();
@@ -41,6 +41,9 @@ final class ListActionAccessesProviderTest extends ActionAccessApiTestCase
         self::assertSame(["alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'activated' => 'false']));
         self::assertSame(["beta-{$this->tag}"], $this->listNames(['search' => "x{$this->tag}"]));
         self::assertSame([], $this->listNames(['search' => "%{$this->tag}"]));
+        self::assertSame(["beta-{$this->tag}"], $this->listNames(['search' => $this->tag, 'activated' => 'true']));
+        self::assertSame(["beta-{$this->tag}", "alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'sort' => ['description' => 'asc']]));
+        self::assertSame(["beta-{$this->tag}", "alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'sort' => ['activated' => 'desc']]));
 
         $body = $this->request('GET', self::URI, ['headers' => ['accept' => 'application/ld+json'], 'query' => ['search' => $this->tag, 'itemsPerPage' => 1, 'page' => 2]])->toArray();
         self::assertSame(2, $body['totalItems']);

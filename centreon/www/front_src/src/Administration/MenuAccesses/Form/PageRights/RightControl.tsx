@@ -38,7 +38,7 @@ const RightControl = ({
   if (!hasReadOnlyRight) {
     return (
       <div className="flex items-center">
-        {/* This form does not give it, but other tools do. */}
+        {/* Set by the API or CLAPI: this form opens such a page in full. */}
         {right === PageRight.ReadOnly && (
           <Typography color="textSecondary" variant="caption">
             {t(labelReadOnly)}
@@ -47,6 +47,8 @@ const RightControl = ({
         <Checkbox
           checked={right !== null}
           disabled={disabled}
+          // Read only for the pages under it that have that right, in full for
+          // this one: see getApplicableRight.
           onChange={(_, checked) =>
             onChange(checked ? PageRight.ReadOnly : null)
           }

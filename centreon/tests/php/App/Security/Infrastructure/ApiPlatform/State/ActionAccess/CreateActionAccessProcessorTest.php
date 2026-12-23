@@ -97,7 +97,33 @@ final class CreateActionAccessProcessorTest extends ActionAccessApiTestCase
 
         $response = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "new-{$this->tag}", 'actions' => ['all']]]);
 
-        self::assertContains($response->getStatusCode(), [400, 422]);
+        self::assertSame(422, $response->getStatusCode());
         self::assertSame(0, $this->countRows('acl_actions', ['acl_action_name' => "new-{$this->tag}"]));
+    }
+
+    public function testItCanBeCreatedDisabled(): void
+    {
+        $this->login();
+
+        $body = $this->request('POST', self::URI, ['headers' => self::JSON, 'json' => ['name' => "ops-{$this->tag}", 'activated' => false]])->toArray();
+
+        self::assertFalse($body['activated']);
+        self::assertSame(1, $this->countRows('acl_actions', ['acl_action_activate' => '0', 'acl_action_name' => "ops-{$this->tag}"]));
+    }
+
+    public function testARemoteServerRefusesTheActionsOfACentral(): void
+    {
+        $id = $this->insertActionAccess('ops');
+        $this->connection->executeStatement("DELETE FROM informations WHERE `key` = 'isRemote'");
+        $this->connection->insert('informations', ['`key`' => 'isRemote', '`value`' => 'yes']);
+        $this->login();
+
+        foreach ([['POST', '', self::JSON], ['PATCH', "/{$id}", self::PATCH]] as [$method, $path, $headers]) {
+            $body = $this->request($method, self::URI . $path, ['headers' => $headers, 'json' => ['name' => "new-{$this->tag}", 'actions' => ['top_counter', 'host_checks']]])->toArray(false);
+
+            self::assertResponseStatusCodeSame(422, $method);
+            self::assertStringContainsString('actions', json_encode($body, \JSON_THROW_ON_ERROR));
+        }
+        self::assertSame([], $this->storedActions($id));
     }
 }

@@ -80,6 +80,7 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
                 $qb->expr()->like('m.acl_action_name', $value),
                 $qb->expr()->like('m.acl_action_name', $qb->createNamedParameter($this->containing($this->encode($search)))),
                 $qb->expr()->like('m.acl_action_description', $value),
+                $qb->expr()->like('m.acl_action_description', $qb->createNamedParameter($this->containing($this->encode($search)))),
             ));
         }
 
@@ -143,6 +144,11 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
         return $qb->executeQuery()->fetchOne() !== false;
     }
 
+    public function canStoreName(ActionAccessName $name): bool
+    {
+        return mb_strlen($this->toStored($name->value)) <= ActionAccessName::MAX_LENGTH;
+    }
+
     public function add(ActionAccess $actionAccess): void
     {
         $this->insertActionAccess($actionAccess);
@@ -153,6 +159,16 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
     public function addCopy(ActionAccess $copy, ActionAccessId $originalId): void
     {
         $this->insertActionAccess($copy);
+        $this->connection->executeStatement(
+            <<<'SQL'
+                UPDATE acl_actions copy
+                INNER JOIN acl_actions original ON original.acl_action_id = :originalId
+                SET copy.acl_action_description = original.acl_action_description
+                WHERE copy.acl_action_id = :copyId
+                SQL,
+            ['copyId' => $copy->id()->value, 'originalId' => $originalId->value],
+            ['copyId' => ParameterType::INTEGER, 'originalId' => ParameterType::INTEGER],
+        );
 
         // From the stored ones: the reads leave some links and actions out.
         $ids = ['copyId' => $copy->id()->value, 'originalId' => $originalId->value];
@@ -375,17 +391,17 @@ final readonly class DbalActionAccessRepository extends DbalRepository implement
     {
         return [
             'acl_action_name' => $this->toStored($actionAccess->name->value),
-            'acl_action_description' => $this->toStored($actionAccess->description),
+            'acl_action_description' => $actionAccess->description,
             'acl_action_activate' => $actionAccess->isActivated ? '1' : '0',
         ];
     }
 
     /**
-     * A text with characters the inputs refuse comes from a copy: it is stored encoded, as its original.
+     * Legacy pages print the names as they are: one with characters the inputs refuse is stored encoded.
      */
-    private function toStored(string $text): string
+    private function toStored(string $name): string
     {
-        return preg_match(ActionAccessName::FORBIDDEN_CHARACTERS_PATTERN, $text) === 1 ? $this->encode($text) : $text;
+        return preg_match(ActionAccessName::FORBIDDEN_CHARACTERS_PATTERN, $name) === 1 ? $this->encode($name) : $name;
     }
 
     /**
