@@ -47,10 +47,10 @@ final class UpgradeWizardRunIdTest extends TestCase
     public function testAWizardRequestThatLogsDoesItUnderTheRunOfTheWizard(string $file): void
     {
         $code = (string) file_get_contents($file);
-        $adoption = mb_strpos($code, 'adoptUpgradeRunId();');
-        $firstLog = preg_match('/LoggerUpgrade::|getUpgradeTargetVersion\(|runDatabaseMigrations\(/', $code, $matches, PREG_OFFSET_CAPTURE) === 1 ? $matches[0][1] : null;
+        $adoption = $this->offset('/adoptUpgradeRunId\(\);/', $code);
+        $firstLog = $this->offset('/LoggerUpgrade::|getUpgradeTargetVersion\(|runDatabaseMigrations\(/', $code);
+        $sessionStart = $this->offset('/session_start\(\);/', $code);
 
-        $sessionStart = mb_strpos($code, 'session_start();');
         self::assertIsInt($adoption);
         self::assertIsInt($sessionStart);
         self::assertGreaterThan($sessionStart, $adoption, 'The run is read from the session');
@@ -61,5 +61,14 @@ final class UpgradeWizardRunIdTest extends TestCase
     public function testTheWizardStartsItsRunAtItsFirstStepAndKeepsItUntilTheUpdateEnds(): void
     {
         self::assertStringContainsString('$_SESSION[\'UPGRADE_RUN_ID\'] ??= ', (string) file_get_contents(self::WIZARD . '/step1.php'));
+        self::assertStringContainsString('session_destroy();', (string) file_get_contents(self::WIZARD . '/process/process_step5.php'));
+    }
+
+    /**
+     * In bytes, as PREG_OFFSET_CAPTURE gives them: comparable with each other whatever the encoding.
+     */
+    private function offset(string $pattern, string $code): ?int
+    {
+        return preg_match($pattern, $code, $matches, PREG_OFFSET_CAPTURE) === 1 ? $matches[0][1] : null;
     }
 }

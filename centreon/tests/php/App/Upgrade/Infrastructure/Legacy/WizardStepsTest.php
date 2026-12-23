@@ -386,7 +386,7 @@ final class WizardStepsTest extends TestCase
         $filesystem->mkdir($logDirectory);
 
         try {
-            $inherited = $this->runCode(\sprintf(
+            $inherited = $this->runCode(sprintf(
                 "define('_CENTREON_LOG_', %s); \$_SESSION = ['UPGRADE_RUN_ID' => 'run-of-the-wizard']; include 'www/install/steps/functions.php'; "
                 . "adoptUpgradeRunId(); %s::create()->info('26.12.0', 'a wizard step'); echo getenv('%s');",
                 var_export($logDirectory, true),
@@ -398,7 +398,7 @@ final class WizardStepsTest extends TestCase
                 $logged .= (string) file_get_contents($log);
             }
 
-            self::assertSame('run-of-the-wizard', $inherited, 'The processes a step starts log under the same run');
+            self::assertSame('run-of-the-wizard', $inherited, 'This request logs under the run of the wizard');
             self::assertStringContainsString('"run_id":"run-of-the-wizard"', $logged);
         } finally {
             $filesystem->remove($logDirectory);

@@ -24,7 +24,7 @@ require_once __DIR__ . '/../../class/centreonDB.class.php';
 session_start();
 define('STEP_NUMBER', 1);
 $_SESSION['step'] = STEP_NUMBER;
-// Kept when step 1 is visited again: the session ends with the update.
+// Kept when step 1 is visited again: the session ends with a successful update.
 $_SESSION['UPGRADE_RUN_ID'] ??= bin2hex(random_bytes(8));
 
 require_once '../steps/functions.php';

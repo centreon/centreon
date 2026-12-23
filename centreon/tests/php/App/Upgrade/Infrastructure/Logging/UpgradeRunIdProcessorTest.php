@@ -27,6 +27,7 @@ use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Monolog\Level;
 use Monolog\LogRecord;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 
 final class UpgradeRunIdProcessorTest extends TestCase
 {
@@ -61,6 +62,27 @@ final class UpgradeRunIdProcessorTest extends TestCase
         self::assertSame($runId, $processor($this->record())->extra['run_id'] ?? null);
         self::assertSame($runId, getenv(UpgradeRunIdProcessor::ENV));
         self::assertSame($runId, $_SERVER[UpgradeRunIdProcessor::ENV] ?? null);
+    }
+
+    public function testStartsARunWhenTheInheritedOneIsEmpty(): void
+    {
+        putenv(UpgradeRunIdProcessor::ENV . '=');
+
+        $runId = (new UpgradeRunIdProcessor())($this->record())->extra['run_id'] ?? null;
+
+        self::assertIsString($runId);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $runId);
+        self::assertSame($runId, getenv(UpgradeRunIdProcessor::ENV));
+    }
+
+    public function testAProcessStartedAfterTheAdoptionLogsUnderTheAdoptedRun(): void
+    {
+        $_ENV[UpgradeRunIdProcessor::ENV] = 'stale';
+        UpgradeRunIdProcessor::adopt('a1b2c3');
+
+        $process = new Process([PHP_BINARY, '-r', 'echo getenv("' . UpgradeRunIdProcessor::ENV . '");']);
+
+        self::assertSame('a1b2c3', $process->mustRun()->getOutput());
     }
 
     private function record(): LogRecord
