@@ -11,6 +11,7 @@ parameters:
         - phpstan
         - php-cs-fixer
         - rector
+        - tests
 
     scanDirectories:
         - ../centreon/src/App/Shared/
