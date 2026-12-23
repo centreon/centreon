@@ -23,11 +23,14 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
+use Adaptation\Log\LoggerUpgrade;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use CentreonLegacy\Core\Migration\MigrationLauncher;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use Tests\App\Upgrade\Infrastructure\Logging\RestoresUpgradeRunId;
 
 /**
  * Spawns the new kernel console: needs its configuration and the database.
@@ -35,6 +38,7 @@ use Symfony\Component\Filesystem\Filesystem;
  */
 final class MigrationLauncherIntegrationTest extends TestCase
 {
+    use RestoresUpgradeRunId;
     private const string MODULE = 'centreon-launcher-fixture';
 
     private string $moduleDirectory;
@@ -43,6 +47,7 @@ final class MigrationLauncherIntegrationTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->saveUpgradeRunId();
         // A module shipping a migration, where the console looks for modules.
         $this->moduleDirectory = \dirname(__DIR__, 6) . '/www/modules/' . self::MODULE;
         (new Filesystem())->mirror(__DIR__ . '/../Doctrine/Fixtures/modules/' . self::MODULE, $this->moduleDirectory);
@@ -68,6 +73,7 @@ final class MigrationLauncherIntegrationTest extends TestCase
         $this->connection->executeStatement('DROP TABLE IF EXISTS fx_launcher');
         $this->connection->executeStatement('DROP TABLE IF EXISTS doctrine_migration_versions_centreon_launcher_fixture');
         $this->connection->close();
+        $this->restoreUpgradeRunId();
     }
 
     public function testRunsTheMigrationsOfASetThroughTheConsole(): void
@@ -97,6 +103,31 @@ final class MigrationLauncherIntegrationTest extends TestCase
         $this->expectExceptionMessage('The module "' . self::MODULE . '" is not installed');
 
         (new MigrationLauncher())->migrate(self::MODULE);
+    }
+
+    public function testTheConsoleLogsUnderTheRunStartedBeforeIt(): void
+    {
+        $this->connection->executeStatement('DELETE FROM modules_informations WHERE name = ?', [self::MODULE]);
+        putenv(UpgradeRunIdProcessor::ENV);
+        unset($_ENV[UpgradeRunIdProcessor::ENV], $_SERVER[UpgradeRunIdProcessor::ENV]);
+        $logFile = LoggerUpgrade::logFile();
+        $offset = is_file($logFile) ? (int) filesize($logFile) : 0;
+
+        try {
+            (new MigrationLauncher())->migrate(self::MODULE);
+            self::fail('Expected the console to refuse the module');
+        } catch (\RuntimeException) {
+        }
+
+        $lines = array_values(array_filter(explode("\n", (string) file_get_contents($logFile, offset: $offset))));
+        $runId = getenv(UpgradeRunIdProcessor::ENV);
+        self::assertIsString($runId);
+        self::assertStringContainsString('Running the migrations of the "' . self::MODULE . '" module', $lines[0] ?? '');
+        $consoleLines = array_filter($lines, static fn (string $line): bool => str_contains($line, 'refused: The module "' . self::MODULE . '" is not installed'));
+        self::assertNotEmpty($consoleLines, 'The console logs its refusal');
+        foreach ($lines as $line) {
+            self::assertStringContainsString('"run_id":"' . $runId . '"', $line);
+        }
     }
 
     private function env(string $name): string
