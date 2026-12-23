@@ -217,6 +217,18 @@ final class WizardStepsTest extends TestCase
         self::assertSame($busy, $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'clearCache'], setup: $setup));
     }
 
+    public function testTheLastStepLeavesTheWidgetsAloneWhileAnotherUpdateHoldsTheLock(): void
+    {
+        $response = $this->runStep(
+            'www/install/step_upgrade/process/process_step5.php',
+            setup: $this->withLockStoreThrowing(LockConflictedException::class)
+                . "session_start(); \$_SESSION['CURRENT_VERSION'] = '0.0.1'; session_write_close(); ",
+        );
+
+        self::assertSame('1', $response['result']);
+        self::assertSame('Error when applying post update: An update is still running: wait, then retry', $response['msg']);
+    }
+
     public function testTheUpgradeWizardStopsAtTheCacheStepWhenTheLockStoreFails(): void
     {
         $setup = $this->withLockStoreThrowing(LockStorageException::class);
