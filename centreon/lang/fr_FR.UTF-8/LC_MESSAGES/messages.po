@@ -25343,3 +25343,7 @@ msgstr "Replier {{name}}"
 #: unknown
 msgid "The pages could not be loaded"
 msgstr "Les pages n'ont pas pu être chargées"
+
+#: unknown
+msgid "The actions could not be loaded"
+msgstr "Les actions n'ont pas pu être chargées"

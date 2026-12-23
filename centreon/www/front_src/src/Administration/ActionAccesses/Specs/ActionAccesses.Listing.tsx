@@ -2,11 +2,15 @@ import { waitForRequest } from '@test-setup/api';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { labelSearch } from '../../../Configuration/ConfigurationBase/translatedLabels';
+import {
+  labelFilters,
+  labelSearch
+} from '../../../Configuration/ConfigurationBase/translatedLabels';
 import {
   labelActionAccess,
   labelActionAccessDescription,
   labelRules,
+  labelStatus,
   labelWelcomeToActionAccess
 } from '../translatedLabels';
 import initialize, { initializeListing } from './initialize';
@@ -44,6 +48,24 @@ export default () => {
       const { request } = await waitForRequest('@getActionAccesses');
 
       expect(request.url.searchParams.get('search')).toBe('ops');
+    });
+
+    it('filters on the status', async () => {
+      await initializeListing();
+
+      await userEvent.click(screen.getByTestId(labelFilters));
+
+      const panel = await screen.findByTestId('advanced-filters');
+      const status = within(panel).getAllByText(labelStatus)[0];
+
+      await userEvent.click(
+        status.parentElement?.querySelector('input') as HTMLInputElement
+      );
+      await userEvent.click(screen.getByTestId(labelSearch));
+
+      const { request } = await waitForRequest('@getActionAccesses');
+
+      expect(request.url.searchParams.get('activated')).toBe('true');
     });
 
     it('welcomes when there is no action access', async () => {

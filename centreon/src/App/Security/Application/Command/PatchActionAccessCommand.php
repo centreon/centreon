@@ -47,13 +47,4 @@ final readonly class PatchActionAccessCommand
         public ?array $actions = null,
     ) {
     }
-
-    public function changesStatusOnly(): bool
-    {
-        return $this->isActivated !== null
-            && ! $this->name instanceof ActionAccessName
-            && $this->description === null
-            && $this->accessGroupIds === null
-            && $this->actions === null;
-    }
 }

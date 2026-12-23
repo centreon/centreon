@@ -36,8 +36,8 @@ export const getDetailResponse = (id: number) => {
 
   return {
     access_groups: [{ id: 20, name: 'Day shift' }],
-    // the last one is unknown to the platform
-    actions: ['top_counter', 'host_comment', 'some_module_action'],
+    // the last one is not offered: a remote server does not have it
+    actions: ['top_counter', 'host_comment', 'host_checks'],
     activated,
     description,
     id,

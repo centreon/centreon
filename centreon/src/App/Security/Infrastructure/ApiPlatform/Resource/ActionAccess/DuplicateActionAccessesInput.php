@@ -29,7 +29,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class DuplicateActionAccessesInput
 {
-    private const MAX_MENU_ACCESSES = 100;
+    private const MAX_ACTION_ACCESSES = 100;
 
     /**
      * @param list<int> $ids
@@ -37,7 +37,7 @@ final readonly class DuplicateActionAccessesInput
     public function __construct(
         #[Assert\NotBlank(message: 'IDs array cannot be empty')]
         #[IdList]
-        #[Assert\Count(max: self::MAX_MENU_ACCESSES)]
+        #[Assert\Count(max: self::MAX_ACTION_ACCESSES)]
         public array $ids = [],
         #[Assert\Range(min: 1, max: DuplicateActionAccessesCommand::MAX_COPIES)]
         public int $nbDuplicates = 1,

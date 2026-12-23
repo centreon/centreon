@@ -7,8 +7,8 @@ import { useTranslation } from 'react-i18next';
 import {
   actionLabels,
   categoryLabels,
-  labelCollapse,
-  labelExpand
+  labelCollapseCategory,
+  labelExpandCategory
 } from '../../translatedLabels';
 import type { ActionGroup } from './actionGroups';
 
@@ -68,7 +68,13 @@ const ActionGroupItem = ({
         <div className="w-8 shrink-0">
           <IconButton
             aria-expanded={isOpen}
-            aria-label={`${t(isOpen ? labelCollapse : labelExpand)} ${name}`}
+            aria-label={t(
+              isOpen ? labelCollapseCategory : labelExpandCategory,
+              {
+                interpolation: { escapeValue: false },
+                name
+              }
+            )}
             data-testid={`action-category-toggle-${category}`}
             disabled={isSearching}
             onClick={() => setIsExpanded((current) => !current)}

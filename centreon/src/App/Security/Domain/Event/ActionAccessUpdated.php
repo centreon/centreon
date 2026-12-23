@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace App\Security\Domain\Event;
 
 /**
- * The name, the description or the links of the action access changed.
+ * Any change other than the status alone.
  */
 final readonly class ActionAccessUpdated extends ActionAccessEvent
 {

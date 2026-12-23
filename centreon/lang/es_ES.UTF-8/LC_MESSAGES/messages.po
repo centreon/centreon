@@ -26127,3 +26127,7 @@ msgstr ""
 #: unknown
 msgid "The pages could not be loaded"
 msgstr ""
+
+#: unknown
+msgid "The actions could not be loaded"
+msgstr ""

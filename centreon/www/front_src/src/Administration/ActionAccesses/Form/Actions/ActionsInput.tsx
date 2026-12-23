@@ -17,7 +17,11 @@ import {
   actionsEndpoint
 } from '../../api/endpoints';
 import type { FormValues } from '../../models';
-import { labelNoActionFound, labelSearchAction } from '../../translatedLabels';
+import {
+  labelActionsNotLoaded,
+  labelNoActionFound,
+  labelSearchAction
+} from '../../translatedLabels';
 import ActionGroupItem from './ActionGroupItem';
 import { getActionGroups, toggleActions } from './actionGroups';
 
@@ -28,7 +32,7 @@ const ActionsInput = ({
   const { setFieldValue, values } = useFormikContext<FormValues>();
   const [search, setSearch] = useState('');
 
-  const { data, isLoading } = useFetchQuery({
+  const { data, error, isLoading } = useFetchQuery({
     baseEndpoint: actionAccessesBaseEndpoint,
     decoder: accessActionsDecoder,
     getEndpoint: () => actionsEndpoint,
@@ -50,6 +54,10 @@ const ActionsInput = ({
 
   if (isLoading) {
     return <LoadingSkeleton height={240} variant="rectangular" />;
+  }
+
+  if (error) {
+    return <Typography color="error">{t(labelActionsNotLoaded)}</Typography>;
   }
 
   return (
