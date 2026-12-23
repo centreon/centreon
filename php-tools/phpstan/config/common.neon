@@ -12,10 +12,6 @@ rules:
 
 services:
     -
-        class: Tools\PhpStan\CustomRules\Collectors\MethodCallCollector
-        tags:
-            - phpstan.collector
-    -
         class: Tools\PhpStan\CustomRules\Collectors\UseUseCollector
         tags:
             - phpstan.collector
