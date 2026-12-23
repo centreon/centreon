@@ -1,18 +1,25 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
 import {
+  FullscreenExit as FullscreenExitIcon,
+  Fullscreen as FullscreenIcon,
   Settings as SettingsIcon,
   Share as ShareIcon
 } from '@mui/icons-material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { Divider } from '@mui/material';
+import {
+  Divider,
+  IconButton as MuiIconButton,
+  Typography
+} from '@mui/material';
 
-import { IconButton, PageHeader, PageLayout } from '@centreon/ui/components';
+import { PageLayout } from '@centreon/ui/components';
 
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { inc } from 'ramda';
 import { type ReactElement, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { type Dashboard as DashboardType, resource } from '../../api/models';
 import { isSharesOpenAtom } from '../../atoms';
@@ -30,9 +37,17 @@ import DeleteWidgetModal from './components/DeleteWidgetModal';
 import { useDashboardStyles } from './Dashboard.styles';
 import { useCanEditProperties } from './hooks/useCanEditDashboard';
 import useDashboardDetails, { routerParams } from './hooks/useDashboardDetails';
+import { useFullscreen } from './hooks/useFullscreen';
 import Layout from './Layout';
+import { labelEnterFullscreen, labelExitFullscreen } from './translatedLabels';
+
+// Framed like the other header buttons. Tailwind, as the menu button is
+// styled with it: `!` wins over its height and text color.
+const quickAccessButtonClassName =
+  'h-8! min-w-0 gap-0 rounded-sm border border-solid border-divider px-1 text-primary-main! data-[is-active=false]:bg-background-paper data-[is-active=false]:hover:bg-action-hover';
 
 const Dashboard = (): ReactElement => {
+  const { t } = useTranslation();
   const { classes } = useDashboardStyles();
 
   const { dashboardId } = routerParams.useParams();
@@ -50,6 +65,8 @@ const Dashboard = (): ReactElement => {
   const setIsSharesOpen = useSetAtom(isSharesOpenAtom);
 
   const { canEdit } = useCanEditProperties();
+
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   const refreshIframes = () => {
     const iframes = document.querySelectorAll(
@@ -95,58 +112,111 @@ const Dashboard = (): ReactElement => {
   return (
     <PageLayout>
       <PageLayout.Header>
-        <PageHeader>
-          <PageHeader.Main>
-            <PageHeader.Menu>
-              <DashboardsQuickAccessMenu dashboard={dashboard} />
-            </PageHeader.Menu>
-            <PageHeader.Title
-              actions={
-                <FavoriteAction
-                  dashboardId={dashboard?.id as number}
-                  isFavorite={dashboard?.isFavorite as boolean}
-                  isFetching={isFetchingListing > 0}
-                  refetch={updateFavorites}
-                />
-              }
-              description={dashboard?.description || ''}
-              title={dashboard?.name || ''}
-            />
-          </PageHeader.Main>
+        <div className={classes.headerRow}>
+          <div className={classes.headerStart}>
+            <nav className={classes.quickAccess}>
+              <DashboardsQuickAccessMenu
+                buttonClassName={quickAccessButtonClassName}
+                dashboard={dashboard}
+              />
+            </nav>
+            <div className={classes.titleGroup}>
+              <Typography
+                aria-label="page header title"
+                className={classes.titleText}
+                title={dashboard?.name}
+                variant="h1"
+              >
+                {dashboard?.name || ''}
+              </Typography>
+              {dashboard?.description && (
+                <>
+                  <Divider
+                    className={classes.titleSeparator}
+                    flexItem
+                    orientation="vertical"
+                  />
+                  <Typography
+                    aria-label="page header description"
+                    className={classes.titleDescription}
+                    title={dashboard.description}
+                    variant="body2"
+                  >
+                    {dashboard.description}
+                  </Typography>
+                </>
+              )}
+            </div>
+          </div>
           <DashboardNavbar />
-        </PageHeader>
-      </PageLayout.Header>
-      <PageLayout.Body>
-        <div className={classes.body}>
-          <PageLayout.Actions rowReverse={isEditing}>
-            {!isEditing && canEdit && (
-              <span>
-                <IconButton
-                  aria-label="edit"
-                  data-testid="edit"
-                  icon={<SettingsIcon />}
-                  onClick={editDashboard(dashboard as DashboardType)}
-                  size="small"
-                  variant="primary"
-                />
-                <IconButton
-                  aria-label="share"
-                  data-testid="share"
-                  icon={<ShareIcon />}
-                  onClick={openAccessRights}
-                  size="small"
-                  variant="primary"
-                />
-                <IconButton
+          <div
+            className={classes.headerActionsRow}
+            data-editing={isEditing}
+            data-fullscreen={isFullscreen}
+          >
+            <span>
+              {!isEditing && canEdit && (
+                <MuiIconButton
                   aria-label="refresh"
+                  className={classes.headerActionButton}
                   data-testid="refresh"
-                  icon={<RefreshIcon />}
                   onClick={refreshAllWidgets}
                   size="small"
-                  variant="primary"
-                />
-              </span>
-            )}
+                >
+                  <RefreshIcon fontSize="small" />
+                </MuiIconButton>
+              )}
+              {!isEditing && (
+                <span className={classes.headerActionButton}>
+                  <FavoriteAction
+                    dashboardId={dashboard?.id as number}
+                    isFavorite={dashboard?.isFavorite as boolean}
+                    isFetching={isFetchingListing > 0}
+                    refetch={updateFavorites}
+                  />
+                </span>
+              )}
+              {!isEditing && canEdit && (
+                <>
+                  <MuiIconButton
+                    aria-label="share"
+                    className={classes.headerActionButton}
+                    data-testid="share"
+                    onClick={openAccessRights}
+                    size="small"
+                  >
+                    <ShareIcon fontSize="small" />
+                  </MuiIconButton>
+                  <MuiIconButton
+                    aria-label="edit"
+                    className={classes.headerActionButton}
+                    data-testid="edit"
+                    onClick={editDashboard(dashboard as DashboardType)}
+                    size="small"
+                  >
+                    <SettingsIcon fontSize="small" />
+                  </MuiIconButton>
+                </>
+              )}
+              {/* Fullscreen can always be left, even while editing. */}
+              {(!isEditing || isFullscreen) && (
+                <MuiIconButton
+                  aria-label={t(
+                    isFullscreen ? labelExitFullscreen : labelEnterFullscreen
+                  )}
+                  className={classes.headerActionButton}
+                  data-testid="fullscreen"
+                  onClick={toggleFullscreen}
+                  size="small"
+                >
+                  {isFullscreen ? (
+                    <FullscreenExitIcon fontSize="small" />
+                  ) : (
+                    <FullscreenIcon fontSize="small" />
+                  )}
+                </MuiIconButton>
+              )}
+            </span>
             {canEdit && (
               <div className={classes.editActions}>
                 <AddWidgetButton />
@@ -160,8 +230,10 @@ const Dashboard = (): ReactElement => {
                 <DashboardEditActions panels={panels} />
               </div>
             )}
-          </PageLayout.Actions>
+          </div>
         </div>
+      </PageLayout.Header>
+      <PageLayout.Body>
         <Layout />
       </PageLayout.Body>
       <DashboardConfigModal showRefreshIntervalFields />
