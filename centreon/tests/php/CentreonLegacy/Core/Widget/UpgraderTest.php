@@ -36,6 +36,9 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
 
     private $utils;
 
+    /** @var array<string, array{id: int, name: string}> */
+    private array $types = ['compare' => ['id' => 1, 'name' => 'compare'], 'range' => ['id' => 2, 'name' => 'range'], 'sort' => ['id' => 3, 'name' => 'sort']];
+
     public function setUp(): void
     {
         $this->container = new ServiceContainer();
@@ -57,9 +60,7 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
 
         $this->information->expects($this->any())
             ->method('getTypes')
-            ->willReturn(
-                ['compare' => ['id' => 1, 'name' => 'compare'], 'range' => ['id' => 2, 'name' => 'range'], 'sort' => ['id' => 3, 'name' => 'sort']]
-            );
+            ->willReturnCallback(fn (): array => $this->types);
 
         $this->information->expects($this->any())
             ->method('getParameters')
@@ -176,13 +177,28 @@ class UpgraderTest extends \PHPUnit\Framework\TestCase
         $this->assertEquals($upgraded, true);
     }
 
-    public function testAFailedUpgradeThrowsItsCause(): void
+    public function testAFailedPreferenceUpgradeThrowsItsCause(): void
     {
+        $this->db->addResultSet(
+            'UPDATE widget_models SET '
+            . 'title = :title, '
+            . 'description = :description, '
+            . 'url = :url, '
+            . 'version = :version, '
+            . 'author = :author, '
+            . 'email = :email, '
+            . 'website = :website, '
+            . 'keywords = :keywords, '
+            . 'thumbnail = :thumbnail, '
+            . 'autoRefresh = :autoRefresh '
+            . 'WHERE directory = :directory ',
+            []
+        );
         $this->container->registerProvider(new ConfigurationDBProvider($this->db));
+        $this->types = ['range' => ['id' => 2, 'name' => 'range']];
         $upgrader = new Upgrader(new Container($this->container), $this->information, 'MyWidget', $this->utils);
 
-        $this->expectException(\Exception::class);
-        $this->expectExceptionMessage('Query is not set.');
+        $this->expectExceptionMessage('Unknown type : compare found in configuration file');
 
         $upgrader->upgrade();
     }
