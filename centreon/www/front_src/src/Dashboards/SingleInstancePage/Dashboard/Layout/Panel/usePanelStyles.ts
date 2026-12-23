@@ -9,12 +9,6 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
     textOverflow: 'clip',
     whiteSpace: 'nowrap'
   },
-  panelActionsIcons: {
-    columnGap: theme.spacing(2),
-    display: 'flex',
-    flexDirection: 'row',
-    marginRight: theme.spacing(1)
-  },
   panelContent: {
     height: '100%',
     overflow: 'auto'
@@ -25,7 +19,7 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
   },
   panelHeader: {
     '& span': {
-      fontSize: theme.typography.body1.fontSize,
+      fontSize: '14px',
       fontWeight: theme.typography.fontWeightMedium,
       lineHeight: 1
     },
@@ -38,16 +32,14 @@ export const usePanelHeaderStyles = makeStyles()((theme) => ({
     marginTop: '-8px',
     width: '45%'
   },
-  panelHeaderContentWithShrink: {
-    width: '20%'
-  },
-  panelHeaderRefreshButton: {
-    height: 'auto',
-    padding: `1px ${theme.spacing(0.5)}`
+  panelLastRefresh: {
+    color: theme.palette.text.disabled,
+    fontSize: '12px',
+    whiteSpace: 'nowrap'
   },
   panelTitle: {
-    fontSize: '1.3rem',
-    fontWeight: theme.typography.fontWeightBold,
+    fontSize: '14px',
+    fontWeight: theme.typography.fontWeightMedium,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
