@@ -29,12 +29,11 @@ import { onlyFavoriteDashboardsAtom } from '../DashboardListing/Actions/favorite
 import { searchAtom, viewModeAtom } from '../DashboardListing/atom';
 import { ViewMode } from '../DashboardListing/models';
 import { useDashboardUserPermissions } from '../DashboardUserPermissions/useDashboardUserPermissions';
-import { useStyles } from './DashboardsOverview.styles';
 import { DashboardsOverviewSkeleton } from './DashboardsOverviewSkeleton';
+import { libraryClassName } from './libraryClassName';
 import { useDashboardsOverview } from './useDashboardsOverview';
 
 const DashboardsOverview = (): ReactElement => {
-  const { classes } = useStyles();
   const { t } = useTranslation();
 
   const viewMode = useAtomValue(viewModeAtom);
@@ -89,7 +88,7 @@ const DashboardsOverview = (): ReactElement => {
     <div>
       <DataTable isEmpty={isEmptyList} variant="grid">
         {dashboards.map((dashboard) => (
-          <div className={classes.dashboardItemContainer} key={dashboard.id}>
+          <div className="relative grid" key={dashboard.id}>
             <DataTable.Item
               Actions={
                 <DashboardCardActions
@@ -111,7 +110,7 @@ const DashboardsOverview = (): ReactElement => {
               title={dashboard.name}
             />
             {!dashboard.thumbnail && (
-              <Box className={classes.thumbnailFallbackIcon}>
+              <Box className="absolute top-2 left-2 size-6 rounded-full bg-background-default">
                 <Tooltip
                   followCursor={false}
                   label={t(labelSaveYourDashboardForThumbnail)}
@@ -147,7 +146,7 @@ const DashboardsOverview = (): ReactElement => {
   }
 
   return (
-    <div className={classes.container}>
+    <div className={libraryClassName}>
       <DashboardListing
         customListingComponent={GridTable}
         data={data}

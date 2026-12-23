@@ -6,15 +6,13 @@ import { DataTable } from '@centreon/ui/components';
 
 import { ReactElement } from 'react';
 
-import { useStyles } from './DashboardsOverview.styles';
+import { libraryClassName } from './libraryClassName';
 
 const tiles = [0, 1, 2, 3, 4];
 
 const DashboardsOverviewSkeleton = (): ReactElement => {
-  const { classes } = useStyles();
-
   return (
-    <div className={classes.container}>
+    <div className={libraryClassName}>
       <DataTable variant="grid">
         {tiles.map((tile) => (
           <DataTable.ItemSkeleton key={`tile-${tile}`} />

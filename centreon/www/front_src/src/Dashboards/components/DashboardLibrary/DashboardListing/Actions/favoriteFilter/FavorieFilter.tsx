@@ -11,10 +11,8 @@ import { useTranslation } from 'react-i18next';
 
 import { labelFavoriteFilter } from '../../../../../translatedLabels';
 import { onlyFavoriteDashboardsAtom } from './atoms';
-import useFavoriteFilterStyles from './favoriteFilter.styles';
 
 const FavoriteFilter = () => {
-  const { classes, cx } = useFavoriteFilterStyles();
   const { t } = useTranslation();
   const [checked, setChecked] = useAtom(onlyFavoriteDashboardsAtom);
 
@@ -24,12 +22,12 @@ const FavoriteFilter = () => {
     <IconButton
       aria-pressed={checked}
       ariaLabel={t(labelFavoriteFilter)}
-      className={cx(classes.container, checked && classes.containerActive)}
+      className={`border ${checked ? 'border-success-main' : 'border-divider'}`}
       onClick={toggle}
       title={t(labelFavoriteFilter)}
     >
       {checked ? (
-        <FavoriteIcon className={classes.iconActive} fontSize="small" />
+        <FavoriteIcon className="text-success-main" fontSize="small" />
       ) : (
         <FavoriteBorderIcon fontSize="small" />
       )}

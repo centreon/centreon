@@ -11,7 +11,6 @@ import DeleteDashboardModal from './components/DashboardLibrary/DeleteDashboardM
 import DuplicateDashboardModal from './components/DashboardLibrary/DuplicateDashboardModal';
 import DashboardNavbar from './components/DashboardNavbar/DashboardNavbar';
 import DashboardPageLayout from './components/DashboardPageLayout';
-import { useDashboardsPageStyles } from './DashboardsPage.styles';
 import {
   labelDashboards,
   labelDashboardsDescription
@@ -19,28 +18,26 @@ import {
 
 const DashboardsPage = (): ReactElement => {
   const { t } = useTranslation();
-  const { classes } = useDashboardsPageStyles();
 
   return (
-    <PageLayout className={classes.page}>
+    <PageLayout className="bg-background-paper">
       <PageLayout.Header>
-        <div className={classes.headerRow}>
-          <div className={classes.titleGroup}>
+        <div className="flex items-center justify-between border-divider border-b pb-2">
+          <div className="flex min-w-0 items-baseline gap-3">
             <Typography
               aria-label="page header title"
-              className={classes.titleText}
+              className="whitespace-nowrap font-bold text-header-page-title text-xl"
               variant="h1"
             >
               {t(labelDashboards)}
             </Typography>
             <Divider
-              className={classes.titleSeparator}
-              flexItem
+              className="h-4 self-center border-header-page-border"
               orientation="vertical"
             />
             <Typography
               aria-label="page header description"
-              className={classes.titleDescription}
+              className="text-header-page-description text-sm"
               variant="body2"
             >
               {t(labelDashboardsDescription)}
