@@ -53,9 +53,10 @@ final readonly class ProxyUrl
             return null;
         }
 
+        // Any protocol is kept (socks5, for one): the HTTP client tells which ones it does not support
         $protocol = 'http';
-        if (preg_match('~^(https?)://(.+)$~', $url, $matches) === 1) {
-            $protocol = $matches[1];
+        if (preg_match('~^([a-z][a-z0-9+.-]*)://(.+)$~i', $url, $matches) === 1) {
+            $protocol = mb_strtolower($matches[1]);
             $url = $matches[2];
         }
 
