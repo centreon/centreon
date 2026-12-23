@@ -27,9 +27,12 @@ use App\Shared\Domain\Logging\Attribute\Sensitive;
 use Webmozart\Assert\Assert;
 
 /**
- * Plain API token of an AI provider.
+ * Plain API token of an AI provider, as typed by a user or read back from the
+ * vault.
  *
- * It must never be exposed through the API, and is masked in logs wherever it
+ * It can not be a vault reference: a user submitting one would make the
+ * platform send the secret stored at that path to the provider endpoint. It
+ * must never be exposed through the API, and is masked in logs wherever it
  * travels (the bus logs every command).
  */
 #[Sensitive]
@@ -42,5 +45,9 @@ final readonly class ApiToken
     ) {
         // constant messages: the token must not end up in the exception text
         Assert::lengthBetween($value, 1, 4096, 'The API token must be between 1 and 4096 characters long.');
+        Assert::false(
+            str_starts_with($value, StoredApiToken::VAULT_REFERENCE_PREFIX),
+            'The API token cannot be a vault reference.'
+        );
     }
 }

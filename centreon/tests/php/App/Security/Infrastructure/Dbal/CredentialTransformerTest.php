@@ -25,6 +25,7 @@ namespace Tests\App\Security\Infrastructure\Dbal;
 
 use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
 use App\AiAssistance\Domain\Security\AiAssistancePermissionEnum;
+use App\AiConfiguration\Domain\Security\AiProviderPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
@@ -164,7 +165,8 @@ final class CredentialTransformerTest extends TestCase
     }
 
     /**
-     * The Resources Status page (where the assistants live) grants the use of the AI assistance.
+     * The AI providers page grants the matching provider permission, and the Resources Status page
+     * (where the assistants live) grants the use of the AI assistance.
      *
      * @param list<string> $notExpectedPermissions
      */
@@ -187,10 +189,22 @@ final class CredentialTransformerTest extends TestCase
      */
     public static function aiTopologyProvider(): iterable
     {
+        yield 'AI providers read' => [
+            'ROLE_ADMINISTRATION_PARAMETERS_AI_PROVIDERS_R',
+            AiProviderPermissionEnum::CanRead->value,
+            [AiProviderPermissionEnum::CanReadAndWrite->value, AiAssistancePermissionEnum::CanUse->value],
+        ];
+
+        yield 'AI providers read/write' => [
+            'ROLE_ADMINISTRATION_PARAMETERS_AI_PROVIDERS_RW',
+            AiProviderPermissionEnum::CanReadAndWrite->value,
+            [AiProviderPermissionEnum::CanRead->value, AiAssistancePermissionEnum::CanUse->value],
+        ];
+
         yield 'Resources Status' => [
             'ROLE_MONITORING_RESOURCES_STATUS_RW',
             AiAssistancePermissionEnum::CanUse->value,
-            [],
+            [AiProviderPermissionEnum::CanRead->value, AiProviderPermissionEnum::CanReadAndWrite->value],
         ];
     }
 

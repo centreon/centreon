@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Domain\Model\AiProvider;
 
+use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
+use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -58,5 +60,59 @@ final class EndpointTest extends TestCase
     public function testAnEndpointMayHaveAPortAndAPath(): void
     {
         self::assertSame('http://ollama.internal:11434/api', new EndpointUrl('http://ollama.internal:11434/api')->value);
+    }
+
+    public function testACuratedProviderIgnoresTheInput(): void
+    {
+        self::assertSame(
+            'https://api.anthropic.com',
+            AiProviderTypeEnum::Anthropic->resolveEndpoint('https://attacker.example.org')->value
+        );
+    }
+
+    public function testAnOpenAiCompatibleProviderUsesTheInput(): void
+    {
+        self::assertSame(
+            'http://ollama.internal:11434',
+            AiProviderTypeEnum::OpenAiCompatible->resolveEndpoint('http://ollama.internal:11434')->value
+        );
+    }
+
+    /**
+     * @return iterable<string, array{AiProviderTypeEnum, string|null}>
+     */
+    public static function provideRejectedInputs(): iterable
+    {
+        yield 'OpenAI-compatible without endpoint' => [AiProviderTypeEnum::OpenAiCompatible, null];
+
+        yield 'OpenAI-compatible with a blank endpoint' => [AiProviderTypeEnum::OpenAiCompatible, ' '];
+
+        yield 'OpenAI-compatible with credentials' => [AiProviderTypeEnum::OpenAiCompatible, 'https://user:pass@llm.example.org'];
+
+        yield 'Bedrock without endpoint' => [AiProviderTypeEnum::Bedrock, null];
+
+        yield 'Bedrock with another host' => [AiProviderTypeEnum::Bedrock, 'https://attacker.example.org'];
+
+        yield 'Bedrock over http' => [AiProviderTypeEnum::Bedrock, 'http://bedrock-mantle.us-east-1.api.aws'];
+
+        yield 'Bedrock with a path' => [AiProviderTypeEnum::Bedrock, 'https://bedrock-mantle.us-east-1.api.aws/other'];
+
+        yield 'Bedrock on a look-alike host' => [AiProviderTypeEnum::Bedrock, 'https://bedrock-mantle.us-east-1.api.aws.example.org'];
+    }
+
+    #[DataProvider('provideRejectedInputs')]
+    public function testAnEndpointTheTypeDoesNotAcceptIsRejected(AiProviderTypeEnum $type, ?string $input): void
+    {
+        $this->expectException(InvalidAiProviderConfigurationException::class);
+
+        $type->resolveEndpoint($input);
+    }
+
+    public function testBedrockAcceptsTheMantleEndpointOfARegion(): void
+    {
+        self::assertSame(
+            'https://bedrock-mantle.eu-west-3.api.aws',
+            AiProviderTypeEnum::Bedrock->resolveEndpoint('https://bedrock-mantle.eu-west-3.api.aws')->value
+        );
     }
 }

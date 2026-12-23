@@ -35,6 +35,7 @@ final readonly class LlmRequest
         public array $messages,
         public AiFeatureEnum $feature,
         public ?string $systemPrompt = null,
+        public LlmModelTierEnum $tier = LlmModelTierEnum::Default,
         public int $maxTokens = 1024,
     ) {
         Assert::notEmpty($messages);

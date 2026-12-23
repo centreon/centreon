@@ -47,6 +47,7 @@
     "pear/pear-core-minimal": "1.10.*",
     "phpdocumentor/reflection-docblock": "5.4.*",
     "pimple/pimple": "3.6.*",
+    "psr/clock": "1.0.*",
     "psr/container": "2.0.*",
     "smarty-gettext/smarty-gettext": "1.7.*",
     "smarty/smarty": "4.5.*",
