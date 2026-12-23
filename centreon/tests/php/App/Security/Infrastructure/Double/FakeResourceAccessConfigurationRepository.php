@@ -71,6 +71,11 @@ final class FakeResourceAccessConfigurationRepository implements ResourceAccessC
         return false;
     }
 
+    public function canStoreName(ResourceAccessName $name): bool
+    {
+        return true;
+    }
+
     public function add(ResourceAccess $resourceAccess): void
     {
         $id = $this->resourceAccesses === [] ? 1 : max(array_keys($this->resourceAccesses)) + 1;

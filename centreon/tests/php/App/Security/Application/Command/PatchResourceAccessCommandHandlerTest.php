@@ -128,6 +128,16 @@ final class PatchResourceAccessCommandHandlerTest extends ResourceAccessHandlerT
         self::assertSame([], $this->eventBus->getDispatchedEventClasses());
     }
 
+    public function testAChangeOfTheStatusAndOfATextIsAnUpdate(): void
+    {
+        $this->store('Operators');
+
+        $this->patch(new PatchResourceAccessCommand(new ResourceAccessId(1), $this->actor, description: 'other', isActivated: false));
+
+        self::assertSame(['refresh 1', 'update 1', 'refresh 1'], $this->repository->calls);
+        self::assertSame([ResourceAccessUpdated::class], $this->eventBus->getDispatchedEventClasses());
+    }
+
     private function patch(PatchResourceAccessCommand $command): ResourceAccess
     {
         $handler = new PatchResourceAccessCommandHandler($this->repository, new ResourceAccessLinkGuard(new FakeLinkedAccessGroupRepository([10, 11]), new FakeResourceAccessTargetRepository([20, 21])), $this->eventBus, new MockClock());

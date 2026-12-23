@@ -179,8 +179,8 @@ tags:
   -
     name: ResourceAccess
     description: |-
-      An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-      with the read-write access.
+      An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+      takes the read-write one.
 security:
   -
     Token: []
@@ -20554,8 +20554,8 @@ components:
     ResourceAccess:
       type: object
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -20622,18 +20622,18 @@ components:
     ResourceAccess.CreateResourceAccessInput:
       type: object
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       required:
         - name
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         description:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type: string
         comment:
           maxLength: 65535
@@ -20701,18 +20701,18 @@ components:
     ResourceAccess.PatchResourceAccessInput.jsonMergePatch:
       type: object
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         name:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
         description:
           maxLength: 255
-          pattern: '^(((?![<>\x00-\x1F\x7F]).)*)$'
+          pattern: '^(((?![<>\x00-\x1F\x7F]|&(?:#\d+|#[xX][\da-fA-F]+|[a-zA-Z][a-zA-Z\d]*);).)*)$'
           type:
             - string
             - 'null'
@@ -20814,8 +20814,8 @@ components:
     ResourceAccess.ResourceAccessListItemOutput:
       type: object
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
       properties:
         id:
           type: integer
@@ -20875,8 +20875,8 @@ components:
                   - host_categories
                   - service_categories
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     ResourceAccess.jsonld:
       allOf:
         -
@@ -20947,8 +20947,8 @@ components:
               items:
                 $ref: '#/components/schemas/ResourceAccessTargetOutput.jsonld'
       description: |-
-        An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
-        with the read-write access.
+        An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+        takes the read-write one.
     ResourceAccessTargetOutput:
       type: object
       properties:

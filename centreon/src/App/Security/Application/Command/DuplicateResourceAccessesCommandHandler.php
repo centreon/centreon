@@ -101,6 +101,9 @@ final readonly class DuplicateResourceAccessesCommandHandler
             }
 
             $name = new ResourceAccessName($candidate);
+            if (! $this->repository->canStoreName($name)) {
+                return null;
+            }
             if (! $this->repository->isNameUsed($name)) {
                 $names[] = $name;
             }

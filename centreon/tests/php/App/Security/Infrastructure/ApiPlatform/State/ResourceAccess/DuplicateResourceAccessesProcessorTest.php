@@ -51,7 +51,7 @@ final class DuplicateResourceAccessesProcessorTest extends ResourceAccessApiTest
         self::assertSame(1, $this->countRows('acl_res_group_relations', ['acl_res_id' => $copyId, 'acl_group_id' => $cloudRule]));
     }
 
-    public function testANameStoredEncodedStaysSo(): void
+    public function testANameWithForbiddenCharactersStaysEncoded(): void
     {
         $id = $this->insert('acl_resources', ['acl_res_name' => "&lt;ops&gt; {$this->tag}", 'acl_res_activate' => '1']);
         $this->login();
@@ -98,5 +98,27 @@ final class DuplicateResourceAccessesProcessorTest extends ResourceAccessApiTest
         $this->request('POST', self::URI . '/_duplicate', ['headers' => self::JSON, 'json' => $input]);
 
         self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testTheCopyKeepsTheDescriptionAsItIsStored(): void
+    {
+        $description = str_pad("&lt;{$this->tag}&gt; R&amp;D", 255, 'd');
+        $id = $this->insertResourceAccess('ops', ['acl_res_alias' => $description]);
+        $this->login();
+
+        $this->request('POST', self::URI . '/_duplicate', ['headers' => self::JSON, 'json' => ['ids' => [$id]]]);
+
+        self::assertSame(1, $this->countRows('acl_resources', ['acl_res_name' => "ops-{$this->tag}_1", 'acl_res_alias' => $description]));
+        self::assertSame(["ops-{$this->tag}", "ops-{$this->tag}_1"], $this->listNames(['search' => "<{$this->tag}> R&D"]));
+    }
+
+    public function testItRefusesACopyWhoseEncodedNameWouldBeTooLong(): void
+    {
+        $id = $this->insert('acl_resources', ['acl_res_name' => str_pad("&lt;{$this->tag}", 254, 'n'), 'acl_res_activate' => '1']);
+        $this->login();
+
+        $outcomes = $this->request('POST', self::URI . '/_duplicate', ['headers' => self::JSON, 'json' => ['ids' => [$id]]])->toArray();
+
+        self::assertSame([[422, $id]], array_map(null, array_column($outcomes, 'status'), array_column($outcomes, 'source_id')));
     }
 }

@@ -43,8 +43,8 @@ use App\Security\Infrastructure\ApiPlatform\State\ResourceAccess\ListResourceAcc
 use App\Security\Infrastructure\ApiPlatform\State\ResourceAccess\PatchResourceAccessProcessor;
 
 /**
- * An entry of Administration > ACL > Resources Access. Readable with the menu access, read-only or read-write; writable
- * with the read-write access.
+ * An entry of Administration > ACL > Resources Access. Reading takes at least the read-only right on this page, writing
+ * takes the read-write one.
  */
 #[ApiResource(
     shortName: 'ResourceAccess',

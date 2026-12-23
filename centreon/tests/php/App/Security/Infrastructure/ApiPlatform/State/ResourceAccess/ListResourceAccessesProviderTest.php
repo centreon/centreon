@@ -31,7 +31,7 @@ final class ListResourceAccessesProviderTest extends ResourceAccessApiTestCase
     public function testItListsTheResourceAccesses(): void
     {
         $first = $this->insertResourceAccess('beta', ['acl_res_alias' => "x{$this->tag}", 'all_hosts' => '1', 'all_image_folders' => 0]);
-        $this->insertResourceAccess('alpha', ['acl_res_activate' => '0']);
+        $this->insertResourceAccess('alpha', ['acl_res_alias' => 'z', 'acl_res_activate' => '0']);
         $this->insertResourceAccess('locked', ['locked' => 1]);
         $this->insertResourceAccess('cloud', ['cloud_specific' => 1]);
         $this->link('acl_res_group_relations', 'acl_res_id', $first, $this->insertGroup('ops'));
@@ -43,10 +43,8 @@ final class ListResourceAccessesProviderTest extends ResourceAccessApiTestCase
         self::assertSame(["alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'activated' => 'false']));
         self::assertSame(["beta-{$this->tag}"], $this->listNames(['search' => "x{$this->tag}"]));
         self::assertSame([], $this->listNames(['search' => "%{$this->tag}"]));
-
-        foreach (['description', 'activated'] as $sort) {
-            self::assertCount(2, $this->listNames(['search' => $this->tag, 'sort' => [$sort => 'desc']]));
-        }
+        self::assertSame(["beta-{$this->tag}"], $this->listNames(['search' => $this->tag, 'activated' => 'true']));
+        self::assertSame(["beta-{$this->tag}", "alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'sort' => ['description' => 'asc']]));
         self::assertSame(["beta-{$this->tag}", "alpha-{$this->tag}"], $this->listNames(['search' => $this->tag, 'sort' => ['activated' => 'desc']]));
 
         $body = $this->request('GET', self::URI, ['headers' => ['accept' => 'application/ld+json'], 'query' => ['search' => $this->tag, 'itemsPerPage' => 1, 'page' => 2]])->toArray();

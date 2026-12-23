@@ -44,7 +44,7 @@ final class DuplicateResourceAccessesCommandHandlerTest extends ResourceAccessHa
 
         $result = (new DuplicateResourceAccessesCommandHandler($this->repository, $this->eventBus, new MockClock()))(
             new DuplicateResourceAccessesCommand(
-                new Collection([new ResourceAccessId(1), new ResourceAccessId(3), new ResourceAccessId(404)], ResourceAccessId::class),
+                new Collection([new ResourceAccessId(1), new ResourceAccessId(1), new ResourceAccessId(3), new ResourceAccessId(404)], ResourceAccessId::class),
                 $this->actor,
                 2,
             ),

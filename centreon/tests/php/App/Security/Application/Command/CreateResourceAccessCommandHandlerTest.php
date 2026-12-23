@@ -33,6 +33,7 @@ use App\Security\Domain\Aggregate\ResourceAccessTargetTypeEnum;
 use App\Security\Domain\Event\ResourceAccessCreated;
 use App\Security\Domain\Exception\ResourceAccessAlreadyExistsException;
 use App\Security\Domain\Exception\ResourceAccessLinkNotFoundException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\MockClock;
 use Tests\App\Security\Infrastructure\Double\FakeLinkedAccessGroupRepository;
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessTargetRepository;
@@ -71,11 +72,41 @@ final class CreateResourceAccessCommandHandlerTest extends ResourceAccessHandler
         self::assertSame([], $this->repository->calls);
     }
 
-    public function testItRefusesAnUnknownTargetOnItsField(): void
+    /**
+     * @return iterable<string, array{ResourceAccessTargetTypeEnum, string}>
+     */
+    public static function provideTargetFields(): iterable
     {
-        $this->expectExceptionObject(ResourceAccessLinkNotFoundException::forTargets(ResourceAccessTargetTypeEnum::ExcludedHost, [98]));
+        yield 'hosts' => [ResourceAccessTargetTypeEnum::Host, 'hostIds'];
 
-        $this->create('Operators', targets: new ResourceAccessTargets(['excluded_hosts' => [20, 98]]));
+        yield 'host groups' => [ResourceAccessTargetTypeEnum::HostGroup, 'hostGroupIds'];
+
+        yield 'excluded hosts' => [ResourceAccessTargetTypeEnum::ExcludedHost, 'excludedHostIds'];
+
+        yield 'service groups' => [ResourceAccessTargetTypeEnum::ServiceGroup, 'serviceGroupIds'];
+
+        yield 'meta services' => [ResourceAccessTargetTypeEnum::MetaService, 'metaServiceIds'];
+
+        yield 'image folders' => [ResourceAccessTargetTypeEnum::ImageFolder, 'imageFolderIds'];
+
+        yield 'pollers' => [ResourceAccessTargetTypeEnum::Poller, 'pollerIds'];
+
+        yield 'host categories' => [ResourceAccessTargetTypeEnum::HostCategory, 'hostCategoryIds'];
+
+        yield 'service categories' => [ResourceAccessTargetTypeEnum::ServiceCategory, 'serviceCategoryIds'];
+    }
+
+    #[DataProvider('provideTargetFields')]
+    public function testItRefusesAnUnknownTargetOnItsField(ResourceAccessTargetTypeEnum $type, string $field): void
+    {
+        try {
+            $this->create('Operators', targets: new ResourceAccessTargets([$type->value => [20, 98]]));
+            self::fail('The unknown target should be refused.');
+        } catch (ResourceAccessLinkNotFoundException $exception) {
+            self::assertSame([$field => [98]], $exception->criteria);
+        }
+
+        self::assertSame([], $this->repository->calls);
     }
 
     /**

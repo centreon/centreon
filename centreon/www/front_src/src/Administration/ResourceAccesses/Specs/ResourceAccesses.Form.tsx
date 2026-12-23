@@ -9,10 +9,19 @@ import {
   labelAllHosts,
   labelAllImageFolders,
   labelDescription,
+  labelExcludedHosts,
+  labelForbiddenCharacters,
+  labelHostCategories,
+  labelHostGroups,
   labelHosts,
+  labelImageFolders,
+  labelMetaServices,
   labelName,
+  labelPollers,
   labelRequired,
-  labelRules
+  labelRules,
+  labelServiceCategories,
+  labelServiceGroups
 } from '../translatedLabels';
 import {
   getPanel,
@@ -20,6 +29,7 @@ import {
   openCreationForm,
   openRow
 } from './initialize';
+import { targets } from './utils';
 
 const getField = async (label: string): Promise<HTMLInputElement> =>
   within(await getPanel()).getByLabelText(new RegExp(`^${label}`), {
@@ -124,6 +134,39 @@ export default () => {
       expect(await screen.findByText('Resource access updated')).toBeVisible();
     });
 
+    it('offers in each selector the targets of its type', async () => {
+      await initializeListing();
+      await openCreationForm();
+
+      await userEvent.type(await getField(labelName), 'Night');
+      await userEvent.click(getSwitch(labelAllImageFolders));
+      await choose(labelExcludedHosts, 'srv-web');
+      await choose(labelHostGroups, targets.host_groups.name);
+      await choose(labelServiceGroups, targets.service_groups.name);
+      await choose(labelMetaServices, targets.meta_services.name);
+      await choose(labelPollers, targets.pollers.name);
+      await choose(labelHostCategories, targets.host_categories.name);
+      await choose(labelServiceCategories, targets.service_categories.name);
+      await choose(labelImageFolders, targets.image_folders.name);
+      await save();
+
+      const { request } = await waitForRequest('@createResourceAccess');
+
+      expect(request.body).toEqual({
+        ...emptyPayload,
+        all_image_folders: false,
+        excluded_host_ids: [30],
+        host_category_ids: [104],
+        host_group_ids: [100],
+        image_folder_ids: [105],
+        meta_service_ids: [102],
+        name: 'Night',
+        poller_ids: [103],
+        service_category_ids: [106],
+        service_group_ids: [101]
+      });
+    });
+
     it('requires a name only', async () => {
       await initializeListing();
       await openCreationForm();
@@ -133,6 +176,27 @@ export default () => {
       await userEvent.tab();
 
       expect(await screen.findByText(labelRequired)).toBeVisible();
+      expect(screen.getByTestId(panelDataTestIds.save)).toBeDisabled();
+    });
+
+    it('refuses the characters and the length the API refuses', async () => {
+      await initializeListing();
+      await openCreationForm();
+
+      const name = await getField(labelName);
+
+      for (const text of ['<b>', 'R&amp;D']) {
+        await userEvent.clear(name);
+        await userEvent.type(name, text);
+        await userEvent.tab();
+        expect(await screen.findByText(labelForbiddenCharacters)).toBeVisible();
+      }
+
+      await userEvent.clear(name);
+      await userEvent.click(name);
+      await userEvent.paste('n'.repeat(256));
+      await userEvent.tab();
+      expect(await screen.findByText(/255/)).toBeVisible();
       expect(screen.getByTestId(panelDataTestIds.save)).toBeDisabled();
     });
 

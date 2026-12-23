@@ -11,8 +11,12 @@ import {
 
 export const textMaxLength = 255;
 
-// Angle brackets and ASCII control characters, which the API refuses too.
+const htmlEntity = /&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/i;
+
+// Angle brackets, ASCII control characters and HTML entities, which the API
+// refuses too.
 const hasForbiddenCharacters = (value: string): boolean =>
+  htmlEntity.test(value) ||
   [...value].some((character) => {
     const code = character.charCodeAt(0);
 
