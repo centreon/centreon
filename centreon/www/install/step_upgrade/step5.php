@@ -117,6 +117,9 @@ if ($moveable) {
 
                         return;
                     }
+                    if (data !== null && data.warning) {
+                        alert(data.msg);
+                    }
                     self.location = "../index.html";
                 }
             })
