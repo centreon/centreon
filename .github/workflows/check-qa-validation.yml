@@ -71,25 +71,35 @@ jobs:
               }
             }
 
-            const getRequestedTeamsFromTimeline = async (page) => {
-              const timeline = await github.rest.issues.listEventsForTimeline({
+            // CODEOWNERS is read from the target branch, as GitHub does; the last matching pattern wins
+            const getCodeOwnerRules = async () => {
+              const { data } = await github.rest.repos.getContent({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                issue_number: context.issue.number,
-                per_page: 100,
-                page: page,
+                path: '.github/CODEOWNERS',
+                ref: context.payload.pull_request.base.ref,
+                mediaType: { format: 'raw' },
               });
 
-              let requestedTeams = [];
-              for (const event of timeline.data) {
-                if (event.event === 'review_requested' && event?.requested_team?.name) {
-                  requestedTeams.push(event.requested_team.name);
-                }
-              }
-              console.log(`Found ${requestedTeams.length} requested teams in the PR timeline (page ${page}).`);
-
-              return requestedTeams;
-            }
+              return data
+                .split('\n')
+                .map((line) => line.replace(/#.*/, '').trim())
+                .filter(Boolean)
+                .map((line) => {
+                  const [pattern, ...owners] = line.split(/\s+/);
+                  const anchor = /\/./.test(pattern) ? '^' : '^(?:.*/)?';
+                  const body = pattern
+                    .replace(/^\//, '')
+                    .replace(/\*\*\/|\*\*|\*|[.+?^${}()|[\]\\]/g, (token) => (
+                      { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*' }[token] ?? `\\${token}`
+                    ));
+                  return {
+                    regex: new RegExp(`${anchor}${body}${pattern.endsWith('/') ? '.*' : '(?:/.*)?'}$`),
+                    teams: owners.map((owner) => owner.split('/').pop()),
+                  };
+                })
+                .reverse();
+            };
 
             const teamsWithQaApproval = [
               'owners-php',
@@ -99,25 +109,31 @@ jobs:
 
             let needsQaApproval = false;
             try {
-              let requestedTeams = await getRequestedTeamsFromTimeline(1);
-              if (requestedTeams.length === 0) {
-                requestedTeams = await getRequestedTeamsFromTimeline(2);
-              }
+              const rules = await getCodeOwnerRules();
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.issue.number,
+                per_page: 100,
+              });
 
-              if (requestedTeams.length === 0) {
-                core.warning('Cannot find any requested teams in the PR timeline (200 last events). Assuming that this PR needs approval by the QA team.');
+              // the API lists at most 3000 files
+              if (files.length === 0 || files.length >= 3000) {
+                core.warning('Cannot list all the files of the PR. Assuming that this PR needs approval by the QA team.');
                 needsQaApproval = true;
               }
 
-              console.log(`Requested teams found: ${requestedTeams.join(', ')}`);
-              for (const requestedTeam of requestedTeams) {
-                if (teamsWithQaApproval.includes(requestedTeam)) {
-                  console.log(`This PR needs approval by the QA team because team ${requestedTeam} is impacted.`);
+              for (const { filename } of files) {
+                const teams = rules.find(({ regex }) => regex.test(filename))?.teams ?? [];
+                const team = teams.find((name) => teamsWithQaApproval.includes(name));
+                if (team) {
+                  console.log(`This PR needs approval by the QA team because ${filename} is owned by ${team}.`);
                   needsQaApproval = true;
+                  break;
                 }
               }
             } catch (e) {
-              core.warning(`failed to list required reviewers: ${e}`);
+              core.warning(`failed to get the owners of the changed files: ${e}`);
               needsQaApproval = true;
             }
 
