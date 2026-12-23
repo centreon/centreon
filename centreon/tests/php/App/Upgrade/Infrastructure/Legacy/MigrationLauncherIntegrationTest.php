@@ -116,7 +116,7 @@ final class MigrationLauncherIntegrationTest extends TestCase
         try {
             (new MigrationLauncher())->migrate(self::MODULE);
             self::fail('Expected the console to refuse the module');
-        } catch (\RuntimeException) {
+        } catch (\RuntimeException $exception) {
         }
 
         $lines = [];
@@ -127,7 +127,7 @@ final class MigrationLauncherIntegrationTest extends TestCase
         self::assertIsString($runId);
         self::assertNotEmpty(array_filter($lines, static fn (string $line): bool => str_contains($line, 'Running the migrations of the "' . self::MODULE . '" module')));
         $consoleLines = array_filter($lines, static fn (string $line): bool => str_contains($line, 'refused: The module "' . self::MODULE . '" is not installed'));
-        self::assertNotEmpty($consoleLines, 'The console logs its refusal');
+        self::assertNotEmpty($consoleLines, sprintf('No refusal of the console in [%s] after "%s"', implode(', ', array_keys($this->upgradeLogFiles())), $exception->getMessage()));
         foreach ($lines as $line) {
             self::assertStringContainsString('"run_id":"' . $runId . '"', $line);
         }
