@@ -77,18 +77,28 @@ class Information
         return $content;
     }
 
-    public function previousStepContent()
+    /**
+     * @param ?string $from the step to leave: a request sent again after a lost response does not move twice
+     */
+    public function previousStepContent(?string $from = null)
     {
-        $step = $this->getStep() - 1;
-        $this->setStep($step);
+        $step = $this->getStep();
+        if ($from === null || $from === (string) $step) {
+            $this->setStep($step === '6Vault' ? 6 : $step - 1);
+        }
 
         return $this->getStepContent();
     }
 
-    public function nextStepContent()
+    /**
+     * @param ?string $from see previousStepContent()
+     */
+    public function nextStepContent(?string $from = null)
     {
-        $step = $this->getStep() === '6Vault' ? 7 : $this->getStep() + 1;
-        $this->setStep($step);
+        $step = $this->getStep();
+        if ($from === null || $from === (string) $step) {
+            $this->setStep($step === '6Vault' ? 7 : $step + 1);
+        }
 
         return $this->getStepContent();
     }

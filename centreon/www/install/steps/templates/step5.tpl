@@ -1,95 +1,71 @@
-<form id='form_step5'>
-    <table cellpadding='0' cellspacing='0' border='0' width='100%' class='StyleDottedHr' align='center'>
-        <thead>
-        <tr>
-            <th colspan='2'>{t}Admin information{/t}</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr>
-            <td class='formlabel'>{t}Login{/t}</td>
-            <td class='formvalue'>
-                <label>admin</label>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}Password{/t}<span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='password' name='admin_password' value='{$parameters.admin_password}'/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}Confirm password{/t}<span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='password' name='confirm_password' value='{$parameters.confirm_password}'/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}First name{/t}<span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='text' name='firstname' value='{$parameters.firstname}'/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}Last name{/t}<span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='text' name='lastname' value='{$parameters.lastname}'/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        <tr>
-            <td class='formlabel'>{t}Email{/t}<span style='color:#e00b3d'> *</span></td>
-            <td class='formvalue'>
-                <input type='text' name='email' value='{$parameters.email}'/>
-                <label class='field_msg'></label>
-            </td>
-        </tr>
-        </tbody>
-    </table>
-</form>
-
-<script type="text/javascript">
-
-    {literal}
-
-    function validation() {
-        jQuery('.field_msg').empty();
-
-        jQuery.ajax({
-            type: 'POST',
-            url: './steps/process/process_step5.php',
-            data: jQuery('#form_step5').serialize(),
-            success: (data) => {
-                var result = JSON.parse(data);
-                if (!result.required.length && result.email && result.password && result.password_security_policy) {
-                    loadStep("nextStep");
-                } else {
-                    result.required.forEach(function (element) {
-                        jQuery("input[name=" + element + "]").next().html("Parameter is required");
-                    });
-                    if (!result.email) {
-                        jQuery('input[name="email"]').next().html("Email address is not valid");
-                    }
-                    if (!result.password) {
-                        jQuery('input[name="confirm_password"]').next().html("Password does not match");
-                    };
-                    if (!result.password_security_policy) {
-                        jQuery(
-                            'input[name="admin_password"]').next().html("Password must contain at least: " +
-                            "1 letter uppercase, 1 letter lowercase, 1 number, 1 special character from '@$!%*?&' " +
-                            "and should be at least 12 characters long");
-                    };
-                }
-            }
+{capture assign='heading'}{t}You are the first user{/t}{/capture}
+{capture assign='lead'}{t}This account has every right on the platform. You will create the others later.{/t}{/capture}
+{capture assign='title'}{t}Administrator account{/t}{/capture}
+{capture assign='body'}
+    <form class="wz-form">
+        <div class="wz-field">
+            <input id="login" type="text" value="admin" disabled>
+            <label for="login">{t}Login{/t}</label>
+        </div>
+        <div class="wz-row">
+            {capture assign='label'}{t}Password{/t}{/capture}
+            {include file='field.tpl' name='admin_password' type='password' required=true}
+            {capture assign='label'}{t}Confirm password{/t}{/capture}
+            {include file='field.tpl' name='confirm_password' type='password' required=true}
+        </div>
+        <ul class="wz-rules" aria-label="{t}Password rules{/t}">
+            <li data-rule="length">{t}At least 12 characters{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="uppercase">{t}Uppercase{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="lowercase">{t}Lowercase{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="number">{t}Number{/t} <span class="wz-hidden"></span></li>
+            <li data-rule="special" data-characters="{$specialCharacters|escape}">{t}Special character{/t} ({$specialCharacters|escape}) <span class="wz-hidden"></span></li>
+        </ul>
+        <div class="wz-row">
+            {capture assign='label'}{t}First name{/t}{/capture}
+            {include file='field.tpl' name='firstname' value=$parameters.firstname required=true}
+            {capture assign='label'}{t}Last name{/t}{/capture}
+            {include file='field.tpl' name='lastname' value=$parameters.lastname required=true}
+        </div>
+        {capture assign='label'}{t}Email{/t}{/capture}
+        {include file='field.tpl' name='email' value=$parameters.email required=true placeholder='jane.doe@example.com'}
+    </form>
+{/capture}
+{capture assign='script'}
+{literal}
+<script>
+    (() => {
+        const specialCharacters = document.querySelector('[data-characters]').dataset.characters;
+        // Same rules as isAdminPasswordCompliant(), which has the last word.
+        const rules = {
+            length: (password) => [...password].length >= 12,
+            uppercase: (password) => /[A-Z]/.test(password),
+            lowercase: (password) => /[a-z]/.test(password),
+            number: (password) => /[0-9]/.test(password),
+            special: (password) => [...password].some((character) => specialCharacters.includes(character))
+        };
+        document.getElementById('admin_password').addEventListener('input', ({ target }) => {
+            document.querySelectorAll('[data-rule]').forEach((item) => {
+                const isMet = rules[item.dataset.rule](target.value);
+                item.classList.toggle('is-met', isMet);
+                item.querySelector('.wz-hidden').textContent = isMet ? 'Met' : 'Not met';
+            });
         });
 
-        return false;
-    }
+        wizard.onNext = () => wizard.submit('./steps/process/process_step5.php', (result) => {
+            if (! result.email) {
+                wizard.fieldError('email', 'Email address is not valid');
+            }
+            if (! result.password) {
+                wizard.fieldError('confirm_password', 'Passwords do not match');
+            }
+            if (! result.password_security_policy) {
+                wizard.fieldError('admin_password', 'The password does not follow all the rules below');
+            }
 
-    {/literal}
-
+            return ! result.required.length && result.email && result.password && result.password_security_policy;
+        });
+    })();
 </script>
+{/literal}
+{/capture}
+{include file='split.tpl'}

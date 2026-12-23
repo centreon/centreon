@@ -27,51 +27,12 @@ class Step2 extends AbstractStep
     {
         $installDir = __DIR__ . '/../../../../../www/install';
         require_once $installDir . '/steps/functions.php';
+        require_once $installDir . '/functions.php';
         $template = getTemplate($installDir . '/steps/templates');
 
-        $libs = $this->getPhpLib();
-        $validate = true;
-        if (count($libs['unloaded'])) {
-            $validate = false;
-        }
-
-        $template->assign('title', _('Dependency check up'));
         $template->assign('step', 2);
-        $template->assign('libs', $libs);
-        $template->assign('validate', $validate);
+        $template->assign('libs', getPhpDependencies());
 
         return $template->fetch('content.tpl');
-    }
-
-    private function getPhpLib()
-    {
-        $libs = [
-            'loaded' => [],
-            'unloaded' => [],
-        ];
-
-        $requiredLib = explode(
-            "\n",
-            file_get_contents(__DIR__ . '/../../../../../www/install/var/phplib')
-        );
-        foreach ($requiredLib as $line) {
-            if (! $line) {
-                continue;
-            }
-
-            [$name, $lib] = explode(':', $line);
-
-            if (extension_loaded($lib)) {
-                $libs['loaded'][$name] = $lib . '.so';
-            } else {
-                $libs['unloaded'][$name] = $lib . '.so';
-            }
-        }
-
-        if (! ini_get('date.timezone')) {
-            $libs['unloaded']['Timezone'] = _('Set the default timezone in php.ini file');
-        }
-
-        return $libs;
     }
 }

@@ -31,7 +31,6 @@ class Step6 extends AbstractStep
 
         $parameters = $this->getDatabaseConfiguration();
 
-        $template->assign('title', _('Database information'));
         $template->assign('step', 6);
         $template->assign('parameters', $parameters);
 

@@ -68,6 +68,36 @@ if (file_exists($fileInstallFunctions)) {
         'with a null byte' => ["Bench-Pass123!\0"],
     ]);
 
+    it('tells the major upgrades from the minor ones', function (string $origin, string $target, bool $isMajor): void {
+        expect(isMajorUpgrade($origin, $target))->toBe($isMajor);
+    })->with([
+        'next year' => ['25.10.4', '26.10.0', true],
+        'same year' => ['26.04.2', '26.10.0', true],
+        'old numbering' => ['2.8.30', '26.10.0', true],
+        'maintenance release' => ['26.10.0', '26.10.4', false],
+        'same version' => ['26.10.0', '26.10.0', false],
+        'unknown origin' => ['', '26.10.0', false],
+    ]);
+
+    it('lists the pending upgrade scripts, oldest first', function (): void {
+        $versions = getPendingUpgradeVersions('2.8.0-beta1');
+        $sorted = $versions;
+        usort($sorted, version_compare(...));
+
+        expect($versions)->toBe($sorted)
+            ->and($versions)->toContain('24.10.0')
+            ->and($versions)->not->toContain('2.8.0-beta1')
+            ->and($versions)->not->toContain('next');
+    });
+
+    it('lists only the scripts after the current version', function (): void {
+        $versions = getPendingUpgradeVersions('25.09.0');
+
+        expect($versions)->toContain('25.09.1')
+            ->and($versions)->not->toContain('25.09.0')
+            ->and(getPendingUpgradeVersions('99.01.0'))->toBe([]);
+    });
+
 } else {
     it("tests of /www/install/functions.php skiped because install folder doesn't exist");
 }

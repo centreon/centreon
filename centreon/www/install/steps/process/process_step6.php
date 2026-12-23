@@ -89,7 +89,8 @@ try {
             . '<a target="_blank" href="https://docs.centreon.com/docs/installation'
             . '/installation-of-a-central-server/using-packages/#secure-the-database">secured your DBMS</a>';
     } else {
-        $err['connection'] = $e->getMessage();
+        // Shown as HTML, for the link above.
+        $err['connection'] = htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE);
     }
 }
 

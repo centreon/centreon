@@ -33,6 +33,7 @@ use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\ServiceProvider;
 use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Pimple\Container;
 use Symfony\Component\Filesystem\Filesystem;
@@ -56,6 +57,7 @@ final class WizardStepsTest extends TestCase
     private const MODULE = 'centreon-wizard-fixture';
     private const MODULE_PATH = 'www/modules/' . self::MODULE;
     private const PROCESS_TIMEOUT = 120;
+    private const SHOW_ERRORS = "ini_set('display_errors', '1'); ini_set('html_errors', '0'); error_reporting(E_ALL); ";
     private const MISSING_MIGRATION = 'Centreon\\Migrations\\Configuration\\Version19700101000000';
 
     private mixed $platformVersion;
@@ -248,6 +250,146 @@ final class WizardStepsTest extends TestCase
         self::assertSame(
             $this->db()->fetchOne("SELECT `value` FROM `informations` WHERE `key` = 'version'"),
             trim(mb_substr($output, (int) mb_strrpos($output, "\n"))),
+        );
+    }
+
+    #[DataProvider('installPages')]
+    public function testTheInstallWizardRendersEachStep(string $step, ?string $button): void
+    {
+        $page = $this->runCode(
+            self::SHOW_ERRORS . "require 'bootstrap.php'; echo (new CentreonLegacy\\Core\\Install\\Step\\Step{$step}(\$dependencyInjector))->getContent();",
+        );
+
+        self::assertStringContainsString(sprintf('data-step="%s"', $step === '6Vault' ? '6.1' : $step), $page);
+        if ($button !== null) {
+            self::assertStringContainsString(sprintf('id="%s"', $button), $page);
+        }
+        if ($step !== '9') {
+            self::assertStringContainsString("action=nextStep&amp;from={$step}\"", $page, 'A repeated request does not move twice');
+        }
+        $this->assertNoPhpError($page);
+    }
+
+    public function testTheVaultFormIsFilledInAgainExceptTheCredentials(): void
+    {
+        $file = dirname(__DIR__, 6) . '/www/install/tmp/vault.json';
+
+        try {
+            $page = $this->runCode(
+                "require 'bootstrap.php'; \$step = new CentreonLegacy\\Core\\Install\\Step\\Step6Vault(\$dependencyInjector);"
+                . " \$step->setVaultConfiguration(['address' => 'vault.example.com', 'port' => '8200', 'root_path' => 'centreon',"
+                . " 'role_id' => 'fixture-role', 'secret_id' => 'fixture-secret']); echo \$step->getContent();",
+            );
+
+            self::assertSame(
+                ['address' => 'vault.example.com', 'port' => '8200', 'root_path' => 'centreon'],
+                json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR),
+            );
+            self::assertStringContainsString('value="vault.example.com"', $page);
+            self::assertStringNotContainsString('fixture-', $page);
+            $this->assertNoPhpError($page);
+        } finally {
+            (new Filesystem())->remove($file);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, ?string}>
+     */
+    public static function installPages(): iterable
+    {
+        // Only a configured server can leave the first step.
+        yield 'step 1' => ['1', null];
+
+        yield 'step 2' => ['2', 'previous'];
+
+        foreach (['3', '4', '5', '6', '6Vault', '7', '8'] as $step) {
+            yield "step {$step}" => [$step, 'next'];
+        }
+
+        yield 'step 9' => ['9', 'finish'];
+    }
+
+    #[DataProvider('upgradePages')]
+    public function testTheUpgradeWizardRendersEachStep(int $step, string $expected): void
+    {
+        $page = $this->renderUpgradeStep($step, '26.10.0', '25.10.4');
+
+        self::assertStringContainsString(sprintf('data-step="%d"', $step), $page);
+        self::assertStringContainsString($expected, $page);
+        $this->assertNoPhpError($page);
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function upgradePages(): iterable
+    {
+        yield 'dependencies' => [2, 'pdo_mysql.so'];
+
+        yield 'versions' => [3, 'id="countdown"'];
+
+        yield 'upgrade' => [4, "wizard.versions = ['26.10.0'"];
+    }
+
+    public function testAnUnsupportedVersionCannotBeUpgraded(): void
+    {
+        $page = $this->renderUpgradeStep(4, '2.7.0', '2.7.0');
+
+        self::assertStringContainsString('Your version is too old for this upgrade', $page);
+        self::assertStringNotContainsString('id="next"', $page);
+    }
+
+    #[DataProvider('upgradeEnds')]
+    public function testTheUpgradePresentsTheProductsForANewMajorVersionOnly(string $origin, string $expected, string $unexpected): void
+    {
+        $page = $this->renderUpgradeStep(5, '26.10.4', $origin);
+
+        self::assertStringContainsString($expected, $page);
+        self::assertStringNotContainsString($unexpected, $page);
+        self::assertStringContainsString('id="finish"', $page);
+        self::assertStringNotContainsString('send_statistics', $page, 'The choice of the installation is kept');
+        $this->assertNoPhpError($page);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function upgradeEnds(): iterable
+    {
+        yield 'new major version' => ['25.10.4', 'the rest of Centreon', 'You are up to date'];
+
+        yield 'same major version' => ['26.10.0', 'You are up to date', 'the rest of Centreon'];
+    }
+
+    public function testTheUpgradeCannotEndWithoutTheDirectoryOfTheOldInstallers(): void
+    {
+        $page = $this->renderUpgradeStep(5, '26.10.4', '26.10.0', '/nonexistent');
+
+        self::assertStringContainsString('/nonexistent/installs', $page);
+        self::assertStringContainsString('id="refresh"', $page);
+        self::assertStringNotContainsString('id="finish"', $page);
+    }
+
+    public function testTheVersionBeforeTheUpgradeIsKeptWhenAStepIsReadAgain(): void
+    {
+        $output = $this->runCode(
+            $this->openUpgradeSession('26.10.0', '25.10.4') . " include 'step3.php'; echo \"\\n\", \$_SESSION['UPGRADE_FROM_VERSION'];",
+        );
+
+        self::assertStringEndsWith("\n25.10.4", $output);
+    }
+
+    public function testAnUpgradeErrorIsValidJson(): void
+    {
+        $message = "Failed to remove \"/path\\file\"\nretry";
+        $output = $this->runCode(
+            "require 'www/install/steps/functions.php'; exitUpgradeProcess(1, '26.10.0', '', " . var_export($message, true) . ');',
+        );
+
+        self::assertSame(
+            ['result' => '1', 'current' => '26.10.0', 'next' => '', 'msg' => $message],
+            json_decode($output, true, flags: JSON_THROW_ON_ERROR),
         );
     }
 
@@ -589,6 +731,37 @@ final class WizardStepsTest extends TestCase
             databaseNameRealTime: $env('dbcstg'),
             port: (int) $env('port'),
         ));
+    }
+
+    private function renderUpgradeStep(int $step, string $current, string $origin, ?string $varLib = null): string
+    {
+        if ($varLib === null) {
+            $varLib = sys_get_temp_dir() . '/centreon-wizard-varlib';
+            (new Filesystem())->mkdir($varLib . '/installs');
+        }
+
+        return $this->runCode(
+            self::SHOW_ERRORS . sprintf("define('_CENTREON_VARLIB_', %s); ", var_export($varLib, true))
+            . $this->openUpgradeSession($current, $origin)
+            . " include 'step{$step}.php';",
+        );
+    }
+
+    /**
+     * The upgrade pages use paths relative to their folder.
+     */
+    private function openUpgradeSession(string $current, string $origin): string
+    {
+        return sprintf(
+            "chdir('www/install/step_upgrade'); session_start(); \$_SESSION = ['CURRENT_VERSION' => '%s', 'UPGRADE_FROM_VERSION' => '%s']; session_write_close();",
+            $current,
+            $origin,
+        );
+    }
+
+    private function assertNoPhpError(string $page): void
+    {
+        self::assertDoesNotMatchRegularExpression('/(Warning|Notice|Deprecated|Fatal error): /', $page);
     }
 
     private function runCode(string $code): string

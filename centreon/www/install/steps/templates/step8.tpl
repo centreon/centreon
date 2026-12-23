@@ -1,185 +1,95 @@
-<form id='form_step8'>
-    <table cellpadding='0' cellspacing='0' border='0' width='100%' class='StyleDottedHr' align='center'>
-        <thead>
-        <tr>
-            <th colspan='1'>{t}Module{/t}</th>
-            <th colspan='1'>{t}Author{/t}</th>
-            <th colspan='1'>{t}Version{/t}</th>
-            <th colspan='1'></th>
-        </tr>
-        </thead>
-        <tbody id='engineParams'>
-            {foreach from=$modules item=module key=module_id}
-            <tr>
-                <td>
-                    {$module.rname}
-                </td>
-                <td>
-                    {$module.author}
-                </td>
-                <td>
-                {if $module.is_installed}
-                    {$module.installed_version}
-                {else}
-                    {$module.available_version}
-                {/if}
-                </td>
-                <td>
-                    <div class="md-checkbox md-checkbox-inline">
-                    {if $module.is_installed}
-                        <input type="checkbox" id="module_{$module_id}" disabled="disabled"/>
-                        <label class="empty-label md-label-green" for="module_{$module_id}"></label>
-                    {else}
-                        <input type="checkbox" id="module_{$module_id}"/>
-                        <label class="empty-label" for="module_{$module_id}"></label>
-                    {/if}
-                    </div>
-                </td>
-            </tr>
-            {/foreach}
-        <tr>
-            <th colspan='1'>{t}Widget{/t}</th>
-            <th colspan='1'>{t}Author{/t}</th>
-            <th colspan='1'>{t}Version{/t}</th>
-            <th colspan='1'></th>
-        </tr>
-        </thead>
-        <tbody id='engineParams'>
-            {foreach from=$widgets item=widget key=widget_id}
-            <tr>
-                <td>
-                    {$widget.title}
-                </td>
-                <td>
-                    {$widget.author}
-                </td>
-                <td>
-                {if $widget.is_installed}
-                    {$widget.installed_version}
-                {else}
-                    {$widget.available_version}
-                {/if}
-                </td>
-                <td>
-                    <div class="md-checkbox md-checkbox-inline">
-                    {if $widget.is_installed}
-                        <input type="checkbox" id="widget_{$widget_id}" disabled="disabled"/>
-                        <label class="empty-label md-label-green" for="widget_{$widget_id}"></label>
-                    {else}
-                        <input type="checkbox" id="widget_{$widget_id}" />
-                        <label class="empty-label" for="widget_{$widget_id}"></label>
-                    {/if}
-                    </div>
-                </td>
-            </tr>
-            {/foreach}
-        </tbody>
-    </table>
-</form>
+{capture assign='heading'}{t}Add what you need, now or later{/t}{/capture}
+{capture assign='lead'}{t}Everything here can also be installed from the Extension Manager.{/t}{/capture}
+{capture assign='title'}{t}Modules and widgets{/t}{/capture}
+{capture assign='body'}
+    {if $modules}
+        <h3 class="wz-subtitle">{t}Modules{/t}</h3>
+        <div class="wz-items">
+            {foreach from=$modules item=module key=id}{include file='extension.tpl' type='module' extension=$module name=$module.rname}{/foreach}
+        </div>
+    {/if}
+    {if $widgets}
+        <h3 class="wz-subtitle">{t}Widgets{/t}</h3>
+        <div class="wz-items">
+            {foreach from=$widgets item=widget key=id}{include file='extension.tpl' type='widget' extension=$widget name=$widget.title}{/foreach}
+        </div>
+    {/if}
+    {if !$modules && !$widgets}<p>{t}There is nothing to install on this server.{/t}</p>{/if}
+{/capture}
+{capture assign='footer'}
+    <button type="button" class="wz-button wz-push" id="next" onclick="wizard.next()"><span id="next_label" data-next="{t}Next{/t}" data-install="{t}Install the selection{/t}" data-installing="{t}Installing{/t}">{t}Next{/t}</span>{include file='icon.tpl' name='arrow'}</button>
+{/capture}
+{capture assign='script'}
+{literal}
+<script>
+    (() => {
+        const labels = document.getElementById('next_label').dataset;
+        const button = document.getElementById('next');
+        const setLabel = (label) => { document.getElementById('next_label').textContent = label; };
+        const boxes = [...document.querySelectorAll('.wz-items input')];
+        const selected = () => boxes.filter((box) => box.checked && ! box.disabled);
+        const showState = () => setLabel(selected().length ? labels.install : labels.next);
+        const setNote = (box, note, isFailed) => {
+            box.closest('label').classList.toggle('is-failed', isFailed);
+            box.closest('label').querySelector('small').textContent = note;
+        };
 
-<script type="text/javascript">
+        // Part of the selection may be installed: only the server knows, and a retry would install it twice.
+        const showInstalled = (message) => {
+            const showList = () => wizard.refresh(message);
+            button.disabled = false;
+            // Until the list is loaded.
+            wizard.onNext = showList;
+            showList();
+        };
 
-    {literal}
+        const install = () => {
+            const selection = selected();
+            const pick = (type) => selection.filter((box) => box.dataset.type === type).map((box) => box.value);
+            const modules = pick('modules');
+            const widgets = pick('widgets');
+            button.disabled = true;
+            boxes.forEach((box) => { box.dataset.wasDisabled = box.disabled; box.disabled = true; });
+            setLabel(labels.installing);
+            wizard.alert('');
 
-    jQuery(function() {
-        jQuery("input[type=button]#previous").hide();
-        var nextButton = jQuery("input[type=button]#next");
-        nextButton.parent().append('<input class="btc bt_default bt_info" type="button" id="installModules" value="Install" style="display: none;"/>');
-        var installButton = jQuery("input[type=button]#installModules");
-        var moduleBoxes = jQuery("input[type=checkbox][id^=module_]");
-        var widgetBoxes = jQuery("input[type=checkbox][id^=widget_]");
-        jQuery('input[type=checkbox]').each(function() {
-            jQuery(this).attr('checked', 'checked');
-        });
-        manageButtons();
+            wizard.request('./steps/process/process_step8.php', { modules, widgets }, (result) => {
+                if (! result) {
+                    showInstalled('The result cannot be read. Check the logs: this list shows what is installed now.');
 
-        jQuery('input[type=checkbox]').click(function() {
-            manageButtons();
-        });
-
-        installButton.on('click', function() {
-            installButton.prop('disabled', true)
-                .removeClass('bt_info')
-                .prop('value', 'Installing...');
-            var moduleIds = [];
-            var widgetIds = [];
-            if (moduleBoxes && moduleBoxes.length > 0) {
-                moduleBoxes.each(function() {
-                    if (jQuery(this).prop('checked') && !jQuery(this).prop('disabled')) {
-                        moduleIds.push(jQuery(this).attr('id').replace('module_', ''));
-                    }
-                    jQuery(this).attr('disabled', 'disabled');
-                });
-            }
-            if (widgetBoxes && widgetBoxes.length > 0) {
-                widgetBoxes.each(function() {
-                    if (jQuery(this).prop('checked') && !jQuery(this).prop('disabled')) {
-                        widgetIds.push(jQuery(this).attr('id').replace('widget_', ''));
-                    }
-                    jQuery(this).attr('disabled', 'disabled');
-                });
-            }
-            jQuery.ajax({
-                type: 'POST',
-                url: './steps/process/process_step8.php',
-                data: {
-                    'modules': moduleIds,
-                    'widgets': widgetIds
-                },
-                success: (data) => {
-                    var data = JSON.parse(data);
-                    const modules = data['modules'] ? Object.values(data['modules']) : [];
-                    if (modules && modules.length > 0) {
-                        modules.forEach(function(module) {
-                            if (module.install) {
-                                jQuery('label[for="module_' + module.module + '"]').addClass('md-label-green');
-                                jQuery("input[type=checkbox]#module_" + module.module)
-                                    .attr('disabled', 'disabled')
-                                    .prop('checked', 'checked');
-                            }
-                        });
-                    }
-                    const widgets = data['widgets'] ? Object.values(data['widgets']) : [];
-                    if (widgets && widgets.length > 0) {
-                        widgets.forEach(function(widget) {
-                            if (widget.install) {
-                                jQuery('label[for="widget_' + widget.widget + '"]').addClass('md-label-green');
-                                jQuery("input[type=checkbox]#widget_" + widget.widget)
-                                    .attr('disabled', 'disabled')
-                                    .prop('checked', 'checked');
-                            }
-                        });
-                    }
-                    manageButtons();
-                },
-                complete: () => {
-                    installButton.prop('disabled', false)
-                        .addClass('bt_info')
-                        .prop('value', 'Install');
-                    moduleBoxes = jQuery("input[type=checkbox][id^=module_]");
-                    widgetBoxes = jQuery("input[type=checkbox][id^=widget_]");
-                    jQuery("input[type=checkbox][id^=module_]:not(:checked)").prop('disabled', false);
-                    jQuery("input[type=checkbox][id^=widget_]:not(:checked)").prop('disabled', false);
+                    return;
                 }
+                // A module may come as the dependency of another one: every box is checked against the result.
+                boxes.forEach((box) => {
+                    if (box.dataset.wasDisabled === 'true') {
+                        return;
+                    }
+                    const isInstalled = result[box.dataset.type]?.[box.value]?.install === true;
+                    const isTried = selection.includes(box);
+                    box.checked = isInstalled;
+                    box.disabled = isInstalled;
+                    if (isInstalled || isTried) {
+                        setNote(box, isInstalled ? 'Installed' : 'Not installed. Select it again to retry, or do it later.', ! isInstalled);
+                    }
+                });
+                button.disabled = false;
+                showState();
+            }, (message, status) => {
+                if (wizard.isUnanswered(status)) {
+                    // Nothing can be sent again while the server may still be working.
+                    wizard.alert('No answer, the installation may still be running: wait, then reload the page.');
+
+                    return;
+                }
+                showInstalled('An extension failed: check the logs. Clear the selection to go on without the others.');
             });
-        });
+        };
 
-        function manageButtons() {
-            var checkboxes = jQuery("input[type=checkbox]:checked:not(:disabled)");
-            if (checkboxes.length) {
-                nextButton.hide();
-                installButton.show();
-            } else {
-                installButton.hide();
-                nextButton.show();
-            }
-        }
-    });
-
-    function validation() {
-        return true;
-    }
-
-    {/literal}
-
+        boxes.forEach((box) => box.addEventListener('change', showState));
+        showState();
+        wizard.onNext = () => (selected().length ? install() : wizard.load('./steps/step.php?action=nextStep&from=8'));
+    })();
 </script>
+{/literal}
+{/capture}
+{include file='split.tpl'}

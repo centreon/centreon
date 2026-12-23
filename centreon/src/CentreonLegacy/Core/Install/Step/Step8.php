@@ -32,7 +32,6 @@ class Step8 extends AbstractStep
         $modules = $this->getModules();
         $widgets = $this->getWidgets();
 
-        $template->assign('title', _('Modules installation'));
         $template->assign('step', 8);
         $template->assign('modules', $modules);
         $template->assign('widgets', $widgets);

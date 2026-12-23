@@ -39,8 +39,8 @@ $err = [
 
 $parameters = filter_input_array(INPUT_POST);
 
-foreach (array_keys($parameters) as $fieldName) {
-    if (in_array($fieldName, $requiredParameters) && trim($value) === '') {
+foreach ($parameters as $name => $value) {
+    if (in_array($name, $requiredParameters, true) && trim($value) === '') {
         $err['required'][] = $name;
     }
 }

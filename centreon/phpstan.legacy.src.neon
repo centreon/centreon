@@ -11,6 +11,7 @@ parameters:
 
     scanFiles:
         - config/centreon.config.php.template
+        - www/install/functions.php
         - tests/phpstan_stubs/bootstrap.stub
         - tests/phpstan_stubs/legacy.stub
 

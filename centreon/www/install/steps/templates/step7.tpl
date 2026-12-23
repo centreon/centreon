@@ -1,111 +1,47 @@
-{t}Currently installing database and generating cache... please do not interrupt this process.{/t}<br/><br/>
-<table cellpadding="0" cellspacing="0" border="0" width="100%" class="StyleDottedHr" align="center">
-    <thead>
-    <tr>
-        <th>{t}Step{/t}</th>
-        <th>{t}Status{/t}</th>
-    </tr>
-    </thead>
-    <tbody id="step_contents">
-    </tbody>
-</table>
+{capture assign='heading'}<h1 id="run_title" data-done="{t}Your platform is built{/t}" data-failed="{t}The installation is paused{/t}">{t}Building your platform{/t}</h1>{/capture}
+{capture assign='lead'}{t}The database and the cache are being created. Keep this page open until the end.{/t}{/capture}
+{capture assign='troubleshoot'}<p class="wz-message is-error" id="troubleshoot" role="alert" hidden>{include file='icon.tpl' name='warn'}{t}One task failed. Fix the problem, then select Refresh, or go back to change the database settings.{/t}</p>{/capture}
+{capture assign='previousButton'}<button type="button" class="wz-button is-ghost" id="previous" onclick="wizard.previous()" hidden>{t}Back{/t}</button>{/capture}
+{capture assign='script'}
+<script>
+    // Run in this order, each one after the success of the previous one.
+    wizard.tasks = [
+        ['configFileSetup', '{t escape=js}Setting up configuration file{/t}'],
+        ['installConfigurationDb', '{t escape=js}Configuration database{/t}'],
+        ['installStorageDb', '{t escape=js}Storage database{/t}'],
+        ['createDbUser', '{t escape=js}Creating database user{/t}'],
+        ['insertBaseConf', '{t escape=js}Setting up basic configuration{/t}'],
+        ['partitionTables', '{t escape=js}Partitioning database tables{/t}'],
+        ['migrateDatabases', '{t escape=js}Applying database migrations{/t}'],
+        ['generationCache', '{t escape=js}Generating application cache{/t}']
+    ];
+{literal}
+    (() => {
+        const { tasks } = wizard;
 
-<script type="text/javascript">
+        const run = (index) => {
+            if (index === tasks.length) {
+                wizard.endTasks(true);
 
-    {literal}
-
-    var dbSteps = {
-        'configfile': {
-            'file': './steps/process/configFileSetup.php',
-            'label': '{/literal}{t}Setting up configuration file{/t}{literal}'
-        },
-        'dbconf': {
-            'file': './steps/process/installConfigurationDb.php',
-            'label': '{/literal}{t}Configuration database{/t}{literal}'
-        },
-        'dbstorage': {
-            'file': './steps/process/installStorageDb.php',
-            'label': '{/literal}{t}Storage database{/t}{literal}'
-        },
-        'createuser': {
-            'file': './steps/process/createDbUser.php',
-            'label': '{/literal}{t}Creating database user{/t}{literal}'
-        },
-        'baseconf': {
-            'file': './steps/process/insertBaseConf.php',
-            'label': '{/literal}{t}Setting up basic configuration{/t}{literal}'
-        },
-        'dbpartitioning': {
-            'file': './steps/process/partitionTables.php',
-            'label': '{/literal}{t}Partitioning database tables{/t}{literal}'
-        },
-        'migrations': {
-            'file': './steps/process/migrateDatabases.php',
-            'label': '{/literal}{t}Applying database migrations{/t}{literal}'
-        },
-        'generationCache': {
-            'file': './steps/process/generationCache.php',
-            'label': '{/literal}{t}Generating application cache{/t}{literal}'
-        }
-    };
-
-    jQuery(function() {
-        jQuery("input[type=button]").hide();
-        nextInstallStep('configfile');
-    });
-
-    function nextInstallStep(key) {
-        jQuery('#step_contents').append(
-            '<tr><td>' + dbSteps[key].label + '</td><td style="font-weight: bold;" id="' + key + '"><img src="../img/misc/ajax-loader.gif"></td></tr>'
-        );
-
-        jQuery.ajax({
-            type: 'POST',
-            url: dbSteps[key].file,
-            success: (response) => {
-                var data;
-                try {
-                    data = jQuery.parseJSON(response);
-                } catch (e) {
-                    data = {'id': key, 'result': 1, 'msg': 'Unexpected response'};
-                }
-                if (data['result'] == 0) {
-                    jQuery('#' + data['id']).html('<span style="color:#88b917;">OK</span>');
-                    if (key == 'configfile') {
-                        nextInstallStep('dbconf');
-                    } else if (key == 'dbconf') {
-                        nextInstallStep('dbstorage');
-                    } else if (key == 'dbstorage') {
-                        nextInstallStep('createuser');
-                    } else if (key == 'createuser') {
-                        nextInstallStep('baseconf');
-                    } else if (key == 'baseconf') {
-                        nextInstallStep('dbpartitioning');
-                    } else if (key == 'dbpartitioning') {
-                        nextInstallStep('migrations');
-                    } else if (key == 'migrations') {
-                        nextInstallStep('generationCache');
-                    } else if (key == 'generationCache') {
-                        jQuery("#next").show();
-                    }
-                } else {
-                    jQuery("#previous").show();
-                    jQuery("#refresh").show();
-                    jQuery('#'+data['id']).html('<span style="color:#8B0000;">' + data['msg'] + '</span>');
-                }
-            },
-            error: () => {
-                jQuery("#previous").show();
-                jQuery("#refresh").show();
-                jQuery('#' + key).html('<span style="color:#8B0000;">Request failed</span>');
+                return;
             }
-        });
-    }
+            const [key] = tasks[index];
+            wizard.setTask(key, 'running');
+            wizard.request(`./steps/process/${key}.php`, null, (data) => {
+                if (data?.result != 0) {
+                    wizard.failTask(key, wizard.toText(data?.msg) || 'Unexpected response');
 
-    function validation() {
-        return true;
-    }
+                    return;
+                }
+                wizard.setTask(key, 'done');
+                run(index + 1);
+            }, (message) => wizard.failTask(key, message));
+        };
 
-    {/literal}
-
+        tasks.forEach(([key, label]) => wizard.addTask(key, label));
+        run(0);
+    })();
+{/literal}
 </script>
+{/capture}
+{include file='run.tpl'}

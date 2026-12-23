@@ -311,6 +311,13 @@ const getDebianPackageTarget = (
   }
 };
 
+// The previous versions are installed too: their wizard has another markup.
+const checkInstallStep = (step: number): void => {
+  cy.get(
+    `th.step-wrapper span:contains("${step}"), .wizard-step[data-step="${step}"]`
+  ).should('exist');
+};
+
 const installCentreon = (
   version: string,
   includeUnstable = false
@@ -430,7 +437,7 @@ const installCentreon = (
 
   cy.intercept({
     method: 'GET',
-    url: '/centreon/install/steps/step.php?action=nextStep'
+    url: '/centreon/install/steps/step.php?action=nextStep*'
   }).as('nextStep');
 
   cy.intercept({
@@ -438,24 +445,30 @@ const installCentreon = (
     url: '/centreon/install/steps/process/generationCache.php'
   }).as('cacheGeneration');
 
+  cy.intercept({
+    method: 'POST',
+    url: '/centreon/install/steps/process/process_step9.php'
+  }).as('endOfInstallation');
+
   // Step 1
-  cy.visit(PAGES.configuration.install).get('th.step-wrapper span').contains(1);
+  cy.visit(PAGES.configuration.install);
+  checkInstallStep(1);
   cy.get('#next').click();
 
   // Step 2
-  cy.get('th.step-wrapper span').contains(2);
+  checkInstallStep(2);
   cy.wait('@nextStep').get('#next').click();
 
   // Step 3
-  cy.get('th.step-wrapper span').contains(3);
+  checkInstallStep(3);
   cy.wait('@nextStep').get('#next').click();
 
   // Step 4
-  cy.get('th.step-wrapper span').contains(4);
+  checkInstallStep(4);
   cy.wait('@nextStep').get('#next').click();
 
   // Step 5
-  cy.get('th.step-wrapper span').contains(5);
+  checkInstallStep(5);
   cy.get('input[name="admin_password"]').type(
     '{selectall}{backspace}Centreon!2021'
   );
@@ -470,7 +483,7 @@ const installCentreon = (
   cy.wait('@nextStep').get('#next').click();
 
   // Step 6
-  cy.get('th.step-wrapper span').contains(6);
+  checkInstallStep(6);
   cy.get('input[name="root_password"]').type('{selectall}{backspace}centreon');
   cy.get('input[name="db_password"]').type('{selectall}{backspace}centreon');
   cy.get('input[name="db_password_confirm"]').type(
@@ -479,21 +492,38 @@ const installCentreon = (
   cy.wait('@nextStep').get('#next').click();
 
   // Step 7
-  cy.get('th.step-wrapper span').contains(7);
+  checkInstallStep(7);
   cy.wait('@cacheGeneration', { timeout: 60000 })
-    .get('tbody#step_contents span:contains("OK")')
-    .should('have.length', 7);
+    .get(
+      'tbody#step_contents span:contains("OK"), #step_contents .wz-task.is-done'
+    )
+    .should('have.length.at.least', 7);
   cy.wait('@nextStep').get('#next').click();
 
   // Step 8
-  cy.get('th.step-wrapper span').contains(8);
+  checkInstallStep(8);
+  cy.get('body').then((body) => {
+    const selectedExtensions = '.wz-items input:checked:enabled';
+    if (body.find(selectedExtensions).length) {
+      cy.get('#next').click();
+      cy.get('#next', { timeout: 60000 }).should('be.enabled');
+      cy.get('.wz-items .is-failed').should('not.exist');
+    }
+  });
   cy.wait('@nextStep').get('#next').click();
 
   // Step 9
-  cy.get('th.step-wrapper span').contains(9);
+  checkInstallStep(9);
   cy.wait('@nextStep');
   cy.get('#send_statistics').uncheck({ force: true });
   cy.get('#finish').click();
+  // The install folder is moved before the response.
+  cy.wait('@endOfInstallation', { timeout: 60000 }).then(({ response }) => {
+    expect(response?.statusCode).to.eq(200);
+    const body = response?.body;
+    const { result } = typeof body === 'string' ? JSON.parse(body) : body;
+    expect(result).to.eq(true);
+  });
 
   cy.log(`Version ${version} installed using web wizard`);
 
@@ -752,14 +782,13 @@ When('administrator runs the update procedure', () => {
     cy.visit('/');
 
     cy.wait('@getStep1', { timeout: 60000 }).then(() => {
-      cy.get('.btc.bt_info').should('be.visible').click();
+      cy.get('#next').should('be.visible').click();
     });
 
     cy.wait('@getStep2').then(() => {
-      cy.get('span[style]').each((span) => {
-        cy.wrap(span).should('have.text', 'Loaded');
-      });
-      cy.get('.btc.bt_info').should('be.visible').click();
+      cy.contains('Your server is ready');
+      cy.get('.is-missing').should('not.exist');
+      cy.get('#next').should('be.visible').click();
     });
 
     cy.wait('@getStep3');
@@ -781,24 +810,33 @@ When('administrator runs the update procedure', () => {
     // button is disabled during 3s in order to read documentation
     cy.get('#next', { timeout: 15000 }).should('be.enabled').click();
 
-    cy.wait('@generatingCache')
-      .get('span[style]', { timeout: 15000 })
-      .each((span) => {
-        cy.wrap(span).should('have.text', 'OK');
-      });
-    cy.get('.btc.bt_info', { timeout: 15000 }).should('be.visible').click();
+    cy.wait('@generatingCache');
+    cy.contains('Your platform is upgraded');
+    cy.get('#step_contents .wz-task:not(.is-done)').should('not.exist');
+    cy.get('#next').should('be.enabled').click();
 
     cy.wait('@getStep5');
-    cy.contains('Congratulations');
+    cy.get('.wizard-step[data-step="5"]').should('be.visible');
 
-    // disable statistics if checkbox is available (only on upgrade to new major version)
-    cy.get('body').then((body) => {
-      if (body.find('#send_statistics').length) {
-        cy.get('#send_statistics').uncheck({ force: true });
-      }
+    cy.getWebVersion().then(({ major_version }) => {
+      cy.contains(
+        installedVersion.startsWith(`${major_version}.`)
+          ? 'You are up to date'
+          : 'the rest of Centreon'
+      );
     });
+    // Asked at the installation only.
+    cy.get('#send_statistics').should('not.exist');
 
-    cy.get('.btc.bt_success').should('be.visible').click();
+    cy.intercept({
+      method: 'POST',
+      url: '/centreon/install/step_upgrade/process/process_step5.php'
+    }).as('endOfUpgrade');
+    cy.get('#finish').should('be.visible').click();
+    // An empty response is a success.
+    cy.wait('@endOfUpgrade', { timeout: 60000 })
+      .its('response.body')
+      .should('eq', '');
   });
 });
 

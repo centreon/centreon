@@ -88,6 +88,7 @@ try {
     }
     $dependencyInjector['filesystem']->remove($backupDir . '/tmp/admin.json');
     $dependencyInjector['filesystem']->remove($backupDir . '/tmp/database.json');
+    $dependencyInjector['filesystem']->remove($backupDir . '/tmp/vault.json');
 
     $result = true;
 } catch (Throwable $e) {
