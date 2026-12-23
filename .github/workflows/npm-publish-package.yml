@@ -50,8 +50,10 @@ jobs:
             }
 
             try {
-              // a semver prerelease only accepts alphanumerics, dots and hyphens
-              const tag = process.env.TAG.replace(/[^0-9A-Za-z.-]+/g, '-');
+              // a semver prerelease only accepts alphanumerics, dots and hyphens, and npm strips the leading zeros of numeric identifiers
+              const tag = process.env.TAG
+                .replace(/[^0-9A-Za-z.-]+/g, '-')
+                .replace(/(^|\.)0+(?=\d+(\.|$))/g, '$1');
               core.setOutput("tag", tag);
 
               const package = await getPackageInformations();
