@@ -34,6 +34,8 @@ enum UpdatableAiProviderFieldEnum: string
     case EndpointUrl = 'endpoint_url';
     case DefaultModel = 'default_model';
     case FastModel = 'fast_model';
+    case DefaultModelReasoning = 'default_model_reasoning';
+    case FastModelReasoning = 'fast_model_reasoning';
     case Description = 'description';
     case IsActivated = 'is_activated';
 

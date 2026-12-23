@@ -38,6 +38,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\Currency;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
@@ -86,6 +87,8 @@ final class AiProviderCommandsLoggingTest extends TestCase
             apiToken: new ApiToken(self::TOKEN),
             defaultModel: new ModelName('gpt-5'),
             fastModel: null,
+            defaultModelReasoning: ReasoningModeEnum::Minimal,
+            fastModelReasoning: ReasoningModeEnum::Minimal,
             description: null,
             isActivated: true,
             updatedBy: 1,

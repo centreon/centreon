@@ -31,6 +31,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\Billing;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 use Webmozart\Assert\Assert;
 
@@ -48,6 +49,8 @@ final readonly class UpdateAiProviderCommand
         public ?ApiToken $apiToken,
         public ModelName $defaultModel,
         public ?ModelName $fastModel,
+        public ReasoningModeEnum $defaultModelReasoning,
+        public ReasoningModeEnum $fastModelReasoning,
         public ?AiProviderDescription $description,
         public bool $isActivated,
         public int $updatedBy,
@@ -73,6 +76,12 @@ final readonly class UpdateAiProviderCommand
             apiToken: $this->apiToken,
             defaultModel: $this->sends(UpdatableAiProviderFieldEnum::DefaultModel) ? $this->defaultModel : $aiProvider->defaultModel(),
             fastModel: $this->sends(UpdatableAiProviderFieldEnum::FastModel) ? $this->fastModel : $aiProvider->fastModel(),
+            defaultModelReasoning: $this->sends(UpdatableAiProviderFieldEnum::DefaultModelReasoning)
+                ? $this->defaultModelReasoning
+                : $aiProvider->defaultModelReasoning(),
+            fastModelReasoning: $this->sends(UpdatableAiProviderFieldEnum::FastModelReasoning)
+                ? $this->fastModelReasoning
+                : $aiProvider->fastModelReasoning(),
             description: $this->sends(UpdatableAiProviderFieldEnum::Description) ? $this->description : $aiProvider->description(),
             isActivated: $this->sends(UpdatableAiProviderFieldEnum::IsActivated) ? $this->isActivated : $aiProvider->isActivated(),
             updatedBy: $this->updatedBy,

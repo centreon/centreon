@@ -33,6 +33,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderName;
 use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Infrastructure\AiFeatureAvailability;
 use App\AiConfiguration\Infrastructure\ApiPlatform\AiProvider\BillingInput;
 use App\AiConfiguration\Infrastructure\ApiPlatform\Resource\AiProvider\AiProviderResource;
@@ -98,6 +99,8 @@ final readonly class CreateAiProviderProcessor implements ProcessorInterface
             isActivated: $data->isActivated,
             creatorId: $credentialUser->credential->userId->value,
             billing: $billing,
+            defaultModelReasoning: ReasoningModeEnum::from($data->defaultModelReasoning),
+            fastModelReasoning: ReasoningModeEnum::from($data->fastModelReasoning),
         );
 
         $aiProvider = $this->commandBus->execute($command);

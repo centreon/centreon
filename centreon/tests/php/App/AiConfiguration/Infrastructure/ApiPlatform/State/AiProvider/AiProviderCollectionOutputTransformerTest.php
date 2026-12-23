@@ -33,6 +33,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\Currency;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
 use App\AiConfiguration\Domain\Model\AiProvider\Pricing;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\SpendLimit;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\TierPricing;
@@ -55,6 +56,8 @@ final class AiProviderCollectionOutputTransformerTest extends TestCase
             description: new AiProviderDescription('For tests'),
             isActivated: true,
             billing: new Billing(new Currency('EUR'), new Pricing(new TierPricing(3.0, 15.0)), new SpendLimit(10.0, 200.0)),
+            defaultModelReasoning: ReasoningModeEnum::Default,
+            fastModelReasoning: ReasoningModeEnum::Minimal,
         );
 
         $output = new AiProviderCollectionOutputTransformer()->transformWithUsage($aiProvider, new UsageSummary(1.5, 42.0));
@@ -72,5 +75,7 @@ final class AiProviderCollectionOutputTransformerTest extends TestCase
         self::assertSame(200.0, $output->limitMonthly);
         self::assertSame(1.5, $output->usedDaily);
         self::assertSame(42.0, $output->usedMonthly);
+        self::assertSame('default', $output->defaultModelReasoning);
+        self::assertSame('minimal', $output->fastModelReasoning);
     }
 }

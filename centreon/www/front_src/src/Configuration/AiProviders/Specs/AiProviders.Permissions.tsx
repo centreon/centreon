@@ -12,6 +12,7 @@ import {
   labelFastModel,
   labelFetchModels,
   labelFetchPrices,
+  labelReasoningMinimal,
   labelTestConnection,
   labelType
 } from '../translatedLabels';
@@ -21,6 +22,7 @@ import {
   getField,
   getName,
   getPanel,
+  getReasoning,
   getSaveButton,
   initializeListing,
   openProvider
@@ -135,6 +137,10 @@ export default (): void => {
       for (const label of customFields) {
         expect(await getField(label)).toBeDisabled();
       }
+      // shown like the other fields
+      expect(await getReasoning('default')).toHaveTextContent(
+        labelReasoningMinimal
+      );
 
       expect(await getApiToken()).toBeDisabled();
       expect(

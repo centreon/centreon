@@ -37,6 +37,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\Shared\Application\Command\NonTransactionalCommand;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -208,6 +209,28 @@ final class CreateAiProviderCommandHandlerTest extends TestCase
         $events = $this->eventBus->getDispatchedEvents(AiProviderCreated::class);
         self::assertCount(1, $events);
         self::assertEquals($this->clock->now(), $events[0]->firedAt());
+    }
+
+    public function testModelsReasonMinimallyUnlessSetOtherwise(): void
+    {
+        $aiProvider = ($this->handler)($this->createCommand('Anthropic production'));
+        $other = ($this->handler)(new CreateAiProviderCommand(
+            name: new AiProviderName('Mistral fallback'),
+            type: AiProviderTypeEnum::Mistral,
+            apiToken: new ApiToken('a-token'),
+            endpointUrl: new EndpointUrl('https://api.mistral.ai'),
+            defaultModel: new ModelName('mistral-large-latest'),
+            fastModel: new ModelName('mistral-small-latest'),
+            description: null,
+            isActivated: false,
+            creatorId: 1,
+            defaultModelReasoning: ReasoningModeEnum::Default,
+        ));
+
+        self::assertSame(ReasoningModeEnum::Minimal, $aiProvider->defaultModelReasoning());
+        self::assertSame(ReasoningModeEnum::Minimal, $aiProvider->fastModelReasoning());
+        self::assertSame(ReasoningModeEnum::Default, $other->defaultModelReasoning());
+        self::assertSame(ReasoningModeEnum::Minimal, $other->fastModelReasoning());
     }
 
     public function testTheCommandRunsInTheBusTransaction(): void

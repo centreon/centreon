@@ -28,6 +28,7 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\Shared\Domain\Logging\Attribute\Sensitive;
 
 /**
@@ -44,6 +45,7 @@ final readonly class TestAiProviderConnectionCommand
         #[Sensitive]
         public ?ApiToken $apiToken = null,
         public ?AiProviderId $id = null,
+        public ReasoningModeEnum $modelReasoning = ReasoningModeEnum::Minimal,
     ) {
     }
 }

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\AiConfiguration\Application\Command;
 
+use App\AiConfiguration\Application\Command\ConnectionTestWarningEnum;
 use App\AiConfiguration\Application\Command\TestAiProviderConnectionCommand;
 use App\AiConfiguration\Application\Command\TestAiProviderConnectionCommandHandler;
 use App\AiConfiguration\Domain\Llm\Exception\ApiTokenUnavailableException;
@@ -36,8 +37,10 @@ use App\AiConfiguration\Domain\Model\AiProvider\AiProviderTypeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\ApiToken;
 use App\AiConfiguration\Domain\Model\AiProvider\EndpointUrl;
 use App\AiConfiguration\Domain\Model\AiProvider\ModelName;
+use App\AiConfiguration\Domain\Model\AiProvider\ReasoningModeEnum;
 use App\AiConfiguration\Domain\Model\AiProvider\StoredApiToken;
 use App\Shared\Application\Command\NonTransactionalCommand;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeAiProviderRepository;
 use Tests\App\AiConfiguration\Infrastructure\Double\FakeLlmClient;
@@ -114,6 +117,85 @@ final class TestAiProviderConnectionCommandHandlerTest extends TestCase
         self::assertSame('https://api.anthropic.com', $spec->endpointUrl->value);
         self::assertSame('typed-token', $spec->apiToken?->value);
         self::assertSame('claude-sonnet-4-6', $spec->model?->value);
+        self::assertSame(ReasoningModeEnum::Minimal, $spec->modelReasoning);
+    }
+
+    public function testTheReasoningSettingIsTestedAndReported(): void
+    {
+        $factory = new FakeLlmClientFactory(new FakeLlmClient(
+            response: new LlmResponse('pong', 'claude-sonnet-4-6', new LlmUsage(5, 1), reasoning: 'thinking: disabled')
+        ));
+        $handler = new TestAiProviderConnectionCommandHandler($this->repository, $factory);
+
+        $result = $handler($this->command(apiToken: new ApiToken('typed-token'), modelReasoning: ReasoningModeEnum::Default));
+
+        self::assertSame(ReasoningModeEnum::Default, $factory->lastConnectionSpec?->modelReasoning);
+        self::assertSame('thinking: disabled', $result->reasoning);
+        self::assertNull($result->warning);
+    }
+
+    /**
+     * @return iterable<string, array{LlmResponse, ConnectionTestWarningEnum|null}>
+     */
+    public static function provideWarnings(): iterable
+    {
+        $usage = new LlmUsage(5, 16);
+
+        yield 'a setting accepted' => [
+            new LlmResponse('pong', 'a-model', $usage, reasoning: 'reasoning_effort: none', reasoningMode: ReasoningModeEnum::Minimal),
+            null,
+        ];
+
+        yield 'the model default' => [
+            new LlmResponse('pong', 'a-model', $usage, reasoningMode: ReasoningModeEnum::Default),
+            null,
+        ];
+
+        yield 'set to reason minimally, no setting accepted' => [
+            new LlmResponse('pong', 'a-model', $usage, reasoningMode: ReasoningModeEnum::Minimal),
+            ConnectionTestWarningEnum::NoReasoningSetting,
+        ];
+
+        yield 'the whole budget used without an answer' => [
+            new LlmResponse(' ', 'a-model', $usage, truncated: true, reasoning: 'reasoning_effort: low', reasoningMode: ReasoningModeEnum::Minimal),
+            ConnectionTestWarningEnum::BudgetUsedWithoutAnswer,
+        ];
+
+        yield 'no setting accepted and the whole budget used: the budget warning wins' => [
+            new LlmResponse('', 'a-model', $usage, truncated: true, reasoningMode: ReasoningModeEnum::Minimal),
+            ConnectionTestWarningEnum::BudgetUsedWithoutAnswer,
+        ];
+
+        yield 'an empty answer within the budget' => [
+            new LlmResponse('', 'a-model', $usage, reasoning: 'reasoning_effort: none', reasoningMode: ReasoningModeEnum::Minimal),
+            ConnectionTestWarningEnum::EmptyAnswer,
+        ];
+
+        yield 'no setting accepted and an empty answer: the empty answer wins' => [
+            new LlmResponse('', 'a-model', $usage, reasoningMode: ReasoningModeEnum::Minimal),
+            ConnectionTestWarningEnum::EmptyAnswer,
+        ];
+
+        yield 'a refusal, not an empty answer' => [
+            new LlmResponse('', 'a-model', $usage, refusal: 'the answer was blocked by a content filter.', reasoningMode: ReasoningModeEnum::Minimal),
+            ConnectionTestWarningEnum::Refused,
+        ];
+
+        yield 'a cut answer is still an answer' => [
+            new LlmResponse('po', 'a-model', $usage, truncated: true, reasoningMode: ReasoningModeEnum::Default),
+            null,
+        ];
+    }
+
+    #[DataProvider('provideWarnings')]
+    public function testASuccessfulTestWarnsAboutTheModel(LlmResponse $response, ?ConnectionTestWarningEnum $warning): void
+    {
+        $result = $this->handler(new FakeLlmClient(response: $response))($this->command(apiToken: new ApiToken('typed-token')));
+
+        self::assertTrue($result->success);
+        self::assertSame($warning, $result->warning);
+        // the reason of a refusal is the only message of a successful test
+        self::assertSame($response->refusal, $result->message);
     }
 
     public function testARefusalStillProvesTheConnection(): void
@@ -282,6 +364,7 @@ final class TestAiProviderConnectionCommandHandlerTest extends TestCase
         ?int $id = null,
         AiProviderTypeEnum $type = AiProviderTypeEnum::Anthropic,
         string $endpointUrl = 'https://api.anthropic.com',
+        ReasoningModeEnum $modelReasoning = ReasoningModeEnum::Minimal,
     ): TestAiProviderConnectionCommand {
         return new TestAiProviderConnectionCommand(
             type: $type,
@@ -289,6 +372,7 @@ final class TestAiProviderConnectionCommandHandlerTest extends TestCase
             endpointUrl: new EndpointUrl($endpointUrl),
             apiToken: $apiToken,
             id: $id !== null ? new AiProviderId($id) : null,
+            modelReasoning: $modelReasoning,
         );
     }
 
