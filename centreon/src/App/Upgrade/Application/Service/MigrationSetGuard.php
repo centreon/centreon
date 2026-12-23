@@ -72,12 +72,16 @@ final readonly class MigrationSetGuard
             return $this->runLocked($callback, $this->updateLocker->unlock(...));
         }
 
-        if (! $this->migrationSetLocker->lock($set)) {
+        try {
+            if (! $this->migrationSetLocker->lock($set)) {
+                throw MigrationSetBusyException::setInProgress($set);
+            }
+        } catch (\Throwable $exception) {
             if ($takesUpdateLock) {
                 $this->updateLocker->unlock();
             }
 
-            throw MigrationSetBusyException::setInProgress($set);
+            throw $exception;
         }
 
         return $this->runLocked($callback, function () use ($set, $takesUpdateLock): void {

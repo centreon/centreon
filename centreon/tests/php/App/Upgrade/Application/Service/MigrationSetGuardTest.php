@@ -88,7 +88,32 @@ final class MigrationSetGuardTest extends TestCase
 
         self::assertSame($result, $this->guard->run(MigrationSet::module('centreon-open-tickets'), static fn (): \stdClass => $result, updateLockHeldByCaller: true));
         self::assertFalse($this->updateLocker->lockCalled);
+        self::assertFalse($this->updateLocker->unlockCalled);
         self::assertSame(['module:centreon-open-tickets'], $this->migrationSetLocker->released);
+    }
+
+    public function testTheCentreonWebSetsTakeTheUpdateLockWhateverTheCallerHolds(): void
+    {
+        $this->updateLocker->lockAvailable = false;
+
+        $this->expectException(MigrationSetBusyException::class);
+
+        $this->guard->run(MigrationSet::web(WebMigrationSetEnum::Configuration), static fn (): string => 'done', updateLockHeldByCaller: true);
+    }
+
+    public function testReleasesTheUpdateLockWhenTheModuleLockFails(): void
+    {
+        $failure = new \RuntimeException('Semaphore unavailable');
+        $this->migrationSetLocker->lockFailure = $failure;
+
+        try {
+            $this->guard->run(MigrationSet::module('centreon-open-tickets'), static fn (): string => 'done');
+            self::fail('Expected the module lock to fail');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($failure, $exception);
+        }
+
+        self::assertTrue($this->updateLocker->unlockCalled);
     }
 
     public function testRefusesAModuleDuringAnUpdate(): void
@@ -170,6 +195,7 @@ final class MigrationSetGuardTest extends TestCase
         $failure = new \RuntimeException('Migration failed');
 
         foreach ([null, MigrationSet::module('centreon-open-tickets')] as $set) {
+            $this->updateLocker->unlockCalled = false;
             $caught = null;
 
             try {
@@ -181,9 +207,9 @@ final class MigrationSetGuardTest extends TestCase
             }
 
             self::assertSame($failure, $caught);
+            self::assertTrue($this->updateLocker->unlockCalled);
         }
 
-        self::assertTrue($this->updateLocker->unlockCalled);
         self::assertSame(['module:centreon-open-tickets'], $this->migrationSetLocker->released);
     }
 
@@ -198,5 +224,7 @@ final class MigrationSetGuardTest extends TestCase
             self::assertSame('done', $exception->result);
             self::assertSame('Completed, but releasing the lock failed: Semaphore removed', $exception->getMessage());
         }
+
+        self::assertTrue($this->updateLocker->unlockCalled);
     }
 }

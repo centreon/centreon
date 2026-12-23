@@ -103,7 +103,7 @@ final class MigrationLauncherIntegrationTest extends TestCase
         (new MigrationLauncher())->migrate(self::MODULE);
     }
 
-    public function testAModuleMigratedFromTheConsoleWaitsForTheEndOfAnUpdate(): void
+    public function testAModuleMigratedFromTheConsoleIsRefusedDuringAnUpdate(): void
     {
         $container = new Container();
         (new ServiceProvider())->register($container);
