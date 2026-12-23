@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\AiConfiguration\Domain\Model\AiProvider;
 
+use App\AiConfiguration\Domain\Exception\AiProviderCanNotBeUpdatedException;
 use App\AiConfiguration\Domain\Exception\InvalidAiProviderConfigurationException;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 
@@ -33,7 +34,7 @@ final class AiProvider extends AggregateRoot
 {
     /**
      * Rebuilds a provider as it is stored. Its endpoint and token are checked when
-     * they are set (create()), not here: a rule tightened later must not
+     * they are set (create(), retarget()), not here: a rule tightened later must not
      * make a stored provider unreadable, and so impossible to fix or delete.
      */
     public function __construct(
@@ -127,6 +128,22 @@ final class AiProvider extends AggregateRoot
         return $this->isActivated;
     }
 
+    public function rename(AiProviderName $name): void
+    {
+        $this->name = $name;
+    }
+
+    public function describe(?AiProviderDescription $description): void
+    {
+        $this->description = $description;
+    }
+
+    public function changeModels(ModelName $defaultModel, ?ModelName $fastModel): void
+    {
+        $this->defaultModel = $defaultModel;
+        $this->fastModel = $fastModel;
+    }
+
     /**
      * @throws InvalidAiProviderConfigurationException when the stored endpoint is one the rules of the type refuse
      */
@@ -150,6 +167,58 @@ final class AiProvider extends AggregateRoot
     public function deactivate(): void
     {
         $this->isActivated = false;
+    }
+
+    /**
+     * Point the provider at an endpoint, with a new token or keeping the stored one, which is only
+     * allowed while the target does not change. A type whose token is optional may have it removed
+     * instead, explicitly: a token is never lost because it was left out. An unchanged endpoint is
+     * checked again only when a new token goes to it, so a rule added since it was saved does not
+     * block other edits (usableEndpoint() guards every use).
+     *
+     * @param StoredApiToken|null $apiToken the new token, or null to keep the stored one
+     * @param bool $removeApiToken remove the stored token (ignored when a new one is given)
+     *
+     * @throws AiProviderCanNotBeUpdatedException when the endpoint changes without a new token,
+     *                                            unless the stored one is removed (or there is none)
+     * @throws InvalidAiProviderConfigurationException when a changed endpoint, or the endpoint a new token goes
+     *                                                 to, does not fit the type, or the token of a type that
+     *                                                 needs one is removed
+     */
+    public function retarget(EndpointUrl $endpointUrl, ?StoredApiToken $apiToken, bool $removeApiToken = false): void
+    {
+        if (! $this->endpointUrl->equals($endpointUrl) || $apiToken instanceof StoredApiToken) {
+            self::assertEndpointFitsType($this->type, $endpointUrl);
+        }
+
+        $removesApiToken = $removeApiToken && ! $apiToken instanceof StoredApiToken;
+        if ($removesApiToken && $this->type->requiresApiToken()) {
+            throw InvalidAiProviderConfigurationException::apiTokenRequired($this->type);
+        }
+        // a server that needs none and has none stored has nothing to keep from the new endpoint
+        $hasTokenToKeep = $this->apiToken instanceof StoredApiToken || $this->type->requiresApiToken();
+        if (! $apiToken instanceof StoredApiToken && ! $removesApiToken
+            && $hasTokenToKeep
+            && ! $this->canReuseApiTokenFor($this->type, $endpointUrl)
+        ) {
+            throw AiProviderCanNotBeUpdatedException::apiTokenRequiredForNewEndpoint($this->id());
+        }
+
+        $this->endpointUrl = $endpointUrl;
+        $this->apiToken = $apiToken ?? ($removesApiToken ? null : $this->apiToken);
+    }
+
+    /**
+     * Whether the stored API token may be sent to the given provider. The token
+     * is write-only: reusing it for another type or endpoint would let whoever
+     * edits the configuration send it to a server they control, so a different
+     * target requires the token to be typed again.
+     */
+    public function canReuseApiTokenFor(AiProviderTypeEnum $type, EndpointUrl $endpointUrl): bool
+    {
+        // a fixed-endpoint type also keeps its token for its official endpoint, whatever is stored
+        return $type === $this->type
+            && ($this->endpointUrl->equals($endpointUrl) || ($type->defaultEndpointUrl()?->equals($endpointUrl) ?? false));
     }
 
     /**
