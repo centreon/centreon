@@ -14,6 +14,7 @@ import {
   getCommentBlock,
   getNotesAndIconsBlock
 } from '../../../ResourceForm/fieldBlocks/extendedInfos';
+import { getLockedBlock } from '../../../ResourceForm/fieldBlocks/locked';
 import { getMacrosBlock } from '../../../ResourceForm/fieldBlocks/macros';
 import {
   getNotificationDelaysBlock,
@@ -61,7 +62,6 @@ import {
   labelUnreachable
 } from '../../translatedLabels';
 import { getHostTemplateIdentityBlock } from '../blocks/hostTemplateIdentity';
-import { getLockedBlock } from '../blocks/locked';
 import { getTemplatesBlock } from '../blocks/templates';
 import HostTemplateMacros from '../HostTemplateMacros';
 

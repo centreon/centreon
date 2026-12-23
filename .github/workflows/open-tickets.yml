@@ -178,7 +178,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
@@ -306,7 +306,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: ${{ needs.get-environment.outputs.php_version }}
           coverage: none
@@ -314,10 +314,8 @@ jobs:
           runner: ubuntu-26.04
 
       - name: Install dependencies
-        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # v4.0.0
-        with:
-          working-directory: centreon-open-tickets
-          composer-options: "--optimize-autoloader"
+        run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress
+        working-directory: centreon-open-tickets
 
       - name: Unit test
         run: XDEBUG_MODE=coverage composer run-script test:ci
@@ -715,9 +713,12 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          mapfile -t cache_keys < <(gh cache list --ref "refs/heads/$REF_NAME" --json key -q '.[] | .key')
+          # The pnpm stores are kept: pull requests restore them and never save their own.
+          mapfile -t cache_keys < <(gh cache list --limit 1000 --ref "refs/heads/$REF_NAME" --json key -q '.[] | .key | select(startswith("pnpm-store-") | not)')
           echo $cache_keys
           while read row; do
+            # An empty list still gives one empty row.
+            [[ -n "$row" ]] || continue
             gh cache delete $row
             echo "Cache $row was deleted."
           done <<< "$cache_keys"

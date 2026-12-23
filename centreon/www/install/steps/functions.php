@@ -284,14 +284,10 @@ function getUpgradeTargetVersion(string $lastLegacyVersion): string
  */
 function exitUpgradeProcess($result, $current, $next, $msg)
 {
-    $msg = str_replace('"', '\"', $msg);
-    $msg = str_replace('\\', '\\\\', $msg);
-    echo '{
-        "result" : "' . $result . '",
-        "current" : "' . $current . '",
-        "next" : "' . $next . '",
-        "msg" : "' . $msg . '"
-        }';
+    echo json_encode(
+        ['result' => (string) $result, 'current' => $current, 'next' => $next, 'msg' => $msg],
+        JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE,
+    );
 
     exit;
 }

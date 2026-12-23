@@ -21,7 +21,7 @@
 
 session_start();
 require_once __DIR__ . '/../../../../bootstrap.php';
-require_once '../../steps/functions.php';
+require_once __DIR__ . '/../../steps/functions.php';
 adoptUpgradeRunId();
 
 use Adaptation\Log\LoggerUpgrade;
@@ -56,11 +56,17 @@ try {
     }
 
     $moduleService = $dependencyInjector[CentreonModule\ServiceProvider::CENTREON_MODULE];
-    $widgets = $moduleService->getList(null, true, null, ['widget']);
-    foreach ($widgets['widget'] as $widget) {
-        if ($widget->isInternal()) {
-            $moduleService->update($widget->getId(), 'widget');
+    $moduleChangeGuard = $dependencyInjector[CentreonModule\ServiceProvider::CENTREON_MODULE_CHANGE_GUARD];
+    $isUpdated = $moduleChangeGuard->withLock(static function () use ($moduleService): void {
+        $widgets = $moduleService->getList(null, true, null, ['widget']);
+        foreach ($widgets['widget'] as $widget) {
+            if ($widget->isInternal()) {
+                $moduleService->update($widget->getId(), 'widget');
+            }
         }
+    });
+    if (! $isUpdated) {
+        throw new RuntimeException('An update is still running: wait, then retry');
     }
 
     $updateWriteRepository->runPostUpdate($_SESSION['CURRENT_VERSION']);
