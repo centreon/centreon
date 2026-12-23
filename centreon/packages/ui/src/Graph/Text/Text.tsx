@@ -153,18 +153,12 @@ export const Text = ({
     thresholds
   });
 
-  const warningThresholdLabels = thresholds.warning.map(({ value }) =>
-    formatMetricValueWithUnit({
-      unit: metricUnit,
-      value
-    })
+  const warningThresholdLabels = thresholds.warning.map(
+    ({ value }) => formatMetricValueWithUnit({ unit: metricUnit, value }) || ''
   );
 
-  const criticalThresholdLabels = thresholds.critical.map(({ value }) =>
-    formatMetricValueWithUnit({
-      unit: metricUnit,
-      value
-    })
+  const criticalThresholdLabels = thresholds.critical.map(
+    ({ value }) => formatMetricValueWithUnit({ unit: metricUnit, value }) || ''
   );
 
   const canDisplayThresholdLabel = width > 150;
