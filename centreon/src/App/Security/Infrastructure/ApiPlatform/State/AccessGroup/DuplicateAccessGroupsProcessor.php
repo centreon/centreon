@@ -84,7 +84,7 @@ final readonly class DuplicateAccessGroupsProcessor implements ProcessorInterfac
             $outputs[] = new DuplicateAccessGroupResource(
                 null,
                 422,
-                sprintf('The copies would have a name longer than %d characters', AccessGroupName::MAX_LENGTH),
+                sprintf('The name of the copies would not fit in %d characters once stored', AccessGroupName::MAX_LENGTH),
                 $id,
             );
         }

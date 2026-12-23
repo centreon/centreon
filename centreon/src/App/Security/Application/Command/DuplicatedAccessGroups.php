@@ -31,7 +31,7 @@ final readonly class DuplicatedAccessGroups
     /**
      * @param Collection<AccessGroup> $copies the copies made, in the order of the requested groups
      * @param list<int> $missingIds the requested groups that do not exist
-     * @param list<int> $nameTooLongIds the requested groups whose copy name would exceed the maximum length: none of
+     * @param list<int> $nameTooLongIds the requested groups whose copy name would not fit once stored: none of
      *                                  their copies is made
      */
     public function __construct(
