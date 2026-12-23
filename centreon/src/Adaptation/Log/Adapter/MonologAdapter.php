@@ -30,7 +30,7 @@ use Adaptation\Log\Logger;
 use App\Shared\Infrastructure\Logging\ExceptionFormatterProcessor;
 use App\Shared\Infrastructure\Logging\PayloadSanitizer;
 use App\Shared\Infrastructure\Logging\SanitizingProcessor;
-use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;

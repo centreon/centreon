@@ -25,7 +25,7 @@ namespace Tests\App\Shared\Infrastructure\Logging;
 
 use Adaptation\Log\Adapter\MonologAdapter;
 use App\Shared\Infrastructure\Logging\ExceptionFormatterProcessor;
-use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\FingersCrossedHandler;
 use Monolog\Handler\FormattableHandlerInterface;
@@ -40,6 +40,7 @@ use Symfony\Bridge\Monolog\Processor\RouteProcessor;
 use Symfony\Bridge\Monolog\Processor\TokenProcessor;
 use Symfony\Bridge\Monolog\Processor\WebProcessor;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Tests\App\Upgrade\Infrastructure\Logging\RestoresUpgradeRunId;
 
 #[Group('integration')]
 final class ChannelFilterIntegrationTest extends KernelTestCase

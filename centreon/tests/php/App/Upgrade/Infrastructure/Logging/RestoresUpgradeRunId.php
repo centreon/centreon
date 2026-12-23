@@ -21,9 +21,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Shared\Infrastructure\Logging;
+namespace Tests\App\Upgrade\Infrastructure\Logging;
 
-use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 
 /**
  * The run id is adopted process-wide: the next tests and their child processes must not inherit it.

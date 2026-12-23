@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Infrastructure\Logging;
+namespace App\Upgrade\Infrastructure\Logging;
 
 use Monolog\Attribute\AsMonologProcessor;
 use Monolog\LogRecord;

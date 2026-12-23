@@ -28,7 +28,7 @@ use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
 use App\Kernel;
-use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Centreon\LegacyContainer;
 use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;

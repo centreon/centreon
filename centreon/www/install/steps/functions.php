@@ -24,7 +24,7 @@ require_once __DIR__ . '/../../class/centreonAuth.class.php';
 
 use Adaptation\Log\LoggerUpgrade;
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
-use App\Shared\Infrastructure\Logging\UpgradeRunIdProcessor;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Centreon\Domain\VersionHelper;
 use CentreonLegacy\Core\Migration\MigrationLauncher;
 use CentreonLegacy\Core\Process\PhpConsole;
