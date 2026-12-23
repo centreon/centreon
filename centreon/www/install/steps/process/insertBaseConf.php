@@ -83,7 +83,7 @@ if (! $baseConfigurationInserted) {
         $configurationDb = $dependencyInjector['configuration_db'];
         // One transaction: a failure leaves nothing for Refresh to replay.
         if ($link->query('SELECT 1 FROM `nagios_macro` LIMIT 1')->fetchColumn() === false) {
-            resetEmptyTablesAutoIncrement($link, $parameters['db_configuration']);
+            resetEmptyTablesAutoIncrement($configurationDb, $parameters['db_configuration']);
             $configurationDb->startTransaction();
             try {
                 $utils->executeSqlFile(__DIR__ . '/../../insertMacros.sql', $macros);
@@ -251,16 +251,20 @@ if (! $baseConfigurationInserted) {
 
 // One transaction: the relation tables have no key to refuse a replayed insert.
 if ($link->query('SELECT 1 FROM `acl_groups` WHERE `acl_group_id` = 1')->fetchColumn() === false) {
-    $link->beginTransaction();
-    $aclResult = splitQueries('../../insertACL.sql', ';', $link);
-    if ($aclResult !== '0') {
-        $link->rollBack();
-        $return['msg'] = $aclResult;
+    $configurationDb = $dependencyInjector['configuration_db'];
+    $configurationDb->startTransaction();
+    try {
+        $utils->executeSqlFile(__DIR__ . '/../../insertACL.sql');
+        $configurationDb->commitTransaction();
+    } catch (Throwable $exception) {
+        if ($configurationDb->isTransactionActive()) {
+            $configurationDb->rollBackTransaction();
+        }
+        $return['msg'] = $exception->getMessage();
         echo json_encode($return, JSON_THROW_ON_ERROR);
 
         exit;
     }
-    $link->commit();
 }
 
 // Get Centreon version

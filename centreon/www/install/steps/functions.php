@@ -22,6 +22,9 @@
 require_once __DIR__ . '/../../../bootstrap.php';
 require_once __DIR__ . '/../../class/centreonAuth.class.php';
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ConnectionInterface;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
 use Adaptation\Log\LoggerUpgrade;
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
 use Centreon\Domain\VersionHelper;
@@ -192,16 +195,16 @@ function splitQueries($file, $delimiter = ';', $connector = null, $tmpFile = '',
 /**
  * A rolled back import keeps the AUTO_INCREMENT counters: the seed rows referenced by their ids must get them back on a rerun.
  */
-function resetEmptyTablesAutoIncrement(PDO $link, string $database): void
+function resetEmptyTablesAutoIncrement(ConnectionInterface $connection, string $database): void
 {
-    $statement = $link->prepare(
-        "SELECT `TABLE_NAME` FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = :database AND `EXTRA` LIKE '%auto_increment%'"
+    $tables = $connection->fetchFirstColumn(
+        "SELECT `TABLE_NAME` FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = :database AND `EXTRA` LIKE '%auto_increment%'",
+        QueryParameters::create([QueryParameter::string('database', $database)])
     );
-    $statement->execute(['database' => $database]);
-    foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $table) {
+    foreach ($tables as $table) {
         $quoted = '`' . str_replace('`', '``', (string) $table) . '`';
-        if ($link->query("SELECT 1 FROM {$quoted} LIMIT 1")->fetchColumn() === false) {
-            $link->exec("ALTER TABLE {$quoted} AUTO_INCREMENT = 1");
+        if ($connection->fetchOne("SELECT 1 FROM {$quoted} LIMIT 1") === false) {
+            $connection->executeStatement("ALTER TABLE {$quoted} AUTO_INCREMENT = 1");
         }
     }
 }
