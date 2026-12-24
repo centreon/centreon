@@ -40,8 +40,8 @@ final class DefaultMenuAccessesTest extends KernelTestCase
     protected function setUp(): void
     {
         // the installation removes its folder once done
-        if (! is_file(self::FILE)) {
-            self::markTestSkipped('The installation files are not there.');
+        if (! is_dir(\dirname(self::FILE))) {
+            self::markTestSkipped('The platform is already installed.');
         }
 
         /** @var Connection $connection */
@@ -102,6 +102,20 @@ final class DefaultMenuAccessesTest extends KernelTestCase
                 SELECT a.acl_topo_name
                 FROM acl_topology a
                 WHERE a.acl_topo_id NOT IN (SELECT r.acl_topo_id FROM acl_topology_relations r)
+                SQL,
+        ));
+    }
+
+    public function testOnlyTheOnesMeantForItGiveTheAccessRightsPages(): void
+    {
+        self::assertSame(['Access Rights Management', 'Full Access'], $this->connection->fetchFirstColumn(
+            <<<'SQL'
+                SELECT DISTINCT a.acl_topo_name
+                FROM acl_topology a
+                INNER JOIN acl_topology_relations r ON r.acl_topo_id = a.acl_topo_id
+                INNER JOIN topology t ON t.topology_id = r.topology_topology_id
+                WHERE t.topology_page = 502 OR t.topology_parent = 502
+                ORDER BY a.acl_topo_name
                 SQL,
         ));
     }
