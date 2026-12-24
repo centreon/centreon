@@ -24821,6 +24821,34 @@ msgstr "Modèle de service mis à jour"
 msgid "Linked host templates"
 msgstr "Modèles d'hôte liés"
 
+#: unknown
+msgid "Lists set to Replace will overwrite the corresponding lists of all selected service templates. If you leave a list set to Replace blank, its existing entries will be deleted from all selected service templates. Entries you don't have access to are unaffected."
+msgstr "Les listes en mode Remplacer écraseront les listes correspondantes de tous les modèles de service sélectionnés. Si vous laissez vide une liste en mode Remplacer, ses entrées existantes seront supprimées de tous les modèles de service sélectionnés. Les entrées auxquelles vous n'avez pas accès ne sont pas modifiées."
+
+#: unknown
+msgid "\"None\" can't be combined with other options. Set this list to Replace, or service templates with other options won't be updated."
+msgstr "« Aucune » ne peut pas être combinée avec d'autres options. Passez cette liste en mode Remplacer, sinon les modèles de service ayant d'autres options ne seront pas mis à jour."
+
+#: unknown
+msgid "Service templates updated"
+msgstr "Modèles de service mis à jour"
+
+#: unknown
+msgid "Failed to update the service template"
+msgstr "Échec de la mise à jour du modèle de service"
+
+#: unknown
+msgid "Failed to update the service templates"
+msgstr "Échec de la mise à jour des modèles de service"
+
+#: unknown
+msgid "The changes will be applied to {{count}} service template."
+msgstr "Les modifications seront appliquées à {{count}} modèle de service."
+
+#: unknown
+msgid "The changes will be applied to {{count}} service templates."
+msgstr "Les modifications seront appliquées à {{count}} modèles de service."
+
 #: centreon/www/install/front_translate.php
 msgid "Close panel"
 msgstr "Fermer le panneau"
