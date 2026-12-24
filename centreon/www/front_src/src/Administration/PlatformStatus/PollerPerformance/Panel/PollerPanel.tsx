@@ -76,20 +76,32 @@ const PollerPanel = ({
   const { t } = useTranslation();
   const theme = useTheme();
   const panel = useRef<HTMLElement>(null);
+  const opener = useRef<Element | null>(null);
   const { period, zoom, ...picker } = periodState;
   const poller = performance.pollers.find(({ id }) => id === pollerId);
 
-  // To the panel once it opens, then back to what opened it.
+  // To the panel each time a poller is picked out of it.
   useEffect(() => {
-    const opener = document.activeElement;
+    const active = document.activeElement;
+    if (panel.current?.contains(active)) {
+      return;
+    }
+    // the body when what was picked, in the panel, is gone
+    if (active !== document.body) {
+      opener.current = active;
+    }
     panel.current?.focus();
+  }, [pollerId]);
 
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) {
-        opener.focus();
+  // Back to what opened it.
+  useEffect(
+    () => () => {
+      if (opener.current instanceof HTMLElement) {
+        opener.current.focus();
       }
-    };
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     const element = panel.current;

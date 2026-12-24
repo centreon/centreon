@@ -1,5 +1,10 @@
 import { SnackbarProvider } from '@centreon/ui';
-import { refreshIntervalAtom, userAtom } from '@centreon/ui-context';
+import {
+  refreshIntervalAtom,
+  type UserPermissions,
+  userAtom,
+  userPermissionsAtom
+} from '@centreon/ui-context';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { interceptAPIRequest, Method } from '@test-setup/api';
@@ -43,6 +48,7 @@ const everyPage = [
 ];
 
 interface Props {
+  canEditPollers?: boolean;
   // what the menu gives access to: every page unless told
   allowedPages?: Array<string>;
   // the query of the URL the page opens at
@@ -53,6 +59,7 @@ interface Props {
 
 const initialize = ({
   allowedPages = everyPage,
+  canEditPollers = true,
   query = '',
   response = performance,
   statusCode
@@ -68,6 +75,9 @@ const initialize = ({
     ),
     status: true
   });
+  store.set(userPermissionsAtom, {
+    create_edit_poller_cfg: canEditPollers
+  } as UserPermissions);
   store.set(refreshIntervalAtom, 3600);
   store.set(userAtom, {
     ...store.get(userAtom),

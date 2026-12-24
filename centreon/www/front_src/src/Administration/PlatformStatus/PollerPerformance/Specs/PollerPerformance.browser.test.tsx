@@ -234,6 +234,39 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
     ).toBeVisible();
   });
 
+  it('follows the poller picked on the map while the panel is open', async () => {
+    initialize();
+    const map = await getMap();
+    const pick = (name: string): Promise<void> =>
+      userEvent.click(
+        within(map).getByRole('button', {
+          name: `Show the performance of ${name}`
+        })
+      );
+
+    await pick('Paris (poller-module)');
+    await getPanel('Paris');
+    await pick('Central (central-rrd-master)');
+
+    const panel = await getPanel('Central');
+    expect(panel).toHaveFocus();
+    const broker = within(map).getByRole('button', {
+      name: 'Show the performance of Central (central-rrd-master)'
+    });
+    // what was picked stays in view, though the panel takes its place
+    expect(broker.getBoundingClientRect().right).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().left
+    );
+
+    // a poller picked in the panel is not what opened it
+    await userEvent.click(within(panel).getByRole('button', { name: 'Paris' }));
+    await getPanel('Paris');
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    expect(broker).toHaveFocus();
+  });
+
   it('opens the full view of the poller, with all its graphs and brokers, and goes back', async () => {
     initialize({ query: '?poller=2' });
     await getPanel('Paris');
@@ -251,6 +284,9 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
     expect(
       await screen.findByRole('region', { name: 'poller-module' })
     ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Paris' }).closest('[tabindex]')
+    ).toHaveFocus();
     // its part of the map only
     const map = await getMap();
     expect(
@@ -266,6 +302,11 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
       })
     );
     expect(window.location.search).toBe('?poller=1&view=full');
+
+    act(() => window.history.go(-2));
+    await getPanel('Paris');
+    act(() => window.history.forward());
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
 
     await userEvent.click(
       screen.getByRole('button', { name: labelAllPollers })
@@ -303,6 +344,16 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
 
     expect(getLinks(await getPanel('Paris')).map(([name]) => name)).toEqual([
       'Engine Statistics'
+    ]);
+  });
+
+  it('does not lead to a configuration the user cannot open', async () => {
+    initialize({ canEditPollers: false, query: '?poller=2' });
+
+    expect(getLinks(await getPanel('Paris')).map(([name]) => name)).toEqual([
+      'Engine Statistics',
+      'Broker Statistics',
+      labelResourcesStatus
     ]);
   });
 

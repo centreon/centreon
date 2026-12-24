@@ -160,6 +160,6 @@ describe('Administration > Platform Status > Engine Statistics: ', () => {
         `${routeMap.brokerStatistics}?poller=1`
       ])
     );
-    expect(links).toHaveLength(4);
+    expect(links).toHaveLength(3);
   });
 });

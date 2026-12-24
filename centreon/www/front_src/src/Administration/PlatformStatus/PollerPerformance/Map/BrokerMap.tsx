@@ -34,6 +34,9 @@ interface Props extends DataFlow {
 // the length of the arrow
 const arrowLength = 10;
 
+// around the map, as `p-6`
+const padding = 24;
+
 const BrokerMap = ({
   links,
   nodes,
@@ -45,6 +48,7 @@ const BrokerMap = ({
   const { toNumber } = useFormat();
   const isMotionReduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const { height, positions, width } = useMemo(
     () => getLayout({ links, nodes }),
     [links, nodes]
@@ -56,7 +60,9 @@ const BrokerMap = ({
       ({ pollerId }) => pollerId !== null && pollerId === selectedPollerId
     )
     .map(({ id }) => id);
-  const { x: selectedX, y: selectedY } = positions[selectedIds[0]] ?? {};
+  // the node picked, or the first one when the poller was picked elsewhere
+  const shownId = selectedIds.find((id) => id === pickedId) ?? selectedIds[0];
+  const { x: selectedX, y: selectedY } = positions[shownId] ?? {};
 
   // the panel that opens leaves less room to the map
   useEffect(() => {
@@ -68,10 +74,10 @@ const BrokerMap = ({
       const { clientHeight, clientWidth, scrollLeft, scrollTop } =
         container.current;
       const isInView =
-        selectedX >= scrollLeft &&
-        selectedX + nodeSize.width <= scrollLeft + clientWidth &&
-        selectedY >= scrollTop &&
-        selectedY + nodeSize.height <= scrollTop + clientHeight;
+        selectedX + padding >= scrollLeft &&
+        selectedX + padding + nodeSize.width <= scrollLeft + clientWidth &&
+        selectedY + padding >= scrollTop &&
+        selectedY + padding + nodeSize.height <= scrollTop + clientHeight;
       if (!isInView) {
         container.current.scrollTo({ left: selectedX, top: selectedY });
       }
@@ -196,7 +202,13 @@ const BrokerMap = ({
                   node={node}
                   poller={pollers.find(({ id }) => id === node.pollerId)}
                   position={positions[node.id]}
-                  selectPoller={selectPoller}
+                  selectPoller={
+                    selectPoller &&
+                    ((id, tab) => {
+                      setPickedId(node.id);
+                      selectPoller(id, tab);
+                    })
+                  }
                   setIsHighlighted={(isHighlighted) =>
                     setHighlightedId(isHighlighted ? node.id : null)
                   }

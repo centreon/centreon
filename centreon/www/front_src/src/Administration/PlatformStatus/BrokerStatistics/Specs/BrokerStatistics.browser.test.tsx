@@ -421,6 +421,6 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
         `${routeMap.engineStatistics}?poller=1`
       ])
     );
-    expect(links).toHaveLength(4);
+    expect(links).toHaveLength(3);
   });
 });

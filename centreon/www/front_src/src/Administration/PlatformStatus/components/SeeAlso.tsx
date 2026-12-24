@@ -1,5 +1,8 @@
 import { Link } from '@mui/material';
 
+import { userPermissionsAtom } from '@centreon/ui-context';
+
+import { useAtomValue } from 'jotai';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router';
@@ -29,6 +32,7 @@ interface Props {
 // The same poller on the other pages, among those the user may open.
 const SeeAlso = ({ current, poller }: Props): ReactElement | null => {
   const { t } = useTranslation();
+  const permissions = useAtomValue(userPermissionsAtom);
   const { id } = poller;
 
   const pages = [
@@ -57,7 +61,9 @@ const SeeAlso = ({ current, poller }: Props): ReactElement | null => {
       path: getResourcesPath(poller)
     },
     {
-      isShown: useIsPageAllowed(pollerConfigurationPageNumber),
+      isShown:
+        useIsPageAllowed(pollerConfigurationPageNumber) &&
+        !!permissions?.create_edit_poller_cfg,
       label: labelPollerConfiguration,
       // to read: a remote server refuses to change it
       path: `${routeMap.pollerList}&o=w&server_id=${id}`

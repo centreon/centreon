@@ -3,7 +3,7 @@ import { Typography } from '@mui/material';
 
 import { Button } from '@centreon/ui/components';
 
-import { type ReactElement, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { useBrokerStatistics } from '../../BrokerStatistics/hooks/useBrokerStatistics';
@@ -55,9 +55,20 @@ const Detail = ({
     [performance, pollerId]
   );
 
+  const top = useRef<HTMLDivElement>(null);
+
+  // the page may have been scrolled down to pick the poller
+  useEffect(() => {
+    top.current?.focus();
+  }, [pollerId]);
+
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div
+        className="flex flex-wrap items-center gap-3 outline-none"
+        ref={top}
+        tabIndex={-1}
+      >
         <Button
           icon={<BackIcon />}
           iconVariant="start"

@@ -18,7 +18,7 @@ import { useEngineStatistics } from '../EngineStatistics/hooks/useEngineStatisti
 import { usePeriod } from '../EngineStatistics/Period/usePeriod';
 import { labelNoPoller, labelRefresh } from '../translatedLabels';
 import Detail from './Detail/Detail';
-import { usePollerOfUrl } from './hooks/usePollerOfUrl';
+import { type PanelTab, usePollerOfUrl } from './hooks/usePollerOfUrl';
 import { usePollerPerformance } from './hooks/usePollerPerformance';
 import Overview from './Overview/Overview';
 import PollerPanel from './Panel/PollerPanel';
@@ -53,6 +53,12 @@ const Page = (): ReactElement => {
   const { isBeside, ref, resize, width } = usePanelWidth();
   const isPanelOpen =
     pollerId !== null && !isFullView && !!data && data.pollers.length > 0;
+
+  // the page may have been open for long
+  const pickPoller = (id: number, newTab?: PanelTab): void => {
+    periodState.moveToNow();
+    openPanel(id, newTab);
+  };
 
   const refresh = (): void => {
     refetch();
@@ -105,7 +111,7 @@ const Page = (): ReactElement => {
         <Overview
           performance={data}
           selectedPollerId={pollerId}
-          selectPoller={openPanel}
+          selectPoller={pickPoller}
         />
       </>
     );
@@ -163,7 +169,7 @@ const Page = (): ReactElement => {
           periodState={periodState}
           pollerId={pollerId}
           resize={resize}
-          selectPoller={openPanel}
+          selectPoller={pickPoller}
           selectTab={selectTab}
           tab={tab}
           width={width}
