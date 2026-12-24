@@ -23,6 +23,7 @@ DEFINE('STEP_NUMBER', 3);
 $_SESSION['step'] = STEP_NUMBER;
 
 require_once '../steps/functions.php';
+adoptUpgradeRunId();
 $template = getTemplate('templates');
 
 require_once __DIR__ . '/../../../config/centreon.config.php';
