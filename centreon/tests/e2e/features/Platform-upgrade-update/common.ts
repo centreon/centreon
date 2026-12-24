@@ -946,7 +946,8 @@ Then('the update procedure should stop on the failing migration', () => {
   cy.wait('@migrateDatabases', { timeout: 120000 });
   cy.get('td[name="migrations"]')
     .should('contain', failingMigration)
-    .and('contain', 'failed');
+    .and('contain', 'failed')
+    .and('contain', 'e2e_missing_table');
   cy.get('#troubleshoot').should('be.visible');
   cy.get('#refresh').should('be.visible');
   cy.get('#next').should('be.hidden');
