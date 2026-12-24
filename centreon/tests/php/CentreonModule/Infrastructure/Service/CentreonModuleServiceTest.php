@@ -25,6 +25,7 @@ namespace CentreonModule\Infrastructure\Service;
 
 use CentreonModule\Infrastructure\Entity\Module;
 use CentreonModule\Infrastructure\Source\ModuleSource;
+use CentreonModule\Infrastructure\Source\UnreadableWidgetConfigurationException;
 use CentreonModule\Infrastructure\Source\WidgetSource;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -191,6 +192,20 @@ class CentreonModuleServiceTest extends TestCase
         $this->assertSame(['single-metric'], $updatedWidgets, 'A failing widget does not stop the others, and only internal ones are updated');
     }
 
+    public function testUpdateInternalWidgetsReportsAWidgetWithAnUnreadableConfigurationFileWithoutUpdatingIt(): void
+    {
+        $unreadable = $this->module('grid-map', updated: true);
+        $unreadable->setConfigurationError('unreadable www/widgets/grid-map/configs.xml: expected \'>\'');
+        $source = $this->createMock(WidgetSource::class);
+        $source->method('getList')->willReturn([$unreadable, $this->module('single-metric', updated: true, internal: true)]);
+        $source->expects($this->once())->method('update')->with('single-metric')->willReturn($this->module('single-metric', updated: true, internal: true));
+
+        $this->assertSame(
+            ['unreadable www/widgets/grid-map/configs.xml: expected \'>\''],
+            $this->service($source, WidgetSource::TYPE)->updateInternalWidgets(),
+        );
+    }
+
     public function testUpdateInternalWidgetsReturnsNoFailureWhenEveryWidgetIsUpdated(): void
     {
         $source = $this->createMock(WidgetSource::class);
@@ -198,6 +213,32 @@ class CentreonModuleServiceTest extends TestCase
         $source->expects($this->once())->method('update')->with('grid-map')->willReturn($this->module('grid-map', updated: true, internal: true));
 
         $this->assertSame([], $this->service($source, WidgetSource::TYPE)->updateInternalWidgets());
+    }
+
+    public function testInstallInternalWidgetsInstallsOnlyTheInternalOnes(): void
+    {
+        $source = $this->createMock(WidgetSource::class);
+        $source->expects($this->once())->method('getList')->with(null, false, null)->willReturn([
+            $this->module('grid-map', updated: false, internal: true),
+            $this->module('third-party', updated: false),
+        ]);
+        $source->expects($this->once())->method('install')->with('grid-map');
+
+        $this->service($source, WidgetSource::TYPE)->installInternalWidgets();
+    }
+
+    public function testInstallInternalWidgetsRefusesAnUnreadableWidgetBeforeInstallingAny(): void
+    {
+        $unreadable = $this->module('grid-map', updated: false);
+        $unreadable->setConfigurationError('unreadable www/widgets/grid-map/configs.xml: expected \'>\'');
+        $source = $this->createMock(WidgetSource::class);
+        $source->method('getList')->willReturn([$this->module('engine-status', updated: false, internal: true), $unreadable]);
+        $source->expects($this->never())->method('install');
+
+        $this->expectException(UnreadableWidgetConfigurationException::class);
+        $this->expectExceptionMessage('unreadable www/widgets/grid-map/configs.xml: expected \'>\'');
+
+        $this->service($source, WidgetSource::TYPE)->installInternalWidgets();
     }
 
     private function service(ModuleSource|WidgetSource $source, string $type = ModuleSource::TYPE): CentreonModuleService

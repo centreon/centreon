@@ -26,6 +26,7 @@ use Centreon\Test\Mock\DependencyInjector\ServiceContainer;
 use CentreonLegacy\Core\Configuration\Configuration;
 use CentreonLegacy\Core\Utils\ExecutedQueries;
 use CentreonLegacy\Core\Utils\ExecutedQueriesChangedException;
+use CentreonLegacy\Core\Utils\UnreadableXmlFileException;
 use CentreonLegacy\Core\Utils\Utils;
 use CentreonLegacy\ServiceProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -116,6 +117,73 @@ class UtilsTest extends TestCase
         $result = $this->service->objectIntoArray(new \stdClass());
 
         $this->assertEmpty($result);
+    }
+
+    #[DataProvider('provideLibxmlStates')]
+    public function testXmlIntoArrayOfAMalformedFileGivesTheReasonWithoutWarning(bool $useInternalErrors): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'configs');
+        file_put_contents($file, '<configs><title>Grid map</title');
+        $previous = libxml_use_internal_errors($useInternalErrors);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        $reason = null;
+        try {
+            $this->service->xmlIntoArray($file);
+        } catch (UnreadableXmlFileException $exception) {
+            $reason = $exception->getMessage();
+        } finally {
+            restore_error_handler();
+            unlink($file);
+            $state = libxml_use_internal_errors($previous);
+        }
+
+        $this->assertIsString($reason);
+        $this->assertMatchesRegularExpression('#^\\S#', $reason);
+        $this->assertStringNotContainsString($file, $reason);
+        $this->assertSame([], $warnings);
+        $this->assertSame($useInternalErrors, $state);
+        $this->assertSame([], libxml_get_errors());
+    }
+
+    public function testXmlIntoArrayOfADirectoryGivesTheReasonWithoutWarning(): void
+    {
+        $directory = sys_get_temp_dir() . '/' . uniqid('configs', true);
+        mkdir($directory);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        $reason = null;
+        try {
+            $this->service->xmlIntoArray($directory);
+        } catch (UnreadableXmlFileException $exception) {
+            $reason = $exception->getMessage();
+        } finally {
+            restore_error_handler();
+            rmdir($directory);
+        }
+
+        $this->assertSame('not a file', $reason);
+        $this->assertSame([], $warnings);
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideLibxmlStates(): iterable
+    {
+        yield 'libxml errors as warnings' => [false];
+
+        yield 'libxml errors kept internal' => [true];
     }
 
     public function testBuildPath(): void
