@@ -13,12 +13,12 @@ import useDuplicate from './useDuplicate';
 
 const DuplicateConfirmationDialog = (): JSX.Element => {
   const { t } = useTranslation();
-  const { closeDialog, isDialogOpen } = useDuplicate();
+  const { closeDialog, isDialogOpen, isNotificationLoaded } = useDuplicate();
 
   const { isSubmitting, isValid, dirty, submitForm } =
     useFormikContext<FormikValues>();
 
-  const disabled = !isValid || !dirty || isSubmitting;
+  const disabled = !isNotificationLoaded || !isValid || !dirty || isSubmitting;
 
   return (
     <ConfirmDialog

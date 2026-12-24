@@ -24,6 +24,7 @@ import { adaptNotification } from './adapters';
 import { addNotificationEndpoint } from './endpoints';
 
 interface UseDuplicateRequestState {
+  isNotificationLoaded: boolean;
   submit: (
     values: { name?: string } & Record<string, unknown>,
     {
@@ -57,7 +58,7 @@ const useDuplicateRequest = ({
 
   const htmlEmailBody = useAtomValue(htmlEmailBodyAtom);
 
-  const { data } = useFetchQuery({
+  const { data, error, isFetching } = useFetchQuery({
     decoder: notificationdecoder,
     getEndpoint: () => notificationEndpoint({ id: notificationId }),
     getQueryKey: () => ['duplicateNotification', notificationId],
@@ -66,6 +67,11 @@ const useDuplicateRequest = ({
       suspense: false
     }
   });
+
+  // `data` keeps the previous rule, or the previous version of this one, while
+  // the rule loads or when it fails to.
+  const isNotificationLoaded =
+    !!panelPayload || (!isFetching && !error && data?.id === notificationId);
 
   const { mutateAsync } = useMutationQuery({
     defaultFailureMessage: labelFailed,
@@ -118,6 +124,7 @@ const useDuplicateRequest = ({
   };
 
   return {
+    isNotificationLoaded,
     submit
   };
 };

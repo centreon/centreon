@@ -1,5 +1,6 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
+import { useQueryClient } from '@tanstack/react-query';
 import { useAtom, useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
@@ -25,6 +26,7 @@ interface UseDeleteState {
     notification?: NotificationType | Record<string, unknown>;
   }) => void;
   isDialogOpen: boolean;
+  isNotificationLoaded: boolean;
   openDialog: () => void;
   submit: (
     values: unknown,
@@ -40,6 +42,7 @@ interface UseDeleteState {
 
 const useDuplicate = (): UseDeleteState => {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useAtom(isDuplicateDialogOpenAtom);
   const [notification, setNotification] = useAtom(duplicatedNotificationAtom);
   const setIsPanelOpen = useSetAtom(isPanelOpenAtom);
@@ -55,6 +58,8 @@ const useDuplicate = (): UseDeleteState => {
     id: number | null | unknown;
     notification?: NotificationType | Record<string, unknown>;
   }): void => {
+    // A rule which failed to load is asked again, and the failure told again.
+    queryClient.resetQueries({ queryKey: ['duplicateNotification', id] });
     setNotification({
       id: id as number | null,
       // biome-ignore lint/suspicious/noExplicitAny: typing fallback
@@ -68,7 +73,7 @@ const useDuplicate = (): UseDeleteState => {
     closePanel();
   };
 
-  const { submit } = useDuplicateRequest({
+  const { isNotificationLoaded, submit } = useDuplicateRequest({
     labelFailed: t(labelFailedToDuplicateNotification),
     labelSuccess: t(labelNotificationDuplicated),
     notificationId: notification?.id,
@@ -80,6 +85,7 @@ const useDuplicate = (): UseDeleteState => {
     closeDialog,
     duplicateItem,
     isDialogOpen,
+    isNotificationLoaded,
     openDialog,
     submit
   };
