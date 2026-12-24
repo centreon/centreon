@@ -56,15 +56,24 @@ const DateTimePickerInput = ({
 
   // What the user is typing. A year not complete yet, such as 0202, loses its
   // time when it is converted from a date: the picker gets back what it gave.
-  const [typed, setTyped] = useState<{ date: Date; value: Dayjs } | null>(null);
+  const [typed, setTyped] = useState<{
+    date: Date;
+    timezone?: string;
+    value: Dayjs;
+  } | null>(null);
+  const currentTimezone = timezone ?? user.timezone;
 
   // two dates that are not valid are the same
   const isTyped =
-    typed !== null && Object.is(typed.date.getTime(), date?.getTime());
+    typed !== null &&
+    typed.timezone === currentTimezone &&
+    Object.is(typed.date.getTime(), date?.getTime());
 
   const changeTime = (newValue: dayjs.Dayjs | null): void => {
     const newDate = dayjs(newValue).toDate();
-    setTyped(newValue && { date: newDate, value: newValue });
+    setTyped(
+      newValue && { date: newDate, timezone: currentTimezone, value: newValue }
+    );
     changeDate({ date: newDate, property });
   };
 
@@ -93,6 +102,8 @@ const DateTimePickerInput = ({
         }
         desktopModeMediaQuery={desktopMediaQuery ?? desktopPickerMediaQuery}
         disabled={disabled}
+        // the picker does not follow the timezone of an unchanged instant
+        key={currentTimezone}
         maxDateTime={maxDate && formatDate(maxDate)}
         minDateTime={minDate && formatDate(minDate)}
         onChange={changeTime}
