@@ -931,10 +931,6 @@ jobs:
         env:
           REGISTRY: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
           IMAGE: ${{ env.project }}-${{ matrix.operating_system }}
-          # -slim: deprecated alias of the same image, for consumers of the published
-          # @centreon/js-config, whose startContainers() defaults to useSlim = true.
-          # Remove once no consumer pins a version with useSlim.
-          SLIM_IMAGE: ${{ env.project }}-slim-${{ matrix.operating_system }}
           TAG: ${{ steps.image_tag.outputs.tag }}
           ADDITIONAL: ${{ steps.image_tag.outputs.additional_tag }}
           IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
@@ -944,9 +940,9 @@ jobs:
             TAGS="${IMAGE}:${TAG}"
           else
             GHCR_IMAGE="ghcr.io/centreon/${IMAGE}-test"
-            TAGS="${REGISTRY}/${IMAGE}:${TAG},${REGISTRY}/${SLIM_IMAGE}:${TAG},${GHCR_IMAGE}:${TAG}"
+            TAGS="${REGISTRY}/${IMAGE}:${TAG},${GHCR_IMAGE}:${TAG}"
             if [[ -n "$ADDITIONAL" ]]; then
-              TAGS="${TAGS},${REGISTRY}/${IMAGE}:${ADDITIONAL},${REGISTRY}/${SLIM_IMAGE}:${ADDITIONAL},${GHCR_IMAGE}:${ADDITIONAL}"
+              TAGS="${TAGS},${REGISTRY}/${IMAGE}:${ADDITIONAL},${GHCR_IMAGE}:${ADDITIONAL}"
             fi
           fi
           echo "tags=${TAGS}" >> $GITHUB_OUTPUT
