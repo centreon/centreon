@@ -161,7 +161,7 @@ class CentreonModuleService
     /**
      * A failure does not stop the others: failures are reported once all were attempted.
      *
-     * @throws \RuntimeException when some could not be updated
+     * @throws UpdatesFailedException when some could not be updated
      *
      * @return list<Module> the updated modules or widgets
      */
@@ -185,7 +185,7 @@ class CentreonModuleService
                     \sprintf('The update of the "%s" %s failed', $outdated->getId(), $type),
                     $exception
                 );
-                $failures[] = \sprintf('%s: %s', $outdated->getId(), $exception->getMessage());
+                $failures[$outdated->getId()] = $exception->getMessage();
 
                 continue;
             }
@@ -196,10 +196,39 @@ class CentreonModuleService
         }
 
         if ($failures !== []) {
-            throw new \RuntimeException('Some updates failed. ' . implode(' ', $failures));
+            throw new UpdatesFailedException($failures);
         }
 
         return $updated;
+    }
+
+    /**
+     * Every installed internal widget, outdated or not: a failure does not stop the others.
+     *
+     * @return list<string> the failures, as "<widget>: <reason>"
+     */
+    public function updateInternalWidgets(): array
+    {
+        $failures = [];
+        $widgets = $this->getList(null, true, null, [Source\WidgetSource::TYPE])[Source\WidgetSource::TYPE] ?? [];
+        foreach ($widgets as $widget) {
+            if (! $widget->isInternal()) {
+                continue;
+            }
+
+            try {
+                $this->update($widget->getId(), Source\WidgetSource::TYPE);
+            } catch (\Throwable $exception) {
+                LoggerUpgrade::create()->error(
+                    InstalledVersions::getRootPackage()['pretty_version'],
+                    sprintf('The update of the "%s" widget failed', $widget->getId()),
+                    $exception
+                );
+                $failures[] = sprintf('%s: %s', $widget->getId(), $exception->getMessage());
+            }
+        }
+
+        return $failures;
     }
 
     /**

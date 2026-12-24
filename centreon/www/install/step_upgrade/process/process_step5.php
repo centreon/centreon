@@ -21,7 +21,8 @@
 
 session_start();
 require_once __DIR__ . '/../../../../bootstrap.php';
-require_once '../../steps/functions.php';
+require_once __DIR__ . '/../../steps/functions.php';
+adoptUpgradeRunId();
 
 use Adaptation\Log\LoggerUpgrade;
 use Core\Platform\Application\Repository\WriteUpdateRepositoryInterface;
@@ -55,11 +56,13 @@ try {
     }
 
     $moduleService = $dependencyInjector[CentreonModule\ServiceProvider::CENTREON_MODULE];
-    $widgets = $moduleService->getList(null, true, null, ['widget']);
-    foreach ($widgets['widget'] as $widget) {
-        if ($widget->isInternal()) {
-            $moduleService->update($widget->getId(), 'widget');
-        }
+    $moduleChangeGuard = $dependencyInjector[CentreonModule\ServiceProvider::CENTREON_MODULE_CHANGE_GUARD];
+    $widgetFailures = [];
+    $isUpdated = $moduleChangeGuard->withLock(static function () use ($moduleService, &$widgetFailures): void {
+        $widgetFailures = $moduleService->updateInternalWidgets();
+    });
+    if (! $isUpdated) {
+        throw new RuntimeException('An update is still running: wait, then retry');
     }
 
     $updateWriteRepository->runPostUpdate($_SESSION['CURRENT_VERSION']);
@@ -71,6 +74,17 @@ try {
         $durationMs,
         "Post-update phase completed in {$durationMs}ms"
     );
+
+    if ($widgetFailures !== []) {
+        echo json_encode(
+            [
+                'result' => '0',
+                'warning' => true,
+                'msg' => 'The upgrade is complete, but some widgets could not be updated: ' . implode(' ', $widgetFailures),
+            ],
+            JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE,
+        );
+    }
 } catch (Throwable $e) {
     LoggerUpgrade::create()->stepFailure(
         $currentVersion,

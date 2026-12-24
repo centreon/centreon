@@ -5157,20 +5157,21 @@ paths:
       tags:
         - Upgrade
       responses:
+        '200':
+          description: 'The platform is updated, but some modules failed to update: retry them from the Extension Manager'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  failed_modules: { type: array, items: { type: object, properties: { module: { type: string }, reason: { type: string } } } }
+          links: {}
+        '204':
+          description: 'The platform and its modules are updated'
         '409':
           description: 'An update is already in progress'
         '500':
           description: 'The update failed'
-        '204':
-          description: 'Upgrade resource created'
-          content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/Upgrade.jsonld'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Upgrade'
-          links: {}
         '403':
           description: Forbidden
           content:
@@ -12824,12 +12825,26 @@ components:
                 - 'null'
     Upgrade:
       type: object
+      properties:
+        failed_modules:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: string
     Upgrade.jsonld:
       allOf:
         -
           $ref: '#/components/schemas/HydraItemBaseSchema'
         -
           type: object
+          properties:
+            failed_modules:
+              type: array
+              items:
+                type: object
+                additionalProperties:
+                  type: string
     Poller:
       type: object
       properties:

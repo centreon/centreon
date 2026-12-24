@@ -24,32 +24,46 @@ declare(strict_types=1);
 namespace Tests\App\Upgrade\Infrastructure\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Post;
-use App\Shared\Application\Command\CommandBus;
+use App\Shared\Domain\Collection;
 use App\Upgrade\Application\Command\UpdateCommand;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Infrastructure\ApiPlatform\Resource\UpdateResource;
 use App\Upgrade\Infrastructure\ApiPlatform\State\UpdateProcessor;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Response;
+use Tests\App\Shared\Double\CommandBusSpy;
 
 final class UpdateProcessorTest extends TestCase
 {
-    private CommandBus&MockObject $commandBus;
-
-    private UpdateProcessor $processor;
-
-    protected function setUp(): void
+    public function testAnswersNoContentWhenEveryModuleIsUpdated(): void
     {
-        $this->commandBus = $this->createMock(CommandBus::class);
-        $this->processor = new UpdateProcessor($this->commandBus);
+        $commandBus = new CommandBusSpy();
+        $commandBus->result = new Collection([], ModuleUpdateFailure::class);
+
+        $response = (new UpdateProcessor($commandBus))->process(new UpdateResource(), new Post());
+
+        self::assertInstanceOf(Response::class, $response);
+        self::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
+        self::assertEquals([new UpdateCommand()], $commandBus->executed);
     }
 
-    public function testProcessDispatchesUpdateCommand(): void
+    public function testListsTheModulesLeftOutdated(): void
     {
-        $this->commandBus
-            ->expects(self::once())
-            ->method('execute')
-            ->with(self::isInstanceOf(UpdateCommand::class));
+        $commandBus = new CommandBusSpy();
+        $commandBus->result = new Collection([new ModuleUpdateFailure('bam', 'upgrade.sql failed')], ModuleUpdateFailure::class);
 
-        $this->processor->process(new UpdateResource(), new Post());
+        $resource = (new UpdateProcessor($commandBus))->process(new UpdateResource(), new Post());
+
+        self::assertEquals(new UpdateResource([['module' => 'bam', 'reason' => 'upgrade.sql failed']]), $resource);
+    }
+
+    public function testListsEveryModuleLeftOutdatedInOrder(): void
+    {
+        $commandBus = new CommandBusSpy();
+        $commandBus->result = new Collection([new ModuleUpdateFailure('bam', 'a'), new ModuleUpdateFailure('map', 'b')], ModuleUpdateFailure::class);
+
+        $resource = (new UpdateProcessor($commandBus))->process(new UpdateResource(), new Post());
+
+        self::assertEquals(new UpdateResource([['module' => 'bam', 'reason' => 'a'], ['module' => 'map', 'reason' => 'b']]), $resource);
     }
 }

@@ -33,9 +33,11 @@ final readonly class MigrateCommand implements NonTransactionalCommand
 {
     /**
      * @param MigrationSet|null $set null for the Centreon Web sets, also recording the platform version
+     * @param bool $updateLockHeldByCaller for a module migrated by a module change, which already holds the update lock
      */
     public function __construct(
         public ?MigrationSet $set = null,
+        public bool $updateLockHeldByCaller = false,
     ) {
     }
 }
