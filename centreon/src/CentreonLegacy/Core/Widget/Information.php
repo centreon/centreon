@@ -23,6 +23,7 @@ namespace CentreonLegacy\Core\Widget;
 
 use Adaptation\Log\Enum\LogChannelEnum;
 use Adaptation\Log\Logger;
+use CentreonLegacy\Core\Utils\UnreadableXmlFileException;
 use CentreonLegacy\Core\Utils\Utils;
 use CentreonLegacy\ServiceProvider;
 use Psr\Container\ContainerInterface;
@@ -72,7 +73,14 @@ class Information
             throw new \Exception('Cannot get configuration file of widget "' . $widgetDirectory . '"');
         }
 
-        $conf = $this->utils->xmlIntoArray($widgetPath . '/configs.xml');
+        try {
+            $conf = $this->utils->xmlIntoArray($widgetPath . '/configs.xml');
+        } catch (UnreadableXmlFileException $exception) {
+            throw new \Exception(
+                'Configuration file of widget "' . $widgetDirectory . '" cannot be read: ' . $exception->getMessage(),
+                previous: $exception
+            );
+        }
         if (! is_array($conf)) {
             throw new \Exception('Configuration file of widget "' . $widgetDirectory . '" cannot be read');
         }

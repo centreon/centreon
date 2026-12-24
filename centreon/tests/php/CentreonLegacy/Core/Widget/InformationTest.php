@@ -26,6 +26,7 @@ use Centreon\Test\Mock\DependencyInjector\ConfigurationDBProvider;
 use Centreon\Test\Mock\DependencyInjector\FilesystemProvider;
 use Centreon\Test\Mock\DependencyInjector\FinderProvider;
 use Centreon\Test\Mock\DependencyInjector\ServiceContainer;
+use CentreonLegacy\Core\Utils\UnreadableXmlFileException;
 use Pimple\Psr11\Container;
 
 class InformationTest extends \PHPUnit\Framework\TestCase
@@ -277,18 +278,34 @@ class InformationTest extends \PHPUnit\Framework\TestCase
         $information->getConfiguration('broken-widget');
     }
 
+    public function testGetConfigurationGivesTheReasonTheConfigurationFileCannotBeRead(): void
+    {
+        $this->givenWidgets(['broken-widget' => new UnreadableXmlFileException("expected '>'")]);
+        $information = new Information(new Container($this->container), $this->utils);
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Configuration file of widget "broken-widget" cannot be read: expected \'>\'');
+
+        $information->getConfiguration('broken-widget');
+    }
+
     public function testGetAvailableListKeepsTheOtherWidgetsWhenOneCannotBeRead(): void
     {
         $missingTitle = $this->configuration;
         unset($missingTitle['title']);
-        $this->givenWidgets(['broken-widget' => '', 'my-widget' => $this->configuration, 'no-title' => $missingTitle]);
+        $this->givenWidgets([
+            'broken-widget' => new UnreadableXmlFileException("expected '>'"),
+            'empty-widget' => '',
+            'my-widget' => $this->configuration,
+            'no-title' => $missingTitle,
+        ]);
         $information = new Information(new Container($this->container), $this->utils);
 
         $this->assertSame(['my-widget'], array_keys($information->getAvailableList()));
     }
 
     /**
-     * @param array<string, array<string, mixed>|string> $configurations what xmlIntoArray returns per widget
+     * @param array<string, array<string, mixed>|string|UnreadableXmlFileException> $configurations what xmlIntoArray returns or throws per widget
      */
     private function givenWidgets(array $configurations): void
     {
@@ -313,7 +330,14 @@ class InformationTest extends \PHPUnit\Framework\TestCase
 
         $this->utils->method('buildPath')->willReturnCallback(static fn (string $path): string => '/www' . $path);
         $this->utils->method('xmlIntoArray')->willReturnCallback(
-            static fn (string $file): array|string => $configurations[basename(dirname($file))]
+            static function (string $file) use ($configurations): array|string {
+                $configuration = $configurations[basename(dirname($file))];
+                if ($configuration instanceof UnreadableXmlFileException) {
+                    throw $configuration;
+                }
+
+                return $configuration;
+            }
         );
     }
 }
