@@ -22179,3 +22179,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "{{value}} s"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The period must start after the year 2000 and last five years at most."
+msgstr ""

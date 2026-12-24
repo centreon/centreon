@@ -1,8 +1,7 @@
 import type { Interval } from '@centreon/ui';
-import { useDebounce } from '@centreon/ui';
 
 import dayjs from 'dayjs';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Period } from '../models';
 import { defaultPreset, getDates, type Preset } from './presets';
@@ -11,6 +10,8 @@ interface PeriodState {
   changeDate: (change: { date: Date; property: string }) => void;
   // what the pickers show: a date being typed may not be valid yet
   dates: Interval;
+  // whether the dates picked are out of what the API gives
+  isRefused: boolean;
   // moves a preset up to now, and tells whether there was one
   moveToNow: () => boolean;
   period: Period;
@@ -43,28 +44,29 @@ export const usePeriod = (): PeriodState => {
   const [dates, setDates] = useState<Interval>(() => getDates(defaultPreset));
   const [period, setPeriod] = useState<Period>(() => toPeriod(dates));
 
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(typing.current), []);
+
   const show = (newDates: Interval, newPreset: Preset | null): void => {
+    clearTimeout(typing.current);
     setPreset(newPreset);
     setDates(newDates);
     setPeriod(toPeriod(newDates));
   };
 
-  const showOnceTyped = useDebounce({
-    functionToDebounce: (typedDates: Interval): void =>
-      setPeriod(toPeriod(typedDates)),
-    wait: 500
-  });
-
   return {
     changeDate: ({ date, property }) => {
+      clearTimeout(typing.current);
       const newDates = { ...dates, [property]: date };
       setPreset(null);
       setDates(newDates);
       if (isValid(newDates)) {
-        showOnceTyped(newDates);
+        typing.current = setTimeout(() => setPeriod(toPeriod(newDates)), 500);
       }
     },
     dates,
+    isRefused: !isValid(dates),
     moveToNow: () => {
       if (preset === null) {
         return false;

@@ -20655,3 +20655,7 @@ msgstr "These statistics are old."
 #: centreon/www/install/front_translate.php
 msgid "Nothing was measured over this period."
 msgstr "Nothing was measured over this period."
+
+#: centreon/www/install/front_translate.php
+msgid "The period must start after the year 2000 and last five years at most."
+msgstr "The period must start after the year 2000 and last five years at most."

@@ -1,23 +1,24 @@
-import { Button, ButtonGroup } from '@mui/material';
+import { Button, ButtonGroup, FormHelperText } from '@mui/material';
 
 import { SimpleCustomTimePeriod } from '@centreon/ui';
 
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { labelPeriod } from '../translatedLabels';
+import { labelPeriod, labelPeriodLimits } from '../translatedLabels';
 import { presets } from './presets';
 import type { usePeriod } from './usePeriod';
 
 type Props = Pick<
   ReturnType<typeof usePeriod>,
-  'changeDate' | 'dates' | 'preset' | 'selectPreset'
+  'changeDate' | 'dates' | 'isRefused' | 'preset' | 'selectPreset'
 >;
 
 // A period up to now in one click, or any other from its dates.
 const PeriodPicker = ({
   changeDate,
   dates,
+  isRefused,
   preset: selectedPreset,
   selectPreset
 }: Props): ReactElement => {
@@ -42,6 +43,11 @@ const PeriodPicker = ({
         endDate={dates.end}
         startDate={dates.start}
       />
+      {isRefused && (
+        <FormHelperText error role="alert">
+          {t(labelPeriodLimits)}
+        </FormHelperText>
+      )}
     </div>
   );
 };

@@ -33,6 +33,8 @@ export const labelOk = 'OK';
 export const labelPageDescription =
   'Speed and activity of the checks run by a poller';
 export const labelPeriod = 'Period';
+export const labelPeriodLimits =
+  'The period must start after the year 2000 and last five years at most.';
 export const labelPollerNotFound =
   'This poller does not exist, is disabled, or is out of your access rights.';
 export const labelSecondsShort = '{{value}} s';

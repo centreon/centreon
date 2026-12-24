@@ -12,6 +12,7 @@ import {
   labelLast7Days,
   labelNoMeasure,
   labelNoMeasureOverPeriod,
+  labelPeriodLimits,
   labelPollerNotFound,
   labelServicesCheckedIn5Minutes,
   labelStatisticsLoadFailed
@@ -75,6 +76,18 @@ describe('Administration > Platform Status > Engine Statistics: ', () => {
 
     const { request: second } = await waitForRequest('getCentral');
     expect(getPeriod(second.url).end).toBeGreaterThan(end);
+  });
+
+  it('explains the limits of a period it does not load', async () => {
+    initialize();
+    await waitForRequest('getCentral');
+
+    const [start] = await screen.findAllByPlaceholderText(/YYYY/);
+    await userEvent.click(start);
+    // a click selects the month: the year is two fields further
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}2003');
+
+    expect(await screen.findByText(labelPeriodLimits)).toBeVisible();
   });
 
   it('tells that nothing was measured', async () => {
