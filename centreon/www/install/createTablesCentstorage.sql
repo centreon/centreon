@@ -26,6 +26,16 @@ LOCK TABLES `centreon_acl` WRITE;
 UNLOCK TABLES;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
+-- Fingerprint of the centreon_acl rows of each access group, written by cron/centAcl.php:
+-- a group whose computed rows have the same fingerprint is skipped.
+CREATE TABLE `centreon_acl_checksum` (
+  `group_id` int(11) NOT NULL,
+  `checksum` char(32) NOT NULL,
+  PRIMARY KEY (`group_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `config` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `RRDdatabase_path` varchar(255) DEFAULT NULL,
@@ -154,7 +164,7 @@ CREATE TABLE `log_action` (
   `object_id` int(11) NOT NULL,
   `object_name` varchar(255) NOT NULL,
   `action_type` varchar(255) NOT NULL,
-  `log_contact_id` int(11) NOT NULL,
+  `log_contact_id` int(11) DEFAULT NULL,
   PRIMARY KEY (`action_log_id`),
   KEY `log_contact_id` (`log_contact_id`),
   KEY `action_log_date` (`action_log_date`),
@@ -231,7 +241,7 @@ UNLOCK TABLES;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `nagios_stats` (
-  `instance_id` int(11) NOT NULL,
+  `instance_id` BIGINT UNSIGNED NOT NULL,
   `stat_key` varchar(255) NOT NULL,
   `stat_value` varchar(255) NOT NULL,
   `stat_label` varchar(255) NOT NULL
@@ -330,9 +340,20 @@ CREATE TABLE `resources` (
   `output` text DEFAULT NULL,
   `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '0=resource disabled, 1=resource enabled',
   `icon_id` bigint(20) unsigned DEFAULT NULL,
+  `flapping` tinyint(1) NOT NULL DEFAULT 0 COMMENT '0=false, 1=true',
+  `percent_state_change` float DEFAULT NULL,
+  `is_module` tinyint(1) GENERATED ALWAYS AS (CASE WHEN `name` LIKE '_Module_%' OR `parent_name` LIKE '_Module_BAM%' THEN 1 ELSE 0 END) VIRTUAL COMMENT 'computed flag: 1 if internal Module/BAM resource to exclude from listings',
   PRIMARY KEY (`resource_id`),
   UNIQUE KEY `resources_id_parent_id_type_uindex` (`id`,`parent_id`,`type`),
   KEY `resources_severities_severity_id_fk` (`severity_id`),
+  INDEX `resources_poller_id_index` (`poller_id`),
+  INDEX `resources_id_index` (`id`),
+  INDEX `resources_parent_id_index` (`parent_id`),
+  INDEX `resources_enabled_type_index` (`enabled`, `type`),
+  INDEX `resources_enabled_status_sort_idx` (`enabled`, `status_ordered` DESC, `last_status_change` DESC, `resource_id` DESC),
+  INDEX `resources_status_filter_idx` (`enabled`, `status`, `type`, `is_module`, `acknowledged`, `in_downtime`, `status_confirmed`, `poller_id`),
+  INDEX `resources_name_search_idx` (`enabled`, `type`, `is_module`, `poller_id`, `name`),
+  INDEX `resources_severity_filter_idx` (`severity_id`, `enabled`, `is_module`, `type`),
   CONSTRAINT `resources_severities_severity_id_fk` FOREIGN KEY (`severity_id`) REFERENCES `severities` (`severity_id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
@@ -342,7 +363,8 @@ CREATE TABLE `tags` (
   `type` tinyint(3) unsigned NOT NULL COMMENT '0=servicegroup, 1=hostgroup, 2=servicecategory, 3=hostcategory',
   `name` varchar(255) NOT NULL,
   PRIMARY KEY (`tag_id`),
-  UNIQUE KEY `tags_id_type_uindex` (`id`,`type`)
+  UNIQUE KEY `tags_id_type_uindex` (`id`,`type`),
+  INDEX `tags_type_name_index` (`type`, `name`(10))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 CREATE TABLE `resources_tags` (
@@ -353,6 +375,13 @@ CREATE TABLE `resources_tags` (
   KEY `resources_tags_tag_id_fk` (`tag_id`),
   CONSTRAINT `resources_tags_resources_resource_id_fk` FOREIGN KEY (`resource_id`) REFERENCES `resources` (`resource_id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `resources_tags_tag_id_fk` FOREIGN KEY (`tag_id`) REFERENCES `tags` (`tag_id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+CREATE TABLE IF NOT EXISTS `agent_information` (
+  `poller_id` bigint(20) unsigned NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `infos` JSON NOT NULL,
+  PRIMARY KEY (`poller_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

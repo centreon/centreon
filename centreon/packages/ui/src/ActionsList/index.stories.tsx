@@ -1,10 +1,11 @@
-import { ComponentMeta, ComponentStory } from '@storybook/react';
-
+import CopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
-import CopyIcon from '@mui/icons-material/ContentCopy';
+
+import type { ComponentMeta, ComponentStory } from '@storybook/react';
 
 import ActionsList from '.';
+import type { ActionVariants } from './models';
 
 const actions = [
   {
@@ -24,7 +25,11 @@ const actions = [
   }
 ];
 
-const actionsWithVariants = [
+const actionsWithVariants: Array<{
+  label: string;
+  onClick: () => void;
+  variant?: ActionVariants;
+}> = [
   {
     label: 'No variant',
     onClick: (): void => undefined

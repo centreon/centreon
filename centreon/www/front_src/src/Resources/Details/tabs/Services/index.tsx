@@ -1,22 +1,26 @@
-import { useAtomValue, useSetAtom } from 'jotai';
-
-import { useRequest } from '@centreon/ui';
 import type { ListingModel } from '@centreon/ui';
+import { useRequest } from '@centreon/ui';
+import { platformVersionsAtom } from '@centreon/ui-context';
+
+import { useAtomValue, useSetAtom } from 'jotai';
+import { has } from 'ramda';
 
 import { listResources } from '../../../Listing/api';
 import { Resource } from '../../../models';
 import { detailsAtom, selectResourceDerivedAtom } from '../../detailsAtoms';
 import InfiniteScroll from '../../InfiniteScroll';
-
 import ServiceList from './List';
 import LoadingSkeleton from './LoadingSkeleton';
 
 const ServicesTab = (): JSX.Element => {
   const { sendRequest, sending } = useRequest({
-    request: listResources
+    request: listResources as unknown as (
+      token: import('axios').CancelToken
+    ) => (params?: unknown) => Promise<ListingModel<Resource>>
   });
 
   const details = useAtomValue(detailsAtom);
+  const platform = useAtomValue(platformVersionsAtom);
 
   const selectResource = useSetAtom(selectResourceDerivedAtom);
 
@@ -27,10 +31,14 @@ const ServicesTab = (): JSX.Element => {
   }: {
     atPage?: number;
   }): Promise<ListingModel<Resource>> => {
+    const resourceTypes = has('centreon-anomaly-detection', platform?.modules)
+      ? ['service', 'anomaly-detection']
+      : ['service'];
+
     return sendRequest({
       limit,
       page: atPage,
-      resourceTypes: ['service'],
+      resourceTypes,
       search: {
         conditions: [
           {
@@ -57,8 +65,8 @@ const ServicesTab = (): JSX.Element => {
         return (
           <ServiceList
             infiniteScrollTriggerRef={infiniteScrollTriggerRef}
-            services={entities}
             onSelectService={selectResource}
+            services={entities}
           />
         );
       }}

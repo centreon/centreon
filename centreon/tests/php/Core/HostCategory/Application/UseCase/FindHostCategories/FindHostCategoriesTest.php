@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -36,10 +36,12 @@ use Core\HostCategory\Domain\Model\HostCategory;
 use Core\Infrastructure\Common\Api\DefaultPresenter;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Exception;
 
-beforeEach(function () {
-    $this->hostCategoryRepository = $this->createMock(ReadHostCategoryRepositoryInterface::class);    $this->accessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class);
+beforeEach(function (): void {
+    $this->hostCategoryRepository = $this->createMock(ReadHostCategoryRepositoryInterface::class);
+    $this->accessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class);
     $this->presenterFormatter = $this->createMock(PresenterFormatterInterface::class);
     $this->requestParameters = $this->createMock(RequestParametersInterface::class);
     $this->user = $this->createMock(ContactInterface::class);
@@ -47,7 +49,8 @@ beforeEach(function () {
         $this->hostCategoryRepository,
         $this->accessGroupRepository,
         $this->requestParameters,
-        $this->user
+        $this->user,
+        false
     );
     $this->presenter = new DefaultPresenter($this->presenterFormatter);
     $this->hostCategoryName = 'hc-name';
@@ -62,17 +65,20 @@ beforeEach(function () {
         'is_activated' => true,
         'comment' => $this->hostCategoryComment,
     ];
+
+    $this->accessGroups = [new AccessGroup(1, 'ag-1', 'ag-1-alias')];
 });
 
-it('should present an ErrorResponse when an exception is thrown', function () {
+it('should present an ErrorResponse when an exception is thrown', function (): void {
     $this->user
-        ->expects($this->once())
+        ->expects($this->any())
         ->method('isAdmin')
         ->willReturn(true);
+
     $this->hostCategoryRepository
         ->expects($this->once())
         ->method('findAll')
-        ->willThrowException(new \Exception());
+        ->willThrowException(new Exception());
 
     ($this->usecase)($this->presenter);
 
@@ -84,7 +90,7 @@ it('should present an ErrorResponse when an exception is thrown', function () {
 
 it('should present a ForbiddenResponse when a non-admin user has unsufficient rights', function (): void {
     $this->user
-        ->expects($this->once())
+        ->expects($this->any())
         ->method('isAdmin')
         ->willReturn(false);
     $this->user
@@ -107,7 +113,7 @@ it('should present a ForbiddenResponse when a non-admin user has unsufficient ri
 
 it('should present a FindHostGroupsResponse when a non-admin user has read only rights', function (): void {
     $this->user
-        ->expects($this->once())
+        ->expects($this->any())
         ->method('isAdmin')
         ->willReturn(false);
     $this->user
@@ -119,9 +125,20 @@ it('should present a FindHostGroupsResponse when a non-admin user has read only 
                 [Contact::ROLE_CONFIGURATION_HOSTS_CATEGORIES_READ_WRITE, false],
             ]
         );
+
+    $this->accessGroupRepository
+        ->expects($this->any())
+        ->method('findByContact')
+        ->willReturn($this->accessGroups);
+
     $this->hostCategoryRepository
         ->expects($this->once())
-        ->method('findAllByAccessGroups')
+        ->method('hasRestrictedAccessToHostCategories')
+        ->willReturn(true);
+
+    $this->hostCategoryRepository
+        ->expects($this->once())
+        ->method('findAllByAccessGroupIds')
         ->willReturn([$this->hostCategory]);
 
     ($this->usecase)($this->presenter);
@@ -134,7 +151,7 @@ it('should present a FindHostGroupsResponse when a non-admin user has read only 
 
 it('should present a FindHostGroupsResponse when a non-admin user has read/write rights', function (): void {
     $this->user
-        ->expects($this->once())
+        ->expects($this->any())
         ->method('isAdmin')
         ->willReturn(false);
     $this->user
@@ -146,9 +163,20 @@ it('should present a FindHostGroupsResponse when a non-admin user has read/write
                 [Contact::ROLE_CONFIGURATION_HOSTS_CATEGORIES_READ_WRITE, true],
             ]
         );
+
+    $this->accessGroupRepository
+        ->expects($this->any())
+        ->method('findByContact')
+        ->willReturn($this->accessGroups);
+
     $this->hostCategoryRepository
         ->expects($this->once())
-        ->method('findAllByAccessGroups')
+        ->method('hasRestrictedAccessToHostCategories')
+        ->willReturn(true);
+
+    $this->hostCategoryRepository
+        ->expects($this->once())
+        ->method('findAllByAccessGroupIds')
         ->willReturn([$this->hostCategory]);
 
     ($this->usecase)($this->presenter);
@@ -159,10 +187,9 @@ it('should present a FindHostGroupsResponse when a non-admin user has read/write
         ->toBe($this->responseArray);
 });
 
-
-it('should present a FindHostCategoriesResponse with admin user', function () {
+it('should present a FindHostCategoriesResponse with admin user', function (): void {
     $this->user
-        ->expects($this->once())
+        ->expects($this->any())
         ->method('isAdmin')
         ->willReturn(true);
     $this->hostCategoryRepository

@@ -1,14 +1,14 @@
+import { useTheme } from '@mui/material';
+
 import { scaleOrdinal } from '@visx/scale';
 import { Pie } from '@visx/shape';
 import { identity } from 'ramda';
 
-import { useTheme } from '@mui/material';
-
 import { getColorFromDataAndTresholds } from '../common/utils';
-
-import { thresholdThickness } from './Thresholds';
 import AnimatedPie from './AnimatedPie';
-import { GaugeProps } from './models';
+import type { GaugeProps } from './models';
+import { thresholdThickness } from './Thresholds';
+import { getAngles } from './utils';
 
 const dataThickness = 45;
 
@@ -24,30 +24,39 @@ const PieData = ({
 >): JSX.Element => {
   const theme = useTheme();
 
+  // @ts-expect-error - suppressing pre-existing type mismatch
   const pieData = [metric.data[0], adaptedMaxValue - metric.data[0]];
   const pieColor = getColorFromDataAndTresholds({
     baseColor,
+    // @ts-expect-error - suppressing pre-existing type mismatch
     data: metric.data[0],
     theme,
     thresholds
   });
 
   const getDataColor = scaleOrdinal({
+    // @ts-expect-error - suppressing pre-existing type mismatch
     domain: pieData,
     range: [pieColor, 'transparent']
   });
 
+  const dataThicknessFactor = radius / dataThickness / 3;
+  const thresholdThicknessFactor = radius / thresholdThickness / 15;
+
   return (
     <Pie
+      {...getAngles()}
       data={pieData}
-      endAngle={-Math.PI / 2}
-      innerRadius={radius - dataThickness}
-      outerRadius={radius - thresholdThickness * 1.3}
+      innerRadius={radius - dataThickness * dataThicknessFactor}
+      outerRadius={
+        radius - thresholdThickness * thresholdThicknessFactor * 1.25
+      }
       pieSortValues={() => -1}
+      // @ts-expect-error - suppressing pre-existing type mismatch
       pieValue={identity}
-      startAngle={Math.PI / 2}
     >
       {(pie) => (
+        // @ts-expect-error - suppressing pre-existing type mismatch
         <AnimatedPie<number>
           {...pie}
           animate

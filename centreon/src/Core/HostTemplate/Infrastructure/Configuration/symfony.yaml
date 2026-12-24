@@ -1,0 +1,28 @@
+services:
+  _defaults:
+    public: false
+    autowire: true
+    autoconfigure: true
+
+  Core\HostTemplate\:
+    resource: '../../../../Core/HostTemplate/*'
+    bind:
+      $isCloudPlatform: '%env(bool:IS_CLOUD_PLATFORM)%'
+
+  Core\HostTemplate\Application\Repository\ReadHostTemplateRepositoryInterface:
+    class: Core\HostTemplate\Infrastructure\Repository\DbReadHostTemplateRepository
+
+  Core\HostTemplate\Application\Repository\WriteHostTemplateRepositoryInterface:
+    class: Core\HostTemplate\Infrastructure\Repository\DbWriteHostTemplateRepository
+
+  Core\HostTemplate\Application\Repository\ReadHostLicenseRepositoryInterface:
+    class: Core\HostTemplate\Infrastructure\Repository\DbReadHostLicenseRepository
+
+  Core\HostTemplate\Infrastructure\Repository\DbWriteHostTemplateActionLogRepository:
+    decorates: Core\HostTemplate\Application\Repository\WriteHostTemplateRepositoryInterface
+    arguments:
+      - '@.inner'
+      - '@security.token_storage'
+      - '@Core\HostTemplate\Application\Repository\ReadHostTemplateRepositoryInterface'
+      - '@Core\ActionLog\Application\Repository\WriteActionLogRepositoryInterface'
+      - '@Centreon\Infrastructure\DatabaseConnection'

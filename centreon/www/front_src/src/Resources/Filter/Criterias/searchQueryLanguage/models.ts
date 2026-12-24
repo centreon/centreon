@@ -41,15 +41,15 @@ export interface AutocompleteSuggestionProps {
 }
 
 export enum SearchableFields {
-  'alias' = 'alias',
-  'fqdn' = 'fqdn',
+  alias = 'alias',
+  fqdn = 'fqdn',
   'h.address' = 'h.address',
   'h.alias' = 'h.alias',
   'h.name' = 'h.name',
-  'information' = 'information',
-  'name' = 'name',
-  'parent_alias' = 'parent_alias',
-  'parent_name' = 'parent_name',
+  information = 'information',
+  name = 'name',
+  parent_alias = 'parent_alias',
+  parent_name = 'parent_name',
   's.description' = 's.description'
 }
 
@@ -62,6 +62,13 @@ export const searchableFields = [
   'parent_alias',
   'fqdn',
   'information'
+];
+
+export const searchableFieldsForPerformance = [
+  'h.name',
+  'h.alias',
+  'h.address',
+  's.description'
 ];
 
 const statusNameToQueryLanguageName = selectableStatuses
@@ -100,7 +107,12 @@ export const dynamicCriteriaValuesByName = [
 export const getSelectableCriteriasByName = (
   name: string
 ): Array<{ id: string; name: string }> => {
-  return staticCriteriaValuesByName[name];
+  return (
+    staticCriteriaValuesByName as Record<
+      string,
+      Array<{ id: string; name: string }>
+    >
+  )[name];
 };
 
 export const staticCriteriaNames = Object.keys(staticCriteriaValuesByName);

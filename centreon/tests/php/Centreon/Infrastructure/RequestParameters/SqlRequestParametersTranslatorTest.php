@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,11 +21,11 @@
 
 namespace Tests\Centreon\Infrastructure\RequestParameters;
 
-use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Centreon\Domain\RequestParameters\RequestParameters;
 use Centreon\Infrastructure\RequestParameters\Interfaces\NormalizerInterface;
 use Centreon\Infrastructure\RequestParameters\RequestParametersTranslatorException;
+use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use PHPUnit\Framework\TestCase;
 
 class SqlRequestParametersTranslatorTest extends TestCase
@@ -40,7 +40,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
     /**
      * test translatePaginationToSql first page
      */
-    public function testTranslatePaginationToSqlFirstPage()
+    public function testTranslatePaginationToSqlFirstPage(): void
     {
         $this->requestParameters->expects($this->once())
             ->method('getPage')
@@ -58,7 +58,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
     /**
      * test translatePaginationToSql second page
      */
-    public function testTranslatePaginationToSqlSecondPage()
+    public function testTranslatePaginationToSqlSecondPage(): void
     {
         $this->requestParameters->expects($this->once())
             ->method('getPage')
@@ -77,7 +77,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
     /**
      * test translateSearchParameterToSql with matching concordance array
      */
-    public function testTranslateSearchParameterToSqlWithMatchingConcordanceArray()
+    public function testTranslateSearchParameterToSqlWithMatchingConcordanceArray(): void
     {
         $this->requestParameters->expects($this->once())
             ->method('getSearch')
@@ -85,7 +85,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
                 '$or' => [
                     'host.name' => ['$rg' => 'host1'],
                     'host.description' => ['$rg' => 'host1'],
-                ]
+                ],
             ]);
 
         $sqlRequestParametersTranslator = new SqlRequestParametersTranslator($this->requestParameters);
@@ -105,7 +105,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
     /**
      * test translateSearchParameterToSql with wrong concordance array and strict mode with exception
      */
-    public function testTranslateSearchParameterToSqlWithWrongConcordanceArrayAndStrictModeException()
+    public function testTranslateSearchParameterToSqlWithWrongConcordanceArrayAndStrictModeException(): void
     {
         $this->requestParameters->expects($this->once())
             ->method('getSearch')
@@ -113,7 +113,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
                 '$or' => [
                     'host.name' => ['$rg' => 'host1'],
                     'host.description' => ['$rg' => 'host1'],
-                ]
+                ],
             ]);
         $this->requestParameters->expects($this->exactly(2))
             ->method('getConcordanceStrictMode')
@@ -129,7 +129,26 @@ class SqlRequestParametersTranslatorTest extends TestCase
         ]);
 
         $this->expectException(RequestParametersTranslatorException::class);
-        $this->expectExceptionMessage("The parameter host.description is not allowed");
+        $this->expectExceptionMessage('The parameter host.description is not allowed');
+
+        $sqlRequestParametersTranslator->translateSearchParameterToSql();
+    }
+
+    /**
+     * test translateSearchParameterToSql rejects an unknown search key with the default request parameters
+     */
+    public function testTranslateSearchParameterToSqlRejectsUnknownKeyByDefault(): void
+    {
+        $requestParameters = new RequestParameters();
+        $requestParameters->setSearch('{"host.unknown": "foo"}');
+
+        $sqlRequestParametersTranslator = new SqlRequestParametersTranslator($requestParameters);
+        $sqlRequestParametersTranslator->setConcordanceArray([
+            'host.name' => 'h.name',
+        ]);
+
+        $this->expectException(RequestParametersTranslatorException::class);
+        $this->expectExceptionMessage('The parameter host.unknown is not allowed');
 
         $sqlRequestParametersTranslator->translateSearchParameterToSql();
     }
@@ -137,7 +156,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
     /**
      * test translateSearchParameterToSql with wrong concordance array and strict mode in silent mode
      */
-    public function testTranslateSearchParameterToSqlWithWrongConcordanceArrayAndStrictModeSilent()
+    public function testTranslateSearchParameterToSqlWithWrongConcordanceArrayAndStrictModeSilent(): void
     {
         $this->requestParameters->expects($this->once())
             ->method('getSearch')
@@ -145,7 +164,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
                 '$or' => [
                     'host.name' => ['$rg' => 'host1'],
                     'host.description' => ['$rg' => 'host1'],
-                ]
+                ],
             ]);
         $this->requestParameters->expects($this->exactly(2))
             ->method('getConcordanceStrictMode')
@@ -171,7 +190,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
     /**
      * test translateSearchParameterToSql with normalizers
      */
-    public function testTranslateSearchParametersWithNormalizers()
+    public function testTranslateSearchParametersWithNormalizers(): void
     {
         $this->requestParameters->expects($this->once())
             ->method('getSearch')
@@ -179,7 +198,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
                 '$and' => [
                     'event.type' => ['$eq' => 'comment'],
                     'event.date' => ['$ge' => '2020-01-31T03:54:12+01:00'],
-                ]
+                ],
             ]);
 
         $sqlRequestParametersTranslator = new SqlRequestParametersTranslator($this->requestParameters);
@@ -189,8 +208,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
         ]);
         $sqlRequestParametersTranslator->addNormalizer(
             'event.date',
-            new class implements NormalizerInterface
-            {
+            new class () implements NormalizerInterface {
                 public function normalize($valueToNormalize)
                 {
                     return (new \Datetime($valueToNormalize))->getTimestamp();
@@ -207,8 +225,8 @@ class SqlRequestParametersTranslatorTest extends TestCase
 
         $this->assertEquals(
             [
-                ':value_1' => [ \PDO::PARAM_STR => 'comment' ],
-                ':value_2' => [ \PDO::PARAM_INT => 1580439252 ],
+                ':value_1' => [\PDO::PARAM_STR => 'comment'],
+                ':value_2' => [\PDO::PARAM_INT => 1580439252],
             ],
             $sqlRequestParametersTranslator->getSearchValues()
         );
@@ -217,7 +235,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
     /**
      * test translateSortParameterToSql
      */
-    public function testTranslateSortParameterToSql()
+    public function testTranslateSortParameterToSql(): void
     {
         $this->requestParameters->expects($this->once())
             ->method('getSort')
@@ -244,7 +262,7 @@ class SqlRequestParametersTranslatorTest extends TestCase
         );
 
         $this->assertEquals(
-            ' ORDER BY h.name IS NULL, h.name ASC, h.description IS NULL, h.description DESC',
+            ' ORDER BY h.name IS NULL, h.name ASC, h.description DESC',
             $sqlRequestParametersTranslator->translateSortParameterToSql()
         );
     }

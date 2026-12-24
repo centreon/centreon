@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,17 +44,17 @@ final class UpdateConfigurationRequest
     public bool $canReusePasswords;
 
     /** @var int|null */
-    public ?int $attempts;
+    public ?int $attempts = null;
 
     /** @var int|null */
-    public ?int $blockingDuration;
+    public ?int $blockingDuration = null;
 
     /** @var int|null */
-    public ?int $passwordExpirationDelay;
+    public ?int $passwordExpirationDelay = null;
 
     /** @var string[] */
     public array $passwordExpirationExcludedUserAliases;
 
     /** @var int|null */
-    public ?int $delayBeforeNewPassword;
+    public ?int $delayBeforeNewPassword = null;
 }

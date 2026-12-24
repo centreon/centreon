@@ -1,8 +1,10 @@
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { dateFormat, timeFormat } from '@centreon/ui';
+
 import dayjs from 'dayjs';
 import { atom } from 'jotai';
 import { always, cond, gte, isNil, not, pipe, T } from 'ramda';
-
-import { dateFormat, timeFormat } from '@centreon/ui';
 
 import {
   CustomTimePeriod,

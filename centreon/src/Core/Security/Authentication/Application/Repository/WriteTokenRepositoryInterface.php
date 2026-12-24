@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,11 +30,6 @@ use Core\Security\Authentication\Domain\Model\ProviderToken;
 interface WriteTokenRepositoryInterface
 {
     /**
-     * Delete all expired tokens registered.
-     */
-    public function deleteExpiredSecurityTokens(): void;
-
-    /**
      * @param string $token
      * @param int $providerConfigurationId
      * @param int $contactId
@@ -46,7 +41,7 @@ interface WriteTokenRepositoryInterface
         int $providerConfigurationId,
         int $contactId,
         NewProviderToken $providerToken,
-        ?NewProviderToken $providerRefreshToken
+        ?NewProviderToken $providerRefreshToken,
     ): void;
 
     /**

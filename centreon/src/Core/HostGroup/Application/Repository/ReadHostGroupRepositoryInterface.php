@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,8 @@ namespace Core\HostGroup\Application\Repository;
 
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Core\HostGroup\Domain\Model\HostGroup;
+use Core\HostGroup\Domain\Model\HostGroupNamesById;
+use Core\HostGroup\Domain\Model\HostGroupRelationCount;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 
 interface ReadHostGroupRepositoryInterface
@@ -36,21 +38,21 @@ interface ReadHostGroupRepositoryInterface
      *
      * @throws \Throwable
      *
-     * @return list<HostGroup>
+     * @return \Traversable<int, HostGroup>&\Countable
      */
-    public function findAll(?RequestParametersInterface $requestParameters): array;
+    public function findAll(?RequestParametersInterface $requestParameters = null): \Traversable&\Countable;
 
     /**
      * Find All host groups with access groups.
      *
      * @param RequestParametersInterface|null $requestParameters
-     * @param list<AccessGroup> $accessGroups
+     * @param list<int> $accessGroupIds
      *
      * @throws \Throwable
      *
-     * @return list<HostGroup>
+     * @return \Traversable<HostGroup>&\Countable
      */
-    public function findAllByAccessGroups(?RequestParametersInterface $requestParameters, array $accessGroups): array;
+    public function findAllByAccessGroupIds(?RequestParametersInterface $requestParameters, array $accessGroupIds): \Traversable&\Countable;
 
     /**
      * Find one host group without acl.
@@ -136,6 +138,18 @@ interface ReadHostGroupRepositoryInterface
     public function nameAlreadyExists(string $hostGroupName): bool;
 
     /**
+     * Tells whether the host group name already exists by access groups.
+     *
+     * @param string $hostGroupName
+     * @param AccessGroup[] $accessGroups
+     *
+     * @throws \Throwable
+     *
+     * @return bool
+     */
+    public function nameAlreadyExistsByAccessGroups(string $hostGroupName, array $accessGroups): bool;
+
+    /**
      * Find host groups linked to a host (no ACLs).
      *
      * @param int $hostId
@@ -168,4 +182,46 @@ interface ReadHostGroupRepositoryInterface
      * @return list<HostGroup>
      */
     public function findByIds(int ...$hostGroupIds): array;
+
+    /**
+     * Find Host Groups names by their IDs.
+     *
+     * @param int[] $hostGroupIds
+     *
+     * @return HostGroupNamesById
+     */
+    public function findNames(array $hostGroupIds): HostGroupNamesById;
+
+    /**
+     * @param int[] $accessGroupIds
+     *
+     * @return bool
+     */
+    public function hasAccessToAllHostGroups(array $accessGroupIds): bool;
+
+    /**
+     * @param int[] $hostGroupIds
+     *
+     * @return array<int,HostGroupRelationCount> HostGroupRelationCount indexed by Host Group ID
+     */
+    public function findHostsCountByIds(array $hostGroupIds): array;
+
+    /**
+     * @param int[] $hostGroupIds
+     * @param int[] $accessGroupIds
+     *
+     * @return array<int,HostGroupRelationCount> HostGroupRelationCount indexed by Host Group ID
+     */
+    public function findHostsCountByAccessGroupsIds(array $hostGroupIds, array $accessGroupIds): array;
+
+    /**
+     * Find hosts associated with a host group.
+     *
+     * @param int $hostGroupId
+     *
+     * @throws \Throwable
+     *
+     * @return int[]
+     */
+    public function findLinkedHosts(int $hostGroupId): array;
 }

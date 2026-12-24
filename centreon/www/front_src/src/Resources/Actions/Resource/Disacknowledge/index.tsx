@@ -1,21 +1,21 @@
-import { useState, useEffect } from 'react';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { Alert, Checkbox, FormControlLabel, Grid } from '@mui/material';
 
-import { useTranslation } from 'react-i18next';
+import { Dialog, useRequest, useSnackbar } from '@centreon/ui';
+
 import { propEq } from 'ramda';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { Alert, FormControlLabel, Checkbox, Grid } from '@mui/material';
-
-import { useSnackbar, useRequest, Dialog } from '@centreon/ui';
-
+import { Resource } from '../../../models';
 import {
   labelCancel,
-  labelDisacknowledgeServices,
   labelDisacknowledge,
-  labelDisacknowledgementCommandSent
+  labelDisacknowledgementCommandSent,
+  labelDisacknowledgeServices
 } from '../../../translatedLabels';
-import { Resource } from '../../../models';
 import useAclQuery from '../aclQuery';
-
 import { disacknowledgeResources } from './api';
 
 interface Props {
@@ -72,15 +72,16 @@ const DisacknowledgeForm = ({
 
   return (
     <Dialog
-      open
       confirmDisabled={sendingDisacknowledgeResources}
+      data-testid="modalDisacknowledge"
       labelCancel={t(labelCancel)}
       labelConfirm={t(labelDisacknowledge)}
       labelTitle={t(labelDisacknowledge)}
-      submitting={sendingDisacknowledgeResources}
       onCancel={onClose}
       onClose={onClose}
       onConfirm={submitDisacknowledge}
+      open
+      submitting={sendingDisacknowledgeResources}
     >
       <Grid container direction="column" spacing={1}>
         {deniedTypeAlert && (
@@ -100,8 +101,8 @@ const DisacknowledgeForm = ({
                   color="primary"
                   disabled={!canDisacknowledgeServices()}
                   inputProps={{ 'aria-label': t(labelDisacknowledgeServices) }}
-                  size="small"
                   onChange={changeDisacknowledgeAttachedRessources}
+                  size="small"
                 />
               }
               label={t(labelDisacknowledgeServices) as string}

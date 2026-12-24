@@ -1,105 +1,51 @@
+import {
+  RenderResult,
+  render,
+  screen,
+  waitFor
+} from '@centreon/ui/test/testRenderer';
+import {
+  defaultLimitPerPageAtom,
+  intervalLengthAtom,
+  isAdditiveInheritanceEnabledAtom
+} from '@centreon/ui-context';
+
 import axios from 'axios';
 
-import { ListingVariant } from '@centreon/ui-context';
 import {
-  render,
-  RenderResult,
-  waitFor,
-  screen
-} from '@centreon/ui/test/testRenderer';
-
+  aclEndpoint,
+  externalTranslationEndpoint,
+  internalTranslationEndpoint,
+  parametersEndpoint
+} from '../App/endpoint';
+import { labelYouAreDisconnected } from '../App/translatedLabels';
 import {
+  logoutEndpoint,
   platformInstallationStatusEndpoint,
   userEndpoint
 } from '../api/endpoint';
-import { labelConnect } from '../Login/translatedLabels';
-import {
-  aclEndpoint,
-  parametersEndpoint,
-  externalTranslationEndpoint,
-  internalTranslationEndpoint
-} from '../App/endpoint';
-import { retrievedNavigation } from '../Navigation/mocks';
-import { retrievedFederatedModule } from '../federatedModules/mocks';
-import { navigationEndpoint } from '../Navigation/useNavigation';
 import { labelAuthenticationDenied } from '../FallbackPages/AuthenticationDenied/translatedLabels';
-
+import { retrievedFederatedModule } from '../federatedModules/mocks';
+import { labelConnect } from '../Login/translatedLabels';
+import { retrievedNavigation } from '../Navigation/mocks';
+import { navigationEndpoint } from '../Navigation/useNavigation';
+import { platformInstallationStatusAtom } from './atoms/platformInstallationStatusAtom';
+import Provider, { store } from './Provider';
+import {
+  retrievedActionsAcl,
+  retrievedLoginConfiguration,
+  retrievedParameters,
+  retrievedProvidersConfiguration,
+  retrievedTranslations,
+  retrievedUser,
+  retrievedWeb
+} from './testUtils';
 import { labelCentreonIsLoading } from './translatedLabels';
-import Provider from './Provider';
+import { areUserParametersLoadedAtom } from './useUser';
 
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const cancelTokenRequestParam = { cancelToken: {} };
-
-jest.mock('../Navigation/Sidebar/Logo/centreon.png');
-
-const retrievedUser = {
-  alias: 'Admin alias',
-  default_page: '/monitoring/resources',
-  is_export_button_enabled: true,
-  locale: 'fr_FR.UTF8',
-  name: 'Admin',
-  timezone: 'Europe/Paris',
-  use_deprecated_pages: false,
-  user_interface_density: ListingVariant.compact
-};
-
-const retrievedParameters = {
-  monitoring_default_acknowledgement_persistent: true,
-  monitoring_default_acknowledgement_sticky: true,
-  monitoring_default_downtime_duration: 3600,
-  monitoring_default_refresh_interval: 15
-};
-
-const retrievedActionsAcl = {
-  host: {
-    acknowledgement: true,
-    check: true,
-    downtime: true,
-    forced_check: true
-  },
-  service: {
-    acknowledgement: true,
-    check: true,
-    downtime: true,
-    forced_check: true
-  }
-};
-
-const retrievedTranslations = {
-  en: {
-    hello: 'Hello'
-  }
-};
-
-const retrievedWeb = {
-  modules: {},
-  web: {
-    fix: '0',
-    major: '23',
-    minor: '04',
-    version: '23.04.1'
-  },
-  widgets: {}
-};
-
-const retrievedLoginConfiguration = {
-  custom_text: 'Custom text',
-  icon_source: 'icon_source',
-  image_source: 'image_source',
-  platform_name: 'Platform name',
-  text_position: null
-};
-
-const retrievedProvidersConfiguration = [
-  {
-    authentication_uri:
-      '/centreon/authentication/providers/configurations/local',
-    id: 1,
-    is_active: true,
-    name: 'local'
-  }
-];
 
 jest.mock('../Header', () => {
   const Header = (): JSX.Element => {
@@ -137,6 +83,12 @@ const mockDefaultGetRequests = (): void => {
       data: retrievedUser
     })
     .mockResolvedValueOnce({
+      data: {
+        feature_flags: {},
+        is_cloud_platform: false
+      }
+    })
+    .mockResolvedValueOnce({
       data: retrievedWeb
     })
     .mockResolvedValueOnce({
@@ -162,6 +114,37 @@ const mockDefaultGetRequests = (): void => {
     });
 };
 
+// Answered by URL rather than in call order, so a request added or moved in
+// the start-up sequence cannot hand one endpoint another one's response.
+const mockGetRequestsByUrl = (
+  parameters: object,
+  // The status the parameters endpoint fails with, if it fails.
+  { parametersStatus }: { parametersStatus?: number } = {}
+): void => {
+  const responses: Array<[string, unknown]> = [
+    [
+      platformInstallationStatusEndpoint,
+      { has_upgrade_available: false, is_installed: true }
+    ],
+    [userEndpoint, retrievedUser],
+    ['platform/features', { feature_flags: {}, is_cloud_platform: false }],
+    ['platform/versions', retrievedWeb],
+    ['allTranslations', retrievedTranslations],
+    [navigationEndpoint, retrievedNavigation],
+    [parametersEndpoint, parameters],
+    [aclEndpoint, retrievedActionsAcl]
+  ];
+
+  mockedAxios.get.mockImplementation((url: string) =>
+    parametersStatus && url.includes(parametersEndpoint)
+      ? Promise.reject({ response: { status: parametersStatus } })
+      : Promise.resolve({
+          data:
+            responses.find(([endpoint]) => url.includes(endpoint))?.[1] ?? null
+        })
+  );
+};
+
 const mockRedirectFromLoginPageGetRequests = (): void => {
   mockedAxios.get
     .mockResolvedValueOnce({
@@ -172,6 +155,12 @@ const mockRedirectFromLoginPageGetRequests = (): void => {
     })
     .mockResolvedValueOnce({
       data: retrievedUser
+    })
+    .mockResolvedValueOnce({
+      data: {
+        feature_flags: {},
+        is_cloud_platform: false
+      }
     })
     .mockResolvedValueOnce({
       data: retrievedWeb
@@ -296,10 +285,17 @@ describe('Main', () => {
   beforeEach(() => {
     mockedAxios.get.mockReset();
     window.history.pushState({}, '', '/');
+    // Provider.tsx's jotai store is a module-level singleton shared across
+    // every render() in this file, so state set by one test (the user is
+    // loaded, the install status is known...) otherwise leaks into the next.
+    store.set(areUserParametersLoadedAtom, null);
+    store.set(platformInstallationStatusAtom, null);
+    store.set(isAdditiveInheritanceEnabledAtom, false);
+    store.set(defaultLimitPerPageAtom, null);
+    store.set(intervalLengthAtom, 60);
   });
 
-  // To migrate to Cypress
-  it.only('displays the login page when the path is "/login" and the user is not connected', async () => {
+  it('displays the login page when the path is "/login" and the user is not connected', async () => {
     window.history.pushState({}, '', '/login');
     mockNotConnectedGetRequests();
 
@@ -326,6 +322,7 @@ describe('Main', () => {
       );
     });
 
+    // biome-ignore lint: test purpose
     expect(window.location.href).toBe('http://localhost/login');
 
     await waitFor(() => {
@@ -351,7 +348,9 @@ describe('Main', () => {
 
     renderMain();
 
-    expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    });
 
     await waitFor(() => {
       expect(mockedAxios.get).toHaveBeenCalledWith(
@@ -362,6 +361,7 @@ describe('Main', () => {
 
     await waitFor(() => {
       expect(decodeURI(window.location.href)).toBe(
+        // biome-ignore lint: test purpose
         'http://localhost/install/install.php'
       );
     });
@@ -373,7 +373,9 @@ describe('Main', () => {
 
     renderMain();
 
-    expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    });
 
     await waitFor(() => {
       expect(mockedAxios.get).toHaveBeenCalledWith(
@@ -383,26 +385,25 @@ describe('Main', () => {
     });
 
     await waitFor(() => {
-      expect(mockedAxios.get).toHaveBeenCalledWith(
-        userEndpoint,
-        cancelTokenRequestParam
-      );
-    });
-
-    await waitFor(() => {
       expect(decodeURI(window.location.href)).toBe(
+        // biome-ignore lint: test purpose
         'http://localhost/install/upgrade.php'
       );
     });
   });
 
-  it('does not redirect the user to the upgrade page when the retrieved web versions contains an available version and the user is connected', async () => {
+  // While an upgrade is pending, the database may miss the tables the
+  // platform APIs read (useMain.ts skips loadUser(), versions and features),
+  // so even a connected user must be sent to the upgrade page first.
+  it('redirects the user to the upgrade page without loading the user when the retrieved web versions contains an available version and the user is connected', async () => {
     window.history.pushState({}, '', '/');
     mockUpgradeAndUserConnectedGetRequests();
 
     renderMain();
 
-    expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    });
 
     await waitFor(() => {
       expect(mockedAxios.get).toHaveBeenCalledWith(
@@ -412,17 +413,16 @@ describe('Main', () => {
     });
 
     await waitFor(() => {
-      expect(mockedAxios.get).toHaveBeenCalledWith(
-        userEndpoint,
-        cancelTokenRequestParam
+      expect(decodeURI(window.location.href)).toBe(
+        // biome-ignore lint: test purpose
+        'http://localhost/install/upgrade.php'
       );
     });
 
-    await waitFor(() => {
-      expect(decodeURI(window.location.href)).toBe(
-        'http://localhost/monitoring/resources'
-      );
-    });
+    expect(mockedAxios.get).not.toHaveBeenCalledWith(
+      userEndpoint,
+      expect.anything()
+    );
   });
 
   it('gets the translations, navigation data and the parameters related to the account when the user is already connected', async () => {
@@ -431,7 +431,9 @@ describe('Main', () => {
 
     renderMain();
 
-    expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    });
 
     await waitFor(() => {
       expect(mockedAxios.get).toHaveBeenCalledWith(
@@ -454,20 +456,139 @@ describe('Main', () => {
       );
     });
 
-    expect(mockedAxios.get).toHaveBeenCalledWith(
-      parametersEndpoint,
-      cancelTokenRequestParam
-    );
+    await waitFor(() => {
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        parametersEndpoint,
+        cancelTokenRequestParam
+      );
+    });
 
-    expect(mockedAxios.get).toHaveBeenCalledWith(
-      aclEndpoint,
-      cancelTokenRequestParam
-    );
+    await waitFor(() => {
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        aclEndpoint,
+        cancelTokenRequestParam
+      );
+    });
 
-    expect(mockedAxios.get).toHaveBeenCalledWith(
-      internalTranslationEndpoint,
-      cancelTokenRequestParam
-    );
+    await waitFor(() => {
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        internalTranslationEndpoint,
+        cancelTokenRequestParam
+      );
+    });
+  });
+
+  it('turns additive inheritance on when the platform parameters say so', async () => {
+    mockGetRequestsByUrl({
+      ...retrievedParameters,
+      is_additive_inheritance_enabled: true
+    });
+
+    renderMain();
+
+    await waitFor(() => {
+      expect(store.get(isAdditiveInheritanceEnabledAtom)).toBe(true);
+    });
+  });
+
+  it('sets the interval length from the platform parameters', async () => {
+    mockGetRequestsByUrl({
+      ...retrievedParameters,
+      monitoring_interval_length: 30
+    });
+
+    renderMain();
+
+    await waitFor(() => {
+      expect(store.get(intervalLengthAtom)).toBe(30);
+    });
+  });
+
+  it('keeps an interval length of 60 when the platform parameters do not have one', async () => {
+    const { monitoring_interval_length, ...parametersWithoutInterval } = {
+      ...retrievedParameters,
+      monitoring_interval_length: 30
+    };
+    mockGetRequestsByUrl(parametersWithoutInterval);
+
+    renderMain();
+
+    // Set in the same callback, once the parameters are read.
+    await waitFor(() => {
+      expect(store.get(defaultLimitPerPageAtom)).toBe(30);
+    });
+    expect(store.get(intervalLengthAtom)).toBe(60);
+  });
+
+  // 50, not 30: 30 is also the fallback, which would pass this test without
+  // the platform value.
+  it('sets the default page size of listings from the platform parameters', async () => {
+    mockGetRequestsByUrl({
+      ...retrievedParameters,
+      default_limit_per_page: 50
+    });
+
+    renderMain();
+
+    await waitFor(() => {
+      expect(store.get(defaultLimitPerPageAtom)).toBe(50);
+    });
+  });
+
+  it('falls back to a default page size of 30 when the platform parameters do not have one', async () => {
+    mockGetRequestsByUrl(retrievedParameters);
+
+    renderMain();
+
+    await waitFor(() => {
+      expect(store.get(defaultLimitPerPageAtom)).toBe(30);
+    });
+  });
+
+  it.each([0, -5, '30', 12.5, null])(
+    'falls back to a default page size of 30 when the platform parameters have %p',
+    async (defaultLimitPerPage) => {
+      mockGetRequestsByUrl({
+        ...retrievedParameters,
+        default_limit_per_page: defaultLimitPerPage
+      });
+
+      renderMain();
+
+      await waitFor(() => {
+        expect(store.get(defaultLimitPerPageAtom)).toBe(30);
+      });
+    }
+  );
+
+  it('falls back to a default page size of 30 when the platform parameters cannot be retrieved', async () => {
+    mockGetRequestsByUrl(retrievedParameters, { parametersStatus: 500 });
+
+    renderMain();
+
+    await waitFor(() => {
+      expect(store.get(defaultLimitPerPageAtom)).toBe(30);
+    });
+  });
+
+  it('logs the user out and falls back to a default page size of 30 when the platform parameters answer 401', async () => {
+    mockGetRequestsByUrl(retrievedParameters, { parametersStatus: 401 });
+
+    renderMain();
+
+    await waitFor(() => {
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        logoutEndpoint,
+        cancelTokenRequestParam
+      );
+    });
+    expect(store.get(defaultLimitPerPageAtom)).toBe(30);
+
+    await waitFor(() => {
+      expect(screen.getByText(labelYouAreDisconnected)).toBeInTheDocument();
+    });
+    expect(window.location.pathname).toBe('/login');
+    expect(store.get(areUserParametersLoadedAtom)).toBe(false);
   });
 
   it('redirects the user to his default page when the current location is the login page and the user is connected', async () => {
@@ -476,7 +597,9 @@ describe('Main', () => {
 
     renderMain();
 
-    expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(labelCentreonIsLoading)).toBeInTheDocument();
+    });
 
     await waitFor(() => {
       expect(mockedAxios.get).toHaveBeenCalledWith(
@@ -494,12 +617,13 @@ describe('Main', () => {
 
     await waitFor(() => {
       expect(window.location.href).toBe(
+        // biome-ignore lint: test purpose
         'http://localhost/monitoring/resources'
       );
     });
   });
 
-  it('displays a message when the authentication from an external provider fails ', () => {
+  it('displays a message when the authentication from an external provider fails ', async () => {
     window.history.pushState(
       {},
       '',
@@ -509,6 +633,8 @@ describe('Main', () => {
 
     renderMain();
 
-    expect(screen.getByText('Authentication failed')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Authentication failed')).toBeInTheDocument();
+    });
   });
 });

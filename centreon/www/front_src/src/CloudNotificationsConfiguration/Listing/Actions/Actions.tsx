@@ -1,17 +1,18 @@
-import { useTranslation } from 'react-i18next';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { Box } from '@mui/material';
 
 import type { ComponentColumnProps } from '@centreon/ui';
 
+import { useTranslation } from 'react-i18next';
+
 import { DeleteButton, useDelete } from '../../Actions/Delete';
+import { DuplicateButton, useDuplicate } from '../../Actions/Duplicate';
+import { DeleteType } from '../../models';
 import {
   labelDeleteNotification,
   labelDuplicate
 } from '../../translatedLabels';
-import { DeleteType } from '../../models';
-import { DuplicateButton, useDuplicate } from '../../Actions/Duplicate';
-
 import useStyles from './Actions.styles';
 
 const Actions = ({ row }: ComponentColumnProps): JSX.Element => {

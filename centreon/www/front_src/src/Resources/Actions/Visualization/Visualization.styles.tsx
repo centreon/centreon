@@ -3,17 +3,38 @@ import { makeStyles } from 'tss-react/mui';
 export const useStyles = makeStyles()((theme) => ({
   container: {
     alignItems: 'center',
+    flexWrap: 'nowrap'
+  },
+  extraMargin: {
+    marginRight: theme.spacing(0.5)
+  },
+  gridItem: {
+    alignItems: 'center',
     display: 'flex',
-    gap: theme.spacing(0.5)
+    flexDirection: 'row'
   },
   iconButton: {
     padding: theme.spacing(0, 0.25)
   },
+  large: {
+    display: 'flex',
+    flex: 1
+  },
+  medium: {
+    justifyContent: 'space-between'
+  },
+  small: {
+    display: 'flex'
+  },
   text: {
-    marginRight: theme.spacing(1.5)
+    marginRight: theme.spacing(0.5)
   },
   tooltipClassName: {
     position: 'relative',
     top: theme.spacing(-0.5)
+  },
+  visualizationContainer: {
+    alignItems: 'center',
+    flexWrap: 'nowrap'
   }
 }));

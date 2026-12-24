@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,42 +23,25 @@ declare(strict_types=1);
 
 namespace Core\Security\Authentication\Domain\Model;
 
+use App\Shared\Domain\Logging\Attribute\Sensitive;
+
 class AuthenticationTokens
 {
-    /** @var string */
-    private string $sessionToken;
-
-    /** @var NewProviderToken */
-    private NewProviderToken $providerToken;
-
-    /** @var null|NewProviderToken */
-    private ?NewProviderToken $providerRefreshToken;
-
-    /** @var int */
-    private int $userId;
-
-    /** @var int */
-    private int $configurationProviderId;
-
     /**
      * @param int $userId
      * @param int $configurationProviderId
      * @param string $sessionToken
-     * @param NewProviderToken $providerToken
-     * @param NewProviderToken|null $providerRefreshToken
+     * @param NewProviderToken|ProviderToken $providerToken
+     * @param NewProviderToken|ProviderToken|null $providerRefreshToken
      */
     public function __construct(
-        int $userId,
-        int $configurationProviderId,
-        string $sessionToken,
-        NewProviderToken $providerToken,
-        ?NewProviderToken $providerRefreshToken
+        private int $userId,
+        private int $configurationProviderId,
+        #[Sensitive]
+        private string $sessionToken,
+        private NewProviderToken|ProviderToken $providerToken,
+        private NewProviderToken|ProviderToken|null $providerRefreshToken,
     ) {
-        $this->userId = $userId;
-        $this->configurationProviderId = $configurationProviderId;
-        $this->sessionToken = $sessionToken;
-        $this->providerToken = $providerToken;
-        $this->providerRefreshToken = $providerRefreshToken;
     }
 
     /**
@@ -70,17 +53,17 @@ class AuthenticationTokens
     }
 
     /**
-     * @return NewProviderToken
+     * @return ProviderToken|NewProviderToken
      */
-    public function getProviderToken(): NewProviderToken
+    public function getProviderToken(): ProviderToken|NewProviderToken
     {
         return $this->providerToken;
     }
 
     /**
-     * @return NewProviderToken|null
+     * @return ProviderToken|NewProviderToken|null
      */
-    public function getProviderRefreshToken(): ?NewProviderToken
+    public function getProviderRefreshToken(): ProviderToken|NewProviderToken|null
     {
         return $this->providerRefreshToken;
     }

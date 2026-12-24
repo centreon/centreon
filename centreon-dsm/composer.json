@@ -1,30 +1,78 @@
 {
   "name": "centreon/centreon-dsm",
-  "version": "23.04.0",
+  "version": "27.02",
   "type": "project",
   "license": "GPL-2.0-only",
-  "scripts": {
-    "codestyle": "phpcs --extensions=php --standard=./ruleset.xml ./",
-    "codestyle:ci": "@codestyle --report=checkstyle --report-file=./build/checkstyle.xml --no-cache"
-  },
-  "repositories": [{
-    "type": "path",
-    "url": "../centreon"
-  }],
   "require": {
-    "centreon/centreon": "dev-develop"
+    "php": "8.4.*",
+    "ext-gettext": "*",
+    "ext-mbstring": "*",
+    "ext-pdo": "*"
   },
   "require-dev": {
-    "squizlabs/php_codesniffer": "^3.5",
-    "phpstan/phpstan": "^1.10"
+    "centreon/centreon": "@dev"
   },
+  "repositories": [
+    {
+      "type": "path",
+      "url": "../centreon"
+    }
+  ],
   "config": {
     "secure-http": false,
+    "sort-packages": true,
     "platform": {
-      "php": "8.1"
+      "php": "8.4.1"
+    },
+    "preferred-install": {
+      "*": "dist"
     },
     "allow-plugins": {
-      "symfony/flex": false
+      "pestphp/pest-plugin": true,
+      "symfony/flex": false,
+      "symfony/runtime": false
+    }
+  },
+  "scripts": {
+    "require:check": "../php-tools/vendor/bin/composer-require-checker check --config-file=composer-require-checker.json composer.json",
+    "rector:diff": "php rector.diff.php --dry-run ${PHP_DIFF_FILES:-$(git diff --name-only -- '*.php')}",
+    "rector:diff:fix": "php rector.diff.php ${PHP_DIFF_FILES:-$(git diff --name-only -- '*.php')}",
+    "rector:legacy": "../php-tools/vendor/bin/rector process --config=rector.legacy.php --dry-run",
+    "rector:legacy:fix": "../php-tools/vendor/bin/rector process --config=rector.legacy.php",
+    "cs:diff": "php .php-cs-fixer.diff.php --dry-run ${PHP_DIFF_FILES:-$(git diff --name-only -- '*.php')}",
+    "cs:diff:fix": "php .php-cs-fixer.diff.php ${PHP_DIFF_FILES:-$(git diff --name-only -- '*.php')}",
+    "cs:legacy": "../php-tools/vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.legacy.php --verbose --dry-run --diff",
+    "cs:legacy:fix": "../php-tools/vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.legacy.php --verbose --diff",
+    "stan:legacy": "../php-tools/vendor/bin/phpstan analyse -c phpstan.legacy.neon --memory-limit=512M",
+    "stan:legacy:baseline": "../php-tools/vendor/bin/phpstan analyse --generate-baseline -c phpstan.legacy.neon --memory-limit=512M",
+    "rector": [
+      "@rector:legacy"
+    ],
+    "rector:fix": [
+      "@rector:legacy:fix"
+    ],
+    "cs": [
+      "@cs:legacy"
+    ],
+    "cs:fix": [
+      "@cs:legacy:fix"
+    ],
+    "stan": [
+      "@stan:legacy"
+    ],
+    "legacy:check": [
+      "@rector:legacy",
+      "@cs:legacy",
+      "@stan:legacy"
+    ],
+    "ci": [
+      "@legacy:check"
+    ]
+  },
+  "extra": {
+    "symfony": {
+      "allow-contrib": true,
+      "require": "8.1.*"
     }
   }
 }

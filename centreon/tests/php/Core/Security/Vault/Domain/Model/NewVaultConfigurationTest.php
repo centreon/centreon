@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2022 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -26,7 +26,6 @@ namespace Tests\Core\Security\Vault\Domain\Model;
 use Assert\InvalidArgumentException;
 use Centreon\Domain\Common\Assertion\AssertionException;
 use Core\Security\Vault\Domain\Model\NewVaultConfiguration;
-use Core\Security\Vault\Domain\Model\Vault;
 use Security\Encryption;
 
 $invalidMinLengthString = '';
@@ -36,9 +35,8 @@ for ($index = 0; $index <= NewVaultConfiguration::MAX_LENGTH; $index++) {
 }
 $invalidNameMaxLengthString = str_repeat('a', NewVaultConfiguration::NAME_MAX_LENGTH + 1);
 beforeEach(function (): void {
-    $this->vault = new Vault(1, 'myVaultProvider');
     $this->encryption = new Encryption();
-    $this->encryption->setFirstKey("myFirstKey");
+    $this->encryption->setFirstKey('myFirstKey');
 });
 
 it(
@@ -46,20 +44,19 @@ it(
     function () use ($invalidMinLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            $invalidMinLengthString,
-            $this->vault,
             '127.0.0.1',
             8200,
             'myStorage',
             'myRoleId',
-            'mySecretId'
+            'mySecretId',
+            $invalidMinLengthString,
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::minLength(
         $invalidMinLengthString,
-        strlen($invalidMinLengthString),
+        mb_strlen($invalidMinLengthString),
         NewVaultConfiguration::MIN_LENGTH,
         'NewVaultConfiguration::name'
     )->getMessage()
@@ -70,20 +67,19 @@ it(
     function () use ($invalidNameMaxLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            $invalidNameMaxLengthString,
-            $this->vault,
             '127.0.0.1',
             8200,
             'myStorage',
             'myRoleId',
-            'mySecretId'
+            'mySecretId',
+            $invalidNameMaxLengthString,
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::maxLength(
         $invalidNameMaxLengthString,
-        strlen($invalidNameMaxLengthString),
+        mb_strlen($invalidNameMaxLengthString),
         NewVaultConfiguration::NAME_MAX_LENGTH,
         'NewVaultConfiguration::name'
     )->getMessage()
@@ -94,53 +90,63 @@ it(
     function () use ($invalidMinLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             $invalidMinLengthString,
             8200,
             'myStorage',
             'myRoleId',
-            'mySecretId'
+            'mySecretId',
+            'myVault',
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::minLength(
         $invalidMinLengthString,
-        strlen($invalidMinLengthString),
+        mb_strlen($invalidMinLengthString),
         NewVaultConfiguration::MIN_LENGTH,
         'NewVaultConfiguration::address'
     )->getMessage()
 );
 
-it('should throw AssertionException when vault configuration address is \'._@\'', function (): void {
+it('should throw an exception when vault configuration address is \'._@\'', function (): void {
     new NewVaultConfiguration(
         $this->encryption,
-        'myVault',
-        $this->vault,
         '._@',
         8200,
         'myStorage',
         'myRoleId',
-        'mySecretId'
+        'mySecretId',
+        'myVault',
     );
 })->throws(
-    AssertionException::class,
-    AssertionException::ipOrDomain('._@', 'NewVaultConfiguration::address')->getMessage()
+    \InvalidArgumentException::class,
+    '[NewVaultConfiguration::address] The value "._@" was expected to be a valid IP address or hostname'
 );
+
+it('should accept a vault address containing underscores (NETBIOS / Active Directory)', function (): void {
+    $vaultConfiguration = new NewVaultConfiguration(
+        $this->encryption,
+        'netbios_name.local',
+        8200,
+        'myStorage',
+        'myRoleId',
+        'mySecretId',
+        'myVault',
+    );
+    expect($vaultConfiguration->getAddress())->toBe('netbios_name.local');
+});
 
 it(
     'should throw InvalidArgumentException when vault configuration port value is lower than allowed range',
     function (): void {
         new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             '127.0.0.1',
             0,
             'myStorage',
             'myRoleId',
-            'mySecretId'
+            'mySecretId',
+            'myVault',
         );
     }
 )->throws(
@@ -155,13 +161,12 @@ it(
 it('should throw InvalidArgumentException when vault configuration port exceeds allowed range', function (): void {
     new NewVaultConfiguration(
         $this->encryption,
-        'myVault',
-        $this->vault,
         '127.0.0.1',
         NewVaultConfiguration::MAX_PORT_VALUE + 1,
         'myStorage',
         'myRoleId',
-        'mySecretId'
+        'mySecretId',
+        'myVault',
     );
 })->throws(
     InvalidArgumentException::class,
@@ -177,20 +182,19 @@ it(
     function () use ($invalidMinLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             '127.0.0.1',
             8200,
             $invalidMinLengthString,
             'myRoleId',
-            'mySecretId'
+            'mySecretId',
+            'myVault',
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::minLength(
         $invalidMinLengthString,
-        strlen($invalidMinLengthString),
+        mb_strlen($invalidMinLengthString),
         NewVaultConfiguration::MIN_LENGTH,
         'NewVaultConfiguration::rootPath'
     )->getMessage()
@@ -201,20 +205,19 @@ it(
     function () use ($invalidNameMaxLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             '127.0.0.1',
             8200,
             $invalidNameMaxLengthString,
             'myRoleId',
-            'mySecretId'
+            'mySecretId',
+            'myVault',
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::maxLength(
         $invalidNameMaxLengthString,
-        strlen($invalidNameMaxLengthString),
+        mb_strlen($invalidNameMaxLengthString),
         NewVaultConfiguration::NAME_MAX_LENGTH,
         'NewVaultConfiguration::rootPath'
     )->getMessage()
@@ -225,20 +228,19 @@ it(
     function () use ($invalidMinLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             '127.0.0.1',
             8200,
             'myStorage',
             $invalidMinLengthString,
-            'mySecretId'
+            'mySecretId',
+            'myVault',
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::minLength(
         $invalidMinLengthString,
-        strlen($invalidMinLengthString),
+        mb_strlen($invalidMinLengthString),
         NewVaultConfiguration::MIN_LENGTH,
         'NewVaultConfiguration::roleId'
     )->getMessage()
@@ -249,20 +251,19 @@ it(
     function () use ($invalidMaxLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             '127.0.0.1',
             8200,
             'myStorage',
             $invalidMaxLengthString,
-            'mySecretId'
+            'mySecretId',
+            'myVault',
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::maxLength(
         $invalidMaxLengthString,
-        strlen($invalidMaxLengthString),
+        mb_strlen($invalidMaxLengthString),
         NewVaultConfiguration::MAX_LENGTH,
         'NewVaultConfiguration::roleId'
     )->getMessage()
@@ -273,20 +274,19 @@ it(
     function () use ($invalidMinLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             '127.0.0.1',
             8200,
             'myStorage',
             'myRoleId',
-            $invalidMinLengthString
+            $invalidMinLengthString,
+            'myVault',
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::minLength(
         $invalidMinLengthString,
-        strlen($invalidMinLengthString),
+        mb_strlen($invalidMinLengthString),
         NewVaultConfiguration::MIN_LENGTH,
         'NewVaultConfiguration::secretId'
     )->getMessage()
@@ -297,20 +297,19 @@ it(
     function () use ($invalidMaxLengthString): void {
         new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             '127.0.0.1',
             8200,
             'myStorage',
             'myRoleId',
-            $invalidMaxLengthString
+            $invalidMaxLengthString,
+            'myVault',
         );
     }
 )->throws(
     InvalidArgumentException::class,
     AssertionException::maxLength(
         $invalidMaxLengthString,
-        strlen($invalidMaxLengthString),
+        mb_strlen($invalidMaxLengthString),
         NewVaultConfiguration::MAX_LENGTH,
         'NewVaultConfiguration::secretId'
     )->getMessage()
@@ -321,17 +320,15 @@ it(
     function (): void {
         $newVaultConfiguration = new NewVaultConfiguration(
             $this->encryption,
-            'myVault',
-            $this->vault,
             '127.0.0.1',
             8200,
             'myStorage',
             'myRoleId',
-            'mySecretId'
+            'mySecretId',
+            'myVault',
         );
 
         expect($newVaultConfiguration->getName())->toBe('myVault');
-        expect($newVaultConfiguration->getVault())->toBeInstanceOf(Vault::class);
         expect($newVaultConfiguration->getAddress())->toBe('127.0.0.1');
         expect($newVaultConfiguration->getPort())->toBe(8200);
         expect($newVaultConfiguration->getRootPath())->toBe('myStorage');

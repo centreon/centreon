@@ -1,19 +1,19 @@
 import {
   apiBase,
   applyConfigurationViaClapi,
-  getStatusNumberFromString,
-  checkThatConfigurationIsExported,
   checkServicesAreMonitored,
-  submitResultsViaClapi,
-  versionApi,
+  checkThatConfigurationIsExported,
+  getStatusNumberFromString,
   insertFixture,
   SubmitResult,
-  updateFixturesResult
+  submitResultsViaClapi,
+  updateFixturesResult,
+  versionApi
 } from '../../commons';
 
 interface Criteria {
   name: string;
-  object_type: string | null;
+  objectType: string | null;
   type: string;
   value: Array<{ id: string; name: string }>;
 }
@@ -59,7 +59,7 @@ const initializeResourceData = (): Cypress.Chainable => {
   return cy.wrap(Promise.all(files.map(insertFixture)));
 };
 
-const initializeAckChildRessources = (): Cypress.Chainable => {
+const initializeAckChildResources = (): Cypress.Chainable => {
   const files = [
     'resources/clapi/host3/01-add.json',
     'resources/clapi/host3/02-enable-passive-check.json',
@@ -73,7 +73,7 @@ const initializeAckChildRessources = (): Cypress.Chainable => {
   return cy.wrap(Promise.all(files.map(insertFixture)));
 };
 
-const initializeAckRessources = (): Cypress.Chainable => {
+const initializeAckResources = (): Cypress.Chainable => {
   const files = [
     'resources/clapi/host1/01-add.json',
     'resources/clapi/host1/02-enable-passive-check.json',
@@ -91,25 +91,27 @@ const initializeAckRessources = (): Cypress.Chainable => {
 
 const insertAckResourceFixtures = (): Cypress.Chainable => {
   const dateBeforeLogin = new Date();
-  let results;
-  updateFixturesResult().then((submitResult) => {
+  let results: Array<SubmitResult>;
+  updateFixturesResult().then((submitResult: Array<SubmitResult>) => {
     results = submitResult;
   });
 
   return cy
     .setUserTokenApiV1()
-    .then(initializeAckRessources)
-    .then(applyConfigurationViaClapi)
-    .then(initializeAckChildRessources)
+    .then(initializeAckResources)
+    .then(initializeAckChildResources)
     .then(applyConfigurationViaClapi)
     .then(() => checkThatConfigurationIsExported({ dateBeforeLogin }))
     .then(() =>
       checkServicesAreMonitored([{ name: serviceInAcknowledgementName }])
     )
     .then(() => submitResultsViaClapi(results))
-    .refreshListing()
-    .then(() => cy.contains(serviceInAcknowledgementName, { timeout: 30000 }))
-    .then(() => cy.contains('submit_status_2', { timeout: 30000 }));
+    .then(() =>
+      checkServicesAreMonitored([
+        { name: serviceInAcknowledgementName, output: 'submit_status_2' }
+      ])
+    )
+    .refreshListing();
 };
 
 const setUserFilter = (body: Filter): Cypress.Chainable => {
@@ -167,19 +169,16 @@ const tearDownAckResource = (): Cypress.Chainable => {
 const checkIfUserNotificationsAreEnabled = (): void => {
   cy.log('Checking is user notifications are enabled.');
 
-  const query = `SELECT contact_enable_notifications FROM contact WHERE contact_id = 1`;
+  const query =
+    'SELECT contact_enable_notifications FROM contact WHERE contact_id = 1';
 
-  cy.requestOnDatabase({ database: 'centreon', query }).then(
-    (value): Cypress.Chainable<null> | null => {
-      const notificationAreEnabled = value === 1;
-
-      if (notificationAreEnabled) {
-        return null;
-      }
-
-      throw new Error(`User notifications are disabled.`);
+  cy.requestOnDatabase({ database: 'centreon', query }).then(([rows]) => {
+    if (rows.length && rows[0].contact_enable_notifications === '1') {
+      return null;
     }
-  );
+
+    throw new Error('User notifications are disabled.');
+  });
 };
 
 const submitCustomResultsViaClapi = (
@@ -197,11 +196,10 @@ const submitCustomResultsViaClapi = (
 };
 
 const clearCentengineLogs = (): Cypress.Chainable => {
-  return cy.exec(
-    `docker exec -i ${Cypress.env(
-      'dockerName'
-    )} truncate -s 0 /var/log/centreon-engine/centengine.log`
-  );
+  return cy.execInContainer({
+    command: 'truncate -s 0 /var/log/centreon-engine/centengine.log',
+    name: 'web'
+  });
 };
 
 const checkIfNotificationsAreNotBeingSent = (): void => {
@@ -209,16 +207,15 @@ const checkIfNotificationsAreNotBeingSent = (): void => {
 
   const logToSearch = '[notifications] [info]';
 
-  cy.exec(
-    `docker exec -i ${Cypress.env(
-      'dockerName'
-    )} sh -c "grep -iw '${logToSearch}' /var/log/centreon-engine/centengine.log | tail -1"`
-  ).then(({ stdout }): Cypress.Chainable<null> | null => {
-    if (!stdout) {
+  cy.execInContainer({
+    command: `grep -iw '${logToSearch}' /var/log/centreon-engine/centengine.log | tail -1`,
+    name: 'web'
+  }).then(({ output }): Cypress.Chainable<null> | null => {
+    if (!output) {
       return null;
     }
 
-    throw new Error(`Notifications are being sent to contacts.`);
+    throw new Error('Notifications are being sent to contacts.');
   });
 };
 
@@ -236,29 +233,106 @@ const actions = {
   setDowntime: 'Set downtime'
 };
 
+interface UnhandledCount {
+  total: string | number;
+  unhandled: string | number;
+}
+
+interface HostsTopCounter {
+  down: UnhandledCount;
+  ok: string | number;
+  pending: string | number;
+  unreachable: UnhandledCount;
+}
+
+interface ServicesTopCounter {
+  critical: UnhandledCount;
+  ok: string | number;
+  pending: string | number;
+  unknown: UnhandledCount;
+  warning: UnhandledCount;
+}
+
+interface TopCounterBubble {
+  ariaLabel: string;
+  tooltip: string;
+}
+
+const unhandledTooltip = (
+  status: string,
+  { total, unhandled }: UnhandledCount
+): string => `${status} — ${unhandled} unhandled out of ${total}`;
+
+const totalTooltip = (status: string, total: string | number): string =>
+  `${status} — ${total} in total`;
+
+const getHostsTopCounterBubbles = (
+  counter: HostsTopCounter
+): Array<TopCounterBubble> => [
+  {
+    ariaLabel: 'Down status hosts',
+    tooltip: unhandledTooltip('Down', counter.down)
+  },
+  {
+    ariaLabel: 'Unreachable status hosts',
+    tooltip: unhandledTooltip('Unreachable', counter.unreachable)
+  },
+  { ariaLabel: 'Up status hosts', tooltip: totalTooltip('Up', counter.ok) },
+  {
+    ariaLabel: 'Pending status hosts',
+    tooltip: totalTooltip('Pending', counter.pending)
+  }
+];
+
+const getServicesTopCounterBubbles = (
+  counter: ServicesTopCounter
+): Array<TopCounterBubble> => [
+  {
+    ariaLabel: 'Critical status services',
+    tooltip: unhandledTooltip('Critical', counter.critical)
+  },
+  {
+    ariaLabel: 'Warning status services',
+    tooltip: unhandledTooltip('Warning', counter.warning)
+  },
+  {
+    ariaLabel: 'Unknown status services',
+    tooltip: unhandledTooltip('Unknown', counter.unknown)
+  },
+  { ariaLabel: 'OK status services', tooltip: totalTooltip('OK', counter.ok) },
+  {
+    ariaLabel: 'Pending status services',
+    tooltip: totalTooltip('Pending', counter.pending)
+  }
+];
+
 let customFilterId = null;
 
 export {
-  stateFilterContainer,
-  searchInput,
-  refreshButton,
-  resourceMonitoringApi,
   actionBackgroundColors,
   actions,
-  serviceInAcknowledgementName,
-  hostInAcknowledgementName,
-  hostChildInAcknowledgementName,
-  serviceInDtName,
-  secondServiceInDtName,
-  setUserFilter,
-  deleteUserFilter,
-  tearDownResource,
-  checkIfUserNotificationsAreEnabled,
-  insertAckResourceFixtures,
-  submitCustomResultsViaClapi,
   checkIfNotificationsAreNotBeingSent,
+  checkIfUserNotificationsAreEnabled,
   clearCentengineLogs,
+  deleteUserFilter,
+  getHostsTopCounterBubbles,
+  getServicesTopCounterBubbles,
+  type HostsTopCounter,
+  hostChildInAcknowledgementName,
+  hostInAcknowledgementName,
+  initializeResourceData,
+  insertAckResourceFixtures,
+  refreshButton,
+  resourceMonitoringApi,
+  type ServicesTopCounter,
+  searchInput,
+  secondServiceInDtName,
+  serviceInAcknowledgementName,
+  serviceInDtName,
+  setUserFilter,
+  stateFilterContainer,
+  submitCustomResultsViaClapi,
   tearDownAckResource,
-  typeToSearchInput,
-  initializeResourceData
+  tearDownResource,
+  typeToSearchInput
 };

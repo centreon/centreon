@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,7 @@ namespace CentreonNotification\Domain\Entity;
 
 use Centreon\Infrastructure\CentreonLegacyDB\Mapping;
 use PDO;
-use Symfony\Component\Serializer\Annotation as Serializer;
+use Symfony\Component\Serializer\Attribute as Serializer;
 
 /**
  * Escalation entity.
@@ -41,21 +41,23 @@ class Escalation implements Mapping\MetadataInterface
      * $this->repository->getClassMetadata()->getTableName()
      * </example>
      */
-    public const TABLE = 'escalation',
-                 ENTITY_IDENTIFICATOR_COLUMN = 'esc_id';
+    public const TABLE = 'escalation';
 
     /**
-     * @Serializer\Groups({Escalation::SERIALIZER_GROUP_LIST})
+     * Use class metadata instead calling of this constant.
      *
-     * @var int an identification of entity
+     * <example>
+     * $this->repository->getClassMetadata()->getTableName()
+     * </example>
      */
+    public const ENTITY_IDENTIFICATOR_COLUMN = 'esc_id';
+
+    /** @var int an identification of entity */
+    #[Serializer\Groups([Escalation::SERIALIZER_GROUP_LIST])]
     private $id;
 
-    /**
-     * @Serializer\Groups({Escalation::SERIALIZER_GROUP_LIST})
-     *
-     * @var string escalation name
-     */
+    /** @var string escalation name */
+    #[Serializer\Groups([Escalation::SERIALIZER_GROUP_LIST])]
     private $name;
 
     /**

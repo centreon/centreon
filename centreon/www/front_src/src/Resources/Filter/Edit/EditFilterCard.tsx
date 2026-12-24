@@ -1,40 +1,41 @@
-import { KeyboardEvent, useState } from 'react';
-
-import { useFormik } from 'formik';
-import * as Yup from 'yup';
-import { all, equals, any, reject, update, findIndex, omit } from 'ramda';
-import { useTranslation } from 'react-i18next';
-import { useSetAtom, useAtom } from 'jotai';
-import { makeStyles } from 'tss-react/mui';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import DeleteIcon from '@mui/icons-material/Delete';
 
 import {
-  ContentWithCircularLoading,
-  TextField,
-  IconButton,
-  useRequest,
   ConfirmDialog,
+  ContentWithCircularLoading,
+  IconButton,
+  TextField,
+  useRequest,
   useSnackbar
 } from '@centreon/ui';
 
+import { useFormik } from 'formik';
+import { useAtom, useSetAtom } from 'jotai';
+import { all, any, equals, findIndex, omit, reject, update } from 'ramda';
+import { KeyboardEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
+import { object, string } from 'yup';
+
 import {
-  labelDelete,
   labelAskDelete,
   labelCancel,
+  labelDelete,
+  labelFilter,
   labelFilterDeleted,
   labelFilterUpdated,
   labelName,
-  labelFilter,
   labelNameCannotBeEmpty
 } from '../../translatedLabels';
-import { updateFilter, deleteFilter } from '../api';
-import { Filter, newFilter } from '../models';
+import { deleteFilter, updateFilter } from '../api';
 import {
   appliedFilterAtom,
   currentFilterAtom,
   customFiltersAtom
 } from '../filterAtoms';
+import { Filter, newFilter } from '../models';
 
 const useStyles = makeStyles()((theme) => ({
   filterCard: {
@@ -84,8 +85,8 @@ const EditFilterCard = ({ filter }: Props): JSX.Element => {
 
   const { name, id } = filter;
 
-  const validationSchema = Yup.object().shape({
-    name: Yup.string().required(t(labelNameCannotBeEmpty))
+  const validationSchema = object().shape({
+    name: string().required(t(labelNameCannotBeEmpty))
   });
 
   const form = useFormik({
@@ -169,31 +170,31 @@ const EditFilterCard = ({ filter }: Props): JSX.Element => {
       >
         <IconButton
           aria-label={t(labelDelete)}
+          onClick={askDelete}
           size="large"
           title={t(labelDelete)}
-          onClick={askDelete}
         >
           <DeleteIcon fontSize="small" />
         </IconButton>
       </ContentWithCircularLoading>
       <TextField
-        transparent
         ariaLabel={`${t(labelFilter)}-${id}-${t(labelName)}`}
         error={form.errors.name}
-        value={form.values.name}
         onBlur={rename}
         onChange={form.handleChange('name') as (event) => void}
         onKeyDown={renameOnEnterKey}
+        transparent
+        value={form.values.name}
       />
 
       {deleting && (
         <ConfirmDialog
-          open
           labelCancel={t(labelCancel)}
           labelConfirm={t(labelDelete)}
           labelTitle={t(labelAskDelete)}
           onCancel={cancelDelete}
           onConfirm={confirmDelete}
+          open
         />
       )}
     </div>

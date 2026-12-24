@@ -1,19 +1,19 @@
-import { useTranslation } from 'react-i18next';
-
-import { Tooltip, useMediaQuery, useTheme } from '@mui/material';
+import { Tooltip } from '@mui/material';
 
 import { IconButton } from '@centreon/ui';
 
-import ActionButton from '../ActionButton';
-import { labelActionNotPermitted } from '../../translatedLabels';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
 
-import useMediaQueryListing from './useMediaQueryListing';
+import { labelActionNotPermitted } from '../../translatedLabels';
+import ActionButton from '../ActionButton';
 
 interface Props {
   disabled: boolean;
+  displayCondensed?: boolean;
   icon: JSX.Element;
   label: string;
-  onClick: (event) => void;
+  onClick: (event: React.MouseEvent<HTMLElement>) => void;
   permitted?: boolean;
   testId: string;
 }
@@ -24,15 +24,10 @@ const ResourceActionButton = ({
   onClick,
   disabled,
   testId,
-  permitted = true
+  permitted = true,
+  displayCondensed = false
 }: Props): JSX.Element => {
-  const theme = useTheme();
   const { t } = useTranslation();
-
-  const { applyBreakPoint } = useMediaQueryListing();
-
-  const displayCondensed =
-    Boolean(useMediaQuery(theme.breakpoints.down(1024))) || applyBreakPoint;
 
   const title = permitted ? label : `${label} (${t(labelActionNotPermitted)})`;
 
@@ -42,9 +37,9 @@ const ResourceActionButton = ({
         ariaLabel={t(label) as string}
         data-testid={testId}
         disabled={disabled}
+        onClick={onClick}
         size="large"
         title={title}
-        onClick={onClick}
       >
         {icon}
       </IconButton>
@@ -58,9 +53,9 @@ const ResourceActionButton = ({
           aria-label={t(label) as string}
           data-testid={testId}
           disabled={disabled}
+          onClick={onClick}
           startIcon={icon}
           variant="contained"
-          onClick={onClick}
         >
           {label}
         </ActionButton>

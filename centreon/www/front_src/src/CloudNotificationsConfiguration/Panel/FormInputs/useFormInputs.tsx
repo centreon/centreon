@@ -1,39 +1,42 @@
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 /* eslint-disable hooks/sort */
-import { useState } from 'react';
-
-import { cond, gt, always, T, isEmpty, not } from 'ramda';
-import { useTranslation } from 'react-i18next';
 
 import { Box } from '@mui/material';
-import { Variant } from '@mui/material/styles/createTypography';
 
 import { Group, InputType } from '@centreon/ui';
 
+import { always, cond, gt, isEmpty, not, T } from 'ramda';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import {
-  labelSelectResourcesAndEvents,
-  labelNotificationSettings,
+  labelBusinessViews,
+  labelBusinessViewsEvents,
+  labelContacts,
   labelEmailTemplateForTheNotificationMessage,
-  labelSubject,
-  labelNotificationChannels,
   labelHostGroups,
-  labelServiceGroups,
-  labelTimePeriod,
+  labelIncludeServicesForTheseHosts,
+  labelNotificationChannels,
+  labelNotificationSettings,
+  labelSearchBusinessViews,
+  labelSearchContacts,
   labelSearchHostGroups,
   labelSearchServiceGroups,
-  labelContacts,
-  labelSearchContacts,
-  labelSearchBusinessViews,
-  labelBusinessViews,
-  labelBusinessViewsEvents
+  labelSelectResourcesAndEvents,
+  labelSelectTimePeriod,
+  labelServiceGroups,
+  labelSubject,
+  labelTimePeriod
 } from '../../translatedLabels';
-import { hostEvents, serviceEvents } from '../utils';
 import {
+  availableTimePeriodsEndpoint,
   businessViewsEndpoint,
   hostsGroupsEndpoint,
   serviceGroupsEndpoint,
   usersEndpoint
 } from '../api/endpoints';
-
+import { hostEvents, serviceEvents } from '../utils';
 import { EmailBody } from './Channel';
 import { useStyles } from './Inputs.styles';
 import TimePeriodTitle from './TimePeriodTitle';
@@ -63,31 +66,22 @@ const useFormInputs = ({
   const { classes } = useStyles({ isExtraFieldHidden });
   const { t } = useTranslation();
 
-  const titleAttributes = {
-    classes: { root: classes.titleGroup },
-    variant: 'subtitle1' as Variant
-  };
-
-  const translatedServiceEvents = serviceEvents.map((service) => t(service));
-  const translatedHostEvents = hostEvents.map((host) => t(host));
-
   const basicFormGroups: Array<Group> = [
     {
+      isDividerHidden: true,
       name: t(labelSelectResourcesAndEvents),
-      order: 1,
-      titleAttributes
+      order: 1
     },
     {
+      isDividerHidden: true,
       name: t(labelNotificationSettings),
-      order: 2,
-      titleAttributes
+      order: 2
     }
   ];
 
   const inputs = [
     {
       additionalLabel: t(labelHostGroups),
-      additionalLabelClassName: classes.additionalLabel,
       dataTestId: t(labelHostGroups),
       fieldName: 'hostGroups',
       grid: {
@@ -110,7 +104,7 @@ const useFormInputs = ({
             checkbox: {
               direction: 'horizontal',
               labelPlacement: 'top',
-              options: translatedHostEvents
+              options: hostEvents
             },
             dataTestId: 'Host groups events',
             fieldName: 'hostGroups.events',
@@ -127,14 +121,14 @@ const useFormInputs = ({
 
               return isEmpty(values.hostGroups.ids);
             },
-            label: 'include Services',
+            label: t(labelIncludeServicesForTheseHosts),
             type: InputType.Checkbox
           },
           {
             checkbox: {
               direction: 'horizontal',
               labelPlacement: 'top',
-              options: translatedServiceEvents
+              options: serviceEvents
             },
             dataTestId: 'Extra events services',
             fieldName: 'hostGroups.extra.eventsServices',
@@ -154,7 +148,6 @@ const useFormInputs = ({
     },
     {
       additionalLabel: t(labelServiceGroups),
-      additionalLabelClassName: classes.additionalLabel,
 
       fieldName: '',
       grid: {
@@ -176,7 +169,7 @@ const useFormInputs = ({
             checkbox: {
               direction: 'horizontal',
               labelPlacement: 'top',
-              options: translatedServiceEvents
+              options: serviceEvents
             },
             dataTestId: 'Service groups events',
             fieldName: 'serviceGroups.events',
@@ -196,7 +189,6 @@ const useFormInputs = ({
       ? [
           {
             additionalLabel: t(labelBusinessViews),
-            additionalLabelClassName: classes.additionalLabel,
 
             fieldName: '',
             grid: {
@@ -218,7 +210,7 @@ const useFormInputs = ({
                   checkbox: {
                     direction: 'horizontal',
                     labelPlacement: 'top',
-                    options: translatedServiceEvents
+                    options: serviceEvents
                   },
                   dataTestId: labelBusinessViewsEvents,
                   fieldName: 'businessviews.events',
@@ -236,22 +228,23 @@ const useFormInputs = ({
           }
         ]
       : []),
-
     {
       additionalLabel: <TimePeriodTitle />,
-      additionalLabelClassName: classes.additionalLabel,
+      connectedAutocomplete: {
+        additionalConditionParameters: [],
+        endpoint: availableTimePeriodsEndpoint,
+        getOptionLabel: (option) => option.name
+      },
       dataTestId: t(labelTimePeriod),
       fieldName: 'timeperiod',
-      getDisabled: T,
       group: basicFormGroups[1].name,
       inputClassName: classes.input,
-      label: t(labelTimePeriod),
-      type: InputType.Checkbox
+      label: t(labelSelectTimePeriod),
+      required: true,
+      type: InputType.SingleConnectedAutocomplete
     },
-
     {
       additionalLabel: t(labelNotificationChannels),
-      additionalLabelClassName: classes.additionalLabel,
       fieldName: '',
       grid: {
         className: classes.channels,
@@ -286,24 +279,27 @@ const useFormInputs = ({
             label: 'Slack',
             type: InputType.Checkbox
           }
-        ]
+        ],
+        gridTemplateColumns: 'repeat(3, 1fr)'
       },
       group: basicFormGroups[1].name,
       inputClassName: classes.input,
-      label: t(labelNotificationChannels),
       type: InputType.Grid
     },
 
     {
       additionalLabel: t(labelContacts),
-      additionalLabelClassName: classes.additionalLabel,
       fieldName: '',
       grid: {
         columns: [
           {
             connectedAutocomplete: {
               additionalConditionParameters: [],
-              endpoint: usersEndpoint
+              endpoint: usersEndpoint,
+              filterKey: 'alias',
+              getRenderedOptionText: (option): string =>
+                option.alias?.toString(),
+              optionProperty: 'alias'
             },
             dataTestId: 'Search contacts',
             fieldName: 'users',

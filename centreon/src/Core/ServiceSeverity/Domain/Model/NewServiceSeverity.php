@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,12 +28,12 @@ use Centreon\Domain\Common\Assertion\Assertion;
 
 class NewServiceSeverity
 {
-    public const MAX_NAME_LENGTH = 200,
-        MIN_NAME_LENGTH = 1,
-        MAX_ALIAS_LENGTH = 200,
-        MIN_ALIAS_LENGTH = 1,
-        MIN_LEVEL_VALUE = -128,
-        MAX_LEVEL_VALUE = 127;
+    public const MAX_NAME_LENGTH = 200;
+    public const MIN_NAME_LENGTH = 1;
+    public const MAX_ALIAS_LENGTH = 200;
+    public const MIN_ALIAS_LENGTH = 1;
+    public const MIN_LEVEL_VALUE = -128;
+    public const MAX_LEVEL_VALUE = 127;
 
     protected bool $isActivated = true;
 
@@ -51,7 +51,7 @@ class NewServiceSeverity
         protected string $name,
         protected string $alias,
         protected int $level,
-        protected int $iconId
+        protected int $iconId,
     ) {
         $this->name = trim($name);
         $this->alias = trim($alias);

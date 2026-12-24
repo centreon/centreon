@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,9 +32,16 @@ class DataSource
         private readonly ?int $lastValue,
         private readonly ?int $averageValue,
         private readonly ?int $total,
+        private readonly ?float $transparency,
+        private readonly ?string $colorArea,
+        private readonly bool $isFilled,
+        private readonly bool $isInverted,
+        private readonly ?string $legend,
+        private readonly bool $isStacked,
+        private readonly ?int $order,
         private readonly int $tickness,
         private readonly int $colorMode,
-        private readonly string $lineColor
+        private readonly string $lineColor,
     ) {
     }
 
@@ -81,5 +88,40 @@ class DataSource
     public function getLineColor(): string
     {
         return $this->lineColor;
+    }
+
+    public function getTransparency(): ?float
+    {
+        return $this->transparency;
+    }
+
+    public function getColorArea(): ?string
+    {
+        return $this->colorArea;
+    }
+
+    public function isFilled(): bool
+    {
+        return $this->isFilled;
+    }
+
+    public function isInverted(): bool
+    {
+        return $this->isInverted;
+    }
+
+    public function getLegend(): ?string
+    {
+        return $this->legend;
+    }
+
+    public function isStacked(): bool
+    {
+        return $this->isStacked;
+    }
+
+    public function getOrder(): ?int
+    {
+        return $this->order;
     }
 }

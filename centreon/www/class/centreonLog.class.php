@@ -1,115 +1,86 @@
 <?php
+
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
+use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
+
+/**
+ * @deprecated use {@see \Adaptation\Log\Logger::create()}
+ */
 class CentreonUserLog
 {
-    private static $instance;
-    private $errorType;
-    private $uid;
-    private $path;
-
     public const TYPE_LOGIN = 1;
     public const TYPE_SQL = 2;
     public const TYPE_LDAP = 3;
     public const TYPE_UPGRADE = 4;
 
-    /*
-     * Constructor
+    /** @var CentreonUserLog */
+    private static $instance;
+
+    /** @var int */
+    private $uid;
+
+    /**
+     * @param int $uid
+     * @param CentreonDB $pearDB unused, kept for BC
      */
     public function __construct($uid, $pearDB)
     {
-
         $this->uid = $uid;
-        $this->errorType = array();
-
-        /*
-         * Get Log directory path
-         */
-        $DBRESULT = $pearDB->query("SELECT * FROM `options` WHERE `key` = 'debug_path'");
-        while ($res = $DBRESULT->fetchRow()) {
-            $optGen[$res["key"]] = $res["value"];
-        }
-        $DBRESULT->closeCursor();
-
-        /*
-         * Init log Directory
-         */
-        if (isset($optGen["debug_path"]) && $optGen["debug_path"] != "") {
-            $this->path = $optGen["debug_path"];
-        } else {
-            $this->path = _CENTREON_LOG_;
-        }
-
-        $this->errorType[self::TYPE_LOGIN] = $this->path . "/login.log";
-        $this->errorType[self::TYPE_SQL] = $this->path . "/sql-error.log";
-        $this->errorType[self::TYPE_LDAP] = $this->path . "/ldap.log";
-        $this->errorType[self::TYPE_UPGRADE] = $this->path . "/upgrade.log";
     }
 
-    /*
-     * Function for writing logs
+    /**
+     * @param int $id one of the TYPE_* constants
+     * @param string $str
+     * @param int $print
+     * @param int $page
+     * @param int $option
      */
-
-    public function insertLog($id, $str, $print = 0, $page = 0, $option = 0)
+    public function insertLog($id, $str, $print = 0, $page = 0, $option = 0): void
     {
-        /*
-         * Construct alert message
-         * Take care before modifying this message pattern as it may break tools such as fail2ban
-         */
-        $string = date("Y-m-d H:i:s") . "|" . $this->uid . "|$page|$option|$str";
-
-        /*
-         * Display error on Standard exit
-         */
         if ($print) {
-            print htmlspecialchars($str);
+            echo htmlspecialchars($str);
         }
 
-        /*
-         * Replace special char
-         */
-        $string = str_replace("`", "", $string);
-        $string = str_replace("*", "\*", $string);
+        $message = str_replace(['`', '*'], ['', '\*'], (string) $str);
 
-        /*
-         * Write Error in log file.
-         */
-        file_put_contents($this->errorType[$id], $string . "\n", FILE_APPEND);
+        $context = [
+            'uid' => $this->uid,
+            'page' => $page,
+            'option' => $option,
+        ];
+
+        Logger::create(self::resolveChannel((int) $id))->info($message, $context);
+
+        if ((int) $id === self::TYPE_LOGIN) {
+            $this->mirrorAuthenticationEventToLegacyFile((string) $str, $page, $option);
+        }
     }
 
-    public function setUID($uid)
+    /**
+     * @param int $uid
+     */
+    public function setUID($uid): void
     {
         $this->uid = $uid;
     }
@@ -118,78 +89,267 @@ class CentreonUserLog
      * Singleton
      *
      * @param int $uid The user id
-     * @return CentreonUserLog
+     *
+     * @throws Exception
      */
-    public static function singleton($uid = 0)
+    public static function singleton($uid = 0): CentreonUserLog
     {
-        if (is_null(self::$instance)) {
-            self::$instance = new CentreonUserLog($uid, CentreonDB::factory('centreon'));
+        if (! self::$instance instanceof self) {
+            self::$instance = new CentreonUserLog($uid, null);
         }
+
         return self::$instance;
+    }
+
+    /**
+     * Mirror an authentication event to the historical login.log file.
+     *
+     * Authentication events are now routed to the Monolog "authentication" channel
+     * (prod.access.log). This duplicate write keeps the legacy pipe-delimited format and
+     * file path so external consumers that watch /var/log/centreon/login.log (fail2ban
+     * jails matching the "Authentication failed" line with the client IP, SIEM parsers)
+     * keep working unchanged. It is transitional and will be removed in a future release
+     * once those consumers read the Monolog access log instead.
+     *
+     * @param string $str the raw message as passed by the caller
+     * @param int $page
+     * @param int $option
+     */
+    private function mirrorAuthenticationEventToLegacyFile(string $str, $page, $option): void
+    {
+        $logDir = defined('_CENTREON_LOG_') ? _CENTREON_LOG_ : '/var/log/centreon';
+        // Neutralize line breaks and the field delimiter in the message before assembling
+        // the pipe-delimited line, so a crafted message cannot split or forge records, while
+        // keeping the historical backtick-strip / asterisk-escape. Matches LoggerAuthentication.
+        $sanitizedStr = str_replace(["\r", "\n", '|', '`', '*'], [' ', ' ', ' ', '', '\*'], $str);
+        $line = date('Y-m-d H:i:s') . '|' . $this->uid . "|{$page}|{$option}|" . $sanitizedStr;
+
+        try {
+            $written = file_put_contents($logDir . '/login.log', $line . "\n", FILE_APPEND | LOCK_EX);
+            if ($written === false) {
+                error_log(sprintf('CentreonUserLog: unable to mirror authentication event to %s/login.log', $logDir));
+            }
+        } catch (Throwable $e) {
+            error_log(sprintf('CentreonUserLog: unable to mirror authentication event to login.log: %s', $e->getMessage()));
+        }
+    }
+
+    private static function resolveChannel(int $type): LogChannelEnum
+    {
+        return match ($type) {
+            self::TYPE_LOGIN, self::TYPE_LDAP => LogChannelEnum::AUTHENTICATION,
+            self::TYPE_UPGRADE => LogChannelEnum::UPGRADE,
+            default => LogChannelEnum::WEB,
+        };
     }
 }
 
+/**
+ * @deprecated use {@see \Adaptation\Log\Logger::create()}
+ */
 class CentreonLog
 {
-    private $errorType;
-    private $path;
+    public const LEVEL_DEBUG = LogLevel::DEBUG;
+    public const LEVEL_NOTICE = LogLevel::NOTICE;
+    public const LEVEL_INFO = LogLevel::INFO;
+    public const LEVEL_WARNING = LogLevel::WARNING;
+    public const LEVEL_ERROR = LogLevel::ERROR;
+    public const LEVEL_CRITICAL = LogLevel::CRITICAL;
+    public const LEVEL_ALERT = LogLevel::ALERT;
+    public const LEVEL_EMERGENCY = LogLevel::EMERGENCY;
+    public const TYPE_LOGIN = 1;
+    public const TYPE_SQL = 2;
+    public const TYPE_LDAP = 3;
+    public const TYPE_UPGRADE = 4;
+    public const TYPE_PLUGIN_PACK_MANAGER = 5;
+    public const TYPE_BUSINESS_LOG = 6;
 
-    /*
-     * Constructor
+    /** @var list<string> the PSR-3 levels accepted by {@see self::log()} */
+    private const VALID_LEVELS = [
+        self::LEVEL_DEBUG,
+        self::LEVEL_NOTICE,
+        self::LEVEL_INFO,
+        self::LEVEL_WARNING,
+        self::LEVEL_ERROR,
+        self::LEVEL_CRITICAL,
+        self::LEVEL_ALERT,
+        self::LEVEL_EMERGENCY,
+    ];
+
+    /** @var array<string,LoggerInterface> memoized loggers, keyed by channel value */
+    private array $loggers = [];
+
+    /**
+     * @param array<int,string> $customLogFiles unused, kept for BC
+     * @param string $pathLogFile unused, kept for BC
      */
-
-    public function __construct($customLogs = array())
+    public function __construct(array $customLogFiles = [], string $pathLogFile = '')
     {
-        $this->errorType = array();
-
-        /*
-         * Init log Directory
-         */
-        $this->path = _CENTREON_LOG_;
-
-        $this->errorType[1] = $this->path . "/login.log";
-        $this->errorType[2] = $this->path . "/sql-error.log";
-        $this->errorType[3] = $this->path . "/ldap.log";
-        $this->errorType[4] = $this->path . "/upgrade.log";
-        $this->errorType[5] = $this->path . '/plugin-pack-manager.log';
-
-        foreach ($customLogs as $key => $value) {
-            if (!preg_match('@' . $this->path . '@', $value)) {
-                $value = $this->path . '/' . $value;
-            }
-            $this->errorType[$key] = $value;
-        }
     }
 
-    /*
-     * Function for writing logs
+    /**
+     * Factory
+     *
+     * @param array<int,string> $customLogs
      */
-
-    public function insertLog($id, $str, $print = 0, $page = 0, $option = 0)
+    public static function create(array $customLogs = [], string $pathLogFile = ''): CentreonLog
     {
-        /*
-         * Construct alerte message
-         */
-        $string = date("Y-m-d H:i") . "|$page|$option|$str";
+        return new CentreonLog($customLogs, $pathLogFile);
+    }
 
-        /*
-         * Display error on Standard exit
-         */
-        if ($print) {
-            print $str;
+    /**
+     * @param int $logTypeId one of the TYPE_* constants
+     * @param string $level one of the LEVEL_* constants (PSR-3)
+     * @param array<string,mixed> $customContext
+     */
+    public function log(
+        int $logTypeId,
+        string $level,
+        string $message,
+        array $customContext = [],
+        ?Throwable $exception = null,
+    ): void {
+        if ($message === '') {
+            return;
         }
 
+        if ($exception !== null) {
+            $customContext['exception'] = $exception;
+        }
 
-        /*
-         * Replace special char
-         */
-        $string = str_replace("`", "", $string);
-        $string = str_replace("*", "\*", $string);
+        $this->getLoggerForType($logTypeId)->log(
+            self::normalizeLevel($level),
+            $message,
+            $customContext,
+        );
+    }
 
+    /**
+     * @param array<string,mixed> $customContext
+     */
+    public function debug(int $logTypeId, string $message, array $customContext = [], ?Throwable $exception = null): void
+    {
+        $this->log($logTypeId, self::LEVEL_DEBUG, $message, $customContext, $exception);
+    }
 
-        /*
-         * Write Error in log file.
-         */
-        file_put_contents($this->errorType[$id], $string . "\n", FILE_APPEND);
+    /**
+     * @param array<string,mixed> $customContext
+     */
+    public function notice(int $logTypeId, string $message, array $customContext = [], ?Throwable $exception = null): void
+    {
+        $this->log($logTypeId, self::LEVEL_NOTICE, $message, $customContext, $exception);
+    }
+
+    /**
+     * @param array<string,mixed> $customContext
+     */
+    public function info(int $logTypeId, string $message, array $customContext = [], ?Throwable $exception = null): void
+    {
+        $this->log($logTypeId, self::LEVEL_INFO, $message, $customContext, $exception);
+    }
+
+    /**
+     * @param array<string,mixed> $customContext
+     */
+    public function warning(int $logTypeId, string $message, array $customContext = [], ?Throwable $exception = null): void
+    {
+        $this->log($logTypeId, self::LEVEL_WARNING, $message, $customContext, $exception);
+    }
+
+    /**
+     * @param array<string,mixed> $customContext
+     */
+    public function error(int $logTypeId, string $message, array $customContext = [], ?Throwable $exception = null): void
+    {
+        $this->log($logTypeId, self::LEVEL_ERROR, $message, $customContext, $exception);
+    }
+
+    /**
+     * @param array<string,mixed> $customContext
+     */
+    public function critical(int $logTypeId, string $message, array $customContext = [], ?Throwable $exception = null): void
+    {
+        $this->log($logTypeId, self::LEVEL_CRITICAL, $message, $customContext, $exception);
+    }
+
+    /**
+     * @param array<string,mixed> $customContext
+     */
+    public function alert(int $logTypeId, string $message, array $customContext = [], ?Throwable $exception = null): void
+    {
+        $this->log($logTypeId, self::LEVEL_ALERT, $message, $customContext, $exception);
+    }
+
+    /**
+     * @param array<string,mixed> $customContext
+     */
+    public function emergency(int $logTypeId, string $message, array $customContext = [], ?Throwable $exception = null): void
+    {
+        $this->log($logTypeId, self::LEVEL_EMERGENCY, $message, $customContext, $exception);
+    }
+
+    /**
+     * @param int $logTypeId
+     * @param string $logFileName
+     *
+     * @deprecated no-op kept for BC
+     */
+    public function pushLogFileHandler(int $logTypeId, string $logFileName): CentreonLog
+    {
+        return $this;
+    }
+
+    /**
+     * @deprecated paths are derived from APP_ENV
+     */
+    public function setPathLogFile(string $pathLogFile): CentreonLog
+    {
+        return $this;
+    }
+
+    /**
+     * @param int $id
+     * @param string $str
+     * @param int $print
+     * @param int $page
+     * @param int $option
+     *
+     * @deprecated use {@see CentreonLog::log()} instead
+     */
+    public function insertLog($id, $str, $print = 0, $page = 0, $option = 0): void
+    {
+        $message = "{$page}|{$option}|{$str}";
+
+        if ($print) {
+            echo $str;
+        }
+
+        $this->log(logTypeId: $id, level: self::LEVEL_ERROR, message: $message);
+    }
+
+    /**
+     * Maps the given level to a known PSR-3 level. Falls back to {@see self::LEVEL_ERROR}
+     * for empty or unknown values so a bad caller never silently drops the record
+     * (Monolog would otherwise reject an unknown level).
+     */
+    private static function normalizeLevel(string $level): string
+    {
+        $normalized = mb_strtolower($level);
+
+        return in_array($normalized, self::VALID_LEVELS, true) ? $normalized : self::LEVEL_ERROR;
+    }
+
+    private function getLoggerForType(int $logTypeId): LoggerInterface
+    {
+        $channel = match ($logTypeId) {
+            self::TYPE_LOGIN, self::TYPE_LDAP => LogChannelEnum::AUTHENTICATION,
+            self::TYPE_UPGRADE => LogChannelEnum::UPGRADE,
+            self::TYPE_PLUGIN_PACK_MANAGER => LogChannelEnum::PLUGIN_PACK_MANAGER,
+            default => LogChannelEnum::WEB,
+        };
+
+        // Memoize per channel: Logger::create() rebuilds a MonologAdapter with fresh
+        // handlers/processors on every call, which is wasteful on hot logging paths.
+        return $this->loggers[$channel->value] ??= Logger::create($channel);
     }
 }

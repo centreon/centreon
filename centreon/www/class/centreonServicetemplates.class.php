@@ -1,34 +1,19 @@
 <?php
 
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
@@ -38,7 +23,10 @@ require_once _CENTREON_PATH_ . 'www/class/centreonService.class.php';
 require_once _CENTREON_PATH_ . 'www/class/centreonInstance.class.php';
 
 /**
- *  Class that contains various methods for managing services
+ * Class
+ *
+ * @class CentreonServicetemplates
+ * @description Class that contains various methods for managing services
  */
 class CentreonServicetemplates extends CentreonService
 {
@@ -46,6 +34,8 @@ class CentreonServicetemplates extends CentreonService
      *  Constructor
      *
      * @param CentreonDB $db
+     *
+     * @throws PDOException
      */
     public function __construct($db)
     {
@@ -53,13 +43,12 @@ class CentreonServicetemplates extends CentreonService
     }
 
     /**
-     *
-     * @param integer $field
+     * @param int $field
      * @return array
      */
     public static function getDefaultValuesParameters($field)
     {
-        $parameters = array();
+        $parameters = [];
         $parameters['currentObject']['table'] = 'service';
         $parameters['currentObject']['id'] = 'service_id';
         $parameters['currentObject']['name'] = 'service_description';
@@ -86,35 +75,36 @@ class CentreonServicetemplates extends CentreonService
     }
 
     /**
-     * @param array  $values
-     * @param array  $options
+     * @param array $values
+     * @param array $options
      * @param string $register
      *
-     * @return array|type
+     * @throws PDOException
+     * @return array
      */
-    public function getObjectForSelect2($values = array(), $options = array(), $register = '1')
+    public function getObjectForSelect2($values = [], $options = [], $register = '1')
     {
-        $serviceList = array();
+        $serviceList = [];
         if (isset($options['withHosttemplate']) && $options['withHosttemplate'] === true) {
             $serviceList = parent::getObjectForSelect2($values, $options, '0');
         } else {
             $selectedServices = '';
             $listValues = '';
-            $queryValues = array();
-            if (!empty($values)) {
+            $queryValues = [];
+            if (! empty($values)) {
                 foreach ($values as $k => $v) {
                     $listValues .= ':service' . $v . ',';
-                    $queryValues['service' . $v] = (int)$v;
+                    $queryValues['service' . $v] = (int) $v;
                 }
                 $listValues = rtrim($listValues, ',');
-                $selectedServices .= "AND s.service_id IN ($listValues) ";
+                $selectedServices .= "AND s.service_id IN ({$listValues}) ";
             }
 
-            $queryService = 'SELECT DISTINCT s.service_id, s.service_description FROM service s ' .
-                'WHERE s.service_register = "0" ' . $selectedServices . 'ORDER BY s.service_description ';
+            $queryService = 'SELECT DISTINCT s.service_id, s.service_description FROM service s '
+                . 'WHERE s.service_register = "0" ' . $selectedServices . 'ORDER BY s.service_description ';
 
             $stmt = $this->db->prepare($queryService);
-            if (!empty($queryValues)) {
+            if ($queryValues !== []) {
                 foreach ($queryValues as $key => $id) {
                     $stmt->bindValue(':' . $key, $id, PDO::PARAM_INT);
                 }
@@ -122,7 +112,7 @@ class CentreonServicetemplates extends CentreonService
             $stmt->execute();
 
             while ($data = $stmt->fetch()) {
-                $serviceList[] = array('id' => $data['service_id'], 'text' => $data['service_description']);
+                $serviceList[] = ['id' => $data['service_id'], 'text' => $data['service_description']];
             }
         }
 
@@ -132,18 +122,14 @@ class CentreonServicetemplates extends CentreonService
     /**
      * @param $serviceTemplateName
      * @param bool $checkTemplates
-     * @return array
      * @throws Exception
+     * @return array
      */
     public function getLinkedServicesByName($serviceTemplateName, $checkTemplates = true)
     {
-        if ($checkTemplates) {
-            $register = 0;
-        } else {
-            $register = 1;
-        }
+        $register = $checkTemplates ? 0 : 1;
 
-        $linkedServices = array();
+        $linkedServices = [];
         $query = 'SELECT DISTINCT s.service_description '
             . 'FROM service s, service st '
             . 'WHERE s.service_template_model_stm_id = st.service_id '
@@ -153,8 +139,8 @@ class CentreonServicetemplates extends CentreonService
 
         try {
             $result = $this->db->query($query);
-        } catch (\PDOException $e) {
-            throw new \Exception('Error while getting linked services of ' . $serviceTemplateName);
+        } catch (PDOException $e) {
+            throw new Exception('Error while getting linked services of ' . $serviceTemplateName);
         }
 
         while ($row = $result->fetchRow()) {
@@ -168,11 +154,12 @@ class CentreonServicetemplates extends CentreonService
      * @param string $serviceTemplateName linked service template
      * @param string $hostTemplateName linked host template
      *
+     * @throws PDOException
      * @return array service ids
      */
     public function getServiceIdsLinkedToSTAndCreatedByHT($serviceTemplateName, $hostTemplateName)
     {
-        $serviceIds = array();
+        $serviceIds = [];
 
         $query = 'SELECT DISTINCT(s.service_id) '
             . 'FROM service s, service st, host h, host ht, host_service_relation hsr, host_service_relation hsrt,'
@@ -196,31 +183,31 @@ class CentreonServicetemplates extends CentreonService
     }
 
     /**
+     * @param bool $enable
      *
-     * @param string $q
      * @return array
      */
     public function getList($enable = false)
     {
-        $serviceTemplates = array();
+        $serviceTemplates = [];
 
-        $query = "SELECT SQL_CALC_FOUND_ROWS DISTINCT service_id, service_description "
-            . "FROM service "
+        $query = 'SELECT SQL_CALC_FOUND_ROWS DISTINCT service_id, service_description '
+            . 'FROM service '
             . "WHERE service_register = '0' ";
 
         if ($enable) {
             $query .= "AND service_activate = '1' ";
         }
 
-        $query .= "ORDER BY service_description ";
+        $query .= 'ORDER BY service_description ';
 
         try {
             $res = $this->db->query($query);
-        } catch (\PDOException $e) {
-            return array();
+        } catch (PDOException $e) {
+            return [];
         }
 
-        $serviceTemplates = array();
+        $serviceTemplates = [];
         while ($row = $res->fetchRow()) {
             $serviceTemplates[$row['service_id']] = $row['service_description'];
         }

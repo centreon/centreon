@@ -1,25 +1,26 @@
 import {
+  equals,
+  flatten,
+  head,
   isEmpty,
   isNil,
-  reject,
-  prop,
-  head,
-  toPairs,
-  flatten,
   pluck,
-  uniq,
-  equals
+  prop,
+  reject,
+  toPairs,
+  uniq
 } from 'ramda';
 
-import {
-  SearchMatch,
+import type {
+  ConditionsSearchParameter,
+  GetConditionsSearchQueryParameterValueState,
+  GetListsSearchQueryParameterValueProps,
+  ListsSearchParameter,
   RegexSearchParameter,
   RegexSearchQueryParameterValue,
+  SearchMatch,
   SearchParameter,
-  SearchQueryParameterValue,
-  ConditionsSearchParameter,
-  GetListsSearchQueryParameterValueProps,
-  GetConditionsSearchQueryParameterValueState
+  SearchQueryParameterValue
 } from './models';
 
 export const getFoundFields = ({
@@ -64,7 +65,7 @@ const getRegexSearchQueryParameterValue = (
 };
 
 const getListsSearchQueryParameterValue = (
-  lists
+  lists: Array<ListsSearchParameter> | undefined
 ): GetListsSearchQueryParameterValueProps | undefined => {
   if (lists === undefined) {
     return undefined;
@@ -93,8 +94,14 @@ const getConditionsSearchQueryParameterValue = (
       equals(listField, field)
     );
 
+    const globalOperator = filteredItems.every(({ operator }) =>
+      equals(operator, filteredItems[0].operator)
+    )
+      ? filteredItems[0].operator || '$or'
+      : '$or';
+
     return {
-      $or: flatten(
+      [globalOperator]: flatten(
         filteredItems.map(({ value, values }) => {
           if (!isNil(value)) {
             return [
@@ -104,14 +111,16 @@ const getConditionsSearchQueryParameterValue = (
             ];
           }
 
-          return toPairs(values || {}).map(([operator, operatorValue]) => ({
+          return (toPairs as (obj: object) => Array<[string, unknown]>)(
+            values || {}
+          ).map(([operator, operatorValue]) => ({
             [listField]: {
               [operator]: operatorValue
             }
           }));
         })
       )
-    };
+    } as { $or: Array<Record<string, unknown>> };
   };
 
   return {

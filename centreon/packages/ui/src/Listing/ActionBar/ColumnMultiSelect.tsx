@@ -1,13 +1,13 @@
-import { useTranslation } from 'react-i18next';
-import { isNil, prop } from 'ramda';
-
 import ColumnIcon from '@mui/icons-material/ViewColumn';
 
-import { getVisibleColumns, Props as ListingProps } from '..';
+import { isNil, prop } from 'ramda';
+import { useTranslation } from 'react-i18next';
+
+import type { SelectEntry } from '../../InputField/Select';
 import IconPopoverMultiSelect from '../../InputField/Select/IconPopover';
+import { getVisibleColumns, type Props as ListingProps } from '..';
+import type { Column } from '../models';
 import { labelAddColumns } from '../translatedLabels';
-import { SelectEntry } from '../../InputField/Select';
-import { Column } from '../models';
 
 type Props = Pick<
   ListingProps<unknown>,
@@ -34,19 +34,19 @@ const ColumnMultiSelect = ({
     columns
   });
 
-  const selectColumnIds = (updatedColumns): void => {
-    onSelectColumns?.(updatedColumns.map(prop('id')));
+  const selectColumnIds = (updatedColumns: Array<SelectEntry>): void => {
+    onSelectColumns?.(updatedColumns.map(prop('id')) as Array<string>);
   };
 
   return (
     <IconPopoverMultiSelect
       icon={<ColumnIcon />}
+      onChange={selectColumnIds}
+      onReset={onResetColumns}
       options={toSelectEntries(columns)}
       popperPlacement="bottom-end"
       title={t(labelAddColumns)}
       value={toSelectEntries(visibleColumns)}
-      onChange={selectColumnIds}
-      onReset={onResetColumns}
     />
   );
 };

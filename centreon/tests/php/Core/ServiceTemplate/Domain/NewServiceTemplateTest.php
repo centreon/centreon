@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,9 +29,8 @@ use Core\ServiceTemplate\Domain\Model\NewServiceTemplate;
 use Core\ServiceTemplate\Domain\Model\NotificationType;
 
 /**
- * @return NewServiceTemplate
- *
  * @throws \Assert\AssertionFailedException
+ * @return NewServiceTemplate
  */
 function createNewServiceTemplate(): NewServiceTemplate
 {
@@ -49,21 +48,21 @@ foreach (
 ) {
     it(
         "should throw an exception when service template {$field} is an empty string",
-        function () use ($field) {
+        function () use ($field): void {
             $template = createNewServiceTemplate();
-            call_user_func_array(array($template, 'set' . ucfirst($field)), ['']);
+            call_user_func_array([$template, 'set' . ucfirst($field)], ['']);
         }
     )->throws(
         AssertionException::class,
-        AssertionException::notEmptyString("NewServiceTemplate::$field")->getMessage()
+        AssertionException::notEmptyString("NewServiceTemplate::{$field}")->getMessage()
     );
 
     $tooLongString = str_repeat('a', $length + 1);
     it(
         "should throw an exception when service template {$field} is too long",
-        function () use ($field, $tooLongString) {
+        function () use ($field, $tooLongString): void {
             $template = createNewServiceTemplate();
-            call_user_func_array(array($template, 'set' . ucfirst($field)), [$tooLongString]);
+            call_user_func_array([$template, 'set' . ucfirst($field)], [$tooLongString]);
         }
     )->throws(
         AssertionException::class,
@@ -71,7 +70,7 @@ foreach (
             $tooLongString,
             $length + 1,
             $length,
-            "NewServiceTemplate::$field"
+            "NewServiceTemplate::{$field}"
         )->getMessage()
     );
 }
@@ -87,21 +86,21 @@ foreach (
         'firstNotificationDelay',
         'acknowledgementTimeout',
         'lowFlapThreshold',
-        'highFlapThreshold'
+        'highFlapThreshold',
     ] as $field
 ) {
     it(
         "should throw an exception when service template {$field} is less than 0",
-        function () use ($field) {
+        function () use ($field): void {
             $template = createNewServiceTemplate();
-            call_user_func_array(array($template, 'set' . ucfirst($field)), [-1]);
+            call_user_func_array([$template, 'set' . ucfirst($field)], [-1]);
         }
     )->throws(
         AssertionException::class,
         AssertionException::min(
             -1,
             0,
-            "NewServiceTemplate::$field"
+            "NewServiceTemplate::{$field}"
         )->getMessage()
     );
 }
@@ -115,21 +114,21 @@ foreach (
         'checkTimePeriodId',
         'iconId',
         'graphTemplateId',
-        'severityId'
+        'severityId',
     ] as $field
 ) {
     it(
         "should throw an exception when service template {$field} is less than 1",
-        function () use ($field) {
+        function () use ($field): void {
             $template = createNewServiceTemplate();
-            call_user_func_array(array($template, 'set' . ucfirst($field)), [0]);
+            call_user_func_array([$template, 'set' . ucfirst($field)], [0]);
         }
     )->throws(
         AssertionException::class,
         AssertionException::min(
             0,
             1,
-            "NewServiceTemplate::$field"
+            "NewServiceTemplate::{$field}"
         )->getMessage()
     );
 }
@@ -137,12 +136,12 @@ foreach (
 foreach (['commandArgument', 'eventHandlerArgument'] as $field) {
     it(
         "should retrieve all arguments to the {$field} field that were previously added",
-        function () use ($field) {
+        function () use ($field): void {
             $arguments = ['1', '2', '3'];
             $serviceTemplate = createNewServiceTemplate();
             $methodName = 'get' . ucfirst($field) . 's';
             foreach ($arguments as $argument) {
-                call_user_func_array(array($serviceTemplate, 'add' . ucfirst($field)), [$argument]);
+                call_user_func_array([$serviceTemplate, 'add' . ucfirst($field)], [$argument]);
             }
 
             expect($serviceTemplate->{$methodName}())->toBe(['1', '2', '3']);
@@ -151,25 +150,24 @@ foreach (['commandArgument', 'eventHandlerArgument'] as $field) {
 }
 
 it(
-    "should retrieve all notificationTypes that were previously added",
-    function () {
+    'should retrieve all notificationTypes that were previously added',
+    function (): void {
         $serviceTemplate = createNewServiceTemplate();
         $notificationTypes = [
             NotificationType::Unknown,
             NotificationType::Warning,
-            NotificationType::Recovery
+            NotificationType::Recovery,
         ];
         foreach ($notificationTypes as $notificationType) {
-            call_user_func_array(array($serviceTemplate, 'addNotificationType'), [$notificationType]);
+            call_user_func_array([$serviceTemplate, 'addNotificationType'], [$notificationType]);
         }
         expect($serviceTemplate->getNotificationTypes())->toBe($notificationTypes);
     }
 );
 
-
 it(
-    "should throw an exception when name contains illegal characters",
-    fn() => (new NewServiceTemplate('fake_name' . MonitoringServer::ILLEGAL_CHARACTERS[0], 'fake_alias'))
+    'should throw an exception when name contains illegal characters',
+    fn () => (new NewServiceTemplate('fake_name' . MonitoringServer::ILLEGAL_CHARACTERS[0], 'fake_alias'))
 )->throws(
     AssertionException::class,
     AssertionException::unauthorizedCharacters(
@@ -180,8 +178,8 @@ it(
 );
 
 it(
-    "should throw an exception when alias contains illegal characters",
-    fn() => (new NewServiceTemplate('fake_name', 'fake_alias' . MonitoringServer::ILLEGAL_CHARACTERS[0]))
+    'should throw an exception when alias contains illegal characters',
+    fn () => (new NewServiceTemplate('fake_name', 'fake_alias' . MonitoringServer::ILLEGAL_CHARACTERS[0]))
 )->throws(
     AssertionException::class,
     AssertionException::unauthorizedCharacters(
@@ -192,8 +190,8 @@ it(
 );
 
 it(
-    "should remove spaces that are too long in the alias",
-    function () {
+    'should remove spaces that are too long in the alias',
+    function (): void {
         $serviceTemplate = new NewServiceTemplate('fake_name', '   fake   alias       ok    ');
         expect($serviceTemplate->getAlias())->toBe('fake alias ok');
     }

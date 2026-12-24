@@ -1,12 +1,11 @@
-import { lazy, Suspense } from 'react';
-
-import { isNil, not } from 'ramda';
-import { useAtom, useAtomValue } from 'jotai';
-
 import { userAtom } from '@centreon/ui-context';
 
-import { platformInstallationStatusAtom } from '../atoms/platformInstallationStatusAtom';
+import { useAtom, useAtomValue } from 'jotai';
+import { isNil, not } from 'ramda';
+import { lazy, Suspense } from 'react';
+
 import PageLoader from '../../components/PageLoader';
+import { platformInstallationStatusAtom } from '../atoms/platformInstallationStatusAtom';
 import { MainLoader } from '../MainLoader';
 import { areUserParametersLoadedAtom } from '../useUser';
 

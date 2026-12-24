@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2022 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -25,25 +25,32 @@ use CentreonClapi\CentreonHost;
 use CentreonClapi\CentreonRtAcknowledgement;
 use CentreonClapi\CentreonRtDowntime;
 use CentreonClapi\CentreonService;
+use PDOException;
 
 /**
- * This class is used to validate inputs for RT clapi endpoints.
+ * Class
+ *
+ * @class RtValidator
+ * @package CentreonClapi\Validator
+ * @description This class is used to validate inputs for RT clapi endpoints.
  *
  * @see CentreonRtAcknowledgement
  * @see CentreonRtDowntime
  */
 class RtValidator
 {
-    /**
-     * @var CentreonHost
-     */
+    /** @var CentreonHost */
     private $hostObject;
 
-    /**
-     * @var CentreonService
-     */
+    /** @var CentreonService */
     private $serviceObject;
 
+    /**
+     * RtValidator constructor
+     *
+     * @param CentreonHost $hostObject
+     * @param CentreonService $serviceObject
+     */
     public function __construct(CentreonHost $hostObject, CentreonService $serviceObject)
     {
         $this->hostObject = $hostObject;
@@ -56,12 +63,14 @@ class RtValidator
      *
      * @param string $host
      * @param string $service
+     *
+     * @throws PDOException
      * @return bool
      */
     public function isServiceNameValid(string $host, string $service): bool
     {
         $hostIdAndServiceId = $this->serviceObject->getHostAndServiceId($host, $service);
-        if ([] === $hostIdAndServiceId) {
+        if ($hostIdAndServiceId === []) {
             return false;
         }
 

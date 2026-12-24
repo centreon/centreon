@@ -1,11 +1,10 @@
-import { equals, isNil } from 'ramda';
-import { useAtomValue } from 'jotai';
-
 import { useTheme } from '@mui/material';
 
-import { detailsAtom, panelWidthStorageAtom } from '../../detailsAtoms';
-import DetailsLoadingSkeleton from '../../LoadingSkeleton';
+import { useAtomValue } from 'jotai';
+import { equals, isNil } from 'ramda';
 
+import { detailsAtom, panelWidthStorageAtom } from '../../detailsAtoms';
+import DetailsActions from './DetailsActions';
 import SortableCards from './SortableCards';
 
 const DetailsTab = (): JSX.Element => {
@@ -13,14 +12,20 @@ const DetailsTab = (): JSX.Element => {
   const details = useAtomValue(detailsAtom);
   const panelWidth = useAtomValue(panelWidthStorageAtom);
   const loading = isNil(details) || equals(panelWidth, 0);
-  const panelPadding = parseInt(theme.spacing(4), 10);
+  const panelPadding = Number.parseInt(theme.spacing(4), 10);
 
-  return loading ? (
-    <DetailsLoadingSkeleton />
-  ) : (
-    <div>
-      <SortableCards details={details} panelWidth={panelWidth - panelPadding} />
-    </div>
+  return (
+    <>
+      {!loading && (
+        <>
+          <DetailsActions details={details} />
+          <SortableCards
+            details={details}
+            panelWidth={panelWidth - panelPadding}
+          />
+        </>
+      )}
+    </>
   );
 };
 

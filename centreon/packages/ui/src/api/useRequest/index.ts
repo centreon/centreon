@@ -1,26 +1,22 @@
-import { useState, useEffect } from 'react';
+import axios, { type CancelToken } from 'axios';
+import { defaultTo, includes, or, path, pathOr } from 'ramda';
+import { useEffect, useState } from 'react';
+import type { JsonDecoder } from 'ts.data.json';
 
-import 'ulog';
-import axios from 'axios';
-import { pathOr, defaultTo, path, includes, or } from 'ramda';
-import anylogger from 'anylogger';
-import { JsonDecoder } from 'ts.data.json';
-
-import useCancelTokenSource from '../useCancelTokenSource';
 import useSnackbar from '../../Snackbar/useSnackbar';
-
-const log = anylogger('API Request');
+import { errorLog, warnLog } from '../logger';
+import useCancelTokenSource from '../useCancelTokenSource';
 
 export interface RequestParams<TResult> {
   decoder?: JsonDecoder.Decoder<TResult>;
   defaultFailureMessage?: string;
-  getErrorMessage?: (error) => string;
+  getErrorMessage?: (error: unknown) => string;
   httpCodesBypassErrorSnackbar?: Array<number>;
-  request: (token) => (params?) => Promise<TResult>;
+  request: (token: CancelToken) => (params?: unknown) => Promise<TResult>;
 }
 
 export interface RequestResult<TResult> {
-  sendRequest: (params?) => Promise<TResult>;
+  sendRequest: (params?: unknown) => Promise<TResult>;
   sending: boolean;
 }
 
@@ -38,10 +34,10 @@ const useRequest = <TResult>({
 
   useEffect(() => {
     return (): void => cancel();
-  }, []);
+  }, [cancel]);
 
-  const showRequestErrorMessage = (error): void => {
-    log.error(error);
+  const showRequestErrorMessage = (error: { message?: string }): void => {
+    errorLog(error.message ?? '');
 
     const message = or(
       pathOr(undefined, ['response', 'data', 'message'], error),
@@ -53,7 +49,7 @@ const useRequest = <TResult>({
     showErrorMessage(errorMessage as string);
   };
 
-  const sendRequest = (params): Promise<TResult> => {
+  const sendRequest = (params?: unknown): Promise<TResult> => {
     setSending(true);
 
     return request(token)(params)
@@ -68,7 +64,7 @@ const useRequest = <TResult>({
       .catch((error) => {
         setSending(false);
         if (axios.isCancel(error)) {
-          log.warn(error);
+          warnLog(error as unknown as string);
 
           throw error;
         }
@@ -88,7 +84,7 @@ const useRequest = <TResult>({
       });
   };
 
-  return { sendRequest, sending };
+  return { sending, sendRequest };
 };
 
 export default useRequest;

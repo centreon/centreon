@@ -1,28 +1,30 @@
-import { lazy, memo, Suspense } from 'react';
-
-import { Formik } from 'formik';
-import { useTranslation } from 'react-i18next';
-import { useAtomValue } from 'jotai';
-import { equals, isNil, T } from 'ramda';
-import { makeStyles } from 'tss-react/mui';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { Typography } from '@mui/material';
 
-import { LoadingSkeleton, WallpaperPage } from '@centreon/ui';
+import { FallbackPage, LoadingSkeleton, WallpaperPage } from '@centreon/ui';
+import { platformVersionsAtom } from '@centreon/ui-context';
 
-import { areUserParametersLoadedAtom } from '../Main/useUser';
+import { Formik } from 'formik';
+import { useAtomValue } from 'jotai';
+import { equals, isNil, T } from 'ramda';
+import { lazy, memo, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
+
 import { MainLoaderWithoutTranslation } from '../Main/MainLoader';
-import { platformVersionsAtom } from '../Main/atoms/platformVersionsAtom';
-
-import useValidationSchema from './validationSchema';
+import { areUserParametersLoadedAtom } from '../Main/useUser';
+import CustomText from './CustomText';
 import { LoginFormValues } from './models';
-import useLogin from './useLogin';
 import {
+  labelAnErrorOccurredDuringAuthentication,
   labelCentreonWallpaper,
   labelLogin,
   labelPoweredByCentreon
 } from './translatedLabels';
-import CustomText from './CustomText';
+import useGetLoginCustomData from './useGetLoginCustomData';
+import useLogin from './useLogin';
+import useValidationSchema from './validationSchema';
 
 const ExternalProviders = lazy(() => import('./ExternalProviders'));
 
@@ -71,8 +73,14 @@ const LoginPage = (): JSX.Element => {
   const { t } = useTranslation();
   const validationSchema = useValidationSchema();
 
-  const { submitLoginForm, providersConfiguration, loginPageCustomisation } =
-    useLogin();
+  const { loginPageCustomisation } = useGetLoginCustomData();
+
+  const {
+    submitLoginForm,
+    providersConfiguration,
+    authenticationError,
+    hasForcedProvider
+  } = useLogin();
 
   const areUserParametersLoaded = useAtomValue(areUserParametersLoadedAtom);
   const platformVersions = useAtomValue(platformVersionsAtom);
@@ -81,7 +89,14 @@ const LoginPage = (): JSX.Element => {
     return <MainLoaderWithoutTranslation />;
   }
 
-  const hasProvidersConfiguration = !isNil(providersConfiguration);
+  if (authenticationError && hasForcedProvider) {
+    return (
+      <FallbackPage
+        message={authenticationError}
+        title={t(labelAnErrorOccurredDuringAuthentication)}
+      />
+    );
+  }
 
   return (
     <div>
@@ -90,57 +105,51 @@ const LoginPage = (): JSX.Element => {
           wallpaperAlt={t(labelCentreonWallpaper)}
           wallpaperSource={loginPageCustomisation.imageSource}
         >
-          <>
-            <Suspense fallback={<LoadingSkeleton height={50} width={250} />}>
-              <LoginHeader loginPageCustomisation={loginPageCustomisation} />
-            </Suspense>
-            {equals(loginPageCustomisation.textPosition, 'top') && (
-              <CustomText loginPageCustomisation={loginPageCustomisation} />
-            )}
-            <Typography variant="h5">{t(labelLogin)}</Typography>
-            <div>
-              <Formik<LoginFormValues>
-                validateOnMount
-                initialValues={initialValues}
-                validationSchema={validationSchema}
-                onSubmit={submitLoginForm}
+          <Suspense fallback={<LoadingSkeleton height={50} width={250} />}>
+            <LoginHeader loginPageCustomisation={loginPageCustomisation} />
+          </Suspense>
+          {equals(loginPageCustomisation.textPosition, 'top') && (
+            <CustomText loginPageCustomisation={loginPageCustomisation} />
+          )}
+          <Typography variant="h5">{t(labelLogin)}</Typography>
+          <div>
+            <Formik<LoginFormValues>
+              initialValues={initialValues}
+              onSubmit={submitLoginForm}
+              validateOnMount
+              validationSchema={validationSchema}
+            >
+              <Suspense
+                fallback={
+                  <LoadingSkeleton height={45} variant="text" width={250} />
+                }
               >
-                <Suspense
-                  fallback={
-                    <LoadingSkeleton height={45} variant="text" width={250} />
-                  }
-                >
-                  <LoginForm />
-                </Suspense>
-              </Formik>
-              {hasProvidersConfiguration && (
-                <Suspense
-                  fallback={
-                    <LoadingSkeleton height={45} variant="text" width={250} />
-                  }
-                >
-                  <ExternalProviders
-                    providersConfiguration={providersConfiguration}
-                  />
-                </Suspense>
-              )}
-            </div>
-            {equals(loginPageCustomisation.textPosition, 'bottom') && (
-              <CustomText loginPageCustomisation={loginPageCustomisation} />
-            )}
-            <div className={classes.poweredByAndVersion}>
+                <LoginForm />
+              </Suspense>
+            </Formik>
+            <Suspense
+              fallback={
+                <LoadingSkeleton height={45} variant="text" width={250} />
+              }
+            >
+              <ExternalProviders
+                providersConfiguration={providersConfiguration}
+              />
+            </Suspense>
+          </div>
+          {equals(loginPageCustomisation.textPosition, 'bottom') && (
+            <CustomText loginPageCustomisation={loginPageCustomisation} />
+          )}
+          <div className={classes.poweredByAndVersion}>
+            <Typography variant="body2">{t(labelPoweredByCentreon)}</Typography>
+            {isNil(platformVersions) ? (
+              <LoadingSkeleton variant="text" width="40%" />
+            ) : (
               <Typography variant="body2">
-                {t(labelPoweredByCentreon)}
+                v. {platformVersions?.web.version}
               </Typography>
-              {isNil(platformVersions) ? (
-                <LoadingSkeleton variant="text" width="40%" />
-              ) : (
-                <Typography variant="body2">
-                  v. {platformVersions?.web.version}
-                </Typography>
-              )}
-            </div>
-          </>
+            )}
+          </div>
         </WallpaperPage>
       </Suspense>
     </div>

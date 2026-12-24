@@ -1,10 +1,10 @@
-import { Meta, StoryObj } from '@storybook/react';
-
 import { Box } from '@mui/material';
 
-import { ColumnType } from '../../Listing/models';
+import type { Meta, StoryObj } from '@storybook/react';
 
+import { ColumnType } from '../../Listing/models';
 import { DataTable } from './index';
+import '../../ThemeProvider/tailwindcss.css';
 
 const meta: Meta<typeof DataTable> = {
   component: DataTable
@@ -20,7 +20,10 @@ export const Default: Story = {
         {[...Array(5)].map((_, i) => (
           <DataTable.Item
             description={`Item description ${i}`}
-            key={`k-${i}`} // eslint-disable-line react/no-array-index-key
+            key={`k-${
+              // biome-ignore lint/suspicious/noArrayIndexKey: need it
+              i
+            }`}
             title={`Item ${i}`}
           />
         ))}
@@ -37,6 +40,23 @@ export const AsEmptyState: Story = {
           actions: {
             create: 'Create item'
           },
+          title: 'No items found'
+        }}
+      />
+    ),
+    isEmpty: true
+  }
+};
+
+export const AsEmptyStateWithDescription: Story = {
+  args: {
+    children: (
+      <DataTable.EmptyState
+        labels={{
+          actions: {
+            create: 'Create item'
+          },
+          description: 'Description',
           title: 'No items found'
         }}
       />

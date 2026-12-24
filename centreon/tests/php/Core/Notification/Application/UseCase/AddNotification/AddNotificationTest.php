@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,17 +23,14 @@ declare(strict_types=1);
 
 namespace Tests\Core\Notification\Application\UseCase\AddNotification;
 
-use Centreon\Domain\Common\Assertion\AssertionException;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
-use Centreon\Domain\Contact\Interfaces\ContactRepositoryInterface;
 use Centreon\Domain\Repository\Interfaces\DataStorageEngineInterface;
 use Core\Application\Common\UseCase\CreatedResponse;
 use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\InvalidArgumentResponse;
-use Core\Contact\Application\Repository\ReadContactGroupRepositoryInterface;
+use Core\Contact\Domain\AdminResolver;
 use Core\Contact\Domain\Model\ContactGroup;
-use Core\Infrastructure\Common\Api\DefaultPresenter;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
 use Core\Notification\Application\Converter\NotificationHostEventConverter;
 use Core\Notification\Application\Converter\NotificationServiceEventConverter;
@@ -44,17 +41,20 @@ use Core\Notification\Application\Repository\ReadNotificationRepositoryInterface
 use Core\Notification\Application\Repository\WriteNotificationRepositoryInterface;
 use Core\Notification\Application\UseCase\AddNotification\AddNotification;
 use Core\Notification\Application\UseCase\AddNotification\AddNotificationRequest;
-use Core\Notification\Domain\Model\Notification;
-use Core\Notification\Domain\Model\NotificationChannel;
-use Core\Notification\Domain\Model\NotificationHostEvent;
-use Core\Notification\Domain\Model\NotificationMessage;
-use Core\Notification\Domain\Model\NotificationResource;
+use Core\Notification\Application\UseCase\AddNotification\Factory\NewNotificationFactory;
+use Core\Notification\Application\UseCase\AddNotification\Factory\NotificationResourceFactory;
+use Core\Notification\Application\UseCase\AddNotification\Validator\NotificationValidator;
+use Core\Notification\Domain\Model\Channel;
 use Core\Notification\Domain\Model\ConfigurationResource;
-use Core\Notification\Domain\Model\ConfigurationTimePeriod;
-use Core\Notification\Domain\Model\ConfigurationUser;
+use Core\Notification\Domain\Model\Contact;
+use Core\Notification\Domain\Model\HostEvent;
+use Core\Notification\Domain\Model\Message;
+use Core\Notification\Domain\Model\NewNotification;
+use Core\Notification\Domain\Model\Notification;
+use Core\Notification\Domain\Model\NotificationResource;
+use Core\Notification\Domain\Model\TimePeriod;
 use Core\Notification\Infrastructure\API\AddNotification\AddNotificationPresenter;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
-use Core\TimePeriod\Domain\Model\TimePeriod;
 
 beforeEach(function (): void {
     $this->presenterFormatter = $this->createMock(PresenterFormatterInterface::class);
@@ -62,9 +62,9 @@ beforeEach(function (): void {
 
     $this->request = new AddNotificationRequest();
     $this->request->name = 'notification-name';
-    $this->request->timeperiodId = 2;
+    $this->request->timePeriodId = 2;
     $this->request->users = [20, 21];
-    $this->request->contactGroups = [5,6];
+    $this->request->contactGroups = [5, 6];
     $this->request->resources = [
         ['type' => 'hostgroup', 'ids' => [12, 25], 'events' => 5, 'includeServiceEvents' => 1],
     ];
@@ -73,7 +73,7 @@ beforeEach(function (): void {
             'channel' => 'Slack',
             'subject' => 'some subject',
             'message' => 'some message',
-            'formatted_message' => '<h1> A Test Message </h1>'
+            'formatted_message' => '<h1> A Test Message </h1>',
         ],
     ];
     $this->request->isActivated = true;
@@ -82,25 +82,26 @@ beforeEach(function (): void {
         $this->readNotificationRepository = $this->createMock(ReadNotificationRepositoryInterface::class),
         $this->writeNotificationRepository = $this->createMock(WriteNotificationRepositoryInterface::class),
         $this->readAccessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class),
-        $this->contactRepository = $this->createMock(ContactRepositoryInterface::class),
-        $this->contactGroupRepository = $this->createMock(ReadContactGroupRepositoryInterface::class),
         $this->resourceRepositoryProvider = $this->createMock(NotificationResourceRepositoryProviderInterface::class),
         $this->dataStorageEngine = $this->createMock(DataStorageEngineInterface::class),
+        $this->newNotificationFactory = $this->createMock(NewNotificationFactory::class),
+        $this->notificationResourceFactory = $this->createMock(NotificationResourceFactory::class),
+        $this->notificationValidator = $this->createMock(NotificationValidator::class),
         $this->user = $this->createMock(ContactInterface::class),
+        $this->adminResolver = $this->createMock(AdminResolver::class),
     );
 
     $this->resourceRepository = $this->createMock(NotificationResourceRepositoryInterface::class);
 
-    $this->timeperiod = new TimePeriod($this->request->timeperiodId, 'timeperiod-name', 'timeperiod-alias');
     $this->notification = new Notification(
         1,
         $this->request->name,
-        $this->timeperiodLight = new ConfigurationTimePeriod($this->request->timeperiodId, 'timeperiod-name'),
+        $this->timeperiodLight = new TimePeriod($this->request->timePeriodId, 'timeperiod-name'),
         $this->request->isActivated
     );
     $this->messages = [
-        new NotificationMessage(
-            NotificationChannel::from($this->request->messages[0]['channel']),
+        new Message(
+            Channel::from($this->request->messages[0]['channel']),
             $this->request->messages[0]['subject'],
             $this->request->messages[0]['message'],
             $this->request->messages[0]['formatted_message'],
@@ -109,9 +110,9 @@ beforeEach(function (): void {
     $this->resources = [
         $this->hostgroupResource = new NotificationResource(
             'hostgroup',
-            NotificationHostEvent::class,
+            HostEvent::class,
             array_map(
-                (fn($resourceId) => new ConfigurationResource($resourceId, "resource-name-{$resourceId}")),
+                (fn ($resourceId) => new ConfigurationResource($resourceId, "resource-name-{$resourceId}")),
                 $this->request->resources[0]['ids']
             ),
             NotificationHostEventConverter::fromBitFlags($this->request->resources[0]['events']),
@@ -119,12 +120,17 @@ beforeEach(function (): void {
         ),
     ];
     $this->users = array_map(
-        (fn($userId) => new ConfigurationUser($userId, "user_name_{$userId}", "email_{$userId}@centreon.com")),
+        (fn ($userId) => new Contact(
+            $userId,
+            "user_name_{$userId}",
+            "email_{$userId}@centreon.com",
+            "alias_{$userId}"
+        )),
         $this->request->users
     );
 
     $this->contactGroups = array_map(
-        (fn($contactGroupIds) => new ContactGroup($contactGroupIds, "user_name_{$contactGroupIds}")),
+        (fn ($contactGroupIds) => new ContactGroup($contactGroupIds, "user_name_{$contactGroupIds}", "alias_{$contactGroupIds}")),
         $this->request->contactGroups
     );
 });
@@ -134,10 +140,13 @@ it('should present an ErrorResponse when a generic exception is thrown', functio
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
-    $this->readNotificationRepository
+    $this->newNotificationFactory
         ->expects($this->once())
-        ->method('existsByName')
+        ->method('create')
         ->willThrowException(new \Exception());
+    $this->notificationValidator
+        ->expects($this->once())
+        ->method('validateUsersAndContactGroups');
 
     ($this->useCase)($this->request, $this->presenter);
 
@@ -166,10 +175,10 @@ it('should present an InvalidArgumentResponse when name is already used', functi
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
-    $this->readNotificationRepository
+    $this->newNotificationFactory
         ->expects($this->once())
-        ->method('existsByName')
-        ->willReturn(true);
+        ->method('create')
+        ->willThrowException(NotificationException::nameAlreadyExists());
 
     ($this->useCase)($this->request, $this->presenter);
 
@@ -179,46 +188,26 @@ it('should present an InvalidArgumentResponse when name is already used', functi
         ->toBe(NotificationException::nameAlreadyExists()->getMessage());
 });
 
-it('should present an InvalidArgumentResponse when a field assert failed', function (): void {
+it('should present an InvalidArgumentResponse if an error is generated when creating a notification resource.', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
-    $this->readNotificationRepository
+
+    $newNotification = new NewNotification(
+        $this->request->name,
+        new TimePeriod(1, ''),
+        $this->request->isActivated
+    );
+
+    $this->newNotificationFactory
+        ->method('create')
+        ->willReturn($newNotification);
+
+    $this->notificationResourceFactory
         ->expects($this->once())
-        ->method('existsByName')
-        ->willReturn(false);
-
-    $this->request->name = '';
-    $expectedException = AssertionException::notEmptyString('NewNotification::name');
-
-    ($this->useCase)($this->request, $this->presenter);
-
-    expect($this->presenter->getResponseStatus())
-        ->toBeInstanceOf(InvalidArgumentResponse::class)
-        ->and($this->presenter->getResponseStatus()?->getMessage())
-        ->toBe($expectedException->getMessage());
-});
-
-it('should throw an InvalidArgumentResponse if at least one of the resource IDs does not exist', function (): void {
-    $this->user
-        ->method('isAdmin')
-        ->willReturn(true);
-    $this->resourceRepositoryProvider
-        ->method('getRepository')
-        ->willReturn($this->resourceRepository);
-    $this->user
-        ->expects($this->once())
-        ->method('hasTopologyRole')
-        ->willReturn(true);
-    $this->readNotificationRepository
-        ->expects($this->once())
-        ->method('existsByName')
-        ->willReturn(false);
-    $this->resourceRepository
-        ->expects($this->atMost(2))
-        ->method('exist')
-        ->willReturn([$this->request->resources[0]['ids'][0]]);
+        ->method('createNotificationResources')
+        ->willThrowException(NotificationException::invalidId('resource.ids'));
 
     ($this->useCase)($this->request, $this->presenter);
 
@@ -228,53 +217,32 @@ it('should throw an InvalidArgumentResponse if at least one of the resource IDs 
         ->toBe(NotificationException::invalidId('resource.ids')->getMessage());
 });
 
-it('should throw an InvalidArgumentResponse if at least one resource ID is not provided', function (): void {
-    $this->request->resources[0]['ids'] = [];
-
-    $this->user
-        ->expects($this->exactly(0))
-        ->method('isAdmin')
-        ->willReturn(true);
-    $this->resourceRepositoryProvider
-        ->expects($this->exactly(0))
-        ->method('getRepository')
-        ->willReturn($this->resourceRepository);
-    $this->user
-        ->expects($this->once())
-        ->method('hasTopologyRole')
-        ->willReturn(true);
-    $this->readNotificationRepository
-        ->expects($this->once())
-        ->method('existsByName')
-        ->willReturn(false);
-
-    ($this->useCase)($this->request, $this->presenter);
-
-    expect($this->presenter->getResponseStatus())
-        ->toBeInstanceOf(InvalidArgumentResponse::class)
-        ->and($this->presenter->getResponseStatus()?->getMessage())
-        ->toBe(NotificationException::emptyArrayNotAllowed('resource.ids')->getMessage());
-});
-
 it('should throw an InvalidArgumentResponse if at least one of the user IDs does not exist', function (): void {
+    $this->request->users = [10, 12];
+
+    $this->notificationValidator
+        ->expects($this->once())
+        ->method('validateUsersAndContactGroups')
+        ->willThrowException(NotificationException::invalidId('users'));
+
     $this->user
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('isAdmin')
         ->willReturn(true);
     $this->resourceRepositoryProvider
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('getRepository')
         ->willReturn($this->resourceRepository);
     $this->resourceRepository
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('eventEnum')
-        ->willReturn(NotificationHostEvent::class);
+        ->willReturn(HostEvent::class);
     $this->resourceRepository
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('eventEnumConverter')
         ->willReturn(NotificationHostEventConverter::class);
     $this->resourceRepository
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('resourceType')
         ->willReturn('hostgroup');
 
@@ -283,17 +251,13 @@ it('should throw an InvalidArgumentResponse if at least one of the user IDs does
         ->method('hasTopologyRole')
         ->willReturn(true);
     $this->readNotificationRepository
-        ->expects($this->once())
+        ->expects($this->never())
         ->method('existsByName')
         ->willReturn(false);
     $this->resourceRepository
-        ->expects($this->atMost(1))
+        ->expects($this->never())
         ->method('exist')
         ->willReturn($this->request->resources[0]['ids']);
-    $this->contactRepository
-        ->expects($this->once())
-        ->method('exist')
-        ->willReturn([$this->request->users[0]]);
 
     ($this->useCase)($this->request, $this->presenter);
 
@@ -304,26 +268,30 @@ it('should throw an InvalidArgumentResponse if at least one of the user IDs does
 });
 
 it('should throw an InvalidArgumentResponse if at least one of the user IDs is not provided', function (): void {
-    $this->request->users = [10,12];
+    $this->notificationValidator
+        ->expects($this->once())
+        ->method('validateUsersAndContactGroups')
+        ->willThrowException(NotificationException::invalidId('users'));
 
     $this->user
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('isAdmin')
         ->willReturn(true);
+
     $this->resourceRepositoryProvider
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('getRepository')
         ->willReturn($this->resourceRepository);
     $this->resourceRepository
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('eventEnum')
-        ->willReturn(NotificationHostEvent::class);
+        ->willReturn(HostEvent::class);
     $this->resourceRepository
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('eventEnumConverter')
         ->willReturn(NotificationHostEventConverter::class);
     $this->resourceRepository
-        ->expects($this->atLeast(1))
+        ->expects($this->never())
         ->method('resourceType')
         ->willReturn('hostgroup');
 
@@ -332,11 +300,11 @@ it('should throw an InvalidArgumentResponse if at least one of the user IDs is n
         ->method('hasTopologyRole')
         ->willReturn(true);
     $this->readNotificationRepository
-        ->expects($this->once())
+        ->expects($this->never())
         ->method('existsByName')
         ->willReturn(false);
     $this->resourceRepository
-        ->expects($this->atMost(1))
+        ->expects($this->never())
         ->method('exist')
         ->willReturn($this->request->resources[0]['ids']);
 
@@ -349,65 +317,46 @@ it('should throw an InvalidArgumentResponse if at least one of the user IDs is n
 });
 
 it('should present an ErrorResponse if the newly created service severity cannot be retrieved', function (): void {
-    $this->user
-        ->expects($this->atLeast(1))
-        ->method('isAdmin')
-        ->willReturn(true);
-    $this->resourceRepositoryProvider
-        ->expects($this->atLeast(1))
-        ->method('getRepository')
-        ->willReturn($this->resourceRepository);
-    $this->resourceRepository
-        ->expects($this->atLeast(1))
-        ->method('eventEnum')
-        ->willReturn(NotificationHostEvent::class);
-    $this->resourceRepository
-        ->expects($this->atLeast(1))
-        ->method('eventEnumConverter')
-        ->willReturn(NotificationHostEventConverter::class);
-    $this->resourceRepository
-        ->expects($this->atLeast(1))
-        ->method('resourceType')
-        ->willReturn('hostgroup');
+    $this->notificationValidator
+        ->expects($this->once())
+        ->method('validateUsersAndContactGroups');
 
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
-    $this->readNotificationRepository
+
+    $this->newNotificationFactory
         ->expects($this->once())
-        ->method('existsByName')
-        ->willReturn(false);
-    $this->resourceRepository
+        ->method('create');
+
+    $this->notificationResourceFactory
         ->expects($this->once())
-        ->method('exist')
-        ->willReturn($this->request->resources[0]['ids']);
-    $this->contactRepository
+        ->method('createNotificationResources');
+
+    $this->dataStorageEngine
         ->expects($this->once())
-        ->method('exist')
-        ->willReturn($this->request->users);
-    $this->contactGroupRepository
-        ->expects($this->once())
-        ->method('findByIds')
-        ->willReturn(
-            [
-                new ContactGroup($this->request->contactGroups[0], 'contactgroup'),
-                new ContactGroup($this->request->contactGroups[1], 'contactgroup_1')
-            ]
-        );
+        ->method('startTransaction');
+
     $this->writeNotificationRepository
         ->expects($this->once())
-        ->method('add')
-        ->willReturn(1);
+        ->method('addNewNotification');
+
     $this->writeNotificationRepository
         ->expects($this->once())
-        ->method('addMessages');
+        ->method('addMessagesToNotification');
+
     $this->writeNotificationRepository
         ->expects($this->once())
-        ->method('addUsers');
-    $this->resourceRepository
+        ->method('addUsersToNotification');
+
+    $this->writeNotificationRepository
         ->expects($this->once())
-        ->method('add');
+        ->method('addContactGroupsToNotification');
+
+    $this->dataStorageEngine
+        ->expects($this->once())
+        ->method('commitTransaction');
 
     $this->readNotificationRepository
         ->expects($this->once())
@@ -423,68 +372,14 @@ it('should present an ErrorResponse if the newly created service severity cannot
 });
 
 it('should return created object on success', function (): void {
-    $this->user
-        ->expects($this->atLeast(2))
-        ->method('isAdmin')
-        ->willReturn(true);
-    $this->resourceRepositoryProvider
-        ->expects($this->atLeast(2))
-        ->method('getRepository')
-        ->willReturn($this->resourceRepository);
-    $this->resourceRepository
-        ->expects($this->atLeast(1))
-        ->method('eventEnum')
-        ->willReturn(NotificationHostEvent::class);
-    $this->resourceRepository
-        ->expects($this->atLeast(1))
-        ->method('eventEnumConverter')
-        ->willReturn(NotificationHostEventConverter::class);
-    $this->resourceRepository
-        ->expects($this->atLeast(1))
-        ->method('resourceType')
-        ->willReturn('hostgroup');
+    $this->notificationValidator
+        ->expects($this->once())
+        ->method('validateUsersAndContactGroups');
 
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
-    $this->readNotificationRepository
-        ->expects($this->once())
-        ->method('existsByName')
-        ->willReturn(false);
-    $this->resourceRepository
-        ->expects($this->once())
-        ->method('exist')
-        ->willReturn($this->request->resources[0]['ids']);
-    $this->contactRepository
-        ->expects($this->once())
-        ->method('exist')
-        ->willReturn($this->request->users);
-    $this->contactGroupRepository
-        ->expects($this->once())
-        ->method('findByIds')
-        ->willReturn(
-            [
-                new ContactGroup($this->request->contactGroups[0], 'contactgroup'),
-                new ContactGroup($this->request->contactGroups[1], 'contactgroup_1')
-            ]
-        );
-    $this->writeNotificationRepository
-        ->expects($this->once())
-        ->method('add')
-        ->willReturn(1);
-    $this->writeNotificationRepository
-        ->expects($this->once())
-        ->method('addMessages');
-    $this->writeNotificationRepository
-        ->expects($this->once())
-        ->method('addUsers');
-    $this->writeNotificationRepository
-        ->expects($this->once())
-        ->method('addContactGroups');
-    $this->resourceRepository
-        ->expects($this->once())
-        ->method('add');
     $this->readNotificationRepository
         ->expects($this->once())
         ->method('findById')
@@ -501,6 +396,11 @@ it('should return created object on success', function (): void {
         ->expects($this->once())
         ->method('findContactGroupsByNotificationId')
         ->willReturn($this->contactGroups);
+    $this->adminResolver
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->with($this->user)
+        ->willReturn(true);
     $this->resourceRepositoryProvider
         ->expects($this->once())
         ->method('getRepositories')
@@ -528,7 +428,7 @@ it('should return created object on success', function (): void {
         ->toBe($this->notification->isActivated())
         ->and($payload['users'])
         ->toBe(array_map(
-            (fn($user) => [
+            (fn ($user) => [
                 'id' => $user->getId(),
                 'name' => $user->getName(),
             ]),
@@ -536,7 +436,7 @@ it('should return created object on success', function (): void {
         ))
         ->and($payload['contactgroups'])
         ->toBe(array_map(
-            (fn($contactgroup) => [
+            (fn ($contactgroup) => [
                 'id' => $contactgroup->getId(),
                 'name' => $contactgroup->getName(),
             ]),
@@ -544,7 +444,7 @@ it('should return created object on success', function (): void {
         ))
         ->and($payload['messages'])
         ->toBe(array_map(
-            (fn($message) => [
+            (fn ($message) => [
                 'channel' => $message->getChannel()->value,
                 'subject' => $message->getSubject(),
                 'message' => $message->getRawMessage(),
@@ -554,15 +454,16 @@ it('should return created object on success', function (): void {
         ))
         ->and($payload['resources'])
         ->toBe(array_map(
-            (fn($resource) => [
+            (fn ($resource) => [
                 'type' => $resource->getType(),
                 'events' => NotificationHostEventConverter::toBitFlags($resource->getEvents()),
                 'ids' => array_map(
-                    (fn($resourceDetail) => [
+                    (fn ($resourceDetail) => [
                         'id' => $resourceDetail->getId(),
                         'name' => $resourceDetail->getName(),
                     ]),
-                    $resource->getResources()),
+                    $resource->getResources()
+                ),
                 'extra' => [
                     'event_services' => NotificationServiceEventConverter::toBitFlags($resource->getServiceEvents()),
                 ],

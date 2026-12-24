@@ -1,8 +1,3 @@
-import { lazy, useEffect, Suspense } from 'react';
-
-import { isNil } from 'ramda';
-import { useAtomValue, useSetAtom } from 'jotai';
-
 import {
   ListingPage,
   LoadingSkeleton,
@@ -10,10 +5,14 @@ import {
   WithPanel
 } from '@centreon/ui';
 
+import { useAtomValue, useSetAtom } from 'jotai';
+import { isNil } from 'ramda';
+import { lazy, Suspense, useEffect } from 'react';
+
 import Details from './Details';
 import {
-  selectedResourcesDetailsAtom,
-  clearSelectedResourceDerivedAtom
+  clearSelectedResourceDerivedAtom,
+  selectedResourcesDetailsAtom
 } from './Details/detailsAtoms';
 import useDetails from './Details/useDetails';
 import { editPanelOpenAtom } from './Filter/filterAtoms';

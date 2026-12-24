@@ -8,11 +8,11 @@ import { List } from './meta.models';
 
 export const resource = {
   dashboard: 'dashboard',
-  dashboards: 'dashboards',
-  dashboardsContacts: 'dashboardsContacts',
-  dashboardsContactGroups: 'dashboardsContactGroups',
   dashboardAccessRightsContactGroups: 'dashboardAccessRightsContactGroups',
-  dashboardAccessRightsContacts: 'dashboardAccessRightsContacts'
+  dashboardAccessRightsContacts: 'dashboardAccessRightsContacts',
+  dashboards: 'dashboards',
+  dashboardsContactGroups: 'dashboardsContactGroups',
+  dashboardsContacts: 'dashboardsContacts'
 } as const;
 
 /**
@@ -34,6 +34,23 @@ export enum ContactType {
   contactGroup = 'contact_group'
 }
 
+export interface UserRole {
+  id: number;
+  name: string;
+  email?: string | null;
+  role: DashboardRole;
+}
+
+export interface Shares {
+  contacts: Array<UserRole>;
+  contactGroups: Array<UserRole>;
+}
+
+export enum ShareType {
+  Contact = 'contact',
+  ContactGroup = 'contact_group'
+}
+
 /**
  * dashboard
  */
@@ -42,15 +59,40 @@ export type Dashboard = NamedEntity & {
   description: string | null;
   createdAt: string;
   updatedAt: string;
-  createdBy: NamedEntity;
-  updatedBy: NamedEntity;
+  createdBy: NamedEntity | null;
+  updatedBy: NamedEntity | null;
   ownRole: DashboardRole;
+  panels?: Array<DashboardPanel>;
+  shares: Shares;
+  thumbnail?: { id: number; name: string; directory: string } | null;
+  refresh: {
+    type: 'global' | 'manual';
+    interval: number | null;
+  };
+  isFavorite: boolean;
+};
+
+export type PublicDashboard = NamedEntity & {
+  description: string | null;
   panels?: Array<DashboardPanel>;
   refresh: {
     type: 'global' | 'manual';
     interval: number | null;
   };
+  thumbnail?: { id: number; name: string; directory: string } | null;
 };
+
+export interface FormattedShare {
+  id: number | string;
+  role: DashboardRole;
+  name: string;
+  dashboardId: number | string;
+  type: ShareType;
+}
+
+export interface FormattedDashboard extends Omit<Dashboard, 'shares'> {
+  shares: Array<FormattedShare>;
+}
 
 export type CreateDashboardDto = Omit<
   Dashboard,

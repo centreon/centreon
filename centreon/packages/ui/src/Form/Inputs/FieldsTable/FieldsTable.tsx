@@ -1,41 +1,42 @@
-import { useEffect, useState } from 'react';
-
-import { FormikValues, useFormikContext } from 'formik';
-import { useAtomValue } from 'jotai';
-import { useTranslation } from 'react-i18next';
-import { makeStyles } from 'tss-react/mui';
-import { verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { DraggableSyntheticListeners, rectIntersection } from '@dnd-kit/core';
-import {
-  dec,
-  equals,
-  inc,
-  isNil,
-  pick,
-  split,
-  path,
-  type,
-  not,
-  filter,
-  pipe,
-  map,
-  or,
-  is,
-  clone
-} from 'ramda';
-
-import { FormHelperText, IconButton, Typography } from '@mui/material';
 import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
+import { FormHelperText, IconButton, Typography } from '@mui/material';
 
 import { userAtom } from '@centreon/ui-context';
 
-import { DragEnd } from '../../../SortableItems';
-import { SortableItems, useMemoComponent } from '../../..';
 import {
+  type DraggableSyntheticListeners,
+  rectIntersection
+} from '@dnd-kit/core';
+import { verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { type FormikValues, useFormikContext } from 'formik';
+import { useAtomValue } from 'jotai';
+import {
+  clone,
+  dec,
+  equals,
+  filter,
+  inc,
+  is,
+  isNil,
+  map,
+  not,
+  or,
+  path,
+  pick,
+  pipe,
+  split,
+  type
+} from 'ramda';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
+
+import { SortableItems, useMemoComponent } from '../../..';
+import type { DragEnd } from '../../../SortableItems';
+import type {
   InputPropsWithoutGroup,
   InputPropsWithoutGroupAndType
 } from '../models';
-
 import Row from './Row';
 
 interface StylesProps {
@@ -92,12 +93,12 @@ interface Entity extends FieldsTableContextProps {
 }
 
 interface ContentProps extends Entity {
-  attributes;
+  attributes: Record<string, unknown>;
   index: number;
   isDragging: boolean;
   itemRef: React.RefObject<HTMLDivElement>;
   listeners: DraggableSyntheticListeners;
-  style;
+  style: React.CSSProperties;
 }
 
 const SortableRow = ({
@@ -146,8 +147,8 @@ const SortableRow = ({
         index={Number(id)}
         isLastElement={isLastElement}
         label={label}
-        tableFieldName={fieldName}
         onDeleteRow={deleteRow}
+        tableFieldName={fieldName}
       />
     </div>
   );
@@ -266,27 +267,38 @@ const FieldsTable = ({
     if (getSortableDefined) {
       setIsSortable(fieldsTable?.getSortable?.(values) || false);
     }
-  }, [fieldName, fieldsTable, fieldsTableRows, label, values]);
+  }, [fieldsTable, values, getSortableDefined]);
 
-  const updatePriorities = (items): Array<unknown> =>
-    items.reduce((acc, curr, index) => {
-      const row = acc[curr];
+  const updatePriorities = (items: Array<string>): Array<unknown> =>
+    items.reduce(
+      (
+        acc: Array<TableRowValue>,
+        curr: string,
+        index: number
+      ): Array<TableRowValue> => {
+        const row = acc[Number(curr)];
 
-      if (isNil(row)) {
+        if (isNil(row)) {
+          return acc;
+        }
+
+        (row as Record<string, unknown>).priority = index;
+
         return acc;
-      }
-
-      row.priority = index;
-
-      return acc;
-    }, clone(tableValues));
+      },
+      clone(tableValues)
+    );
 
   const dragEnd = ({ items }: DragEnd): void => {
     const updatedPriorities = updatePriorities(items);
     setFieldValue(fieldName, updatedPriorities);
   };
 
-  const disableOverItemSortableCondition = ({ id }): boolean =>
+  const disableOverItemSortableCondition = ({
+    id
+  }: {
+    id: number | string;
+  }): boolean =>
     Number(id) === tableValues.length || not(isNil(fieldsTableError));
 
   return useMemoComponent({
@@ -296,7 +308,6 @@ const FieldsTable = ({
         <div className={classes.table}>
           {isSortable ? (
             <SortableItems<Entity>
-              updateSortableItemsOnItemsChange
               Content={SortableRow}
               collisionDetection={rectIntersection}
               getDisableOverItemSortableCondition={
@@ -312,8 +323,9 @@ const FieldsTable = ({
                 'onDeleteRow'
               ]}
               items={sortableItems}
-              sortingStrategy={verticalListSortingStrategy}
               onDragEnd={dragEnd}
+              sortingStrategy={verticalListSortingStrategy}
+              updateSortableItemsOnItemsChange
             />
           ) : (
             keysToIterate.map((idx): JSX.Element => {
@@ -333,8 +345,8 @@ const FieldsTable = ({
                     index={idx}
                     isLastElement={isLastElement}
                     label={label}
-                    tableFieldName={fieldName}
                     onDeleteRow={getSortableDefined ? onDeleteRow : undefined}
+                    tableFieldName={fieldName}
                   />
                 </div>
               );

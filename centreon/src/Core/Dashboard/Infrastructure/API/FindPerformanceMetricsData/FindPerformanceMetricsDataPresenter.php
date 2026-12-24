@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@ use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
 use Core\Infrastructure\Common\Presenter\PresenterTrait;
 use Core\Metric\Domain\Model\MetricInformation\MetricInformation;
 use Symfony\Component\HttpFoundation\JsonResponse;
+
 use function array_map;
 
 class FindPerformanceMetricsDataPresenter extends AbstractPresenter implements FindPerformanceMetricsDataPresenterInterface
@@ -39,7 +40,7 @@ class FindPerformanceMetricsDataPresenter extends AbstractPresenter implements F
     use PresenterTrait;
 
     public function __construct(
-        protected PresenterFormatterInterface $presenterFormatter
+        protected PresenterFormatterInterface $presenterFormatter,
     ) {
         parent::__construct($presenterFormatter);
         if ($presenterFormatter instanceof JsonFormatter) {
@@ -55,7 +56,7 @@ class FindPerformanceMetricsDataPresenter extends AbstractPresenter implements F
             $this->present([
                 'base' => $response->base,
                 'metrics' => array_map($this->formatMetricInformation(...), $response->metricsInformation),
-                'times' => array_map(fn($date) => $this->formatDateToIso8601($date), $response->times),
+                'times' => array_map(fn ($date) => $this->formatDateToIso8601($date), $response->times),
             ]);
         }
     }
@@ -72,7 +73,17 @@ class FindPerformanceMetricsDataPresenter extends AbstractPresenter implements F
      *     unit: string,
      *     min: float|null,
      *     max: float|null,
-     *     ds_data: array{ ds_color_line: string },
+     *     ds_data: array{
+     *         ds_color_line: string,
+     *         ds_color_area: string|null,
+     *         ds_filled: bool,
+     *         ds_invert: bool,
+     *         ds_legend: string|null,
+     *         ds_stack: bool,
+     *         ds_order: int|null,
+     *         ds_transparency: float|null,
+     *         ds_color_line_mode: int
+     *     },
      *     legend: string,
      *     stack: int<0,1>,
      *     warning_high_threshold: float|null,
@@ -98,11 +109,21 @@ class FindPerformanceMetricsDataPresenter extends AbstractPresenter implements F
             'metric_id' => $generalInformation->getId(),
             'metric' => $generalInformation->getName(),
             'metric_legend' => $generalInformation->getAlias(),
+            'host_name' => $generalInformation->getHostName(),
+            'service_name' => $generalInformation->getServiceName(),
             'unit' => $generalInformation->getUnit(),
             'min' => $realTimeDataInformation->getMinimumValueLimit(),
             'max' => $realTimeDataInformation->getMaximumValueLimit(),
             'ds_data' => [
                 'ds_color_line' => $dataSource->getLineColor(),
+                'ds_color_area' => $dataSource->getColorArea(),
+                'ds_filled' => $dataSource->isFilled(),
+                'ds_invert' => $dataSource->isInverted(),
+                'ds_legend' => $dataSource->getLegend(),
+                'ds_stack' => $dataSource->isStacked(),
+                'ds_order' => $dataSource->getOrder(),
+                'ds_transparency' => $dataSource->getTransparency(),
+                'ds_color_line_mode' => $dataSource->getColorMode(),
             ],
             'legend' => $generalInformation->getLegend(),
             'stack' => (int) $generalInformation->isStacked(),

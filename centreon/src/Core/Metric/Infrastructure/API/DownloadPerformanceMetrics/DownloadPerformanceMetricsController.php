@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -49,7 +49,7 @@ final class DownloadPerformanceMetricsController extends AbstractController
         int $serviceId,
         DownloadPerformanceMetrics $useCase,
         Request $request,
-        DownloadPerformanceMetricsPresenter $presenter
+        DownloadPerformanceMetricsPresenter $presenter,
     ): Response {
         $this->denyAccessUnlessGrantedForApiRealtime();
 
@@ -66,6 +66,8 @@ final class DownloadPerformanceMetricsController extends AbstractController
      *
      * @param int $hostId
      * @param int $serviceId
+     *
+     * @throws \Exception
      */
     private function createPerformanceMetricRequest(int $hostId, int $serviceId): void
     {

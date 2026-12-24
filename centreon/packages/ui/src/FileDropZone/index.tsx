@@ -1,4 +1,9 @@
-import { useTranslation } from 'react-i18next';
+import PostAddIcon from '@mui/icons-material/PostAdd';
+import { alpha, Box, FormHelperText, Typography } from '@mui/material';
+
+import { userAtom } from '@centreon/ui-context';
+
+import { useAtomValue } from 'jotai';
 import {
   cond,
   equals,
@@ -9,18 +14,12 @@ import {
   split,
   T
 } from 'ramda';
-import { useAtomValue } from 'jotai';
+import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
-import PostAddIcon from '@mui/icons-material/PostAdd';
-import { alpha, Box, FormHelperText, Typography } from '@mui/material';
-
-import { userAtom } from '@centreon/ui-context';
-
 import { useMemoComponent } from '../utils';
-
 import { labelDropOr, labelSelectAFile } from './translatedLabels';
-import useDropzone, { UseDropzoneState } from './useDropzone';
+import useDropzone, { type UseDropzoneState } from './useDropzone';
 
 interface StylesProps {
   hasCustomDropZoneContent: boolean;
@@ -30,23 +29,15 @@ interface StylesProps {
 const useStyles = makeStyles<StylesProps>()(
   (theme, { hasCustomDropZoneContent, isDraggingOver }) => ({
     dropzone: {
-      '&:hover': hasCustomDropZoneContent
-        ? undefined
-        : {
-            backgroundColor: alpha(theme.palette.primary.main, 0.1),
-            border: `${theme.spacing(0.3)} dashed ${
-              theme.palette.primary.main
-            }`,
-            boxShadow: theme.shadows[3],
-            cursor: 'pointer'
-          },
-      border: `${theme.spacing(0.3)} dashed ${
-        hasCustomDropZoneContent && !isDraggingOver
-          ? 'transparent'
-          : theme.palette.primary.main
-      }`,
+      '&:hover': {
+        backgroundColor: alpha(theme.palette.primary.main, 0.1),
+        boxShadow: theme.shadows[3],
+        cursor: 'pointer'
+      },
+      border: `${theme.spacing(0.3)} dashed ${theme.palette.primary.main}`,
+      borderRadius: `${theme.shape.borderRadius}px`,
       boxShadow: isDraggingOver ? theme.shadows[3] : theme.shadows[0],
-      padding: hasCustomDropZoneContent ? undefined : theme.spacing(1),
+      padding: theme.spacing(0.5, 1),
       width: hasCustomDropZoneContent ? '100%' : theme.spacing(50)
     },
     dropzoneInfo: {
@@ -66,7 +57,7 @@ const useStyles = makeStyles<StylesProps>()(
 export type CustomDropZoneContentProps = Pick<
   UseDropzoneState,
   'openFileExplorer'
->;
+> & { files: FileList | null; label?: string };
 
 interface Props {
   CustomDropZoneContent?: ({
@@ -79,6 +70,7 @@ interface Props {
   maxFileSize?: number;
   multiple?: boolean;
   resetFilesStatusAndUploadData: () => void;
+  label?: string;
 }
 
 const getExtensions = cond([
@@ -115,7 +107,8 @@ const Dropzone = ({
   accept,
   CustomDropZoneContent,
   maxFileSize,
-  className
+  className,
+  label
 }: Props): JSX.Element => {
   const hasCustomDropZoneContent = !isNil(CustomDropZoneContent);
   const {
@@ -145,30 +138,34 @@ const Dropzone = ({
       <div>
         <Box
           className={cx(classes.dropzone, className)}
-          onClick={!hasCustomDropZoneContent ? openFileExplorer : undefined}
+          onClick={openFileExplorer}
           onDragLeave={dragOver(false)}
           onDragOver={dragOver(true)}
           onDrop={dropFiles}
         >
           <div className={classes.dropzoneInfo}>
             {hasCustomDropZoneContent ? (
-              <CustomDropZoneContent openFileExplorer={openFileExplorer} />
+              <CustomDropZoneContent
+                files={files}
+                label={label}
+                openFileExplorer={openFileExplorer}
+              />
             ) : (
-              <>
+              <Box sx={{ alignItems: 'center', display: 'flex', gap: 2 }}>
                 <PostAddIcon color="primary" fontSize="large" />
                 <Typography>
                   {t(labelDropOr)} {t(labelSelectAFile)}
                 </Typography>
-              </>
+              </Box>
             )}
             <input
               accept={accept}
-              aria-label={t(labelSelectAFile) || ''}
+              aria-label={t(labelSelectAFile)}
               className={classes.input}
               multiple={multiple}
+              onChange={handleChangeFiles}
               ref={fileInputRef}
               type="file"
-              onChange={handleChangeFiles}
             />
           </div>
         </Box>

@@ -1,0 +1,103 @@
+name: php-tools
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "php-tools/**"
+      - "centreon/phpstan.*.neon"
+      - "centreon-awie/phpstan.*.neon"
+      - "centreon-dsm/phpstan.*.neon"
+      - "centreon-open-tickets/phpstan.*.neon"
+      - "centreon/doc/php/adr/**"
+      - "!**/phpstan.*.baseline.neon"
+  push:
+    branches:
+      - develop
+      - dev-[2-9][0-9].[0-9][0-9].x
+      - master
+      - "[2-9][0-9].[0-9][0-9].x"
+    paths:
+      - "php-tools/**"
+      - "centreon/phpstan.*.neon"
+      - "centreon-awie/phpstan.*.neon"
+      - "centreon-dsm/phpstan.*.neon"
+      - "centreon-open-tickets/phpstan.*.neon"
+      - "centreon/doc/php/adr/**"
+      - "!**/phpstan.*.baseline.neon"
+
+jobs:
+  dependency-scan:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: centreon/security-tools/.github/workflows/dependency-analysis.yml@main
+
+  backend-lint:
+    needs: [dependency-scan]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+        env:
+          runner: ubuntu-26.04
+
+      - name: Install dependencies
+        run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
+        working-directory: php-tools
+        shell: bash
+
+      - name: 🛠️ Rector checks
+        working-directory: php-tools
+        run: composer rector -- --no-progress-bar
+
+      - name: 🧹 PHP-CS-Fixer checks
+        working-directory: php-tools
+        run: composer cs -- --format=txt --show-progress=none
+
+      - name: 🔍 PHPStan checks
+        working-directory: php-tools
+        run: composer stan -- --no-progress
+
+  backend-unit-test:
+    needs: [dependency-scan]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          coverage: none
+        env:
+          runner: ubuntu-26.04
+
+      - name: Install dependencies
+        run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress --quiet --no-scripts
+        working-directory: php-tools
+        shell: bash
+
+      - name: 🧪 PHPUnit tests
+        working-directory: php-tools
+        run: composer test
+        shell: bash

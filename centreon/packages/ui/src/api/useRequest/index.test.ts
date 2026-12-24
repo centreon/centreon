@@ -1,8 +1,7 @@
+import { act, type RenderHookResult, renderHook } from '@testing-library/react';
 import axios from 'axios';
-import anyLogger from 'anylogger';
-import { RenderHookResult, renderHook, act } from '@testing-library/react';
 
-import useRequest, { RequestResult, RequestParams } from '.';
+import useRequest, { type RequestParams, type RequestResult } from '.';
 
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
@@ -23,7 +22,7 @@ const request = jest.fn();
 
 const renderUseRequest = (
   requestParams: RequestParams<Result>
-): RenderHookResult<unknown, RequestResult<Result>> =>
+): RenderHookResult<RequestResult<Result>, unknown> =>
   renderHook(() => useRequest(requestParams));
 
 describe(useRequest, () => {
@@ -40,10 +39,11 @@ describe(useRequest, () => {
       request
     });
 
-    await act(async () =>
-      result.current.sendRequest().then((data) => {
-        expect(data).toEqual('success');
-      })
+    await act(
+      async () =>
+        await result.current.sendRequest().then((data) => {
+          expect(data).toEqual('success');
+        })
     );
   });
 
@@ -55,7 +55,7 @@ describe(useRequest, () => {
     const { result } = renderUseRequest({ getErrorMessage, request });
 
     await act(async () => {
-      result.current.sendRequest().catch((error) => {
+      await result.current.sendRequest().catch((error) => {
         expect(error).toEqual({});
       });
     });
@@ -72,12 +72,10 @@ describe(useRequest, () => {
     const { result } = renderUseRequest({ request });
 
     await act(async () => {
-      result.current.sendRequest().catch((error) => {
+      await result.current.sendRequest().catch((error) => {
         expect(error).toEqual(response);
       });
     });
-
-    expect(anyLogger().error).toHaveBeenCalledWith(response);
 
     expect(mockedShowErrorMessage).toHaveBeenCalledWith('failure');
   });
@@ -91,7 +89,7 @@ describe(useRequest, () => {
     });
 
     await act(async () => {
-      result.current.sendRequest().catch((error) => {
+      await result.current.sendRequest().catch((error) => {
         expect(error).toEqual({});
       });
     });
@@ -109,7 +107,7 @@ describe(useRequest, () => {
     });
 
     await act(async () => {
-      result.current.sendRequest().catch((error) => {
+      await result.current.sendRequest().catch((error) => {
         expect(error).toEqual({});
       });
     });

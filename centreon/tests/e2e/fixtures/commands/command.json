@@ -1,0 +1,52 @@
+{
+    "notification": {
+        "name": "A_notification_cmd",
+        "type": "Notification",
+        "globalMacros": "$USER1$",
+        "standardMacros": "$ARGn$",
+        "installedPlugins": "check_dhcp",
+        "is_shell": false,
+        "connectorName": "Perl Connector",
+        "comments": "Comments"
+    },
+    "check": {
+        "name": "A_check_cmd",
+        "type": "Check",
+        "globalMacros": "$CENTREONPLUGINS",
+        "standardMacros": "$HOSTNAME$",
+        "installedPlugins": "check_dhcp",
+        "is_shell": true,
+        "connectorName": "SSH Connector",
+        "comments": "Comments"
+    },
+    "check_updated": {
+        "name": "A_check_cmd_updated",
+        "type": "Check",
+        "globalMacros": "$CENTREONPLUGINS",
+        "standardMacros": "$HOSTNAME$",
+        "installedPlugins": "check_dhcp",
+        "is_shell": false,
+        "connectorName": "Telegraf",
+        "comments": "Comments Updated"
+    },
+    "miscellaneous": {
+        "name": "A_miscellaneous_cmd",
+        "type": "Miscellaneous",
+        "globalMacros": "$CENTREONPLUGINS",
+        "standardMacros": "$HOSTNAME$",
+        "installedPlugins": "check_dhcp",
+        "is_shell": true,
+        "connectorName": "Telegraf",
+        "comments": "Comments"
+    },
+    "discovery": {
+        "name": "A_discovery_cmd",
+        "type": "Discovery",
+        "globalMacros": "$CENTREONPLUGINS",
+        "standardMacros": "$HOSTNAME$",
+        "installedPlugins": "check_dhcp",
+        "is_shell": true,
+        "connectorName": "Centreon Monitoring Agent",
+        "comments": "Comments"
+    }
+}

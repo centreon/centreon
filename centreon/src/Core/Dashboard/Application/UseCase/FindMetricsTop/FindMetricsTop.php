@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,21 +24,22 @@ declare(strict_types=1);
 namespace Core\Dashboard\Application\UseCase\FindMetricsTop;
 
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
-use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\NotFoundResponse;
+use Core\Common\Domain\Exception\RepositoryException;
 use Core\Dashboard\Application\Exception\DashboardException;
 use Core\Dashboard\Application\Repository\ReadDashboardPerformanceMetricRepositoryInterface;
 use Core\Dashboard\Application\UseCase\FindMetricsTop\Response\MetricInformationDto;
 use Core\Dashboard\Domain\Model\DashboardRights;
 use Core\Dashboard\Domain\Model\Metric\ResourceMetric;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 
-final class FindMetricsTop
+final readonly class FindMetricsTop
 {
-    use LoggerTrait;
+    public const AUTHORIZED_ACL_GROUPS = ['customer_admin_acl'];
 
     /**
      * @param ContactInterface $user
@@ -46,13 +47,15 @@ final class FindMetricsTop
      * @param ReadAccessGroupRepositoryInterface $accessGroupRepository
      * @param ReadDashboardPerformanceMetricRepositoryInterface $dashboardMetricRepository
      * @param DashboardRights $rights
+     * @param bool $isCloudPlatform
      */
     public function __construct(
-        private readonly ContactInterface $user,
-        private readonly RequestParametersInterface $requestParameters,
-        private readonly ReadAccessGroupRepositoryInterface $accessGroupRepository,
-        private readonly ReadDashboardPerformanceMetricRepositoryInterface $dashboardMetricRepository,
-        private readonly DashboardRights $rights,
+        private ContactInterface $user,
+        private RequestParametersInterface $requestParameters,
+        private ReadAccessGroupRepositoryInterface $accessGroupRepository,
+        private ReadDashboardPerformanceMetricRepositoryInterface $dashboardMetricRepository,
+        private DashboardRights $rights,
+        private bool $isCloudPlatform,
     ) {
     }
 
@@ -63,23 +66,12 @@ final class FindMetricsTop
     public function __invoke(FindMetricsTopPresenterInterface $presenter, FindMetricsTopRequest $request): void
     {
         try {
-            if (! $this->rights->canAccess()) {
-                $presenter->presentResponse(new ForbiddenResponse(
-                    DashboardException::accessNotAllowed()->getMessage()
-                ));
-
-                return;
-            }
-            if ($this->user->isAdmin()) {
-                $this->info('find top/bottom metrics for admin user');
-
+            if ($this->isUserAdmin()) {
                 $resourceMetrics = $this->dashboardMetricRepository->findByRequestParametersAndMetricName(
                     $this->requestParameters,
                     $request->metricName
                 );
-            } else {
-                $this->info('find top/bottom metrics for non-admin user');
-
+            } elseif ($this->rights->canAccess()) {
                 $accessGroups = $this->accessGroupRepository->findByContact($this->user);
                 $resourceMetrics = $this->dashboardMetricRepository
                     ->findByRequestParametersAndAccessGroupsAndMetricName(
@@ -87,17 +79,27 @@ final class FindMetricsTop
                         $accessGroups,
                         $request->metricName
                     );
+            } else {
+                $presenter->presentResponse(new ForbiddenResponse(
+                    DashboardException::accessNotAllowed()->getMessage()
+                ));
+
+                return;
             }
-            if ([] === $resourceMetrics) {
+            if ($resourceMetrics === []) {
                 $presenter->presentResponse(new NotFoundResponse('metrics'));
 
                 return;
             }
 
             $presenter->presentResponse($this->createResponse($resourceMetrics));
-        } catch (\Throwable $ex) {
-            $this->error('An error occured while retrieving metrics', ['trace' => (string) $ex]);
-            $presenter->presentResponse(new ErrorResponse('An error occured while retrieving top metrics'));
+        } catch (RepositoryException $e) {
+            $presenter->presentResponse(
+                new ErrorResponse(
+                    message: 'An error occured while retrieving top metrics',
+                    exception: $e,
+                )
+            );
 
             return;
         }
@@ -134,5 +136,25 @@ final class FindMetricsTop
         }, $resourceMetrics);
 
         return $response;
+    }
+
+    /**
+     * @throws RepositoryException
+     *
+     * @return bool
+     */
+    private function isUserAdmin(): bool
+    {
+        if ($this->rights->hasAdminRole()) {
+            return true;
+        }
+
+        $userAccessGroupNames = array_map(
+            static fn (AccessGroup $accessGroup): string => $accessGroup->getName(),
+            $this->accessGroupRepository->findByContact($this->user)
+        );
+
+        return ! (empty(array_intersect($userAccessGroupNames, self::AUTHORIZED_ACL_GROUPS)))
+            && $this->isCloudPlatform;
     }
 }

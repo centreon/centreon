@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,52 +18,47 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Application\Controller\Monitoring;
 
 use Centreon\Application\Controller\AbstractController;
+use Centreon\Domain\Contact\Contact;
+use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Centreon\Domain\Exception\EntityNotFoundException;
+use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\Monitoring\Host;
 use Centreon\Domain\Monitoring\Interfaces\MonitoringServiceInterface;
 use Centreon\Domain\Monitoring\ResourceStatus;
 use Centreon\Domain\Monitoring\Timeline\Interfaces\TimelineServiceInterface;
 use Centreon\Domain\Monitoring\Timeline\TimelineContact;
+use Centreon\Domain\Monitoring\Timeline\TimelineEvent;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use FOS\RestBundle\Context\Context;
 use FOS\RestBundle\View\View;
-use Centreon\Domain\Exception\EntityNotFoundException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Centreon\Domain\Monitoring\Timeline\TimelineEvent;
 
 /**
  * @package Centreon\Application\Controller\Monitoring
  */
 class TimelineController extends AbstractController
 {
+    use LoggerTrait;
     public const SERIALIZER_GROUPS_MAIN = ['timeline_main', 'contact_main', 'resource_status_main'];
-
-    /**
-     * @var MonitoringServiceInterface
-     */
-    private $monitoringService;
-
-    /**
-     * @var TimelineServiceInterface
-     */
-    private $timelineService;
 
     /**
      * TimelineController constructor.
      *
      * @param MonitoringServiceInterface $monitoringService
      * @param TimelineServiceInterface $timelineService
+     * @param ContactInterface $user
      */
     public function __construct(
-        MonitoringServiceInterface $monitoringService,
-        TimelineServiceInterface $timelineService
+        private readonly MonitoringServiceInterface $monitoringService,
+        private readonly TimelineServiceInterface $timelineService,
+        private readonly ContactInterface $user,
     ) {
-        $this->monitoringService = $monitoringService;
-        $this->timelineService = $timelineService;
     }
 
     /**
@@ -71,15 +66,27 @@ class TimelineController extends AbstractController
      *
      * @param int $hostId id of host
      * @param RequestParametersInterface $requestParameters Request parameters used to filter the request
-     * @return View
+     *
      * @throws EntityNotFoundException
+     * @return View
      */
     public function getHostTimeline(
         int $hostId,
-        RequestParametersInterface $requestParameters
+        RequestParametersInterface $requestParameters,
     ): View {
         $this->denyAccessUnlessGrantedForApiRealtime();
 
+        if (! $this->user->hasTopologyRole(Contact::ROLE_MONITORING_RESOURCES_STATUS_RW)) {
+            $this->error('User doesn\'t have sufficient rights to see the host timeline', [
+                'user_id' => $this->user->getId(),
+            ]);
+
+            throw $this->createAccessDeniedException();
+        }
+        $this->info(
+            'Get host timeline',
+            ['user_id' => $this->user->getId(), 'host_id' => $hostId]
+        );
         $host = $this->getHostById($hostId);
         $timeline = $this->timelineService->findTimelineEventsByHost($host);
 
@@ -89,7 +96,7 @@ class TimelineController extends AbstractController
 
         return $this->view([
             'result' => $timeline,
-            'meta' => $requestParameters->toArray()
+            'meta' => $requestParameters->toArray(),
         ])->setContext($context);
     }
 
@@ -99,24 +106,35 @@ class TimelineController extends AbstractController
      * @param int $hostId id of host
      * @param int $serviceId id of service
      * @param RequestParametersInterface $requestParameters Request parameters used to filter the request
-     * @return View
+     *
      * @throws EntityNotFoundException
+     * @return View
      */
     public function getServiceTimeline(
         int $hostId,
         int $serviceId,
-        RequestParametersInterface $requestParameters
+        RequestParametersInterface $requestParameters,
     ): View {
         $this->denyAccessUnlessGrantedForApiRealtime();
+        if (! $this->user->hasTopologyRole(Contact::ROLE_MONITORING_RESOURCES_STATUS_RW)) {
+            $this->error('User doesn\'t have sufficient rights to see the service timeline', [
+                'user_id' => $this->user->getId(),
+            ]);
 
+            throw $this->createAccessDeniedException();
+        }
+        $this->info(
+            'Get service timeline',
+            ['user_id' => $this->user->getId(), 'host_id' => $hostId, 'service_id' => $serviceId]
+        );
         $context = (new Context())
             ->setGroups(static::SERIALIZER_GROUPS_MAIN)
             ->enableMaxDepth();
 
         return $this->view(
             [
-                'result' => $this->getTimelinesByHostIdAndServiceId($hostId, $serviceId),
-                'meta' => $requestParameters->toArray()
+                'result' => $this->getTimelinesByHostIdAndServiceId($this->user, $hostId, $serviceId),
+                'meta' => $requestParameters->toArray(),
             ]
         )->setContext($context);
     }
@@ -124,11 +142,22 @@ class TimelineController extends AbstractController
     /**
      * @param int $hostId
      * @param RequestParametersInterface $requestParameters
+     *
+     * @throws EntityNotFoundException
      * @return StreamedResponse
      */
-    public function downloadHostTimeline(int $hostId, RequestParametersInterface $requestParameters): StreamedResponse
-    {
+    public function downloadHostTimeline(
+        int $hostId,
+        RequestParametersInterface $requestParameters,
+    ): StreamedResponse {
         $this->denyAccessUnlessGrantedForApiRealtime();
+        if (! $this->user->hasTopologyRole(Contact::ROLE_MONITORING_RESOURCES_STATUS_RW)) {
+            $this->error('User doesn\'t have sufficient rights to see the host timeline', [
+                'user_id' => $this->user->getId(),
+            ]);
+
+            throw $this->createAccessDeniedException();
+        }
         $this->addDownloadParametersInRequestParameters($requestParameters);
         $timeLines = $this->formatTimeLinesForDownload($this->getTimelinesByHostId($hostId));
 
@@ -139,17 +168,69 @@ class TimelineController extends AbstractController
      * @param int $hostId
      * @param int $serviceId
      * @param RequestParametersInterface $requestParameters
-     * @return StreamedResponse
+     *
      * @throws EntityNotFoundException
+     * @return StreamedResponse
      */
     public function downloadServiceTimeline(
         int $hostId,
         int $serviceId,
-        RequestParametersInterface $requestParameters
+        RequestParametersInterface $requestParameters,
+    ): StreamedResponse {
+        $this->denyAccessUnlessGrantedForApiRealtime();
+        if (! $this->user->hasTopologyRole(Contact::ROLE_MONITORING_RESOURCES_STATUS_RW)) {
+            $this->error('User doesn\'t have sufficient rights to see the host timeline', [
+                'user_id' => $this->user->getId(),
+            ]);
+
+            throw $this->createAccessDeniedException();
+        }
+        $this->addDownloadParametersInRequestParameters($requestParameters);
+        $timeLines = $this->formatTimeLinesForDownload(
+            $this->getTimelinesByHostIdAndServiceId($this->user, $hostId, $serviceId)
+        );
+
+        return $this->streamTimeLines($timeLines);
+    }
+
+    /**
+     * Entry point to get timeline for a meta service
+     *
+     * @param int $metaId ID of the Meta
+     * @param RequestParametersInterface $requestParameters Request parameters used to filter the request
+     * @throws EntityNotFoundException
+     * @return View
+     */
+    public function getMetaServiceTimeline(int $metaId, RequestParametersInterface $requestParameters): View
+    {
+        $this->denyAccessUnlessGrantedForApiRealtime();
+
+        $context = (new Context())
+            ->setGroups(static::SERIALIZER_GROUPS_MAIN)
+            ->enableMaxDepth();
+
+        return $this->view(
+            [
+                'result' => $this->getMetaServiceTimelineById($metaId),
+                'meta' => $requestParameters->toArray(),
+            ]
+        )->setContext($context);
+    }
+
+    /**
+     * @param int $metaId
+     * @param RequestParametersInterface $requestParameters
+     * @throws EntityNotFoundException
+     * @return StreamedResponse
+     */
+    public function downloadMetaserviceTimeline(
+        int $metaId,
+        RequestParametersInterface $requestParameters,
     ): StreamedResponse {
         $this->denyAccessUnlessGrantedForApiRealtime();
         $this->addDownloadParametersInRequestParameters($requestParameters);
-        $timeLines = $this->formatTimeLinesForDownload($this->getTimelinesByHostIdAndServiceId($hostId, $serviceId));
+
+        $timeLines = $this->formatTimeLinesForDownload($this->getMetaServiceTimelineById($metaId));
 
         return $this->streamTimeLines($timeLines);
     }
@@ -165,22 +246,22 @@ class TimelineController extends AbstractController
     }
 
     /**
-     * @param \Iterator<String[]> $timeLines
+     * @param \Iterator<string[]> $timeLines
      * @return StreamedResponse
      */
     private function streamTimeLines(iterable $timeLines): StreamedResponse
     {
         $response = new StreamedResponse();
-        $response->setCallback(function () use ($timeLines) {
+        $response->setCallback(function () use ($timeLines): void {
             $handle = fopen('php://output', 'r+');
             if ($handle === false) {
                 throw new \RuntimeException('Unable to generate file');
             }
-            $header = ['type', 'date', 'content', 'contact', 'status', 'tries',];
-            fputcsv($handle, $header, ';');
+            $header = ['type', 'date', 'content', 'contact', 'status', 'tries'];
+            fputcsv($handle, $header, ';', '"', '\\');
 
             foreach ($timeLines as $timeLine) {
-                fputcsv($handle, $timeLine, ';');
+                fputcsv($handle, $timeLine, ';', '"', '\\');
             }
 
             fclose($handle);
@@ -204,11 +285,12 @@ class TimelineController extends AbstractController
 
         if (is_null($service)) {
             $errorMsg = sprintf(_('Meta service %d not found'), $metaId);
+
             throw new EntityNotFoundException($errorMsg);
         }
 
         $serviceHost = $service->getHost();
-        if (!$serviceHost instanceof Host) {
+        if (! $serviceHost instanceof Host) {
             throw new EntityNotFoundException(sprintf(_('Unable to find host by service id %d'), $service->getId()));
         }
 
@@ -227,48 +309,6 @@ class TimelineController extends AbstractController
     }
 
     /**
-     * Entry point to get timeline for a meta service
-     *
-     * @param int $metaId ID of the Meta
-     * @param RequestParametersInterface $requestParameters Request parameters used to filter the request
-     * @return View
-     * @throws EntityNotFoundException
-     */
-    public function getMetaServiceTimeline(int $metaId, RequestParametersInterface $requestParameters): View
-    {
-        $this->denyAccessUnlessGrantedForApiRealtime();
-
-        $context = (new Context())
-            ->setGroups(static::SERIALIZER_GROUPS_MAIN)
-            ->enableMaxDepth();
-
-        return $this->view(
-            [
-                'result' => $this->getMetaServiceTimelineById($metaId),
-                'meta' => $requestParameters->toArray()
-            ]
-        )->setContext($context);
-    }
-
-    /**
-     * @param int $metaId
-     * @param RequestParametersInterface $requestParameters
-     * @return StreamedResponse
-     * @throws EntityNotFoundException
-     */
-    public function downloadMetaserviceTimeline(
-        int $metaId,
-        RequestParametersInterface $requestParameters
-    ): StreamedResponse {
-        $this->denyAccessUnlessGrantedForApiRealtime();
-        $this->addDownloadParametersInRequestParameters($requestParameters);
-
-        $timeLines = $this->formatTimeLinesForDownload($this->getMetaServiceTimelineById($metaId));
-
-        return $this->streamTimeLines($timeLines);
-    }
-
-    /**
      * @param int $hostId
      * @return TimelineEvent[]
      */
@@ -280,20 +320,23 @@ class TimelineController extends AbstractController
     }
 
     /**
+     * @param ContactInterface $user
      * @param int $hostId
      * @param int $serviceId
-     * @return TimelineEvent[]
+     *
      * @throws EntityNotFoundException
+     * @return TimelineEvent[]
      */
-    private function getTimelinesByHostIdAndServiceId(int $hostId, int $serviceId): array
+    private function getTimelinesByHostIdAndServiceId(ContactInterface $user, int $hostId, int $serviceId): array
     {
-        $host = $this->getHostById($hostId);
-
+        $this->monitoringService->filterByContact($user);
         $service = $this->monitoringService->findOneService($hostId, $serviceId);
         if ($service === null) {
             $errorMsg = sprintf(_('Service %d on host %d not found'), $hostId, $serviceId);
+
             throw new EntityNotFoundException($errorMsg);
         }
+        $host = $this->getHostById($hostId);
         $service->setHost($host);
 
         return $this->timelineService->findTimelineEventsByService($service);
@@ -301,8 +344,8 @@ class TimelineController extends AbstractController
 
     /**
      * @param int $hostId
-     * @return Host
      * @throws EntityNotFoundException
+     * @return Host
      */
     private function getHostById(int $hostId): Host
     {

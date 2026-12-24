@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Application\Exception;
 
@@ -36,9 +36,25 @@ class MediaException extends \Exception
     /**
      * @return self
      */
+    public static function updateNotAllowed(): self
+    {
+        return new self(_('You are not allowed to update media'));
+    }
+
+    /**
+     * @return self
+     */
     public static function errorWhileAddingMedia(): self
     {
         return new self(_('Error while adding a media'));
+    }
+
+    /**
+     * @return self
+     */
+    public static function errorWhileUpdatingMedia(): self
+    {
+        return new self(_('Error while updating a media'));
     }
 
     /**
@@ -76,5 +92,21 @@ class MediaException extends \Exception
     public static function operationRequiresAdminUser(): self
     {
         return new self(_('This operation requires an admin user'));
+    }
+
+    /**
+     * @return self
+     */
+    public static function errorWhileDeletingMedia(): self
+    {
+        return new self(_('Error while deleting a media'));
+    }
+
+    /**
+     * @return self
+     */
+    public static function errorWhileRetrieving(): self
+    {
+        return new self(_('Error while retrieving a media'));
     }
 }

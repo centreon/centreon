@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,7 +47,7 @@ class DbReadCommandMacroRepository extends AbstractRepositoryRDB implements Read
      */
     public function findByCommandIdAndType(int $commandId, CommandMacroType $type): array
     {
-        $this->info('Get command macros by command ID and type',['command_id' => $commandId, 'type' => $type]);
+        $this->info('Get command macros by command ID and type', ['command_id' => $commandId, 'type' => $type]);
         $statement = $this->db->prepare($this->translateDbName(
             <<<'SQL'
                 SELECT
@@ -70,7 +70,7 @@ class DbReadCommandMacroRepository extends AbstractRepositoryRDB implements Read
             /** @var array{
              *    command_command_id:int,
              *    command_macro_name:string,
-             *    command_macro_desciption:string,
+             *    command_macro_desciption:string|null,
              *    command_macro_type:string
              * } $result */
             $macros[] = $this->createCommandMacroFromArray($result);
@@ -83,7 +83,7 @@ class DbReadCommandMacroRepository extends AbstractRepositoryRDB implements Read
      * @param array{
      *    command_command_id:int,
      *    command_macro_name:string,
-     *    command_macro_desciption:string,
+     *    command_macro_desciption:string|null,
      *    command_macro_type: string
      * } $data
      *
@@ -96,9 +96,8 @@ class DbReadCommandMacroRepository extends AbstractRepositoryRDB implements Read
             CommandMacroType::from($data['command_macro_type']),
             $data['command_macro_name'],
         );
-        $macro->setDescription($data['command_macro_desciption']);
+        $macro->setDescription($data['command_macro_desciption'] ?? '');
 
         return $macro;
     }
 }
-

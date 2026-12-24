@@ -1,12 +1,11 @@
-import { useMemo } from 'react';
-
-import { always, cond, T, gt } from 'ramda';
-
 import { useTheme } from '@mui/material';
 
-import centreonWallpaperXl from '../assets/centreon-wallpaper-xl.jpg';
+import { always, cond, gt, T } from 'ramda';
+import { useMemo } from 'react';
+
 import centreonWallpaperLg from '../assets/centreon-wallpaper-lg.jpg';
 import centreonWallpaperSm from '../assets/centreon-wallpaper-sm.jpg';
+import centreonWallpaperXl from '../assets/centreon-wallpaper-xl.jpg';
 
 const useWallpaper = (): string => {
   const theme = useTheme();

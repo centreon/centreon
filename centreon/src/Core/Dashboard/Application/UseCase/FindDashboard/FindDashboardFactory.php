@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace Core\Dashboard\Application\UseCase\FindDashboard;
 
-use Core\Dashboard\Application\UseCase\FindDashboard\Response\{PanelResponseDto, RefreshResponseDto, UserResponseDto};
+use Core\Dashboard\Application\UseCase\FindDashboard\Response\{PanelResponseDto, RefreshResponseDto, ThumbnailResponseDto, UserResponseDto};
 use Core\Dashboard\Domain\Model\Dashboard;
 use Core\Dashboard\Domain\Model\DashboardPanel;
 use Core\Dashboard\Domain\Model\Role\DashboardSharingRole;
@@ -51,7 +51,7 @@ final class FindDashboardFactory
         DashboardSharingRoles $sharingRoles,
         array $contactShares,
         array $contactGroupShares,
-        DashboardSharingRole $defaultRole
+        DashboardSharingRole $defaultRole,
     ): FindDashboardResponse {
         $ownRole = $defaultRole->getTheMostPermissiveOfBoth($sharingRoles->getTheMostPermissiveRole());
         $response = new FindDashboardResponse();
@@ -77,13 +77,15 @@ final class FindDashboardFactory
 
         // Add shares only if the user if editor, as the viewers should not be able to see shares.
         if ($ownRole === DashboardSharingRole::Editor && array_key_exists($dashboard->getId(), $contactShares)) {
-            $response->shares['contacts'] = array_map(static fn (DashboardContactShare $contactShare): array => [
-                'id' => $contactShare->getContactId(),
-                'name' => $contactShare->getContactName(),
-                'email' => $contactShare->getContactEmail(),
-                'role' => $contactShare->getRole(),
-            ],
-            $contactShares[$dashboard->getId()]);
+            $response->shares['contacts'] = array_map(
+                static fn (DashboardContactShare $contactShare): array => [
+                    'id' => $contactShare->getContactId(),
+                    'name' => $contactShare->getContactName(),
+                    'email' => $contactShare->getContactEmail(),
+                    'role' => $contactShare->getRole(),
+                ],
+                $contactShares[$dashboard->getId()]
+            );
         }
 
         if ($ownRole === DashboardSharingRole::Editor && array_key_exists($dashboard->getId(), $contactGroupShares)) {
@@ -93,13 +95,22 @@ final class FindDashboardFactory
                     'name' => $contactGroupShare->getContactGroupName(),
                     'role' => $contactGroupShare->getRole(),
                 ],
-                $contactGroupShares[$dashboard->getId()]);
+                $contactGroupShares[$dashboard->getId()]
+            );
         }
 
         $response->panels = array_map(self::dashboardPanelToDto(...), $panels);
         $response->refresh = new RefreshResponseDto();
         $response->refresh->refreshType = $dashboard->getRefresh()->getRefreshType();
         $response->refresh->refreshInterval = $dashboard->getRefresh()->getRefreshInterval();
+
+        if ($dashboard->getThumbnail() !== null) {
+            $response->thumbnail = new ThumbnailResponseDto(
+                $dashboard->getThumbnail()->getId(),
+                $dashboard->getThumbnail()->getFilename(),
+                $dashboard->getThumbnail()->getDirectory()
+            );
+        }
 
         return $response;
     }

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,8 +28,8 @@ use Centreon\Domain\Common\Assertion\Assertion;
 
 class CommandMacro
 {
-    public const MAX_NAME_LENGTH = 255,
-        MAX_DESCRIPTION_LENGTH = 65535;
+    public const MAX_NAME_LENGTH = 255;
+    public const MAX_DESCRIPTION_LENGTH = 65535;
 
     private string $shortName;
 

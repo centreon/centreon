@@ -1,0 +1,27 @@
+type: object
+properties:
+  id:
+    type: integer
+    description: "Contact group ID"
+    example: 1
+  name:
+    type: string
+    description: "Contact group name"
+    example: "Contact group"
+  alias:
+    type: string
+    description: "Contact group alias"
+    example: "Contact group alias"
+  comments:
+    type: string
+    description: "Contact group comments"
+    example: "Contact group comments"
+  type:
+    type: string
+    description: "Contact group types"
+    enum: [ local, ldap ]
+    example: "local"
+  is_activated:
+    type: boolean
+    description: "Contact group activation status"
+    example: true

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,11 @@ use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\NoContentResponse;
 use Core\Application\Common\UseCase\NotFoundResponse;
 use Core\Application\Common\UseCase\PresenterInterface;
+use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
+use Core\Common\Application\UseCase\VaultTrait;
+use Core\Common\Application\VaultEligibilityService;
+use Core\Common\Infrastructure\Repository\AbstractVaultRepository;
+use Core\Macro\Application\Repository\ReadServiceMacroRepositoryInterface;
 use Core\ServiceTemplate\Application\Exception\ServiceTemplateException;
 use Core\ServiceTemplate\Application\Repository\ReadServiceTemplateRepositoryInterface;
 use Core\ServiceTemplate\Application\Repository\WriteServiceTemplateRepositoryInterface;
@@ -38,17 +43,24 @@ use Core\ServiceTemplate\Application\Repository\WriteServiceTemplateRepositoryIn
 final class DeleteServiceTemplate
 {
     use LoggerTrait;
+    use VaultTrait;
 
     /**
      * @param ReadServiceTemplateRepositoryInterface $readRepository
      * @param WriteServiceTemplateRepositoryInterface $writeRepository
      * @param ContactInterface $user
+     * @param WriteVaultRepositoryInterface $writeVaultRepository
+     * @param ReadServiceMacroRepositoryInterface $readServiceMacroRepository
      */
     public function __construct(
         private readonly ReadServiceTemplateRepositoryInterface $readRepository,
         private readonly WriteServiceTemplateRepositoryInterface $writeRepository,
-        private readonly ContactInterface $user
+        private readonly ContactInterface $user,
+        private readonly WriteVaultRepositoryInterface $writeVaultRepository,
+        private readonly ReadServiceMacroRepositoryInterface $readServiceMacroRepository,
+        private readonly VaultEligibilityService $vaultEligibilityService,
     ) {
+        $this->writeVaultRepository->setCustomPath(AbstractVaultRepository::SERVICE_VAULT_PATH);
     }
 
     /**
@@ -91,6 +103,13 @@ final class DeleteServiceTemplate
                 return;
             }
 
+            if ($this->vaultEligibilityService->shouldUseVault()) {
+                $this->retrieveServiceUuidFromVault($serviceTemplateId);
+                if ($this->uuid !== null) {
+                    $this->writeVaultRepository->delete($this->uuid);
+                }
+            }
+
             $this->writeRepository->deleteById($serviceTemplateId);
             $presenter->setResponseStatus(new NoContentResponse());
             $this->info(
@@ -103,6 +122,24 @@ final class DeleteServiceTemplate
         } catch (\Throwable $ex) {
             $presenter->setResponseStatus(new ErrorResponse(ServiceTemplateException::errorWhileDeleting($ex)));
             $this->error($ex->getMessage(), ['trace' => $ex->getTraceAsString()]);
+        }
+    }
+
+    /**
+     * @param int $serviceTemplateId
+     *
+     * @throws \Throwable
+     */
+    private function retrieveServiceUuidFromVault(int $serviceTemplateId): void
+    {
+        $macros = $this->readServiceMacroRepository->findByServiceIds($serviceTemplateId);
+        foreach ($macros as $macro) {
+            if (
+                $macro->isPassword() === true
+                && null !== ($this->uuid = $this->getUuidFromPath($macro->getValue()))
+            ) {
+                break;
+            }
         }
     }
 }

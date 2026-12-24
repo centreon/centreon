@@ -1,0 +1,17 @@
+{
+  "extends": [
+    "../../../centreon/tests/e2e-config/biome/biome.json",
+    "../../../centreon/tests/e2e-config/biome/tests.json"
+  ],
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "style": {
+        "useNamingConvention": {
+          "level": "warn"
+        }
+      }
+    }
+  }
+}
+

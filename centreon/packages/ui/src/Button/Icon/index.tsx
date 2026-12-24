@@ -1,10 +1,10 @@
-import { makeStyles } from 'tss-react/mui';
-
 import {
+  type IconButtonProps,
   IconButton as MuiIconButton,
-  IconButtonProps,
   Tooltip
 } from '@mui/material';
+
+import { makeStyles } from 'tss-react/mui';
 
 import { getNormalizedId } from '../../utils';
 
@@ -19,8 +19,9 @@ const useStyles = makeStyles()((theme) => ({
 
 type Props = {
   ariaLabel?: string;
+  dataTestid?: string;
   className?: string;
-  onClick: (event) => void;
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   title?: string | JSX.Element;
   tooltipClassName?: string;
   tooltipPlacement?:
@@ -38,10 +39,11 @@ type Props = {
     | 'top-start';
 } & IconButtonProps;
 
-const IconButton = ({
+export const IconButton = ({
   title = '',
   ariaLabel,
   className,
+  dataTestid,
   tooltipPlacement,
   tooltipClassName,
   ...props
@@ -59,7 +61,7 @@ const IconButton = ({
           aria-label={ariaLabel}
           className={cx(classes.button, className)}
           color="primary"
-          data-testid={ariaLabel}
+          data-testid={dataTestid || ariaLabel}
           id={getNormalizedId(ariaLabel || '')}
           {...props}
         />

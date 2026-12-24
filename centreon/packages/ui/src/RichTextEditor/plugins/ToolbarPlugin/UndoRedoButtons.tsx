@@ -1,21 +1,19 @@
-import { useEffect, useState } from 'react';
+import RedoIcon from '@mui/icons-material/Redo';
+import UndoIcon from '@mui/icons-material/Undo';
 
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import {
-  UNDO_COMMAND,
-  REDO_COMMAND,
-  CAN_UNDO_COMMAND,
-  CAN_REDO_COMMAND
-} from 'lexical';
 import { mergeRegister } from '@lexical/utils';
+import {
+  CAN_REDO_COMMAND,
+  CAN_UNDO_COMMAND,
+  REDO_COMMAND,
+  UNDO_COMMAND
+} from 'lexical';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-import UndoIcon from '@mui/icons-material/Undo';
-import RedoIcon from '@mui/icons-material/Redo';
 
 import { IconButton } from '../../..';
 import { labelRedo, labelUndo } from '../../translatedLabels';
-
 import { useStyles } from './ToolbarPlugin.styles';
 
 const LowPriority = 1;
@@ -55,7 +53,7 @@ const UndoRedoButtons = ({ disabled }: Props): JSX.Element => {
         LowPriority
       )
     );
-  }, []);
+  }, [editor.registerCommand]);
 
   const undo = (): void => {
     editor.dispatchCommand(UNDO_COMMAND, undefined);
@@ -74,9 +72,9 @@ const UndoRedoButtons = ({ disabled }: Props): JSX.Element => {
         ariaLabel={translatedUndo}
         className={classes.button}
         disabled={!canUndo || disabled}
+        onClick={undo}
         title={translatedUndo}
         tooltipPlacement="top"
-        onClick={undo}
       >
         <UndoIcon />
       </IconButton>
@@ -84,9 +82,9 @@ const UndoRedoButtons = ({ disabled }: Props): JSX.Element => {
         ariaLabel={translatedRedo}
         className={classes.button}
         disabled={!canRedo || disabled}
+        onClick={redo}
         title={translatedRedo}
         tooltipPlacement="top"
-        onClick={redo}
       >
         <RedoIcon />
       </IconButton>

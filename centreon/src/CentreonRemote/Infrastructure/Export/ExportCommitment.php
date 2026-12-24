@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ final class ExportCommitment
     /** @var string */
     private $path;
 
-    /** @var \CentreonRemote\Infrastructure\Export\ExportParserInterface */
+    /** @var ExportParserInterface */
     private $parser;
 
     /** @var array<mixed> */
@@ -50,7 +50,7 @@ final class ExportCommitment
      * @param int $remote
      * @param int[] $pollers
      * @param array<mixed> $meta
-     * @param \CentreonRemote\Infrastructure\Export\ExportParserInterface $parser
+     * @param ExportParserInterface $parser
      * @param string $path
      * @param array<int,string> $exporters
      */
@@ -60,7 +60,7 @@ final class ExportCommitment
         ?array $meta = null,
         ?ExportParserInterface $parser = null,
         ?string $path = null,
-        ?array $exporters = null
+        ?array $exporters = null,
     ) {
         if ($remote && $pollers && ! in_array($remote, $pollers)) {
             $pollers[] = $remote;

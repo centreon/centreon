@@ -1,26 +1,31 @@
-import { useRef } from 'react';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import { Typography } from '@mui/material';
+
+import {
+  LoadingSkeleton,
+  RichTextEditor,
+  useResizeObserver
+} from '@centreon/ui';
+import { federatedWidgetsAtom } from '@centreon/ui-context';
 
 import { useFormikContext } from 'formik';
-import { isNil } from 'ramda';
-import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
-
-import { Typography } from '@mui/material';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-
-import { RichTextEditor } from '@centreon/ui';
+import { equals, find, isEmpty, isNil } from 'ramda';
+import { Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import FederatedComponent from '../../../../../components/FederatedComponents';
-import { Widget } from '../models';
+import { FederatedModule } from '../../../../../federatedModules/models';
+import { dashboardRefreshIntervalAtom } from '../../atoms';
+import DescriptionWrapper from '../../components/DescriptionWrapper';
+import { useCanEditProperties } from '../../hooks/useCanEditDashboard';
 import {
   labelPleaseChooseAWidgetToActivatePreview,
   labelPleaseContactYourAdministrator,
   labelYourRightsOnlyAllowToView
 } from '../../translatedLabels';
-import { isGenericText } from '../../utils';
-import { editProperties } from '../../hooks/useCanEditDashboard';
-import { dashboardRefreshIntervalAtom } from '../../atoms';
-
+import { isGenericText, isRichTextEditorEmpty } from '../../utils';
+import { Widget } from '../models';
 import { useWidgetPropertiesStyles } from './widgetProperties.styles';
 
 const Preview = (): JSX.Element | null => {
@@ -28,12 +33,13 @@ const Preview = (): JSX.Element | null => {
   const { classes, cx } = useWidgetPropertiesStyles();
 
   const refreshInterval = useAtomValue(dashboardRefreshIntervalAtom);
+  const federatedWidgets = useAtomValue(federatedWidgetsAtom);
 
-  const { canEdit } = editProperties.useCanEditProperties();
+  const { canEdit } = useCanEditProperties();
 
-  const previewRef = useRef<HTMLDivElement | null>(null);
+  const { ref: previewRef, height } = useResizeObserver();
 
-  const { values } = useFormikContext<Widget>();
+  const { values, setFieldValue } = useFormikContext<Widget>();
 
   if (isNil(values.id)) {
     return (
@@ -43,15 +49,30 @@ const Preview = (): JSX.Element | null => {
     );
   }
 
-  const isGenericTextWidget = isGenericText(values.panelConfiguration?.path);
+  const { Component, remoteEntry } = find(
+    (widget) => equals(widget.moduleName, values.moduleName),
+    federatedWidgets as Array<FederatedModule>
+  ) as FederatedModule;
+
+  const isGenericTextPanel = isGenericText(values.panelConfiguration?.path);
+
+  const displayDescription =
+    !isGenericTextPanel &&
+    values.options?.description?.enabled &&
+    values.options?.description?.content &&
+    !isRichTextEditorEmpty(values.options?.description?.content);
+
+  const changePanelOptions = (partialOptions: object): void => {
+    Object.entries(partialOptions).forEach(([key, value]) => {
+      setFieldValue(`options.${key}`, value, false);
+    });
+  };
 
   return (
     <div className={classes.previewPanelContainer} ref={previewRef}>
       <div
         style={{
-          height: `${
-            (previewRef.current?.getBoundingClientRect().height || 0) - 16
-          }px`,
+          height: `${height || 0}px`,
           overflowY: 'auto'
         }}
       >
@@ -61,43 +82,61 @@ const Preview = (): JSX.Element | null => {
         >
           {values.options?.name}
         </Typography>
-        {values.options?.description?.enabled && (
-          <RichTextEditor
-            disabled
-            contentClassName={cx(
-              classes.previewHeading,
-              classes.previewDescription
-            )}
-            editable={false}
-            editorState={
-              values.options?.description?.enabled
-                ? values.options?.description?.content || undefined
-                : undefined
-            }
-          />
+        {displayDescription && (
+          <DescriptionWrapper>
+            <RichTextEditor
+              contentClassName={classes.previewHeading}
+              disabled
+              editable={false}
+              editorState={
+                values.options?.description?.enabled
+                  ? values.options?.description?.content || undefined
+                  : undefined
+              }
+            />
+          </DescriptionWrapper>
         )}
-        {!isGenericTextWidget && (
-          <div
-            style={{
-              height: `${
-                (previewRef.current?.getBoundingClientRect().height || 0) -
-                16 -
-                46
-              }px`,
-              overflow: 'auto'
-            }}
-          >
+        <div
+          style={{
+            height: `${height ? height - 8 : 0}px`,
+            overflow: 'auto',
+            position: 'relative'
+          }}
+        >
+          {!isEmpty(remoteEntry) || isNil(Component) ? (
             <FederatedComponent
+              globalRefreshInterval={refreshInterval}
+              hasDescription={displayDescription}
+              id={values.id}
               isFederatedWidget
               isFromPreview
-              globalRefreshInterval={refreshInterval}
-              id={values.id}
               panelData={values.data}
               panelOptions={values.options}
               path={values.panelConfiguration?.path || ''}
+              setPanelOptions={changePanelOptions}
             />
-          </div>
-        )}
+          ) : (
+            <Suspense
+              fallback={
+                <LoadingSkeleton
+                  height="100%"
+                  variant="rectangular"
+                  width="100%"
+                />
+              }
+            >
+              <Component
+                globalRefreshInterval={refreshInterval}
+                hasDescription={displayDescription}
+                isFromPreview
+                panelData={values.data}
+                panelOptions={values.options}
+                path={values.panelConfiguration?.path || ''}
+                setPanelOptions={changePanelOptions}
+              />
+            </Suspense>
+          )}
+        </div>
       </div>
       {!canEdit && (
         <div className={classes.previewUserRightPanel}>

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,9 @@
 
 namespace CentreonLegacy\Core\Module;
 
+use Adaptation\Log\LoggerUpgrade;
+use Composer\InstalledVersions;
+
 class Remover extends Module
 {
     /**
@@ -32,6 +35,17 @@ class Remover extends Module
         $this->removeSqlFiles();
         $this->removePhpFiles(false);
         $this->removeModuleConfiguration();
+        // Only once the row is gone: a module still installed keeps its history.
+        try {
+            $this->forgetUpgradeHistory();
+        } catch (\Throwable $exception) {
+            // Removed anyway: the next installation forgets this history.
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                \sprintf('Cannot forget the upgrade history of the removed "%s" module', $this->moduleName),
+                $exception
+            );
+        }
 
         return true;
     }
@@ -89,7 +103,7 @@ class Remover extends Module
         $removed = false;
 
         $phpFile = $this->getModulePath($this->moduleName)
-	    . '/php/uninstall' . ($isPreUninstall ? '.pre' : '') . '.php';
+        . '/php/uninstall' . ($isPreUninstall ? '.pre' : '') . '.php';
         if ($this->services->get('filesystem')->exists($phpFile)) {
             $this->utils->executePhpFile($phpFile);
             $removed = true;

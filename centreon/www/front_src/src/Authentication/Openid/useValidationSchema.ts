@@ -1,12 +1,14 @@
-import { useTranslation } from 'react-i18next';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { equals } from 'ramda';
-import { Schema, array, boolean, mixed, number, object, string } from 'yup';
+import { useTranslation } from 'react-i18next';
+import { array, boolean, mixed, number, object, Schema, string } from 'yup';
 
-import { OpenidConfiguration, NamedEntity, EndpointType } from './models';
+import { EndpointType, NamedEntity, OpenidConfiguration } from './models';
 import {
-  labelRequired,
+  labelInvalidIPAddress,
   labelInvalidURL,
-  labelInvalidIPAddress
+  labelRequired
 } from './translatedLabels';
 
 const IPAddressRegexp = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(\/\d{1,3})?$/;

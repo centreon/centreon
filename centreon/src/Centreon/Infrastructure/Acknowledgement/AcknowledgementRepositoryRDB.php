@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,6 +18,7 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Infrastructure\Acknowledgement;
@@ -26,43 +27,43 @@ use Centreon\Domain\Acknowledgement\Acknowledgement;
 use Centreon\Domain\Acknowledgement\Interfaces\AcknowledgementRepositoryInterface;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Entity\EntityCreator;
-use Centreon\Domain\RequestParameters\RequestParameters;
-use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
 use Centreon\Infrastructure\RequestParameters\RequestParametersTranslatorException;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
+use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 
 final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implements AcknowledgementRepositoryInterface
 {
-    /**
-     * @var SqlRequestParametersTranslator
-     */
+    /** @var SqlRequestParametersTranslator */
     private $sqlRequestTranslator;
 
-    /**
-     * @var AccessGroup[] List of access group used to filter the requests
-     */
+    /** @var AccessGroup[] List of access group used to filter the requests */
     private $accessGroups;
 
-    /**
-     * @var bool Indicates whether the contact is an admin or not
-     */
+    /** @var bool Indicates whether the contact is an admin or not */
     private $isAdmin = false;
 
-    /**
-     * @var ContactInterface
-     */
+    /** @var ContactInterface */
     private $contact;
 
-    /**
-     * @var array<string, string>
-     */
-    private $hostConcordanceArray;
+    /** @var array<string, string> */
+    private $hostConcordanceArray = [
+        'author_id' => 'contact.contact_id',
+        'comment' => 'ack.comment_data',
+        'entry_time' => 'ack.entry_time',
+        'deletion_time' => 'ack.deletion_time',
+        'host_id' => 'ack.host_id',
+        'id' => 'ack.acknowledgement_id',
+        'is_notify_contacts' => 'ack.notify_contacts',
+        'is_persistent_comment' => 'ack.persistent_comment',
+        'is_sticky' => 'ack.sticky',
+        'poller_id' => 'ack.instance_id',
+        'state' => 'ack.state',
+        'type' => 'ack.type',
+    ];
 
-    /**
-     * @var array<string, string>
-     */
+    /** @var array<string, string> */
     private $serviceConcordanceArray;
 
     /**
@@ -73,27 +74,10 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
      */
     public function __construct(
         DatabaseConnection $db,
-        SqlRequestParametersTranslator $sqlRequestTranslator
+        SqlRequestParametersTranslator $sqlRequestTranslator,
     ) {
         $this->db = $db;
         $this->sqlRequestTranslator = $sqlRequestTranslator;
-        $this->sqlRequestTranslator
-            ->getRequestParameters()
-            ->setConcordanceStrictMode(RequestParameters::CONCORDANCE_MODE_STRICT);
-        $this->hostConcordanceArray = [
-            'author_id' => 'contact.contact_id',
-            'comment' => 'ack.comment_data',
-            'entry_time' => 'ack.entry_time',
-            'deletion_time' => 'ack.deletion_time',
-            'host_id' => 'ack.host_id',
-            'id' => 'ack.acknowledgement_id',
-            'is_notify_contacts' => 'ack.notify_contacts',
-            'is_persistent_comment' => 'ack.persistent_comment',
-            'is_sticky' => 'ack.sticky',
-            'poller_id' => 'ack.instance_id',
-            'state' => 'ack.state',
-            'type' => 'ack.type',
-        ];
         $this->serviceConcordanceArray = array_merge(
             $this->hostConcordanceArray,
             [
@@ -109,6 +93,7 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
     public function filterByAccessGroups(?array $accessGroups): AcknowledgementRepositoryInterface
     {
         $this->accessGroups = $accessGroups;
+
         return $this;
     }
 
@@ -118,6 +103,7 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
     public function setAdmin(bool $isAdmin): AcknowledgementRepositoryInterface
     {
         $this->isAdmin = $isAdmin;
+
         return $this;
     }
 
@@ -167,8 +153,8 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
                   AND acg.acl_group_activate = \'1\'
                   AND acg.acl_group_id IN (' . $this->accessGroupIdToString($this->accessGroups) . ') ';
 
-        $request =
-            'SELECT ack.*, contact.contact_id AS author_id
+        $request
+            = 'SELECT ack.*, contact.contact_id AS author_id
             FROM `:dbstg`.acknowledgements ack
             LEFT JOIN `:db`.contact
               ON contact.contact_alias = ack.author'
@@ -178,7 +164,7 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
 
         $this->sqlRequestTranslator->addSearchValue('host_id', [\PDO::PARAM_INT => $hostId]);
 
-        return $this->processListingRequest($request);
+        return $this->processListingRequest($request, false);
     }
 
     /**
@@ -203,8 +189,8 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
                   AND acg.acl_group_activate = \'1\'
                   AND acg.acl_group_id IN (' . $this->accessGroupIdToString($this->accessGroups) . ') ';
 
-        $request =
-            'SELECT ack.*, contact.contact_id AS author_id
+        $request
+            = 'SELECT ack.*, contact.contact_id AS author_id
             FROM `:dbstg`.acknowledgements ack
             LEFT JOIN `:db`.contact
               ON contact.contact_alias = ack.author'
@@ -215,7 +201,7 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
         $this->sqlRequestTranslator->addSearchValue('host_id', [\PDO::PARAM_INT => $hostId]);
         $this->sqlRequestTranslator->addSearchValue('service_id', [\PDO::PARAM_INT => $serviceId]);
 
-        return $this->processListingRequest($request);
+        return $this->processListingRequest($request, false);
     }
 
     /**
@@ -237,8 +223,8 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
                   AND acg.acl_group_activate = \'1\'
                   AND acg.acl_group_id IN (' . $this->accessGroupIdToString($this->accessGroups) . ') ';
 
-        $request =
-            'SELECT ack.*, contact.contact_id AS author_id
+        $request
+            = 'SELECT ack.*, contact.contact_id AS author_id
             FROM `:dbstg`.acknowledgements ack
             LEFT JOIN `:db`.contact
             ON contact.contact_alias = ack.author
@@ -285,8 +271,8 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
                   AND acg.acl_group_activate = \'1\'
                   AND acg.acl_group_id IN (' . $this->accessGroupIdToString($this->accessGroups) . ') ';
 
-        $request =
-            'SELECT ack.*, contact.contact_id AS author_id
+        $request
+            = 'SELECT ack.*, contact.contact_id AS author_id
         FROM `:dbstg`.acknowledgements ack
         LEFT JOIN `:db`.contact
           ON contact.contact_alias = ack.author
@@ -315,52 +301,6 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
     }
 
     /**
-     * Generic function to find acknowledgement.
-     *
-     * @param int $type Type of acknowledgement
-     * @return Acknowledgement[]
-     * @throws \Exception
-     * @throws \PDOException
-     * @throws RequestParametersTranslatorException
-     */
-    private function findAcknowledgementsOf(int $type = Acknowledgement::TYPE_HOST_ACKNOWLEDGEMENT): array
-    {
-        $acknowledgements = [];
-
-        if ($this->hasNotEnoughRightsToContinue()) {
-            return $acknowledgements;
-        }
-
-        $accessGroupFilter = $this->isAdmin()
-            ? ' '
-            : ' INNER JOIN `:dbstg`.`centreon_acl` acl
-                  ON acl.host_id = ack.host_id'
-                .  (($type === Acknowledgement::TYPE_SERVICE_ACKNOWLEDGEMENT)
-                    ? ' AND acl.service_id = ack.service_id '
-                    : ''
-                )
-                . ' INNER JOIN `:db`.`acl_groups` acg
-                  ON acg.acl_group_id = acl.group_id
-                  AND acg.acl_group_activate = \'1\'
-                  AND acg.acl_group_id IN (' . $this->accessGroupIdToString($this->accessGroups) . ') ';
-
-        $this->sqlRequestTranslator->setConcordanceArray(
-            $type === Acknowledgement::TYPE_SERVICE_ACKNOWLEDGEMENT
-            ? $this->serviceConcordanceArray
-            : $this->hostConcordanceArray
-        );
-
-        $request = 'SELECT ack.*, contact.contact_id AS author_id
-            FROM `:dbstg`.acknowledgements ack
-            LEFT JOIN `:db`.contact
-                ON contact.contact_alias = ack.author '
-            . $accessGroupFilter
-            . 'WHERE ack.service_id ' . (($type === Acknowledgement::TYPE_HOST_ACKNOWLEDGEMENT) ? ' = 0' : ' != 0');
-
-        return $this->processListingRequest($request);
-    }
-
-    /**
      * @inheritDoc
      */
     public function findOneAcknowledgementForAdminUser(int $acknowledgementId): ?Acknowledgement
@@ -380,54 +320,6 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
 
         // Internal call for non admin user
         return $this->findOneAcknowledgement($acknowledgementId, false);
-    }
-
-    /**
-     * Find one acknowledgement taking into account or not the ACLs.
-     *
-     * @param int $acknowledgementId Acknowledgement id
-     * @param bool $isAdmin Indicates whether user is an admin
-     * @return Acknowledgement|null Return NULL if the acknowledgement has not been found
-     * @throws \Exception
-     */
-    private function findOneAcknowledgement(int $acknowledgementId, bool $isAdmin = false): ?Acknowledgement
-    {
-        $aclRequest = '';
-
-        if ($isAdmin === false) {
-            $aclRequest =
-                ' INNER JOIN `:dbstg`.`centreon_acl` acl
-                  ON acl.host_id = ack.host_id
-                  AND (acl.service_id = ack.service_id OR acl.service_id IS NULL)
-                INNER JOIN `:db`.`acl_groups` acg
-                  ON acg.acl_group_id = acl.group_id
-                  AND acg.acl_group_activate = \'1\'
-                  AND acg.acl_group_id IN ('
-                . $this->accessGroupIdToString($this->accessGroups) . ') ';
-        }
-
-        $request =
-            'SELECT SQL_CALC_FOUND_ROWS DISTINCT ack.*, contact.contact_id AS author_id
-            FROM `:dbstg`.acknowledgements ack
-            LEFT JOIN `:db`.`contact`
-                ON contact.contact_alias = ack.author'
-            . $aclRequest
-            . ' WHERE ack.acknowledgement_id = :acknowledgement_id';
-
-        $request = $this->translateDbName($request);
-
-        $prepare = $this->db->prepare($request);
-        $prepare->bindValue(':acknowledgement_id', $acknowledgementId, \PDO::PARAM_INT);
-        $prepare->execute();
-
-        if (false !== ($row = $prepare->fetch(\PDO::FETCH_ASSOC))) {
-            return EntityCreator::createEntityByArray(
-                Acknowledgement::class,
-                $row
-            );
-        } else {
-            return null;
-        }
     }
 
     /**
@@ -453,21 +345,77 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
     }
 
     /**
-     * Find all acknowledgements.
-     *
-     * @param bool $isAdmin Indicates whether user is an admin
-     * @return Acknowledgement[]
-     * @throws \Exception
+     * @inheritDoc
      */
-    private function findAcknowledgements(bool $isAdmin): array
+    public function setContact(ContactInterface $contact): AcknowledgementRepositoryInterface
     {
-        $this->sqlRequestTranslator->setConcordanceArray($this->serviceConcordanceArray);
+        $this->contact = $contact;
 
+        return $this;
+    }
+
+    /**
+     * Generic function to find acknowledgement.
+     *
+     * @param int $type Type of acknowledgement
+     * @throws \Exception
+     * @throws \PDOException
+     * @throws RequestParametersTranslatorException
+     * @return Acknowledgement[]
+     */
+    private function findAcknowledgementsOf(int $type = Acknowledgement::TYPE_HOST_ACKNOWLEDGEMENT): array
+    {
+        $acknowledgements = [];
+
+        if ($this->hasNotEnoughRightsToContinue()) {
+            return $acknowledgements;
+        }
+
+        $accessGroupFilter = $this->isAdmin()
+            ? ' '
+            : ' INNER JOIN `:dbstg`.`centreon_acl` acl
+                  ON acl.host_id = ack.host_id'
+                . (
+                    ($type === Acknowledgement::TYPE_SERVICE_ACKNOWLEDGEMENT)
+                    ? ' AND acl.service_id = ack.service_id '
+                    : ''
+                )
+                . ' INNER JOIN `:db`.`acl_groups` acg
+                  ON acg.acl_group_id = acl.group_id
+                  AND acg.acl_group_activate = \'1\'
+                  AND acg.acl_group_id IN (' . $this->accessGroupIdToString($this->accessGroups) . ') ';
+
+        $this->sqlRequestTranslator->setConcordanceArray(
+            $type === Acknowledgement::TYPE_SERVICE_ACKNOWLEDGEMENT
+            ? $this->serviceConcordanceArray
+            : $this->hostConcordanceArray
+        );
+
+        $request = 'SELECT ack.*, contact.contact_id AS author_id
+            FROM `:dbstg`.acknowledgements ack
+            LEFT JOIN `:db`.contact
+                ON contact.contact_alias = ack.author '
+            . $accessGroupFilter
+            . 'WHERE ack.service_id ' . (($type === Acknowledgement::TYPE_HOST_ACKNOWLEDGEMENT) ? ' = 0' : ' != 0');
+
+        return $this->processListingRequest($request, false);
+    }
+
+    /**
+     * Find one acknowledgement taking into account or not the ACLs.
+     *
+     * @param int $acknowledgementId Acknowledgement id
+     * @param bool $isAdmin Indicates whether user is an admin
+     * @throws \Exception
+     * @return Acknowledgement|null Return NULL if the acknowledgement has not been found
+     */
+    private function findOneAcknowledgement(int $acknowledgementId, bool $isAdmin = false): ?Acknowledgement
+    {
         $aclRequest = '';
 
         if ($isAdmin === false) {
-            $aclRequest =
-                ' INNER JOIN `:dbstg`.`centreon_acl` acl
+            $aclRequest
+                = ' INNER JOIN `:dbstg`.`centreon_acl` acl
                   ON acl.host_id = ack.host_id
                   AND (acl.service_id = ack.service_id OR acl.service_id IS NULL)
                 INNER JOIN `:db`.`acl_groups` acg
@@ -477,8 +425,57 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
                 . $this->accessGroupIdToString($this->accessGroups) . ') ';
         }
 
-        $request =
-            'SELECT SQL_CALC_FOUND_ROWS DISTINCT ack.*, contact.contact_id AS author_id
+        $request
+            = 'SELECT SQL_CALC_FOUND_ROWS DISTINCT ack.*, contact.contact_id AS author_id
+            FROM `:dbstg`.acknowledgements ack
+            LEFT JOIN `:db`.`contact`
+                ON contact.contact_alias = ack.author'
+            . $aclRequest
+            . ' WHERE ack.acknowledgement_id = :acknowledgement_id';
+
+        $request = $this->translateDbName($request);
+
+        $prepare = $this->db->prepare($request);
+        $prepare->bindValue(':acknowledgement_id', $acknowledgementId, \PDO::PARAM_INT);
+        $prepare->execute();
+
+        if (false !== ($row = $prepare->fetch(\PDO::FETCH_ASSOC))) {
+            return EntityCreator::createEntityByArray(
+                Acknowledgement::class,
+                $row
+            );
+        }
+
+        return null;
+    }
+
+    /**
+     * Find all acknowledgements.
+     *
+     * @param bool $isAdmin Indicates whether user is an admin
+     * @throws \Exception
+     * @return Acknowledgement[]
+     */
+    private function findAcknowledgements(bool $isAdmin): array
+    {
+        $this->sqlRequestTranslator->setConcordanceArray($this->serviceConcordanceArray);
+
+        $aclRequest = '';
+
+        if ($isAdmin === false) {
+            $aclRequest
+                = ' INNER JOIN `:dbstg`.`centreon_acl` acl
+                  ON acl.host_id = ack.host_id
+                  AND (acl.service_id = ack.service_id OR acl.service_id IS NULL)
+                INNER JOIN `:db`.`acl_groups` acg
+                  ON acg.acl_group_id = acl.group_id
+                  AND acg.acl_group_activate = \'1\'
+                  AND acg.acl_group_id IN ('
+                . $this->accessGroupIdToString($this->accessGroups) . ') ';
+        }
+
+        $request
+            = 'SELECT SQL_CALC_FOUND_ROWS DISTINCT ack.*, contact.contact_id AS author_id
             FROM `:dbstg`.acknowledgements ack
             LEFT JOIN `:db`.`contact`
               ON contact.contact_alias = ack.author
@@ -505,21 +502,12 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
     }
 
     /**
-     * @inheritDoc
-     */
-    public function setContact(ContactInterface $contact): AcknowledgementRepositoryInterface
-    {
-        $this->contact = $contact;
-        return $this;
-    }
-
-    /**
-     * @return bool Return TRUE if the contact is an admin or has at least one access group.
+     * @return bool return TRUE if the contact is an admin or has at least one access group
      */
     private function hasNotEnoughRightsToContinue(): bool
     {
         return ($this->contact !== null)
-            ? !($this->contact->isAdmin() || count($this->accessGroups) > 0)
+            ? ! ($this->contact->isAdmin() || count($this->accessGroups) > 0)
             : count($this->accessGroups) == 0;
     }
 
@@ -527,20 +515,20 @@ final class AcknowledgementRepositoryRDB extends AbstractRepositoryDRB implement
      * Execute the request and retrieve the acknowledgements list
      *
      * @param string $request Request to execute
-     * @return Acknowledgement[]
      * @throws \Exception
+     * @return Acknowledgement[]
      */
-    private function processListingRequest(string $request): array
+    private function processListingRequest(string $request, bool $prependWhere = true): array
     {
         $request = $this->translateDbName($request);
 
         // Search
-        $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
-        $request .= !is_null($searchRequest) ? $searchRequest : '';
+        $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql($prependWhere);
+        $request .= ! is_null($searchRequest) ? $searchRequest : '';
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= !is_null($sortRequest)
+        $request .= ! is_null($sortRequest)
             ? $sortRequest
             : ' ORDER BY ack.host_id, ack.service_id, ack.entry_time DESC';
 

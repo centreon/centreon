@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2021 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -28,31 +28,20 @@ use Centreon\Domain\Monitoring\Interfaces\MonitoringRepositoryInterface;
 use Centreon\Domain\Monitoring\MonitoringService;
 use Centreon\Domain\Monitoring\Service;
 use Centreon\Domain\Monitoring\ServiceGroup;
-use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerServiceInterface;
-use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use Centreon\Domain\ServiceConfiguration\Interfaces\ServiceConfigurationServiceInterface;
+use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 class MonitoringServiceTest extends TestCase
 {
-    /**
-     * @var MonitoringRepositoryInterface&\PHPUnit\Framework\MockObject\MockObject
-     */
-    private $monitoringRepository;
+    private MonitoringRepositoryInterface&MockObject $monitoringRepository;
 
-    /**
-     * @var ReadAccessGroupRepositoryInterface&\PHPUnit\Framework\MockObject\MockObject
-     */
-    private $accessGroupRepository;
+    private ReadAccessGroupRepositoryInterface&MockObject $accessGroupRepository;
 
-    /**
-     * @var ServiceConfigurationServiceInterface&\PHPUnit\Framework\MockObject\MockObject
-     */
-    private $serviceConfiguration;
-    /**
-     * @var HostConfigurationServiceInterface&\PHPUnit\Framework\MockObject\MockObject
-     */
-    private $hostConfiguration;
+    private ServiceConfigurationServiceInterface&MockObject $serviceConfiguration;
+
+    private HostConfigurationServiceInterface&MockObject $hostConfiguration;
 
     protected function setUp(): void
     {
@@ -79,7 +68,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         $servicesFound = $monitoringService->findServices();
@@ -109,7 +98,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         $servicesFound = $monitoringService->findServicesByHost($hostId);
@@ -146,7 +135,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         /**
@@ -156,7 +145,7 @@ class MonitoringServiceTest extends TestCase
         $this->assertCount(
             1,
             $hostsFound,
-            "Error, the number of hosts is not equal to the number given by the "
+            'Error, the number of hosts is not equal to the number given by the '
             . "'findHosts' method of the monitoring repository"
         );
         $this->assertEquals($hostsFound[0]->getId(), $host->getId());
@@ -164,7 +153,7 @@ class MonitoringServiceTest extends TestCase
         $this->assertCount(
             1,
             $hostsFound[0]->getServices(),
-            "Error, the service of the first host does not match the one given by the "
+            'Error, the service of the first host does not match the one given by the '
             . "'findServicesOnMultipleHosts' method of the monitoring repository"
         );
         $this->assertEquals($hostsFound[0]->getServices()[0]->getId(), $service->getId());
@@ -196,7 +185,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         /**
@@ -235,7 +224,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         $oneService = $monitoringService->findOneService($host->getId(), $service->getId());
@@ -270,7 +259,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         $hostFound = $monitoringService->findOneHost($host->getId());
@@ -308,7 +297,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         /**
@@ -343,7 +332,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         // First test when the 'findOneHost' returns one host
@@ -377,7 +366,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         $exists = $monitoringService->isServiceExists($host->getId(), $service->getId());
@@ -411,7 +400,7 @@ class MonitoringServiceTest extends TestCase
             $this->monitoringRepository,
             $this->accessGroupRepository,
             $this->serviceConfiguration,
-            $this->hostConfiguration
+            $this->hostConfiguration,
         );
 
         /**

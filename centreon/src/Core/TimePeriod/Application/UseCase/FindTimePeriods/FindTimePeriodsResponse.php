@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,8 @@ final class FindTimePeriodsResponse
      *     alias: string,
      *     days: array<array{day: int, time_range: string}>,
      *     templates: array<array{id: int, alias: string}>,
-     *     exceptions: array<array{id: int, day_range: string, time_range: string}>
+     *     exceptions: array<array{id: int, day_range: string, time_range: string}>,
+     *     in_period: boolean
      * }>
      */
     public array $timePeriods = [];

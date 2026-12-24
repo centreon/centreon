@@ -1,11 +1,8 @@
 import { TFunction } from 'i18next';
 
 import { ChannelsEnum, ResourcesTypeEnum } from '../../models';
-import {
-  labelIncludeServicesForTheseHosts,
-  labelTimePeriod24h7days
-} from '../../translatedLabels';
-import { SlackIcon, EmailIcon, SmsIcon } from '../FormInputs/Channel/Icons';
+import { labelIncludeServicesForTheseHosts } from '../../translatedLabels';
+import { EmailIcon, SlackIcon, SmsIcon } from '../FormInputs/Channel/Icons';
 import { NotificationType } from '../models';
 import {
   defaultEmailBody,
@@ -16,7 +13,7 @@ import {
 
 interface FormatBV {
   isBamModuleInstalled: boolean;
-  resources;
+  resources: Array<unknown>;
 }
 const formatBV = ({ isBamModuleInstalled, resources }: FormatBV): object => {
   if (!isBamModuleInstalled) {
@@ -25,8 +22,8 @@ const formatBV = ({ isBamModuleInstalled, resources }: FormatBV): object => {
 
   return {
     businessviews: formatResource({
-      resourceType: ResourcesTypeEnum.BV,
-      resources
+      resources,
+      resourceType: ResourcesTypeEnum.BV
     })
   };
 };
@@ -38,6 +35,7 @@ export const getInitialValues = ({
   messages,
   resources,
   contactgroups,
+  timeperiod,
   t,
   isBamModuleInstalled
 }: NotificationType & {
@@ -46,21 +44,21 @@ export const getInitialValues = ({
 }): object => ({
   contactgroups,
   hostGroups: formatResource({
-    resourceType: ResourcesTypeEnum.HG,
     resources,
+    resourceType: ResourcesTypeEnum.HG,
     t
   }),
   isActivated,
-  messages: formatMessages({ messageType: ChannelsEnum.Email, messages }),
+  messages: formatMessages({ messages, messageType: ChannelsEnum.Email }),
   name,
   serviceGroups: formatResource({
-    resourceType: ResourcesTypeEnum.SG,
-    resources
+    resources,
+    resourceType: ResourcesTypeEnum.SG
   }),
   slack: {
     channel: {
-      Icon: SlackIcon,
       checked: false,
+      Icon: SlackIcon,
       label: ChannelsEnum.Slack
     },
     message: defaultEmailBody,
@@ -68,22 +66,19 @@ export const getInitialValues = ({
   },
   sms: {
     channel: {
-      Icon: SmsIcon,
       checked: false,
+      Icon: SmsIcon,
       label: ChannelsEnum.Sms
     },
     message: defaultEmailBody,
     subject: ''
   },
-  timeperiod: {
-    checked: true,
-    label: t(labelTimePeriod24h7days)
-  },
+  timeperiod: { id: timeperiod.id, name: timeperiod.name },
   users,
   ...formatBV({ isBamModuleInstalled: !!isBamModuleInstalled, resources })
 });
 
-const getBVInitialValue = (isBamModuleInstalled): object => {
+const getBVInitialValue = (isBamModuleInstalled?: boolean): object => {
   if (!isBamModuleInstalled) {
     return {};
   }
@@ -119,7 +114,7 @@ export const getEmptyInitialValues = ({
   },
   isActivated: true,
   messages: {
-    channel: { Icon: EmailIcon, checked: true, label: ChannelsEnum.Email },
+    channel: { checked: true, Icon: EmailIcon, label: ChannelsEnum.Email },
     message: defaultEmailBody,
     subject: defaultEmailSubject
   },
@@ -131,8 +126,8 @@ export const getEmptyInitialValues = ({
   },
   slack: {
     channel: {
-      Icon: SlackIcon,
       checked: false,
+      Icon: SlackIcon,
       label: ChannelsEnum.Slack
     },
     message: defaultEmailBody,
@@ -140,14 +135,14 @@ export const getEmptyInitialValues = ({
   },
   sms: {
     channel: {
-      Icon: SmsIcon,
       checked: false,
+      Icon: SmsIcon,
       label: ChannelsEnum.Sms
     },
     message: defaultEmailBody,
     subject: ''
   },
-  timeperiod: { checked: true, label: t(labelTimePeriod24h7days) },
+  timeperiod: null,
   users: [],
   ...getBVInitialValue(isBamModuleInstalled)
 });

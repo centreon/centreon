@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,6 +18,7 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Domain\Monitoring;
@@ -28,34 +29,34 @@ namespace Centreon\Domain\Monitoring;
 class ResourceLinksEndpoints
 {
     /** @var string|null */
-    private ?string $details;
+    private ?string $details = null;
 
     /** @var string|null */
-    private ?string $timeline;
+    private ?string $timeline = null;
 
     /** @var string|null */
-    private ?string $statusGraph;
+    private ?string $statusGraph = null;
 
     /** @var string|null */
-    private ?string $performanceGraph;
+    private ?string $performanceGraph = null;
 
     /** @var string|null */
-    private ?string $acknowledgement;
+    private ?string $acknowledgement = null;
 
     /** @var string|null */
-    private ?string $downtime;
+    private ?string $downtime = null;
 
     /** @var string|null */
-    private ?string $metrics;
+    private ?string $metrics = null;
 
     /** @var string|null */
-    private ?string $notificationPolicy;
+    private ?string $notificationPolicy = null;
 
     /** @var string|null */
-    private ?string $check;
+    private ?string $check = null;
 
     /** @var string|null */
-    private ?string $forcedCheck;
+    private ?string $forcedCheck = null;
 
     /**
      * @return string|null

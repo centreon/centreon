@@ -1,0 +1,18 @@
+type: object
+properties:
+  id:
+    type: integer
+    description: "Media ID"
+    example: 1
+  name:
+    type: string
+    description: "Media filename"
+    example: "logo.png"
+  directory:
+    type: string
+    description: "Media directory"
+    example: "logos"
+  url:
+    type: string
+    description: "Media URL"
+    example: "/centreon/img/media/logo.png"

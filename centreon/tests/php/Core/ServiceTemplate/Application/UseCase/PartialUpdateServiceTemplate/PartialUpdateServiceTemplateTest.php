@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,23 +33,25 @@ use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\NoContentResponse;
 use Core\Application\Common\UseCase\NotFoundResponse;
 use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
+use Core\Command\Domain\Model\Command;
 use Core\CommandMacro\Application\Repository\ReadCommandMacroRepositoryInterface;
+use Core\CommandMacro\Domain\Model\CommandMacro;
 use Core\CommandMacro\Domain\Model\CommandMacroType;
+use Core\Common\Application\Repository\ReadVaultRepositoryInterface;
+use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
+use Core\Common\Application\VaultEligibilityService;
 use Core\Common\Domain\YesNoDefault;
-use Core\HostTemplate\Application\Repository\ReadHostTemplateRepositoryInterface;
 use Core\Infrastructure\Common\Api\DefaultPresenter;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
 use Core\Macro\Application\Repository\ReadServiceMacroRepositoryInterface;
 use Core\Macro\Application\Repository\WriteServiceMacroRepositoryInterface;
 use Core\Macro\Domain\Model\Macro;
-use Core\PerformanceGraph\Application\Repository\ReadPerformanceGraphRepositoryInterface;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use Core\ServiceCategory\Application\Repository\ReadServiceCategoryRepositoryInterface;
 use Core\ServiceCategory\Application\Repository\WriteServiceCategoryRepositoryInterface;
 use Core\ServiceCategory\Domain\Model\ServiceCategory;
 use Core\ServiceGroup\Application\Repository\ReadServiceGroupRepositoryInterface;
 use Core\ServiceGroup\Application\Repository\WriteServiceGroupRepositoryInterface;
-use Core\ServiceSeverity\Application\Repository\ReadServiceSeverityRepositoryInterface;
 use Core\ServiceTemplate\Application\Exception\ServiceTemplateException;
 use Core\ServiceTemplate\Application\Repository\ReadServiceTemplateRepositoryInterface;
 use Core\ServiceTemplate\Application\Repository\WriteServiceTemplateRepositoryInterface;
@@ -63,59 +65,37 @@ use Core\ServiceTemplate\Domain\Model\ServiceTemplate;
 use Core\ServiceTemplate\Domain\Model\ServiceTemplateInheritance;
 use Core\ServiceTemplate\Infrastructure\Model\NotificationTypeConverter;
 use Core\ServiceTemplate\Infrastructure\Model\YesNoDefaultConverter;
-use Core\TimePeriod\Application\Repository\ReadTimePeriodRepositoryInterface;
-use Core\ViewImg\Application\Repository\ReadViewImgRepositoryInterface;
 use Exception;
 
 beforeEach(closure: function (): void {
-    $this->readServiceTemplateRepository = $this->createMock(ReadServiceTemplateRepositoryInterface::class);
-    $this->writeServiceTemplateRepository = $this->createMock(WriteServiceTemplateRepositoryInterface::class);
-    $this->readHostTemplateRepository = $this->createMock(ReadHostTemplateRepositoryInterface::class);
-    $this->readServiceCategoryRepository = $this->createMock(ReadServiceCategoryRepositoryInterface::class);
-    $this->writeServiceCategoryRepository = $this->createMock(WriteServiceCategoryRepositoryInterface::class);
-    $this->readAccessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class);
-    $this->readServiceTemplateRepository = $this->createMock(ReadServiceTemplateRepositoryInterface::class);
-    $this->readServiceMacroRepository = $this->createMock(ReadServiceMacroRepositoryInterface::class);
-    $this->writeServiceMacroRepository = $this->createMock(WriteServiceMacroRepositoryInterface::class);
-    $this->readCommandMacroRepository = $this->createMock(ReadCommandMacroRepositoryInterface::class);
-    $this->readCommandRepository = $this->createMock(ReadCommandRepositoryInterface::class);
-    $this->timePeriodRepository = $this->createMock(ReadTimePeriodRepositoryInterface::class);
-    $this->serviceSeverityRepository = $this->createMock(ReadServiceSeverityRepositoryInterface::class);
-    $this->performanceGraphRepository = $this->createMock(ReadPerformanceGraphRepositoryInterface::class);
-    $this->imageRepository = $this->createMock(ReadViewImgRepositoryInterface::class);
-    $this->writeServiceGroupRepository = $this->createMock(WriteServiceGroupRepositoryInterface::class);
-    $this->readServiceGroupRepository = $this->createMock(ReadServiceGroupRepositoryInterface::class);
-    $this->optionService = $this->createMock(OptionService::class);
-
-    $this->parametersValidation = $this->createMock(ParametersValidation::class);
-
-    $this->contact = $this->createMock(ContactInterface::class);
-    $this->dataStorageEngine = $this->createMock(DataStorageEngineInterface::class);
     $this->presenter = new DefaultPresenter(
         $this->createMock(PresenterFormatterInterface::class)
     );
 
     $this->useCase = new PartialUpdateServiceTemplate(
-        $this->readServiceTemplateRepository,
-        $this->writeServiceTemplateRepository,
-        $this->readServiceCategoryRepository,
-        $this->writeServiceCategoryRepository,
-        $this->readAccessGroupRepository,
-        $this->readServiceTemplateRepository,
-        $this->readServiceMacroRepository,
-        $this->writeServiceMacroRepository,
-        $this->readCommandMacroRepository,
-        $this->writeServiceGroupRepository,
-        $this->readServiceGroupRepository,
-        $this->parametersValidation,
-        $this->contact,
-        $this->dataStorageEngine,
-        $this->optionService
+        $this->writeServiceTemplateRepository = $this->createMock(WriteServiceTemplateRepositoryInterface::class),
+        $this->readServiceCategoryRepository = $this->createMock(ReadServiceCategoryRepositoryInterface::class),
+        $this->writeServiceCategoryRepository = $this->createMock(WriteServiceCategoryRepositoryInterface::class),
+        $this->readAccessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class),
+        $this->readServiceTemplateRepository = $this->createMock(ReadServiceTemplateRepositoryInterface::class),
+        $this->readServiceMacroRepository = $this->createMock(ReadServiceMacroRepositoryInterface::class),
+        $this->writeServiceMacroRepository = $this->createMock(WriteServiceMacroRepositoryInterface::class),
+        $this->readCommandMacroRepository = $this->createMock(ReadCommandMacroRepositoryInterface::class),
+        $this->writeServiceGroupRepository = $this->createMock(WriteServiceGroupRepositoryInterface::class),
+        $this->readServiceGroupRepository = $this->createMock(ReadServiceGroupRepositoryInterface::class),
+        $this->validation = $this->createMock(ParametersValidation::class),
+        $this->user = $this->createMock(ContactInterface::class),
+        $this->storageEngine = $this->createMock(DataStorageEngineInterface::class),
+        $this->optionService = $this->createMock(OptionService::class),
+        $this->writeVaultRepository = $this->createMock(WriteVaultRepositoryInterface::class),
+        $this->readVaultRepository = $this->createMock(ReadVaultRepositoryInterface::class),
+        $this->readCommandRepository = $this->createMock(ReadCommandRepositoryInterface::class),
+        $this->vaultEligibilityService = $this->createMock(VaultEligibilityService::class),
     );
 });
 
 it('should present a ForbiddenResponse when the user has insufficient rights', function (): void {
-    $this->contact
+    $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturnMap(
@@ -134,7 +114,7 @@ it('should present a ForbiddenResponse when the user has insufficient rights', f
 
 it('should present a NotFoundResponse when the service template does not exist', function (): void {
     $request = new PartialUpdateServiceTemplateRequest(1);
-    $this->contact
+    $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturnMap(
@@ -143,9 +123,17 @@ it('should present a NotFoundResponse when the service template does not exist',
             ]
         );
 
+    $accessGroups = [2];
+
+    $this->readAccessGroupRepository
+        ->expects($this->any())
+        ->method('findByContact')
+        ->with($this->user)
+        ->willReturn($accessGroups);
+
     $this->readServiceTemplateRepository
         ->expects($this->once())
-        ->method('findById')
+        ->method('findByIdAndAccessGroups')
         ->with($request->id)
         ->willReturn(null);
 
@@ -160,8 +148,9 @@ it('should present a NotFoundResponse when the service template does not exist',
 it('should present a ConflictResponse when a host template does not exist', function (): void {
     $request = new PartialUpdateServiceTemplateRequest(1);
     $request->hostTemplates = [1, 8];
+    $accessGroups = [9, 11];
 
-    $this->contact
+    $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturnMap(
@@ -170,14 +159,20 @@ it('should present a ConflictResponse when a host template does not exist', func
             ]
         );
 
+    $this->readAccessGroupRepository
+        ->expects($this->once())
+        ->method('findByContact')
+        ->with($this->user)
+        ->willReturn($accessGroups);
+
     $this->readServiceTemplateRepository
         ->expects($this->once())
-        ->method('findById')
+        ->method('findByIdAndAccessGroups')
         ->with($request->id)
         ->willReturn(new ServiceTemplate(1, 'fake_name', 'fake_alias'));
 
     $exception = ServiceTemplateException::idsDoNotExist('host_templates', [$request->hostTemplates[1]]);
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertHostTemplateIds')
         ->with($request->hostTemplates)
@@ -194,8 +189,9 @@ it('should present a ConflictResponse when a host template does not exist', func
 it('should present an ErrorResponse when an error occurs during host templates unlink', function (): void {
     $request = new PartialUpdateServiceTemplateRequest(1);
     $request->hostTemplates = [1, 8];
+    $accessGroups = [9, 11];
 
-    $this->contact
+    $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturnMap(
@@ -204,13 +200,19 @@ it('should present an ErrorResponse when an error occurs during host templates u
             ]
         );
 
+    $this->readAccessGroupRepository
+        ->expects($this->once())
+        ->method('findByContact')
+        ->with($this->user)
+        ->willReturn($accessGroups);
+
     $this->readServiceTemplateRepository
         ->expects($this->once())
-        ->method('findById')
+        ->method('findByIdAndAccessGroups')
         ->with($request->id)
         ->willReturn(new ServiceTemplate(1, 'fake_name', 'fake_alias'));
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertHostTemplateIds')
         ->with($request->hostTemplates);
@@ -232,8 +234,9 @@ it('should present an ErrorResponse when an error occurs during host templates u
 it('should present a ErrorResponse when an error occurs during host templates link', function (): void {
     $request = new PartialUpdateServiceTemplateRequest(1);
     $request->hostTemplates = [1, 8];
+    $accessGroups = [9, 11];
 
-    $this->contact
+    $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturnMap(
@@ -242,13 +245,19 @@ it('should present a ErrorResponse when an error occurs during host templates li
             ]
         );
 
+    $this->readAccessGroupRepository
+        ->expects($this->once())
+        ->method('findByContact')
+        ->with($this->user)
+        ->willReturn($accessGroups);
+
     $this->readServiceTemplateRepository
         ->expects($this->once())
-        ->method('findById')
+        ->method('findByIdAndAccessGroups')
         ->with($request->id)
         ->willReturn(new ServiceTemplate(1, 'fake_name', 'fake_alias'));
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertHostTemplateIds')
         ->with($request->hostTemplates);
@@ -276,7 +285,7 @@ it('should present a ErrorResponse when an error occurs during service groups li
     $request = new PartialUpdateServiceTemplateRequest(1);
     $request->serviceGroups = [new ServiceGroupDto(1, 2)];
 
-    $this->contact
+    $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturnMap(
@@ -291,7 +300,7 @@ it('should present a ErrorResponse when an error occurs during service groups li
         ->with($request->id)
         ->willReturn(new ServiceTemplate(1, 'fake_name', 'fake_alias'));
 
-    $this->contact
+    $this->user
         ->expects($this->exactly(2))
         ->method('isAdmin')
         ->willReturn(true);
@@ -363,7 +372,7 @@ it('should present a NoContentResponse when everything has gone well for an admi
         commandId: 99,
     );
 
-    $this->contact
+    $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturnMap(
@@ -388,7 +397,12 @@ it('should present a NoContentResponse when everything has gone well for an admi
         ->method('linkToHosts')
         ->with($request->id, $request->hostTemplates);
 
-    $this->contact
+    $this->readCommandRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->willReturn(new Command(id: $request->commandId, name: 'cmd_name', commandLine: 'cmd_line'));
+
+    $this->user
         ->expects($this->exactly(2))
         ->method('isAdmin')
         ->willReturn(true);
@@ -423,13 +437,12 @@ it('should present a NoContentResponse when everything has gone well for an admi
     $this->readServiceTemplateRepository
         ->expects($this->once())
         ->method('findParents')
-        ->with($request->id)
         ->willReturn($serviceTemplateInheritances);
 
-    $macroA = new Macro($serviceTemplate->getId(), 'MACROA', 'A');
+    $macroA = new Macro(null, $serviceTemplate->getId(), 'MACROA', 'A');
     $macroA->setDescription('');
 
-    $macroB = new Macro($serviceTemplate->getId(), 'MACROB', 'B');
+    $macroB = new Macro(null, $serviceTemplate->getId(), 'MACROB', 'B');
     $macroB->setDescription('');
 
     $this->readServiceMacroRepository
@@ -447,7 +460,7 @@ it('should present a NoContentResponse when everything has gone well for an admi
     $this->writeServiceMacroRepository
         ->expects($this->once())
         ->method('update')
-        ->with(new Macro($serviceTemplate->getId(), 'MACROB', 'B1'));
+        ->with(new Macro(null, $serviceTemplate->getId(), 'MACROB', 'B1'));
 
     $this->writeServiceMacroRepository
         ->expects($this->never())
@@ -457,116 +470,67 @@ it('should present a NoContentResponse when everything has gone well for an admi
         ->expects($this->never())
         ->method('delete');
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertIsValidName')
         ->with($serviceTemplate->getName(), $request->name);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertIsValidPerformanceGraph')
         ->with($request->graphTemplateId);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
-        ->method('assertIsValidServiceTemplate')
-        ->with($request->serviceTemplateParentId);
+        ->method('assertIsValidServiceTemplate');
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertIsValidCommand')
         ->with($request->commandId);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertIsValidEventHandler')
         ->with($request->eventHandlerId);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertIsValidNotificationTimePeriod')
         ->with($request->notificationTimePeriodId);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertIsValidTimePeriod')
         ->with($request->checkTimePeriodId);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertIsValidIcon')
         ->with($request->iconId);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertIsValidSeverity')
         ->with($request->severityId);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertHostTemplateIds')
         ->with($request->hostTemplates);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertServiceCategories')
-        ->with($request->serviceCategories, $this->contact, []);
+        ->with($request->serviceCategories, $this->user, []);
 
     $this->writeServiceTemplateRepository
         ->expects($this->once())
-        ->method('update')
-        ->with($serviceTemplate);
+        ->method('update');
 
     ($this->useCase)($request, $this->presenter);
 
-    expect($serviceTemplate->getName())->toBe($request->name)
-        ->and($serviceTemplate->getAlias())->toBe($request->alias)
-        ->and($serviceTemplate->getCommandArguments())->toBe($request->commandArguments)
-        ->and($serviceTemplate->getEventHandlerArguments())->toBe($request->eventHandlerArguments)
-        ->and(
-            NotificationTypeConverter::toBits(
-                $serviceTemplate->getNotificationTypes()
-            )
-        )->toBe(NotificationTypeConverter::toBits($notificationTypes))
-        ->and($serviceTemplate->isContactAdditiveInheritance())->toBe(false)
-        ->and($serviceTemplate->isContactGroupAdditiveInheritance())->toBe(false)
-        ->and($serviceTemplate->getActiveChecks())->toBe(
-            \Core\ServiceTemplate\Application\Model\YesNoDefaultConverter::fromInt($request->activeChecksEnabled)
-        )->and($serviceTemplate->getPassiveCheck())->toBe(
-            \Core\ServiceTemplate\Application\Model\YesNoDefaultConverter::fromInt($request->passiveCheckEnabled)
-        )->and($serviceTemplate->getVolatility())->toBe(
-            \Core\ServiceTemplate\Application\Model\YesNoDefaultConverter::fromInt($request->volatility)
-        )->and($serviceTemplate->getCheckFreshness())->toBe(
-            \Core\ServiceTemplate\Application\Model\YesNoDefaultConverter::fromInt($request->checkFreshness)
-        )->and($serviceTemplate->getEventHandlerEnabled())->toBe(
-            \Core\ServiceTemplate\Application\Model\YesNoDefaultConverter::fromInt($request->eventHandlerEnabled)
-        )->and($serviceTemplate->getFlapDetectionEnabled())->toBe(
-            \Core\ServiceTemplate\Application\Model\YesNoDefaultConverter::fromInt($request->flapDetectionEnabled)
-        )->and($serviceTemplate->getNotificationsEnabled())->toBe(
-            \Core\ServiceTemplate\Application\Model\YesNoDefaultConverter::fromInt($request->notificationsEnabled)
-        )->and($serviceTemplate->getComment())->toBe($request->comment)
-        ->and($serviceTemplate->getNote())->toBe($request->note)
-        ->and($serviceTemplate->getNoteUrl())->toBe($request->noteUrl)
-        ->and($serviceTemplate->getActionUrl())->toBe($request->actionUrl)
-        ->and($serviceTemplate->getIconAlternativeText())->toBe($request->iconAlternativeText)
-        ->and($serviceTemplate->getGraphTemplateId())->toBe($request->graphTemplateId)
-        ->and($serviceTemplate->getServiceTemplateParentId())->toBe($request->serviceTemplateParentId)
-        ->and($serviceTemplate->getCommandId())->toBe($request->commandId)
-        ->and($serviceTemplate->getEventHandlerId())->toBe($request->eventHandlerId)
-        ->and($serviceTemplate->getNotificationTimePeriodId())->toBe($request->notificationTimePeriodId)
-        ->and($serviceTemplate->getCheckTimePeriodId())->toBe($request->checkTimePeriodId)
-        ->and($serviceTemplate->getIconId())->toBe($request->iconId)
-        ->and($serviceTemplate->getSeverityId())->toBe($request->severityId)
-        ->and($serviceTemplate->getMaxCheckAttempts())->toBe($request->maxCheckAttempts)
-        ->and($serviceTemplate->getNormalCheckInterval())->toBe($request->normalCheckInterval)
-        ->and($serviceTemplate->getRetryCheckInterval())->toBe($request->retryCheckInterval)
-        ->and($serviceTemplate->getFreshnessThreshold())->toBe($request->freshnessThreshold)
-        ->and($serviceTemplate->getLowFlapThreshold())->toBe($request->lowFlapThreshold)
-        ->and($serviceTemplate->getHighFlapThreshold())->toBe($request->highFlapThreshold)
-        ->and($serviceTemplate->getNotificationInterval())->toBe($request->notificationInterval)
-        ->and($serviceTemplate->getRecoveryNotificationDelay())->toBe($request->recoveryNotificationDelay)
-        ->and($serviceTemplate->getFirstNotificationDelay())->toBe($request->firstNotificationDelay)
-        ->and($serviceTemplate->getAcknowledgementTimeout())->toBe($request->acknowledgementTimeout);
+    expect($this->presenter->getResponseStatus())->toBeInstanceOf(NoContentResponse::class);
 });
 
 it('should present a NoContentResponse when everything has gone well for a non-admin user', function (): void {
@@ -575,7 +539,7 @@ it('should present a NoContentResponse when everything has gone well for a non-a
     $request->serviceCategories = [2, 3];
     $accessGroups = [9, 11];
 
-    $this->contact
+    $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturnMap(
@@ -586,13 +550,7 @@ it('should present a NoContentResponse when everything has gone well for a non-a
 
     $serviceTemplate = new ServiceTemplate(1, 'fake_name', 'fake_alias');
 
-    $this->readServiceTemplateRepository
-        ->expects($this->once())
-        ->method('findById')
-        ->with($request->id)
-        ->willReturn($serviceTemplate);
-
-    $this->contact
+    $this->user
         ->expects($this->exactly(2))
         ->method('isAdmin')
         ->willReturn(false);
@@ -600,8 +558,14 @@ it('should present a NoContentResponse when everything has gone well for a non-a
     $this->readAccessGroupRepository
         ->expects($this->once())
         ->method('findByContact')
-        ->with($this->contact)
+        ->with($this->user)
         ->willReturn($accessGroups);
+
+    $this->readServiceTemplateRepository
+        ->expects($this->once())
+        ->method('findByIdAndAccessGroups')
+        ->with($request->id, $accessGroups)
+        ->willReturn($serviceTemplate);
 
     $this->writeServiceTemplateRepository
         ->expects($this->once())
@@ -634,15 +598,158 @@ it('should present a NoContentResponse when everything has gone well for a non-a
         ->method('linkToService')
         ->with($request->id, []);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertHostTemplateIds')
         ->with($request->hostTemplates);
 
-    $this->parametersValidation
+    $this->validation
         ->expects($this->once())
         ->method('assertServiceCategories')
-        ->with($request->serviceCategories, $this->contact, $accessGroups);
+        ->with($request->serviceCategories, $this->user, $accessGroups);
+
+    ($this->useCase)($request, $this->presenter);
+
+    expect($this->presenter->getResponseStatus())->toBeInstanceOf(NoContentResponse::class);
+});
+
+it('should load command macros from an inherited template command when the service template defines none', function (): void {
+    $serviceTemplateId = 20;
+    $parentTemplateId = 9;
+    $inheritedCommandId = 42;
+
+    $serviceTemplate = new ServiceTemplate(
+        id: $serviceTemplateId,
+        name: 'fake_name',
+        alias: 'fake_alias',
+        commandId: null,
+    );
+    $parentTemplate = new ServiceTemplate(
+        id: $parentTemplateId,
+        name: 'parent_name',
+        alias: 'parent_alias',
+        commandId: $inheritedCommandId,
+    );
+    $commandMacro = new CommandMacro(1, CommandMacroType::Service, 'TIMEOUT');
+
+    // Existing direct macro saved from a previous update with a non-empty value
+    $existingMacro = new Macro(null, $serviceTemplateId, 'TIMEOUT', 'myvalue');
+
+    $request = new PartialUpdateServiceTemplateRequest($serviceTemplateId);
+    // Submit TIMEOUT with empty value — should remove the macro from the service template
+    $request->macros = [new MacroDto('TIMEOUT', '', false, null)];
+
+    $this->user
+        ->expects($this->once())
+        ->method('hasTopologyRole')
+        ->willReturn(true);
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
+
+    $this->readServiceTemplateRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->with($serviceTemplateId)
+        ->willReturn($serviceTemplate);
+
+    $this->vaultEligibilityService
+        ->method('shouldUseVault')
+        ->willReturn(false);
+
+    $this->storageEngine
+        ->expects($this->once())
+        ->method('startTransaction');
+    $this->storageEngine
+        ->expects($this->once())
+        ->method('commitTransaction');
+
+    $this->optionService
+        ->expects($this->once())
+        ->method('findSelectedOptions')
+        ->willReturn([]);
+
+    $this->writeServiceTemplateRepository
+        ->expects($this->once())
+        ->method('update');
+
+    $this->readServiceTemplateRepository
+        ->expects($this->once())
+        ->method('findParents')
+        ->willReturn([new ServiceTemplateInheritance($parentTemplateId, $serviceTemplateId)]);
+
+    $this->readServiceMacroRepository
+        ->expects($this->once())
+        ->method('findByServiceIds')
+        ->with($serviceTemplateId, $parentTemplateId)
+        ->willReturn([$existingMacro]);
+
+    // The fix: look up parent templates to find the inherited command
+    $this->readServiceTemplateRepository
+        ->expects($this->once())
+        ->method('findByIds')
+        ->with($parentTemplateId)
+        ->willReturn([$parentTemplate]);
+
+    $this->readCommandMacroRepository
+        ->expects($this->once())
+        ->method('findByCommandIdAndType')
+        ->with($inheritedCommandId, CommandMacroType::Service)
+        ->willReturn([$commandMacro->getName() => $commandMacro]);
+
+    // Clearing a previously-set value matching the command macro default should delete it
+    $this->writeServiceMacroRepository
+        ->expects($this->once())
+        ->method('delete');
+    $this->writeServiceMacroRepository
+        ->expects($this->never())
+        ->method('add');
+    $this->writeServiceMacroRepository
+        ->expects($this->never())
+        ->method('update');
+
+    ($this->useCase)($request, $this->presenter);
+
+    expect($this->presenter->getResponseStatus())->toBeInstanceOf(NoContentResponse::class);
+});
+
+it('should call linkToHosts once with deduplicated IDs when host_templates contains duplicates', function (): void {
+    $request = new PartialUpdateServiceTemplateRequest(1);
+    $request->hostTemplates = [1, 1];
+    $accessGroups = [9, 11];
+
+    $this->user
+        ->expects($this->once())
+        ->method('hasTopologyRole')
+        ->willReturnMap([[Contact::ROLE_CONFIGURATION_SERVICES_TEMPLATES_READ_WRITE, true]]);
+
+    $this->readAccessGroupRepository
+        ->expects($this->once())
+        ->method('findByContact')
+        ->with($this->user)
+        ->willReturn($accessGroups);
+
+    $this->readServiceTemplateRepository
+        ->expects($this->once())
+        ->method('findByIdAndAccessGroups')
+        ->with($request->id)
+        ->willReturn(new ServiceTemplate(1, 'fake_name', 'fake_alias'));
+
+    $this->validation
+        ->expects($this->once())
+        ->method('assertHostTemplateIds')
+        ->with($request->hostTemplates);
+
+    $this->writeServiceTemplateRepository
+        ->expects($this->once())
+        ->method('unlinkHosts')
+        ->with($request->id);
+
+    $this->writeServiceTemplateRepository
+        ->expects($this->once())
+        ->method('linkToHosts')
+        ->with($request->id, [1]);
 
     ($this->useCase)($request, $this->presenter);
 

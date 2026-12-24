@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ namespace Core\Dashboard\Application\Repository;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Core\Dashboard\Domain\Model\Dashboard;
+use Core\Media\Domain\Model\Media;
 
 interface ReadDashboardRepositoryInterface
 {
@@ -52,7 +53,7 @@ interface ReadDashboardRepositoryInterface
      */
     public function findByRequestParameterAndContact(
         ?RequestParametersInterface $requestParameters,
-        ContactInterface $contact
+        ContactInterface $contact,
     ): array;
 
     /**
@@ -121,4 +122,20 @@ interface ReadDashboardRepositoryInterface
      * @return bool
      */
     public function existsOneByContact(int $dashboardId, ContactInterface $contact): bool;
+
+    /**
+     * @param int $dashboardId
+     *
+     * @throws \Throwable
+     *
+     * @return null|Media
+     */
+    public function findThumbnailByDashboardId(int $dashboardId): ?Media;
+
+    /**
+     * @param int[] $dashboardIds
+     *
+     * @return array<int, Media>
+     */
+    public function findThumbnailsByDashboardIds(array $dashboardIds): array;
 }

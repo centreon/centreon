@@ -1,23 +1,24 @@
-import { path } from 'ramda';
-import { useAtomValue } from 'jotai';
-
 import { useRequest } from '@centreon/ui';
 
+import { useAtomValue } from 'jotai';
+import { path } from 'ramda';
+
+import { detailsAtom } from '../../detailsAtoms';
 import InfiniteScroll from '../../InfiniteScroll';
 import LoadingSkeleton from '../Services/LoadingSkeleton';
-import { detailsAtom } from '../../detailsAtoms';
-
-import { MetaServiceMetricListing } from './models';
 import { listMetaServiceMetrics } from './api';
 import { metaServiceMetricListingDecoder } from './api/decoders';
 import Metrics from './Metrics';
+import { MetaServiceMetricListing } from './models';
 
 const limit = 30;
 
 const MetricsTab = (): JSX.Element => {
   const { sendRequest, sending } = useRequest<MetaServiceMetricListing>({
     decoder: metaServiceMetricListingDecoder,
-    request: listMetaServiceMetrics
+    request: listMetaServiceMetrics as unknown as (
+      token: import('axios').CancelToken
+    ) => (params?: unknown) => Promise<MetaServiceMetricListing>
   });
 
   const details = useAtomValue(detailsAtom);

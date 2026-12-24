@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -77,7 +77,7 @@ interface ReadServiceCategoryRepositoryInterface
      */
     public function findByRequestParameterAndAccessGroups(
         array $accessGroups,
-        RequestParametersInterface $requestParameters
+        RequestParametersInterface $requestParameters,
     ): array;
 
     /**
@@ -157,4 +157,17 @@ interface ReadServiceCategoryRepositoryInterface
      * @return int[]
      */
     public function exist(array $serviceCategoryIds): array;
+
+    /**
+     * Determine if service categories are filtered for given access group ids
+     * true: accessible service categories are filtered (only specified are accessible)
+     * false: accessible service categories are not filtered (all are accessible).
+     *
+     * @param int[] $accessGroupIds
+     *
+     * @phpstan-param non-empty-array<int> $accessGroupIds
+     *
+     * @return bool
+     */
+    public function hasRestrictedAccessToServiceCategories(array $accessGroupIds): bool;
 }

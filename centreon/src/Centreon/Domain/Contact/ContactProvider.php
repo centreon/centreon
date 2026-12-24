@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -17,12 +18,13 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Domain\Contact;
 
 use Centreon\Domain\Contact\Interfaces\ContactRepositoryInterface;
-use Symfony\Component\Security\Core\Exception\UsernameNotFoundException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 
@@ -31,10 +33,7 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
  */
 class ContactProvider implements UserProviderInterface
 {
-    /**
-     * @var ContactRepositoryInterface
-     */
-    private $contactRepository;
+    private ContactRepositoryInterface $contactRepository;
 
     /**
      * ContactProvider constructor.
@@ -54,16 +53,33 @@ class ContactProvider implements UserProviderInterface
      *
      * @param string $username The username
      *
+     * @throws UserNotFoundException if the user is not found
+     * @throws \Exception
      * @return UserInterface
-     *
-     * @throws UsernameNotFoundException if the user is not found
      */
-    public function loadUserByUsername($username)
+    public function loadUserByUsername(string $username): UserInterface
     {
         $contact = $this->contactRepository->findByName($username);
         if (is_null($contact)) {
-            throw new UsernameNotFoundException();
+            throw new UserNotFoundException();
         }
+
+        return $contact;
+    }
+
+    /**
+     * @param string $identifier
+     *
+     * @throws \Exception
+     * @return UserInterface
+     */
+    public function loadUserByIdentifier(string $identifier): UserInterface
+    {
+        $contact = $this->contactRepository->findByName($identifier);
+        if (is_null($contact)) {
+            throw new UserNotFoundException();
+        }
+
         return $contact;
     }
 
@@ -77,9 +93,8 @@ class ContactProvider implements UserProviderInterface
      *
      * @param UserInterface $user
      * @return UserInterface
-     *
      */
-    public function refreshUser(UserInterface $user)
+    public function refreshUser(UserInterface $user): UserInterface
     {
         return $user;
     }
@@ -91,7 +106,7 @@ class ContactProvider implements UserProviderInterface
      *
      * @return bool
      */
-    public function supportsClass($class)
+    public function supportsClass(string $class): bool
     {
         return $class === Contact::class;
     }

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -75,7 +75,7 @@ class DbReadUserRepository extends AbstractRepositoryDRB implements ReadUserRepo
     {
         $this->info('Fetching users from database');
 
-        $request = <<<'SQL'
+        $request = <<<'SQL_WRAP'
             SELECT SQL_CALC_FOUND_ROWS
                 contact_id,
                 contact_alias,
@@ -86,16 +86,16 @@ class DbReadUserRepository extends AbstractRepositoryDRB implements ReadUserRepo
                 user_interface_density,
                 contact_oreon AS `user_can_reach_frontend`
             FROM `:db`.contact
-            SQL;
+            SQL_WRAP;
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
         $request .= $searchRequest !== null ? $searchRequest . ' AND ' : ' WHERE ';
-        $request .= 'contact_register = 1';
+        $request .= "contact_register = 1 AND contact_email IS NOT NULL AND contact_email <> ''";
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= $sortRequest !== null ? $sortRequest : ' ORDER BY contact_id ASC';
+        $request .= $sortRequest ?? ' ORDER BY contact_id ASC';
 
         // Pagination
         $request .= $this->sqlRequestTranslator->translatePaginationToSql();
@@ -135,7 +135,7 @@ class DbReadUserRepository extends AbstractRepositoryDRB implements ReadUserRepo
      */
     public function findByContactGroups(ContactInterface $contact): array
     {
-        $request = <<<'SQL'
+        $request = <<<'SQL_WRAP'
             SELECT SQL_CALC_FOUND_ROWS DISTINCT
                 contact_id,
                 contact_alias,
@@ -148,17 +148,18 @@ class DbReadUserRepository extends AbstractRepositoryDRB implements ReadUserRepo
             FROM `:db`.contact
             INNER JOIN `:db`.contactgroup_contact_relation AS cg
             ON cg.contact_contact_id = contact.contact_id
-            SQL;
+            SQL_WRAP;
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
         $request .= $searchRequest !== null ? $searchRequest . ' AND ' : ' WHERE ';
         $request .= 'cg.contactgroup_cg_id IN (SELECT contactgroup_cg_id FROM `:db`.contactgroup_contact_relation '
-            . 'WHERE contact_contact_id = :contactId) AND contact_register = 1';
+            . 'WHERE contact_contact_id = :contactId) AND contact_register = 1'
+            . " AND contact_email IS NOT NULL AND contact_email <> ''";
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= $sortRequest !== null ? $sortRequest : ' ORDER BY contact_id ASC';
+        $request .= $sortRequest ?? ' ORDER BY contact_id ASC';
 
         // Pagination
         $request .= $this->sqlRequestTranslator->translatePaginationToSql();
@@ -234,15 +235,17 @@ class DbReadUserRepository extends AbstractRepositoryDRB implements ReadUserRepo
     {
         $userIds = [];
 
-        if (empty($userAliases)) {
+        if ($userAliases === []) {
             return $userIds;
         }
 
         $this->info('Fetching user ids from database');
 
         $bindValues = [];
-        foreach ($userAliases as $key => $userAlias) {
+        $key = 0;
+        foreach ($userAliases as $userAlias) {
             $bindValues[':' . $key] = $userAlias;
+            $key++;
         }
 
         $bindFields = implode(',', array_keys($bindValues));

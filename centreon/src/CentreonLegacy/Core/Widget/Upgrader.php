@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,9 +24,9 @@ namespace CentreonLegacy\Core\Widget;
 class Upgrader extends Installer
 {
     /**
-     * @throws \Exception
+     * @throws \Exception when the widget is not installed or its upgrade fails
      *
-     * @return bool
+     * @return true
      */
     public function upgrade()
     {
@@ -34,15 +34,10 @@ class Upgrader extends Installer
             throw new \Exception('Widget "' . $this->widgetName . '" is not installed.');
         }
 
-        try {
-            $id = $this->upgradeConfiguration();
-            $this->upgradePreferences($id);
-            $upgraded = true;
-        } catch (\Exception $e) {
-            $upgraded = false;
-        }
+        $id = $this->upgradeConfiguration();
+        $this->upgradePreferences($id);
 
-        return $upgraded;
+        return true;
     }
 
     /**
@@ -174,7 +169,7 @@ class Upgrader extends Installer
      *
      * @throws \Exception
      */
-    private function upgradePreferences($widgetId)
+    private function upgradePreferences($widgetId): void
     {
         if (! isset($this->widgetConfiguration['preferences'])) {
             return;

@@ -1,4 +1,4 @@
-import type { ListingModel } from '@centreon/ui';
+import type { ListingMeta, ListingModel } from '@centreon/ui';
 
 export enum ResourceType {
   anomalyDetection = 'anomaly-detection',
@@ -8,10 +8,11 @@ export enum ResourceType {
 }
 
 export enum ResourceCategory {
-  'anomaly-detection' = ResourceType.service,
-  'service' = ResourceType.service,
-  'host' = ResourceType.host,
-  'metaservice' = ResourceType.metaservice
+  'anomaly-detection' = 'service',
+  // biome-ignore lint/suspicious/noDuplicateEnumValues: anomaly detection is a service category
+  service = 'service',
+  host = 'host',
+  metaservice = 'metaservice'
 }
 
 export type ResourceShortType = 'h' | 's' | 'm' | 'a';
@@ -36,14 +37,13 @@ export interface Severity {
   type: string;
 }
 
-export type Parent = Omit<Resource, 'parent'>;
+export type Parent = Omit<Resource, 'parent' | 'uuid'>;
 export interface Status {
   name: string;
   severity_code: number;
 }
 
 export interface Resource extends NamedEntity {
-  children?;
   duration?: string;
   has_active_checks_enabled?: boolean;
   has_passive_checks_enabled?: boolean;
@@ -57,13 +57,19 @@ export interface Resource extends NamedEntity {
   parent?: Parent | null;
   service_id?: number;
   severity_level?: number;
-  short_type: ResourceShortType;
+  short_type?: ResourceShortType;
   status?: Status;
   tries?: string;
   type: ResourceType;
 }
 
-export type ResourceListing = ListingModel<Resource>;
+export interface ResourceListingMeta extends ListingMeta {
+  is_approximate?: boolean;
+}
+
+export interface ResourceListing extends Omit<ListingModel<Resource>, 'meta'> {
+  meta: ResourceListingMeta;
+}
 
 export interface Downtime {
   author_name: string;
@@ -88,6 +94,7 @@ export interface ResourceEndpoints {
   downtime?: string;
   forced_check?: string;
   metrics?: string;
+  notification_policy?: string;
   performance_graph?: string;
   sensitivity?: string;
   status_graph?: string;
@@ -113,7 +120,7 @@ export interface ResourceExternals {
 
 export interface ResourceLinks {
   endpoints: ResourceEndpoints;
-  externals: ResourceExternals;
+  externals?: ResourceExternals;
   uris: ResourceUris;
 }
 
@@ -128,4 +135,20 @@ export enum Visualization {
   All = 'All',
   Host = 'By host',
   Service = 'By service'
+}
+
+export interface AcknowledgementDetails {
+  author_id: number;
+  author_name: string;
+  comment: string;
+  deletion_time: string;
+  entry_time: string;
+  host_id: number;
+  id: number;
+  is_notify_contacts: boolean;
+  is_persistent_comment: boolean;
+  is_sticky: boolean;
+  poller_id: number;
+  service_id: number;
+  state: number;
 }

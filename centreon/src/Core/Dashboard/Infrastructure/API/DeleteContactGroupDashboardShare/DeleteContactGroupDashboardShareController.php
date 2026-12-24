@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,6 @@ namespace Core\Dashboard\Infrastructure\API\DeleteContactGroupDashboardShare;
 use Centreon\Application\Controller\AbstractController;
 use Core\Dashboard\Application\UseCase\DeleteContactGroupDashboardShare\DeleteContactGroupDashboardShare;
 use Core\Dashboard\Application\UseCase\DeleteContactGroupDashboardShare\DeleteContactGroupDashboardSharePresenterInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -35,7 +34,6 @@ final class DeleteContactGroupDashboardShareController extends AbstractControlle
     /**
      * @param int $dashboardId
      * @param int $contactGroupId
-     * @param Request $request
      * @param DeleteContactGroupDashboardShare $useCase
      * @param DeleteContactGroupDashboardSharePresenter $presenter
      *
@@ -46,9 +44,8 @@ final class DeleteContactGroupDashboardShareController extends AbstractControlle
     public function __invoke(
         int $dashboardId,
         int $contactGroupId,
-        Request $request,
         DeleteContactGroupDashboardShare $useCase,
-        DeleteContactGroupDashboardSharePresenterInterface $presenter
+        DeleteContactGroupDashboardSharePresenterInterface $presenter,
     ): Response {
         $this->denyAccessUnlessGrantedForApiConfiguration();
 

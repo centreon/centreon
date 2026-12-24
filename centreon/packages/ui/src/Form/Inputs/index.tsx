@@ -1,117 +1,119 @@
-import { Fragment, useMemo } from 'react';
-
-import * as R from 'ramda';
-import { makeStyles } from 'tss-react/mui';
-import { FormikValues, useFormikContext } from 'formik';
-
 import { Divider, Typography } from '@mui/material';
 
-import CollapsibleGroup from '../CollapsibleGroup';
+import { type FormikValues, useFormikContext } from 'formik';
+import {
+  always,
+  any,
+  ascend,
+  cond,
+  equals,
+  filter,
+  find,
+  groupBy,
+  isEmpty,
+  isNil,
+  isNotEmpty,
+  isNotNil,
+  keys,
+  last,
+  not,
+  pluck,
+  prop,
+  propEq,
+  reduce,
+  sort,
+  T,
+  toPairs
+} from 'ramda';
+import { Fragment, useMemo } from 'react';
+
 import { GroupDirection } from '..';
-
-import { Group, InputProps, InputPropsWithoutGroup, InputType } from './models';
+import CollapsibleGroup from '../CollapsibleGroup';
 import Autocomplete from './Autocomplete';
-import SwitchInput from './Switch';
-import RadioInput from './Radio';
-import TextInput from './Text';
-import ConnectedAutocomplete from './ConnectedAutocomplete';
-import FieldsTable from './FieldsTable/FieldsTable';
-import Grid from './Grid';
-import CheckboxGroup from './CheckboxGroup';
 import Checkbox from './Checkbox';
+import CheckboxGroup from './CheckboxGroup';
+import ConnectedAutocomplete from './ConnectedAutocomplete';
 import Custom from './Custom';
-import LoadingSkeleton from './LoadingSkeleton';
+import ExclusiveCheckboxGroup from './ExclusiveCheckboxGroup';
+import FieldsTable from './FieldsTable/FieldsTable';
+import File from './File';
+import Grid from './Grid';
+import IconSelector from './IconSelector';
 import List from './List/List';
+import LoadingSkeleton from './LoadingSkeleton';
+import {
+  type Group,
+  type InputProps,
+  type InputPropsWithoutGroup,
+  InputType
+} from './models';
+import RadioInput from './Radio';
+import SegmentedButtons from './SegmentedButtons';
+import { SubgroupDivider } from './SubGroupDivider';
+import SwitchInput from './Switch';
+import TextInput from './Text';
 
-export const getInput = R.cond<
+export const getInput = cond<
   Array<InputType>,
   (props: InputPropsWithoutGroup) => JSX.Element | null
 >([
+  [equals(InputType.Switch) as (b: InputType) => boolean, always(SwitchInput)],
+  [equals(InputType.Radio) as (b: InputType) => boolean, always(RadioInput)],
   [
-    R.equals(InputType.Switch) as (b: InputType) => boolean,
-    R.always(SwitchInput)
+    equals(InputType.SingleAutocomplete) as (b: InputType) => boolean,
+    always(Autocomplete)
   ],
   [
-    R.equals(InputType.Radio) as (b: InputType) => boolean,
-    R.always(RadioInput)
+    equals(InputType.MultiAutocomplete) as (b: InputType) => boolean,
+    always(Autocomplete)
   ],
   [
-    R.equals(InputType.SingleAutocomplete) as (b: InputType) => boolean,
-    R.always(Autocomplete)
+    equals(InputType.MultiConnectedAutocomplete) as (b: InputType) => boolean,
+    always(ConnectedAutocomplete)
   ],
   [
-    R.equals(InputType.MultiAutocomplete) as (b: InputType) => boolean,
-    R.always(Autocomplete)
+    equals(InputType.SingleConnectedAutocomplete) as (b: InputType) => boolean,
+    always(ConnectedAutocomplete)
   ],
   [
-    R.equals(InputType.MultiConnectedAutocomplete) as (b: InputType) => boolean,
-    R.always(ConnectedAutocomplete)
+    equals(InputType.FieldsTable) as (b: InputType) => boolean,
+    always(FieldsTable)
+  ],
+  [equals(InputType.Grid) as (b: InputType) => boolean, always(Grid)],
+  [equals(InputType.Custom) as (b: InputType) => boolean, always(Custom)],
+  [equals(InputType.Checkbox) as (b: InputType) => boolean, always(Checkbox)],
+  [
+    equals(InputType.CheckboxGroup) as (b: InputType) => boolean,
+    always(CheckboxGroup)
   ],
   [
-    R.equals(InputType.SingleConnectedAutocomplete) as (
-      b: InputType
-    ) => boolean,
-    R.always(ConnectedAutocomplete)
+    equals(InputType.ExclusiveCheckboxGroup) as (b: InputType) => boolean,
+    always(ExclusiveCheckboxGroup)
   ],
   [
-    R.equals(InputType.FieldsTable) as (b: InputType) => boolean,
-    R.always(FieldsTable)
-  ],
-  [R.equals(InputType.Grid) as (b: InputType) => boolean, R.always(Grid)],
-  [R.equals(InputType.Custom) as (b: InputType) => boolean, R.always(Custom)],
-  [
-    R.equals(InputType.Checkbox) as (b: InputType) => boolean,
-    R.always(Checkbox)
+    equals(InputType.SegmentedButtons) as (b: InputType) => boolean,
+    always(SegmentedButtons)
   ],
   [
-    R.equals(InputType.CheckboxGroup) as (b: InputType) => boolean,
-    R.always(CheckboxGroup)
+    equals(InputType.IconSelector) as (b: InputType) => boolean,
+    always(IconSelector)
   ],
-  [R.equals(InputType.List) as (b: InputType) => boolean, R.always(List)],
-  [R.T, R.always(TextInput)]
+  [equals(InputType.List) as (b: InputType) => boolean, always(List)],
+  [equals(InputType.File) as (b: InputType) => boolean, always(File)],
+  [equals(InputType.Text) as (b: InputType) => boolean, always(TextInput)],
+  [
+    equals(InputType.Divider) as (b: InputType) => boolean,
+    always(SubgroupDivider)
+  ],
+  [T, always(TextInput)]
 ]);
-
-interface StylesProps {
-  groupDirection?: GroupDirection;
-}
-
-const useStyles = makeStyles<StylesProps>()((theme, { groupDirection }) => ({
-  additionalLabel: {
-    marginBottom: theme.spacing(0.5)
-  },
-  buttons: {
-    columnGap: theme.spacing(2),
-    display: 'flex',
-    flexDirection: 'row',
-    justifyContent: 'flex-end'
-  },
-  divider: {
-    margin: R.equals(groupDirection, GroupDirection.Horizontal)
-      ? theme.spacing(0, 2)
-      : theme.spacing(2, 0)
-  },
-  groups: {
-    display: 'flex',
-    flexDirection: R.equals(groupDirection, GroupDirection.Horizontal)
-      ? 'row'
-      : 'column'
-  },
-  inputWrapper: {
-    width: '100%'
-  },
-  inputs: {
-    display: 'flex',
-    flexDirection: 'column',
-    marginTop: theme.spacing(1),
-    rowGap: theme.spacing(2)
-  }
-}));
 
 interface Props {
   areGroupsOpen?: boolean;
   groupDirection?: GroupDirection;
   groups?: Array<Group>;
   groupsClassName?: string;
+  inputsClassName?: string;
   inputs: Array<InputProps>;
   isCollapsible: boolean;
   isLoading?: boolean;
@@ -124,14 +126,15 @@ const Inputs = ({
   isCollapsible,
   groupDirection,
   groupsClassName,
-  areGroupsOpen
+  areGroupsOpen,
+  inputsClassName
 }: Props): JSX.Element => {
-  const { classes, cx } = useStyles({ groupDirection });
+  const isHorizontal = equals(groupDirection, GroupDirection.Horizontal);
   const formikContext = useFormikContext<FormikValues>();
 
-  const groupsName = R.pluck('name', groups);
+  const groupsName = pluck('name', groups);
 
-  const visibleInputs = R.filter(
+  const visibleInputs = filter(
     ({ hideInput }) =>
       formikContext ? !hideInput?.(formikContext?.values) || false : true,
     inputs
@@ -139,30 +142,30 @@ const Inputs = ({
 
   const inputsByGroup = useMemo(
     () =>
-      R.groupBy(
-        ({ group }) => R.find(R.equals(group), groupsName) as string,
+      groupBy(
+        ({ group }) => find(equals(group), groupsName) as string,
         visibleInputs
       ),
-    [visibleInputs]
+    [visibleInputs, groupsName]
   ) as Record<string, Array<InputProps>>;
 
   const sortedGroupNames = useMemo(() => {
-    const sortedGroups = R.sort(R.ascend(R.prop('order')), groups);
+    const sortedGroups = sort(ascend(prop('order')), groups);
 
-    const usedGroups = R.filter(
-      ({ name }) => R.any(R.equals(name), R.keys(inputsByGroup)),
+    const usedGroups = filter(
+      ({ name }) => any(equals(name), keys(inputsByGroup)),
       sortedGroups
     );
 
-    return R.pluck('name', usedGroups);
-  }, []);
+    return pluck('name', usedGroups);
+  }, [inputsByGroup, groups]);
 
   const sortedInputsByGroup = useMemo(
     () =>
-      R.reduce<string, Record<string, Array<InputProps>>>(
+      reduce<string, Record<string, Array<InputProps>>>(
         (acc, value) => ({
           ...acc,
-          [value]: R.sort(
+          [value]: sort(
             (a, b) => (b?.required ? 1 : 0) - (a?.required ? 1 : 0),
             inputsByGroup[value]
           )
@@ -170,27 +173,28 @@ const Inputs = ({
         {},
         sortedGroupNames
       ),
-    [visibleInputs]
+    [inputsByGroup, sortedGroupNames]
   );
 
-  const lastGroup = useMemo(() => R.last(sortedGroupNames), []);
+  const lastGroup = useMemo(() => last(sortedGroupNames), [sortedGroupNames]);
 
   const normalizedInputsByGroup = (
-    R.isEmpty(sortedInputsByGroup)
+    isEmpty(sortedInputsByGroup)
       ? [[null, visibleInputs]]
-      : R.toPairs(sortedInputsByGroup)
+      : toPairs(sortedInputsByGroup)
   ) as Array<[string | null, Array<InputProps>]>;
 
   return (
-    <div className={classes.groups}>
+    <div className={`flex ${isHorizontal ? 'flex-row' : 'flex-col'}`}>
       {normalizedInputsByGroup.map(([groupName, groupedInputs], index) => {
-        const hasGroupTitle = R.not(R.isNil(groupName));
+        const hasGroupTitle = not(isNil(groupName));
 
         const groupProps = hasGroupTitle
-          ? R.find(R.propEq(groupName, 'name'), groups)
+          ? find(propEq(groupName, 'name'), groups)
           : ({} as Group);
 
-        const isFirstElement = areGroupsOpen || R.equals(index, 0);
+        const hasGroupDivider = !groups[index]?.isDividerHidden;
+        const isFirstElement = areGroupsOpen || equals(index, 0);
 
         return (
           <Fragment key={groupName}>
@@ -202,13 +206,20 @@ const Inputs = ({
                 hasGroupTitle={hasGroupTitle}
                 isCollapsible={isCollapsible}
               >
-                <div className={classes.inputs}>
+                <div
+                  className={`flex flex-col my-4 gap-y-4 ${inputsClassName || ''}`}
+                >
                   {groupedInputs.map((inputProps) => {
+                    const key =
+                      isNotNil(inputProps.label) || isNotEmpty(inputProps.label)
+                        ? inputProps.label
+                        : inputProps.additionalLabel;
+
                     if (isLoading) {
                       return (
                         <LoadingSkeleton
                           input={inputProps}
-                          key={inputProps.label}
+                          key={key as string}
                         />
                       );
                     }
@@ -216,17 +227,11 @@ const Inputs = ({
                     const Input = getInput(inputProps.type);
 
                     return (
-                      <div
-                        className={classes.inputWrapper}
-                        key={inputProps.label}
-                      >
+                      <div className="w-full" key={key as string}>
                         {inputProps.additionalLabel && (
                           <Typography
-                            className={cx(
-                              classes.additionalLabel,
-                              inputProps?.additionalLabelClassName
-                            )}
-                            variant="body1"
+                            className={`mb-1 text-base font-bold text-text-primary ${inputProps?.additionalLabelClassName || ''}`}
+                            variant="h6"
                           >
                             {inputProps.additionalLabel}
                           </Typography>
@@ -240,16 +245,13 @@ const Inputs = ({
                 </div>
               </CollapsibleGroup>
             </div>
-            {hasGroupTitle &&
-              R.not(R.equals(lastGroup, groupName as string)) && (
+            {hasGroupDivider &&
+              hasGroupTitle &&
+              not(equals(lastGroup, groupName as string)) && (
                 <Divider
+                  className={isHorizontal ? 'my-0 mx-4' : 'my-4 mx-0'}
                   flexItem
-                  className={classes.divider}
-                  orientation={
-                    R.equals(groupDirection, GroupDirection.Horizontal)
-                      ? 'vertical'
-                      : 'horizontal'
-                  }
+                  orientation={isHorizontal ? 'vertical' : 'horizontal'}
                 />
               )}
           </Fragment>

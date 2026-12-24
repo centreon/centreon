@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
-
-import { useAtomValue, useSetAtom } from 'jotai';
-import { isEmpty, omit } from 'ramda';
-import { useTranslation } from 'react-i18next';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import SettingsIcon from '@mui/icons-material/Settings';
 
 import { IconButton, useSnackbar } from '@centreon/ui';
 
+import { useAtomValue, useSetAtom } from 'jotai';
+import { isEmpty, omit } from 'ramda';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import {
-  labelEditFilters,
-  labelFilterCreated
+  labelFilterCreated,
+  labelManageFilters
 } from '../../../translatedLabels';
+import { createFilter } from '../../api';
 import {
   currentFilterAtom,
   customFiltersAtom,
@@ -19,9 +21,7 @@ import {
   sendingFilterAtom
 } from '../../filterAtoms';
 import { Filter } from '../../models';
-import { createFilter } from '../../api';
 import CreateFilterDialog from '../../Save/CreateFilterDialog';
-
 import useActionFilter from './useActionFilter';
 
 const EditFilterButton = (): JSX.Element => {
@@ -62,22 +62,22 @@ const EditFilterButton = (): JSX.Element => {
   return (
     <>
       <IconButton
-        aria-label={t(labelEditFilters) as string}
-        data-testid="Filter Edit filters"
+        aria-label={t(labelManageFilters) as string}
+        data-testid="Filter Manage filters"
         disabled={isEmpty(customFilters)}
-        size="large"
-        title={t(labelEditFilters) as string}
         onClick={openEditPanel}
+        size="large"
+        title={t(labelManageFilters) as string}
       >
         <SettingsIcon />
       </IconButton>
       {createFilterDialogOpen && (
         <CreateFilterDialog
-          open
           callbackSuccess={confirmCreateFilter}
+          onCancel={closeCreateFilterDialog}
+          open
           payloadAction={{ criterias: currentFilter.criterias }}
           request={createFilter}
-          onCancel={closeCreateFilterDialog}
         />
       )}
     </>

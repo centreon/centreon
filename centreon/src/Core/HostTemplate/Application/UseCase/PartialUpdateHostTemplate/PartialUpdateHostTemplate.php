@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,12 +36,20 @@ use Core\Application\Common\UseCase\InvalidArgumentResponse;
 use Core\Application\Common\UseCase\NoContentResponse;
 use Core\Application\Common\UseCase\NotFoundResponse;
 use Core\Application\Common\UseCase\PresenterInterface;
+use Core\Command\Application\Exception\CommandException;
+use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
+use Core\Command\Domain\Model\Command;
 use Core\Command\Domain\Model\CommandType;
 use Core\CommandMacro\Application\Repository\ReadCommandMacroRepositoryInterface;
 use Core\CommandMacro\Domain\Model\CommandMacro;
 use Core\CommandMacro\Domain\Model\CommandMacroType;
 use Core\Common\Application\Converter\YesNoDefaultConverter;
+use Core\Common\Application\Repository\ReadVaultRepositoryInterface;
+use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
 use Core\Common\Application\Type\NoValue;
+use Core\Common\Application\UseCase\VaultTrait;
+use Core\Common\Application\VaultEligibilityService;
+use Core\Common\Infrastructure\Repository\AbstractVaultRepository;
 use Core\Host\Application\Converter\HostEventConverter;
 use Core\Host\Application\InheritanceManager;
 use Core\Host\Domain\Model\SnmpVersion;
@@ -59,17 +67,20 @@ use Core\Macro\Domain\Model\MacroDifference;
 use Core\Macro\Domain\Model\MacroManager;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
+use Core\Security\Vault\Domain\Model\VaultConfiguration;
 use Utility\Difference\BasicDifference;
 
 final class PartialUpdateHostTemplate
 {
     use LoggerTrait;
+    use VaultTrait;
 
     /** @var AccessGroup[] */
     private array $accessGroups = [];
 
     public function __construct(
         private readonly ReadHostTemplateRepositoryInterface $readHostTemplateRepository,
+        private readonly InheritanceManager $inheritanceManager,
         private readonly ReadHostMacroRepositoryInterface $readHostMacroRepository,
         private readonly ReadCommandMacroRepositoryInterface $readCommandMacroRepository,
         private readonly WriteHostMacroRepositoryInterface $writeHostMacroRepository,
@@ -81,7 +92,12 @@ final class PartialUpdateHostTemplate
         private readonly OptionService $optionService,
         private readonly DataStorageEngineInterface $dataStorageEngine,
         private readonly ContactInterface $user,
+        private readonly WriteVaultRepositoryInterface $writeVaultRepository,
+        private readonly ReadVaultRepositoryInterface $readVaultRepository,
+        private readonly ReadCommandRepositoryInterface $readCommandRepository,
+        private readonly VaultEligibilityService $vaultEligibilityService,
     ) {
+        $this->writeVaultRepository->setCustomPath(AbstractVaultRepository::HOST_VAULT_PATH);
     }
 
     /**
@@ -92,7 +108,7 @@ final class PartialUpdateHostTemplate
     public function __invoke(
         PartialUpdateHostTemplateRequest $request,
         PresenterInterface $presenter,
-        int $hostTemplateId
+        int $hostTemplateId,
     ): void {
         try {
             if (! $this->user->hasTopologyRole(Contact::ROLE_CONFIGURATION_HOSTS_TEMPLATES_READ_WRITE)) {
@@ -107,7 +123,18 @@ final class PartialUpdateHostTemplate
                 return;
             }
 
-            if (! ($hostTemplate = $this->readHostTemplateRepository->findById($hostTemplateId))) {
+            if (! $this->user->isAdmin()) {
+                $this->accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
+                $this->validation->accessGroups = $this->accessGroups;
+                $hostTemplate = $this->readHostTemplateRepository->findByIdAndAccessGroups(
+                    $hostTemplateId,
+                    $this->accessGroups
+                );
+            } else {
+                $hostTemplate = $this->readHostTemplateRepository->findById($hostTemplateId);
+            }
+
+            if ($hostTemplate === null) {
                 $this->error(
                     'Host template not found',
                     ['host_template_id' => $hostTemplateId]
@@ -129,11 +156,6 @@ final class PartialUpdateHostTemplate
                 return;
             }
 
-            if (! $this->user->isAdmin()) {
-                $this->accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
-                $this->validation->accessGroups = $this->accessGroups;
-            }
-
             $this->updatePropertiesInTransaction($request, $hostTemplate);
 
             $presenter->setResponseStatus(new NoContentResponse());
@@ -141,6 +163,7 @@ final class PartialUpdateHostTemplate
             $presenter->setResponseStatus(
                 match ($ex->getCode()) {
                     HostTemplateException::CODE_CONFLICT => new ConflictResponse($ex),
+                    HostTemplateException::CODE_INVALID_ARGUMENT => new InvalidArgumentResponse($ex),
                     default => new ErrorResponse($ex),
                 }
             );
@@ -159,10 +182,20 @@ final class PartialUpdateHostTemplate
      */
     private function updatePropertiesInTransaction(
         PartialUpdateHostTemplateRequest $request,
-        HostTemplate $hostTemplate
+        HostTemplate $hostTemplate,
     ): void {
         try {
             $this->dataStorageEngine->startTransaction();
+
+            if ($this->vaultEligibilityService->shouldUseVault()) {
+                $this->retrieveHostUuidFromVault($hostTemplate);
+            }
+
+            $currentDirectParentIds = [];
+            if (! $request->templates instanceof NoValue) {
+                $currentDirectParentIds = $this->findDirectParentTemplateIds($hostTemplate);
+                $this->validation->assertAreLicensedTemplates(array_unique($request->templates), $currentDirectParentIds);
+            }
 
             $this->updateHostTemplate($request, $hostTemplate);
             // Note: parent templates must be updated before macros for macro inheritance resolution
@@ -194,16 +227,16 @@ final class PartialUpdateHostTemplate
             ? (int) $inheritanceMode[0]->getValue()
             : 0;
 
-        if (! $request->name instanceOf NoValue) {
+        if (! $request->name instanceof NoValue) {
             $this->validation->assertIsValidName($request->name, $hostTemplate);
             $hostTemplate->setName($request->name);
         }
 
-        if (! $request->alias instanceOf NoValue) {
+        if (! $request->alias instanceof NoValue) {
             $hostTemplate->setAlias($request->alias);
         }
 
-        if (! $request->snmpVersion instanceOf NoValue) {
+        if (! $request->snmpVersion instanceof NoValue) {
             $hostTemplate->setSnmpVersion(
                 $request->snmpVersion === ''
                     ? null
@@ -211,59 +244,73 @@ final class PartialUpdateHostTemplate
             );
         }
 
-        if (! $request->snmpCommunity instanceOf NoValue) {
-            $hostTemplate->setSnmpCommunity($request->snmpCommunity);
-        }
-
-        if (! $request->timezoneId instanceOf NoValue) {
+        if (! $request->timezoneId instanceof NoValue) {
             $this->validation->assertIsValidTimezone($request->timezoneId);
             $hostTemplate->setTimezoneId($request->timezoneId);
         }
 
-        if (! $request->severityId instanceOf NoValue) {
+        if (! $request->severityId instanceof NoValue) {
             $this->validation->assertIsValidSeverity($request->severityId);
             $hostTemplate->setSeverityId($request->severityId);
         }
 
-        if (! $request->checkCommandId instanceOf NoValue) {
-            $this->validation->assertIsValidCommand($request->checkCommandId, CommandType::Check, 'checkCommandId');
-            $hostTemplate->setCheckCommandId($request->checkCommandId);
+        if (! $request->freshnessChecked instanceof NoValue) {
+            $hostTemplate->setFreshnessChecked(YesNoDefaultConverter::fromScalar($request->freshnessChecked));
         }
 
-        if (! $request->checkCommandArgs instanceOf NoValue) {
+        if (! $request->freshnessThreshold instanceof NoValue) {
+            $hostTemplate->setFreshnessThreshold($request->freshnessThreshold);
+        }
+
+        if (! $request->checkCommandId instanceof NoValue) {
+            $this->validation->assertIsValidCommand($request->checkCommandId, CommandType::Check, 'checkCommandId');
+            $hostTemplate->setCheckCommandId($request->checkCommandId);
+            if ($request->checkCommandId !== null) {
+                $command = $this->readCommandRepository->findById($request->checkCommandId);
+                if ($command === null) {
+                    throw CommandException::errorWhileRetrieving();
+                }
+                if ($command->isCentreonMonitoringAgentCommand()) {
+                    $hostTemplate->setFreshnessChecked(YesNoDefaultConverter::fromScalar(1));
+                    $hostTemplate->setFreshnessThreshold(Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD);
+                }
+            }
+        }
+
+        if (! $request->checkCommandArgs instanceof NoValue) {
             $hostTemplate->setCheckCommandArgs($request->checkCommandArgs);
         }
 
-        if (! $request->checkTimeperiodId instanceOf NoValue) {
+        if (! $request->checkTimeperiodId instanceof NoValue) {
             $this->validation->assertIsValidTimePeriod($request->checkTimeperiodId, 'checkTimeperiodId');
             $hostTemplate->setCheckTimeperiodId($request->checkTimeperiodId);
         }
 
-        if (! $request->maxCheckAttempts instanceOf NoValue) {
+        if (! $request->maxCheckAttempts instanceof NoValue) {
             $hostTemplate->setMaxCheckAttempts($request->maxCheckAttempts);
         }
 
-        if (! $request->normalCheckInterval instanceOf NoValue) {
+        if (! $request->normalCheckInterval instanceof NoValue) {
             $hostTemplate->setNormalCheckInterval($request->normalCheckInterval);
         }
 
-        if (! $request->retryCheckInterval instanceOf NoValue) {
+        if (! $request->retryCheckInterval instanceof NoValue) {
             $hostTemplate->setRetryCheckInterval($request->retryCheckInterval);
         }
 
-        if (! $request->activeCheckEnabled instanceOf NoValue) {
+        if (! $request->activeCheckEnabled instanceof NoValue) {
             $hostTemplate->setActiveCheckEnabled(YesNoDefaultConverter::fromScalar($request->activeCheckEnabled));
         }
 
-        if (! $request->passiveCheckEnabled instanceOf NoValue) {
+        if (! $request->passiveCheckEnabled instanceof NoValue) {
             $hostTemplate->setPassiveCheckEnabled(YesNoDefaultConverter::fromScalar($request->passiveCheckEnabled));
         }
 
-        if (! $request->notificationEnabled instanceOf NoValue) {
+        if (! $request->notificationEnabled instanceof NoValue) {
             $hostTemplate->setNotificationEnabled(YesNoDefaultConverter::fromScalar($request->notificationEnabled));
         }
 
-        if (! $request->notificationOptions instanceOf NoValue) {
+        if (! $request->notificationOptions instanceof NoValue) {
             $hostTemplate->setNotificationOptions(
                 $request->notificationOptions === null
                     ? []
@@ -271,96 +318,90 @@ final class PartialUpdateHostTemplate
             );
         }
 
-        if (! $request->notificationInterval instanceOf NoValue) {
+        if (! $request->notificationInterval instanceof NoValue) {
             $hostTemplate->setNotificationInterval($request->notificationInterval);
         }
 
-        if (! $request->notificationTimeperiodId instanceOf NoValue) {
+        if (! $request->notificationTimeperiodId instanceof NoValue) {
             $this->validation->assertIsValidTimePeriod($request->notificationTimeperiodId, 'notificationTimeperiodId');
             $hostTemplate->setNotificationTimeperiodId($request->notificationTimeperiodId);
         }
 
-        if (! $request->addInheritedContactGroup instanceOf NoValue) {
+        if (! $request->addInheritedContactGroup instanceof NoValue) {
             $hostTemplate->setAddInheritedContactGroup(
                 $inheritanceMode === 1 ? $request->addInheritedContactGroup : false
             );
         }
 
-        if (! $request->addInheritedContact instanceOf NoValue) {
+        if (! $request->addInheritedContact instanceof NoValue) {
             $hostTemplate->setAddInheritedContact(
                 $inheritanceMode === 1 ? $request->addInheritedContact : false
             );
         }
 
-        if (! $request->firstNotificationDelay instanceOf NoValue) {
+        if (! $request->firstNotificationDelay instanceof NoValue) {
             $hostTemplate->setFirstNotificationDelay($request->firstNotificationDelay);
         }
 
-        if (! $request->recoveryNotificationDelay instanceOf NoValue) {
+        if (! $request->recoveryNotificationDelay instanceof NoValue) {
             $hostTemplate->setRecoveryNotificationDelay($request->recoveryNotificationDelay);
         }
 
-        if (! $request->acknowledgementTimeout instanceOf NoValue) {
+        if (! $request->acknowledgementTimeout instanceof NoValue) {
             $hostTemplate->setAcknowledgementTimeout($request->acknowledgementTimeout);
         }
 
-        if (! $request->freshnessChecked instanceOf NoValue) {
-            $hostTemplate->setFreshnessChecked(YesNoDefaultConverter::fromScalar($request->freshnessChecked));
-        }
-
-        if (! $request->freshnessThreshold instanceOf NoValue) {
-            $hostTemplate->setFreshnessThreshold($request->freshnessThreshold);
-        }
-
-        if (! $request->flapDetectionEnabled instanceOf NoValue) {
+        if (! $request->flapDetectionEnabled instanceof NoValue) {
             $hostTemplate->setFlapDetectionEnabled(YesNoDefaultConverter::fromScalar($request->flapDetectionEnabled));
         }
 
-        if (! $request->lowFlapThreshold instanceOf NoValue) {
+        if (! $request->lowFlapThreshold instanceof NoValue) {
             $hostTemplate->setLowFlapThreshold($request->lowFlapThreshold);
         }
 
-        if (! $request->highFlapThreshold instanceOf NoValue) {
+        if (! $request->highFlapThreshold instanceof NoValue) {
             $hostTemplate->setHighFlapThreshold($request->highFlapThreshold);
         }
 
-        if (! $request->eventHandlerEnabled instanceOf NoValue) {
+        if (! $request->eventHandlerEnabled instanceof NoValue) {
             $hostTemplate->setEventHandlerEnabled(YesNoDefaultConverter::fromScalar($request->eventHandlerEnabled));
         }
 
-        if (! $request->eventHandlerCommandId instanceOf NoValue) {
+        if (! $request->eventHandlerCommandId instanceof NoValue) {
             $this->validation->assertIsValidCommand($request->eventHandlerCommandId, null, 'eventHandlerCommandId');
             $hostTemplate->setEventHandlerCommandId($request->eventHandlerCommandId);
         }
 
-        if (! $request->eventHandlerCommandArgs instanceOf NoValue) {
+        if (! $request->eventHandlerCommandArgs instanceof NoValue) {
             $hostTemplate->setEventHandlerCommandArgs($request->eventHandlerCommandArgs);
         }
 
-        if (! $request->noteUrl instanceOf NoValue) {
+        if (! $request->noteUrl instanceof NoValue) {
             $hostTemplate->setNoteUrl($request->noteUrl);
         }
 
-        if (! $request->note instanceOf NoValue) {
+        if (! $request->note instanceof NoValue) {
             $hostTemplate->setNote($request->note);
         }
 
-        if (! $request->actionUrl instanceOf NoValue) {
+        if (! $request->actionUrl instanceof NoValue) {
             $hostTemplate->setActionUrl($request->actionUrl);
         }
 
-        if (! $request->iconId instanceOf NoValue) {
+        if (! $request->iconId instanceof NoValue) {
             $this->validation->assertIsValidIcon($request->iconId);
             $hostTemplate->setIconId($request->iconId);
         }
 
-        if (! $request->iconAlternative instanceOf NoValue) {
+        if (! $request->iconAlternative instanceof NoValue) {
             $hostTemplate->setIconAlternative($request->iconAlternative);
         }
 
-        if (! $request->comment instanceOf NoValue) {
+        if (! $request->comment instanceof NoValue) {
             $hostTemplate->setComment($request->comment);
         }
+
+        $this->updateSnmpCommunity($hostTemplate, $request->snmpCommunity);
 
         $this->writeHostTemplateRepository->update($hostTemplate);
     }
@@ -378,7 +419,7 @@ final class PartialUpdateHostTemplate
             ['host_template_id' => $hostTemplate->getId(), 'macros' => $request->macros]
         );
 
-        if ($request->macros instanceOf NoValue) {
+        if ($request->macros instanceof NoValue) {
             $this->info('Macros not provided, nothing to update');
 
             return;
@@ -403,10 +444,12 @@ final class PartialUpdateHostTemplate
         MacroManager::setOrder($macrosDiff, $macros, $directMacros);
 
         foreach ($macrosDiff->removedMacros as $macro) {
+            $this->updateMacroInVault($macro, 'DELETE');
             $this->writeHostMacroRepository->delete($macro);
         }
 
         foreach ($macrosDiff->updatedMacros as $macro) {
+            $macro = $this->updateMacroInVault($macro, 'INSERT');
             $this->writeHostMacroRepository->update($macro);
         }
 
@@ -417,6 +460,7 @@ final class PartialUpdateHostTemplate
                     $commandMacro ? $commandMacro->getDescription() : ''
                 );
             }
+            $macro = $this->updateMacroInVault($macro, 'INSERT');
             $this->writeHostMacroRepository->add($macro);
         }
     }
@@ -452,16 +496,26 @@ final class PartialUpdateHostTemplate
 
         /** @var array<string,CommandMacro> */
         $commandMacros = [];
-        if ($hostTemplate->getCheckCommandId() !== null) {
+        $effectiveCommandId = $hostTemplate->getCheckCommandId()
+            ?? $this->inheritanceManager->findInheritedCheckCommandId($inheritanceLine);
+        if ($effectiveCommandId !== null) {
             $existingCommandMacros = $this->readCommandMacroRepository->findByCommandIdAndType(
-                $hostTemplate->getCheckCommandId(),
+                $effectiveCommandId,
                 CommandMacroType::Host
             );
 
             $commandMacros = MacroManager::resolveInheritanceForCommandMacro($existingCommandMacros);
         }
 
-        return [$directMacros, $inheritedMacros, $commandMacros];
+        return [
+            $this->vaultEligibilityService->shouldUseVault()
+                ? $this->retrieveMacrosVaultValues($directMacros)
+                : $directMacros,
+            $this->vaultEligibilityService->shouldUseVault()
+                ? $this->retrieveMacrosVaultValues($inheritedMacros)
+                : $inheritedMacros,
+            $commandMacros,
+        ];
     }
 
     private function updateCategories(PartialUpdateHostTemplateRequest $request, HostTemplate $hostTemplate): void
@@ -471,7 +525,7 @@ final class PartialUpdateHostTemplate
             ['host_template_id' => $hostTemplate->getId(), 'categories' => $request->categories]
         );
 
-        if ($request->categories instanceOf NoValue) {
+        if ($request->categories instanceof NoValue) {
             $this->info('Categories not provided, nothing to update');
 
             return;
@@ -491,7 +545,7 @@ final class PartialUpdateHostTemplate
         }
 
         $originalCategoryIds = array_map(
-            static fn(HostCategory $category): int => $category->getId(),
+            static fn (HostCategory $category): int => $category->getId(),
             $originalCategories
         );
 
@@ -517,7 +571,7 @@ final class PartialUpdateHostTemplate
             ['host_template_id' => $hostTemplateId, 'template_ids' => $dto->templates]
         );
 
-        if ($dto->templates instanceOf NoValue) {
+        if ($dto->templates instanceof NoValue) {
             $this->info('Parent templates not provided, nothing to update');
 
             return;
@@ -537,5 +591,162 @@ final class PartialUpdateHostTemplate
             ]);
             $this->writeHostTemplateRepository->addParent($hostTemplateId, $templateId, $order);
         }
+    }
+
+    /**
+     * The current direct parent templates, read before they are replaced.
+     *
+     * @param HostTemplate $hostTemplate
+     *
+     * @throws \Throwable
+     *
+     * @return int[]
+     */
+    private function findDirectParentTemplateIds(HostTemplate $hostTemplate): array
+    {
+        return array_map('intval', $this->readHostTemplateRepository->findByHostId($hostTemplate->getId()));
+    }
+
+    /**
+     * @param HostTemplate $hostTemplate
+     *
+     * @throws \Throwable
+     */
+    private function retrieveHostUuidFromVault(HostTemplate $hostTemplate): void
+    {
+        $this->uuid = $this->getUuidFromPath($hostTemplate->getSnmpCommunity());
+        if ($this->uuid === null) {
+            $macros = $this->readHostMacroRepository->findByHostId($hostTemplate->getId());
+            foreach ($macros as $macro) {
+                if (
+                    $macro->isPassword() === true
+                    && null !== ($this->uuid = $this->getUuidFromPath($macro->getValue()))
+                ) {
+
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Upsert or delete macro for vault storage and return macro with updated value (aka vaultPath).
+     *
+     * @param Macro $macro
+     * @param string $action
+     *
+     * @throws \Throwable
+     *
+     * @return Macro
+     */
+    private function updateMacroInVault(Macro $macro, string $action): Macro
+    {
+        if ($this->vaultEligibilityService->shouldUseVault() && $macro->isPassword() === true) {
+            $macroPrefixedName = '_HOST' . $macro->getName();
+            $vaultPaths = $this->writeVaultRepository->upsert(
+                $this->uuid ?? null,
+                $action === 'INSERT' ? [$macroPrefixedName => $macro->getValue()] : [],
+                $action === 'DELETE' ? [$macroPrefixedName => $macro->getValue()] : [],
+            );
+            $vaultPath = $vaultPaths[$macroPrefixedName];
+
+            // No need to update the macro if it is being deleted
+            if ($action === 'DELETE') {
+                return $macro;
+            }
+
+            $this->uuid ??= $this->getUuidFromPath($vaultPath);
+
+            $inVaultMacro = new Macro($macro->getId(), $macro->getOwnerId(), $macro->getName(), $vaultPath);
+            $inVaultMacro->setDescription($macro->getDescription());
+            $inVaultMacro->setIsPassword($macro->isPassword());
+            $inVaultMacro->setOrder($macro->getOrder());
+
+            return $inVaultMacro;
+        }
+
+        return $macro;
+    }
+
+    /**
+     * @param array<string,Macro> $macros
+     *
+     * @throws \Throwable
+     *
+     * @return array<string,Macro>
+     */
+    private function retrieveMacrosVaultValues(array $macros): array
+    {
+        $updatedMacros = [];
+        foreach ($macros as $key => $macro) {
+            if ($macro->isPassword() === false) {
+                $updatedMacros[$key] = $macro;
+                continue;
+            }
+
+            $vaultData = $this->readVaultRepository->findFromPath($macro->getValue());
+            $vaultKey = '_HOST' . $macro->getName();
+            if (isset($vaultData[$vaultKey])) {
+                $inVaultMacro = new Macro($macro->getId(), $macro->getOwnerId(), $macro->getName(), $vaultData[$vaultKey]);
+                $inVaultMacro->setDescription($macro->getDescription());
+                $inVaultMacro->setIsPassword($macro->isPassword());
+                $inVaultMacro->setOrder($macro->getOrder());
+
+                $updatedMacros[$key] = $inVaultMacro;
+            }
+        }
+
+        return $updatedMacros;
+    }
+
+    /**
+     * Update SNMP community for a host template, handling vault storage and clearing logic.
+     *
+     * @param HostTemplate $hostTemplate
+     * @param NoValue|string $snmpCommunity
+     *
+     * @throws \Throwable
+     */
+    private function updateSnmpCommunity(HostTemplate $hostTemplate, NoValue|string $snmpCommunity): void
+    {
+        if ($snmpCommunity instanceof NoValue) {
+            return;
+        }
+
+        // If vault is not configured, just set the value directly
+        if (! $this->vaultEligibilityService->shouldUseVault()) {
+            $hostTemplate->setSnmpCommunity($snmpCommunity);
+
+            return;
+        }
+
+        // If the value is already a vault path, do nothing
+        if ($this->isAVaultPath($snmpCommunity)) {
+            return;
+        }
+
+        // If the current value is a vault path and we want to clear it
+        if ($this->isAVaultPath($hostTemplate->getSnmpCommunity()) && empty($snmpCommunity)) {
+            $this->writeVaultRepository->upsert(
+                uuid: $this->getUuidFromPath($hostTemplate->getSnmpCommunity()),
+                deletes: [VaultConfiguration::HOST_SNMP_COMMUNITY_KEY => $snmpCommunity]
+            );
+            $hostTemplate->setSnmpCommunity($snmpCommunity);
+
+            return;
+        }
+
+        // If the new value is empty, do nothing
+        if (empty($snmpCommunity)) {
+            return;
+        }
+
+        // Otherwise, store in vault and update host template
+        $vaultPaths = $this->writeVaultRepository->upsert(
+            uuid: $this->uuid ?? null,
+            inserts: [VaultConfiguration::HOST_SNMP_COMMUNITY_KEY => $snmpCommunity],
+        );
+        $this->uuid ??= $this->getUuidFromPath($vaultPaths[VaultConfiguration::HOST_SNMP_COMMUNITY_KEY]);
+        $hostTemplate->setSnmpCommunity($vaultPaths[VaultConfiguration::HOST_SNMP_COMMUNITY_KEY]);
     }
 }

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ namespace Tests\Core\Notification\Application\UseCase\FindNotifications;
 use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Core\Application\Common\UseCase\ForbiddenResponse;
+use Core\Contact\Domain\AdminResolver;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
 use Core\Notification\Application\Exception\NotificationException;
 use Core\Notification\Application\Repository\NotificationResourceRepositoryInterface;
@@ -34,10 +35,10 @@ use Core\Notification\Application\Repository\ReadNotificationRepositoryInterface
 use Core\Notification\Application\UseCase\FindNotifications\FindNotifications;
 use Core\Notification\Application\UseCase\FindNotifications\FindNotificationsResponse;
 use Core\Notification\Application\UseCase\FindNotifications\NotificationDto;
+use Core\Notification\Domain\Model\Channel;
 use Core\Notification\Domain\Model\Notification;
-use Core\Notification\Domain\Model\NotificationChannel;
 use Core\Notification\Domain\Model\NotificationResource;
-use Core\Notification\Domain\Model\ConfigurationTimePeriod;
+use Core\Notification\Domain\Model\TimePeriod;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Tests\Core\Notification\Infrastructure\API\FindNotifications\FindNotificationsPresenterStub;
@@ -51,6 +52,7 @@ beforeEach(function (): void {
     $this->hgResourceRepository = $this->createMock(NotificationResourceRepositoryInterface::class);
     $this->sgResourceRepository = $this->createMock(NotificationResourceRepositoryInterface::class);
     $this->readAccessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class);
+    $this->adminResolver = $this->createMock(AdminResolver::class);
 });
 
 it('should present an error response when the user is not admin and doesn\'t have sufficient ACLs', function (): void {
@@ -61,7 +63,8 @@ it('should present an error response when the user is not admin and doesn\'t hav
         $this->notificationRepository,
         $this->repositoryProvider,
         $this->readAccessGroupRepository,
-        $this->requestParameters
+        $this->requestParameters,
+        $this->adminResolver
     ))($this->presenter);
 
     expect($this->presenter->responseStatus)
@@ -85,7 +88,8 @@ it('should present an empty response when no notifications are configured', func
         $this->notificationRepository,
         $this->repositoryProvider,
         $this->readAccessGroupRepository,
-        $this->requestParameters
+        $this->requestParameters,
+        $this->adminResolver
     ))($this->presenter);
 
     expect($this->presenter->response)
@@ -100,9 +104,9 @@ it('should get the resources count with ACL calculation when the user is not adm
         [Contact::ROLE_CONFIGURATION_NOTIFICATIONS_READ_WRITE]
     );
 
-    $notificationOne = new Notification(1,'notification-one', new ConfigurationTimePeriod(1, '24x7'), true);
-    $notificationTwo = new Notification(2,'notification-two', new ConfigurationTimePeriod(1, '24x7'), true);
-    $notificationThree = new Notification(3,'notification-three', new ConfigurationTimePeriod(1, '24x7'), true);
+    $notificationOne = new Notification(1, 'notification-one', new TimePeriod(1, '24x7'), true);
+    $notificationTwo = new Notification(2, 'notification-two', new TimePeriod(1, '24x7'), true);
+    $notificationThree = new Notification(3, 'notification-three', new TimePeriod(1, '24x7'), true);
 
     $this->notificationRepository
         ->expects($this->once())
@@ -115,7 +119,7 @@ it('should get the resources count with ACL calculation when the user is not adm
 
     $this->notificationRepository
         ->expects($this->once())
-        ->method('findUsersCountByNotificationIds')
+        ->method('countContactsByNotificationIdsAndAccessGroup')
         ->willReturn([
             1 => 4,
             2 => 3,
@@ -133,7 +137,7 @@ it('should get the resources count with ACL calculation when the user is not adm
         ->willReturn($repositories);
 
     $this->readAccessGroupRepository
-        ->expects($this->once())
+        ->expects($this->atLeastOnce())
         ->method('findByContact')
         ->with($contact)
         ->willReturn($accessGroups);
@@ -141,7 +145,7 @@ it('should get the resources count with ACL calculation when the user is not adm
     foreach ($repositories as $repository) {
         $repository
             ->expects($this->any())
-            ->method('findResourcesCountByNotificationIdsAndAccessGroups');
+            ->method('countResourcesByNotificationIdsAndAccessGroups');
     }
 
     (new FindNotifications(
@@ -149,7 +153,8 @@ it('should get the resources count with ACL calculation when the user is not adm
         $this->notificationRepository,
         $this->repositoryProvider,
         $this->readAccessGroupRepository,
-        $this->requestParameters
+        $this->requestParameters,
+        $this->adminResolver
     ))($this->presenter);
 });
 
@@ -158,9 +163,15 @@ it('should get the resources count without ACL calculation when the user is admi
         [Contact::ROLE_CONFIGURATION_NOTIFICATIONS_READ_WRITE]
     );
 
-    $notificationOne = new Notification(1,'notification-one', new ConfigurationTimePeriod(1, '24x7'), true);
-    $notificationTwo = new Notification(2,'notification-two', new ConfigurationTimePeriod(1, '24x7'), true);
-    $notificationThree = new Notification(3,'notification-three', new ConfigurationTimePeriod(1, '24x7'), true);
+    $notificationOne = new Notification(1, 'notification-one', new TimePeriod(1, '24x7'), true);
+    $notificationTwo = new Notification(2, 'notification-two', new TimePeriod(1, '24x7'), true);
+    $notificationThree = new Notification(3, 'notification-three', new TimePeriod(1, '24x7'), true);
+
+    $this->adminResolver
+        ->expects($this->any())
+        ->method('isAdmin')
+        ->with($contact)
+        ->willReturn(true);
 
     $this->notificationRepository
         ->expects($this->once())
@@ -173,7 +184,7 @@ it('should get the resources count without ACL calculation when the user is admi
 
     $this->notificationRepository
         ->expects($this->once())
-        ->method('findUsersCountByNotificationIds')
+        ->method('countContactsByNotificationIds')
         ->willReturn([
             1 => 4,
             2 => 3,
@@ -188,7 +199,7 @@ it('should get the resources count without ACL calculation when the user is admi
     foreach ($repositories as $repository) {
         $repository
             ->expects($this->any())
-            ->method('findResourcesCountByNotificationIds');
+            ->method('countResourcesByNotificationIdsAndAccessGroups');
     }
 
     (new FindNotifications(
@@ -196,7 +207,8 @@ it('should get the resources count without ACL calculation when the user is admi
         $this->notificationRepository,
         $this->repositoryProvider,
         $this->readAccessGroupRepository,
-        $this->requestParameters
+        $this->requestParameters,
+        $this->adminResolver
     ))($this->presenter);
 });
 
@@ -205,9 +217,9 @@ it('should present a FindNotificationsResponse when the use case is executed cor
         [Contact::ROLE_CONFIGURATION_NOTIFICATIONS_READ_WRITE]
     );
 
-    $notificationOne = new Notification(1,'notification-one', new ConfigurationTimePeriod(1, '24x7'), true);
-    $notificationTwo = new Notification(2,'notification-two', new ConfigurationTimePeriod(1, '24x7'), true);
-    $notificationThree = new Notification(3,'notification-three', new ConfigurationTimePeriod(1, '24x7'), true);
+    $notificationOne = new Notification(1, 'notification-one', new TimePeriod(1, '24x7'), true);
+    $notificationTwo = new Notification(2, 'notification-two', new TimePeriod(1, '24x7'), true);
+    $notificationThree = new Notification(3, 'notification-three', new TimePeriod(1, '24x7'), true);
 
     $this->notificationRepository
         ->expects($this->once())
@@ -219,12 +231,12 @@ it('should present a FindNotificationsResponse when the use case is executed cor
         ]);
 
     $notificationChannelsByNotifications = [
-        1 => [NotificationChannel::from('Slack')],
-        2 => [NotificationChannel::from('Slack'), NotificationChannel::from('Sms')],
+        1 => [Channel::from('Slack')],
+        2 => [Channel::from('Slack'), Channel::from('Sms')],
         3 => [
-            NotificationChannel::from('Slack'),
-            NotificationChannel::from('Sms'),
-            NotificationChannel::from('Email'),
+            Channel::from('Slack'),
+            Channel::from('Sms'),
+            Channel::from('Email'),
         ],
     ];
 
@@ -232,6 +244,12 @@ it('should present a FindNotificationsResponse when the use case is executed cor
         ->expects($this->once())
         ->method('findNotificationChannelsByNotificationIds')
         ->willReturn($notificationChannelsByNotifications);
+
+    $this->adminResolver
+        ->expects($this->any())
+        ->method('isAdmin')
+        ->with($contact)
+        ->willReturn(true);
 
     $usersCount = [
         1 => 4,
@@ -241,7 +259,7 @@ it('should present a FindNotificationsResponse when the use case is executed cor
 
     $this->notificationRepository
         ->expects($this->once())
-        ->method('findUsersCountByNotificationIds')
+        ->method('countContactsByNotificationIds')
         ->willReturn($usersCount);
 
     $this->hgResourceRepository
@@ -268,7 +286,7 @@ it('should present a FindNotificationsResponse when the use case is executed cor
     foreach ($repositories as $repository) {
         $repository
             ->expects($this->any())
-            ->method('findResourcesCountByNotificationIds')
+            ->method('countResourcesByNotificationIds')
             ->willReturn($resourcesCount[$index]);
         $index++;
     }
@@ -278,7 +296,8 @@ it('should present a FindNotificationsResponse when the use case is executed cor
         $this->notificationRepository,
         $this->repositoryProvider,
         $this->readAccessGroupRepository,
-        $this->requestParameters
+        $this->requestParameters,
+        $this->adminResolver
     ))($this->presenter);
 
     expect($this->presenter->response)
@@ -301,11 +320,11 @@ it('should present a FindNotificationsResponse when the use case is executed cor
         ->and($firstNotification->resources)->toBe(
             [
                 [
-                    'type' => NotificationResource::HOSTGROUP_RESOURCE_TYPE,
+                    'type' => NotificationResource::TYPE_HOST_GROUP,
                     'count' => $hostgroupResourcesCount[$notificationOne->getId()],
                 ],
                 [
-                    'type' => NotificationResource::SERVICEGROUP_RESOURCE_TYPE,
+                    'type' => NotificationResource::TYPE_SERVICE_GROUP,
                     'count' => $servicegroupResourcesCount[$notificationOne->getId()],
                 ],
             ]
@@ -324,11 +343,11 @@ it('should present a FindNotificationsResponse when the use case is executed cor
         ->and($secondNotification->resources)->toBe(
             [
                 [
-                    'type' => NotificationResource::HOSTGROUP_RESOURCE_TYPE,
+                    'type' => NotificationResource::TYPE_HOST_GROUP,
                     'count' => $hostgroupResourcesCount[$notificationTwo->getId()],
                 ],
                 [
-                    'type' => NotificationResource::SERVICEGROUP_RESOURCE_TYPE,
+                    'type' => NotificationResource::TYPE_SERVICE_GROUP,
                     'count' => $servicegroupResourcesCount[$notificationTwo->getId()],
                 ],
             ]
@@ -347,11 +366,11 @@ it('should present a FindNotificationsResponse when the use case is executed cor
         ->and($thirdNotification->resources)->toBe(
             [
                 [
-                    'type' => NotificationResource::HOSTGROUP_RESOURCE_TYPE,
+                    'type' => NotificationResource::TYPE_HOST_GROUP,
                     'count' => $hostgroupResourcesCount[$notificationThree->getId()],
                 ],
                 [
-                    'type' => NotificationResource::SERVICEGROUP_RESOURCE_TYPE,
+                    'type' => NotificationResource::TYPE_SERVICE_GROUP,
                     'count' => $servicegroupResourcesCount[$notificationThree->getId()],
                 ],
             ]

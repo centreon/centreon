@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,8 +34,6 @@ use Symfony\Component\HttpFoundation\Request;
 final class UpdateVaultConfigurationController extends AbstractController
 {
     /**
-     * @param int $vaultId
-     * @param int $vaultConfigurationId
      * @param UpdateVaultConfiguration $useCase
      * @param DefaultPresenter $presenter
      * @param Request $request
@@ -43,11 +41,9 @@ final class UpdateVaultConfigurationController extends AbstractController
      * @return object
      */
     public function __invoke(
-        int $vaultId,
-        int $vaultConfigurationId,
         UpdateVaultConfiguration $useCase,
         DefaultPresenter $presenter,
-        Request $request
+        Request $request,
     ): object {
         $this->denyAccessUnlessGrantedForApiConfiguration();
 
@@ -55,6 +51,7 @@ final class UpdateVaultConfigurationController extends AbstractController
          * @var array{
          *  "address": string,
          *  "port": integer,
+         *  "root_path": string,
          *  "role_id": string,
          *  "secret_id": string
          * } $decodedRequest
@@ -65,8 +62,6 @@ final class UpdateVaultConfigurationController extends AbstractController
         );
 
         $updateVaultConfigurationRequest = $this->createDtoRequest(
-            $vaultId,
-            $vaultConfigurationId,
             $decodedRequest
         );
 
@@ -76,11 +71,10 @@ final class UpdateVaultConfigurationController extends AbstractController
     }
 
     /**
-     * @param int $vaultId
-     * @param int $vaultConfigurationId
      * @param array{
      *  "address": string,
      *  "port": integer,
+     *  "root_path": string,
      *  "role_id": string,
      *  "secret_id": string
      * } $decodedRequest
@@ -88,15 +82,12 @@ final class UpdateVaultConfigurationController extends AbstractController
      * @return UpdateVaultConfigurationRequest
      */
     private function createDtoRequest(
-        int $vaultId,
-        int $vaultConfigurationId,
-        array $decodedRequest
+        array $decodedRequest,
     ): UpdateVaultConfigurationRequest {
         $updateVaultConfigurationRequest = new UpdateVaultConfigurationRequest();
-        $updateVaultConfigurationRequest->vaultConfigurationId = $vaultConfigurationId;
-        $updateVaultConfigurationRequest->typeId = $vaultId;
         $updateVaultConfigurationRequest->address = $decodedRequest['address'];
         $updateVaultConfigurationRequest->port = $decodedRequest['port'];
+        $updateVaultConfigurationRequest->rootPath = $decodedRequest['root_path'];
         $updateVaultConfigurationRequest->roleId = $decodedRequest['role_id'];
         $updateVaultConfigurationRequest->secretId = $decodedRequest['secret_id'];
 

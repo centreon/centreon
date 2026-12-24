@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -309,6 +309,8 @@ final class SqlConcatenator implements \Stringable
      */
     public function storeBindValueMultiple(string $param, array $values, int $type = \PDO::PARAM_STR): self
     {
+        // reindex the array to avoid problems with index bindings
+        $values = array_values($values);
         $param = ':' . ltrim($param, ':');
         $names = [];
 
@@ -375,18 +377,36 @@ final class SqlConcatenator implements \Stringable
     }
 
     /**
+     * @return string
+     */
+    public function concatForUnion(): string
+    {
+        $sql = rtrim(
+            $this->concatSelect()
+            . $this->concatFrom()
+            . $this->concatJoins()
+            . $this->concatWhere()
+            . $this->concatGroupBy()
+            . $this->concatHaving()
+            . $this->concatOrderBy()
+        );
+
+        return $this->bindArrayReplacements($sql);
+    }
+
+    /**
      * @param string $sql
      *
      * @return string
      */
     private function bindArrayReplacements(string $sql): string
     {
-        if ([] === $this->bindArrayReplacements) {
+        if ($this->bindArrayReplacements === []) {
             return $sql;
         }
 
         $patterns = array_map(
-            static fn(string $name): string => '!' . preg_quote($name, '!') . '\b!',
+            static fn (string $name): string => '!' . preg_quote($name, '!') . '\b!',
             array_keys($this->bindArrayReplacements)
         );
 
@@ -398,7 +418,7 @@ final class SqlConcatenator implements \Stringable
      */
     private function concatSelect(): string
     {
-        if ([] === $this->select) {
+        if ($this->select === []) {
             return '';
         }
 
@@ -416,7 +436,7 @@ final class SqlConcatenator implements \Stringable
     {
         $from = (string) $this->from;
 
-        return '' === $from ? ''
+        return $from === '' ? ''
             : self::PREFIX_FROM . $this->from . ' ';
     }
 
@@ -425,7 +445,7 @@ final class SqlConcatenator implements \Stringable
      */
     private function concatJoins(): string
     {
-        return [] === $this->joins ? ''
+        return $this->joins === [] ? ''
             : implode(self::SEPARATOR_JOINS, $this->joins) . ' ';
     }
 
@@ -434,7 +454,7 @@ final class SqlConcatenator implements \Stringable
      */
     private function concatWhere(): string
     {
-        return [] === $this->where ? ''
+        return $this->where === [] ? ''
             : self::PREFIX_WHERE . implode(self::SEPARATOR_CONDITIONS, $this->where) . ' ';
     }
 
@@ -443,7 +463,7 @@ final class SqlConcatenator implements \Stringable
      */
     private function concatGroupBy(): string
     {
-        return [] === $this->groupBy ? ''
+        return $this->groupBy === [] ? ''
             : self::PREFIX_GROUP_BY . implode(self::SEPARATOR_EXPRESSIONS, $this->groupBy) . ' ';
     }
 
@@ -452,7 +472,7 @@ final class SqlConcatenator implements \Stringable
      */
     private function concatHaving(): string
     {
-        return [] === $this->having ? ''
+        return $this->having === [] ? ''
             : self::PREFIX_HAVING . implode(self::SEPARATOR_CONDITIONS, $this->having) . ' ';
     }
 
@@ -461,7 +481,7 @@ final class SqlConcatenator implements \Stringable
      */
     private function concatOrderBy(): string
     {
-        return [] === $this->orderBy ? ''
+        return $this->orderBy === [] ? ''
             : self::PREFIX_ORDER_BY . implode(self::SEPARATOR_EXPRESSIONS, $this->orderBy) . ' ';
     }
 
@@ -470,7 +490,7 @@ final class SqlConcatenator implements \Stringable
      */
     private function concatLimit(): string
     {
-        return '' === $this->limit ? ''
+        return $this->limit === '' ? ''
             : self::PREFIX_LIMIT . $this->limit;
     }
 
@@ -490,7 +510,7 @@ final class SqlConcatenator implements \Stringable
         foreach ($strings as $string) {
             if ($string instanceof \Stringable) {
                 $sanitized[] = $string;
-            } elseif ('' !== $string) {
+            } elseif ($string !== '') {
                 $sanitized[] = (string) preg_replace($regex, '', $string);
             }
         }

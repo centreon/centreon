@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,20 +21,27 @@
 
 namespace CentreonModule\Application\Webservice;
 
+use Adaptation\Log\LoggerUpgrade;
 use Centreon\Application\DataRepresenter\Bulk;
 use Centreon\Application\DataRepresenter\Response;
 use Centreon\Infrastructure\Webservice;
+use CentreonLegacy\Core\Cache\CacheClearer;
+use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Application\DataRepresenter\ModuleDetailEntity;
 use CentreonModule\Application\DataRepresenter\ModuleEntity;
 use CentreonModule\Application\DataRepresenter\UpdateAction;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
+use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
+use CentreonModule\Infrastructure\Source\ModuleSource;
+use CentreonModule\Infrastructure\Source\WidgetSource;
 use CentreonModule\ServiceProvider;
+use Composer\InstalledVersions;
+use Symfony\Component\Lock\LockInterface;
 
-/**
- * @OA\Tag(name="centreon_module", description="Resource for authorized access")
- */
 class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements Webservice\WebserviceAutorizeRestApiInterface
 {
+    private const array LOCKED_TYPES = [ModuleSource::TYPE, WidgetSource::TYPE];
+
     /**
      * Authorize to access to the action.
      *
@@ -50,124 +57,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * @OA\Get(
-     *   path="/internal.php?object=centreon_module&action=list",
-     *   description="Get list of modules and widgets",
-     *   tags={"centreon_module"},
-     *   security={{"Session": {}}},
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="object",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"centreon_module"},
-     *          default="centreon_module"
-     *       ),
-     *       description="the name of the API object class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="action",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"list"},
-     *          default="list"
-     *       ),
-     *       description="the name of the action in the API class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="search",
-     *
-     *       @OA\Schema(
-     *          type="string"
-     *       ),
-     *       description="filter the result by name and keywords",
-     *       required=false
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="installed",
-     *
-     *       @OA\Schema(
-     *          type="boolean"
-     *       ),
-     *       description="filter the result by installed or non-installed modules",
-     *       required=false
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="updated",
-     *
-     *       @OA\Schema(
-     *          type="boolean"
-     *       ),
-     *       description="filter the result by updated or non-installed modules",
-     *       required=false
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="types",
-     *
-     *       @OA\Schema(
-     *          type="array",
-     *          items={"type": "string", "enum": {"module", "widget"}}
-     *       ),
-     *       description="filter the result by type",
-     *       required=false
-     *   ),
-     *
-     *   @OA\Response(
-     *      response="200",
-     *      description="OK",
-     *
-     *       @OA\MediaType(
-     *          mediaType="application/json",
-     *
-     *          @OA\Schema(
-     *
-     *              @OA\Property(property="module",
-     *                  @OA\Property(
-     *                      property="entities",
-     *                      type="array",
-     *
-     *                      @OA\Items(ref="#/components/schemas/ModuleEntity")
-     *                  ),
-     *
-     *                  @OA\Property(
-     *                      property="pagination",
-     *                      ref="#/components/schemas/Pagination"
-     *                  )
-     *              ),
-     *              @OA\Property(property="widget", type="object",
-     *                  @OA\Property(
-     *                      property="entities",
-     *                      type="array",
-     *
-     *                      @OA\Items(ref="#/components/schemas/ModuleEntity")
-     *                  ),
-     *
-     *                  @OA\Property(
-     *                      property="pagination",
-     *                      ref="#/components/schemas/Pagination"
-     *                  )
-     *              ),
-     *              @OA\Property(property="status", type="boolean")
-     *          )
-     *      )
-     *   )
-     * )
-     *
      * Get list of modules and widgets
      *
      * @throws \RestBadRequestException
@@ -200,6 +89,16 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
             $updated = null;
         }
 
+        try {
+            $this->moduleChangeGuard()->clearPendingCache();
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Running the cache clear a batch of module updates left pending failed',
+                $e
+            );
+        }
+
         $list = $this->getDi()[ServiceProvider::CENTREON_MODULE]
             ->getList($search, $installed, $updated, $typeList);
 
@@ -209,79 +108,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * @OA\Get(
-     *   path="/internal.php?object=centreon_module&action=details",
-     *   description="Get details of modules and widgets",
-     *   tags={"centreon_module"},
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="object",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"centreon_module"},
-     *          default="centreon_module"
-     *       ),
-     *       description="the name of the API object class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="action",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"details"},
-     *          default="details"
-     *       ),
-     *       description="the name of the action in the API class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="id",
-     *
-     *       @OA\Schema(
-     *          type="string"
-     *       ),
-     *       description="ID of a module or a widget",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="type",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={
-     *              "module",
-     *              "widget"
-     *          }
-     *       ),
-     *       description="type of object",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Response(
-     *      response="200",
-     *      description="OK",
-     *
-     *       @OA\MediaType(
-     *          mediaType="application/json",
-     *
-     *          @OA\Schema(
-     *
-     *              @OA\Property(property="result", ref="#/components/schemas/ModuleDetailEntity"),
-     *              @OA\Property(property="status", type="boolean")
-     *          )
-     *      )
-     *   )
-     * )
-     *
      * Get details of module/widget
      *
      * @throws \RestBadRequestException
@@ -311,75 +137,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * @OA\Post(
-     *   path="/internal.php?object=centreon_module&action=install",
-     *   summary="Install module or widget",
-     *   tags={"centreon_module"},
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="object",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"centreon_module"},
-     *          default="centreon_module"
-     *       ),
-     *       description="the name of the API object class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="action",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"install"},
-     *          default="install"
-     *       ),
-     *       description="the name of the action in the API class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="id",
-     *
-     *       @OA\Schema(
-     *          type="string"
-     *       ),
-     *       description="ID of a module or a widget",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="type",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={
-     *              "module",
-     *              "widget"
-     *          }
-     *       ),
-     *       description="type of object",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Response(
-     *       response="200",
-     *       description="OK",
-     *
-     *       @OA\JsonContent(
-     *
-     *          @OA\Property(property="result", ref="#/components/schemas/UpdateAction"),
-     *          @OA\Property(property="status", type="boolean")
-     *       )
-     *   )
-     * )
-     *
      * Install module or widget
      *
      * @throws \RestBadRequestException
@@ -393,6 +150,13 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
+
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response(new UpdateAction(null, $e->getMessage()), false);
+        }
 
         $status = false;
         $result = null;
@@ -418,75 +182,6 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * @OA\Post(
-     *   path="/internal.php?object=centreon_module&action=update",
-     *   summary="Update module or widget",
-     *   tags={"centreon_module"},
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="object",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"centreon_module"},
-     *          default="centreon_module"
-     *       ),
-     *       description="the name of the API object class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="action",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"update"},
-     *          default="update"
-     *       ),
-     *       description="the name of the action in the API class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="id",
-     *
-     *       @OA\Schema(
-     *          type="string"
-     *       ),
-     *       description="ID of a module or a widget",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="type",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={
-     *              "module",
-     *              "widget"
-     *          }
-     *       ),
-     *       description="type of object",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Response(
-     *       response="200",
-     *       description="OK",
-     *
-     *       @OA\JsonContent(
-     *
-     *          @OA\Property(property="result", ref="#/components/schemas/UpdateAction"),
-     *          @OA\Property(property="status", type="boolean")
-     *       )
-     *   )
-     * )
-     *
      * Update module or widget
      *
      * @throws \RestBadRequestException
@@ -501,18 +196,51 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response(new UpdateAction(null, $e->getMessage()), false);
+        }
+
         $status = false;
         $result = null;
         $entity = null;
 
+        /** @var CentreonModuleService $moduleService */
+        $moduleService = $this->getDi()[ServiceProvider::CENTREON_MODULE];
+        /** @var CacheClearer $cacheClearer */
+        $cacheClearer = $this->getDi()[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER];
+        $clearsCache = $type === ModuleSource::TYPE && (($request['clearCache'] ?? '1') !== '0' || ! $this->moduleChangeGuard()->deferCacheClear($id));
+
         try {
-            $entity = $this->getDi()[ServiceProvider::CENTREON_MODULE]
-                ->update($id, $type);
-        } catch (\Exception $e) {
+            // One clear for the module and its dependencies.
+            $entity = $cacheClearer->suspended(static fn () => $moduleService->update($id, $type));
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                sprintf('The update of the "%s" %s failed', $id, $type),
+                $e
+            );
             $result = new UpdateAction(null, $e->getMessage());
         }
 
-        if ($entity !== null) {
+        // Even after a failure: dependencies may be upgraded.
+        if ($clearsCache) {
+            try {
+                $this->moduleChangeGuard()->clearCache();
+            } catch (\Throwable $e) {
+                LoggerUpgrade::create()->error(
+                    InstalledVersions::getRootPackage()['pretty_version'],
+                    sprintf('Clearing the cache after the update of the "%s" module failed', $id),
+                    $e
+                );
+                // When the update passed, report the cache failure instead.
+                $result ??= new UpdateAction(null, $entity !== null ? 'The module was updated, but the cache could not be cleared: ' . $e->getMessage() : $e->getMessage());
+            }
+        }
+
+        if ($entity !== null && $result === null) {
             $result = new UpdateAction($entity);
             $status = true;
         }
@@ -521,75 +249,54 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * @OA\Delete(
-     *   path="/internal.php?object=centreon_module&action=remove",
-     *   summary="Remove module or widget",
-     *   tags={"centreon_module"},
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="object",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"centreon_module"},
-     *          default="centreon_module"
-     *       ),
-     *       description="the name of the API object class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="action",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"remove"},
-     *          default="remove"
-     *       ),
-     *       description="the name of the action in the API class",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="id",
-     *
-     *       @OA\Schema(
-     *          type="string"
-     *       ),
-     *       description="ID of a module or a widget",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="type",
-     *
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={
-     *              "module",
-     *              "widget"
-     *          }
-     *       ),
-     *       description="type of object",
-     *       required=true
-     *   ),
-     *
-     *   @OA\Response(
-     *       response="200",
-     *       description="OK",
-     *
-     *       @OA\JsonContent(
-     *
-     *          @OA\Property(property="result", type="string"),
-     *          @OA\Property(property="status", type="boolean")
-     *       )
-     *   )
-     * )
-     *
+     * @return Response
+     */
+    public function postClearCache()
+    {
+        try {
+            // Released on return.
+            $lock = $this->moduleChangeGuard()->lock();
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Cannot take the update lock to clear the cache',
+                $e
+            );
+
+            return new Response(new UpdateAction(null, 'Cannot take the update lock: ' . $e->getMessage()), false);
+        }
+        if ($lock === null) {
+            // Clearing during an update would race with it.
+            LoggerUpgrade::create()->info(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Another update is running: the cache clear is left pending for the next listing'
+            );
+
+            return new Response(
+                new UpdateAction(
+                    null,
+                    'Another update is running: the cache will be cleared on the next listing of the extensions'
+                ),
+                false
+            );
+        }
+
+        try {
+            $this->moduleChangeGuard()->clearCache();
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Clearing the cache after updating the modules failed',
+                $e
+            );
+
+            return new Response(new UpdateAction(null, $e->getMessage()), false);
+        }
+
+        return new Response(null);
+    }
+
+    /**
      * Remove module or widget
      *
      * @throws \RestBadRequestException
@@ -603,6 +310,13 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
+
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response($e->getMessage(), false);
+        }
 
         $status = false;
         $result = null;
@@ -627,5 +341,40 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     public static function getName(): string
     {
         return 'centreon_module';
+    }
+
+    /**
+     * Concurrent changes would replay a module's scripts, or duplicate a widget's parameters.
+     *
+     * @throws \RuntimeException with the reason the lock is not taken
+     *
+     * @return LockInterface|null null for a type that is not locked
+     */
+    private function lockChanges(string $id, string $type): ?LockInterface
+    {
+        if (! in_array($type, self::LOCKED_TYPES, true)) {
+            return null;
+        }
+
+        $version = InstalledVersions::getRootPackage()['pretty_version'];
+        try {
+            $lock = $this->moduleChangeGuard()->lock();
+        } catch (\Throwable $e) {
+            LoggerUpgrade::create()->error($version, sprintf('Cannot take the update lock for the "%s" %s', $id, $type), $e);
+
+            throw new \RuntimeException('Cannot take the update lock: ' . $e->getMessage(), 0, $e);
+        }
+        if ($lock === null) {
+            LoggerUpgrade::create()->warning($version, sprintf('Change of the "%s" %s refused: another update is running', $id, $type));
+
+            throw new \RuntimeException('Another update is running: try again once it ends.');
+        }
+
+        return $lock;
+    }
+
+    private function moduleChangeGuard(): ModuleChangeGuard
+    {
+        return $this->getDi()[ServiceProvider::CENTREON_MODULE_CHANGE_GUARD];
     }
 }

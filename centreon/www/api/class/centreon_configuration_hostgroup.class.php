@@ -1,51 +1,39 @@
 <?php
 
 /*
- * Copyright 2005-2020 Centreon
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
-require_once _CENTREON_PATH_ . "/www/class/centreonDB.class.php";
-require_once __DIR__ . "/centreon_configuration_objects.class.php";
+require_once _CENTREON_PATH_ . '/www/class/centreonDB.class.php';
+require_once __DIR__ . '/centreon_configuration_objects.class.php';
 
+/**
+ * Class
+ *
+ * @class CentreonConfigurationHostgroup
+ */
 class CentreonConfigurationHostgroup extends CentreonConfigurationObjects
 {
-    /**
-     * @var CentreonDB
-     */
+    /** @var CentreonDB */
     protected $pearDBMonitoring;
 
     /**
-     * CentreonConfigurationHostgroup constructor.
+     * CentreonConfigurationHostgroup constructor
      */
     public function __construct()
     {
@@ -54,8 +42,9 @@ class CentreonConfigurationHostgroup extends CentreonConfigurationObjects
     }
 
     /**
+     * @throws PDOException
+     * @throws RestBadRequestException
      * @return array
-     * @throws Exception
      */
     public function getList()
     {
@@ -64,67 +53,102 @@ class CentreonConfigurationHostgroup extends CentreonConfigurationObjects
         $userId = $centreon->user->user_id;
         $isAdmin = $centreon->user->admin;
         $aclHostGroups = '';
-        $queryValues = array();
+        $queryValues = [];
 
-        /* Get ACL if user is not admin */
-        if (!$isAdmin) {
+        // Get ACL if user is not admin
+        if (
+            ! $isAdmin
+            && $centreon->user->access->hasAccessToAllHostGroups === false
+        ) {
             $acl = new CentreonACL($userId, $isAdmin);
-            $aclHostGroups .= 'AND hg.hg_id IN (' . $acl->getHostGroupsString('ID') . ') ';
+            $aclHostGroups .= ' AND hg.hg_id IN (' . $acl->getHostGroupsString() . ') ';
         }
 
-        // Check for select2 'q' argument
-        if (isset($this->arguments['q'])) {
-            $queryValues['hgName'] = '%' . (string)$this->arguments['q'] . '%';
-        } else {
-            $queryValues['hgName'] = '%%';
+        // Check for host group enable
+        $enableFilter = '';
+        if (isset($this->arguments['e'])) {
+            $enableFilter = match (mb_strtolower((string) $this->arguments['e'])) {
+                'enable' => " AND hg.hg_activate = '1' ",
+                'disable' => " AND hg.hg_activate = '0' ",
+                default => throw new RestBadRequestException('Error, bad enable status'),
+            };
         }
 
-        $queryHostGroup = "SELECT SQL_CALC_FOUND_ROWS DISTINCT "
-            . "hg.hg_name, hg.hg_id, hg.hg_activate FROM hostgroup hg "
-            . "WHERE hg.hg_name LIKE :hgName " . $aclHostGroups . "ORDER BY hg.hg_name ";
+        $query = filter_var(
+            $this->arguments['q'] ?? '',
+            FILTER_SANITIZE_FULL_SPECIAL_CHARS
+        );
 
-        if (isset($this->arguments['page_limit']) && isset($this->arguments['page'])) {
-            if (
-                !is_numeric($this->arguments['page'])
-                || !is_numeric($this->arguments['page_limit'])
-                || $this->arguments['page_limit'] < 1
-            ) {
-                throw new \RestBadRequestException('Error, limit must be an integer greater than zero');
-            }
-            $offset = ($this->arguments['page'] - 1) * $this->arguments['page_limit'];
-            $queryHostGroup .= 'LIMIT :offset, :limit';
-            $queryValues['offset'] = (int)$offset;
-            $queryValues['limit'] = (int)$this->arguments['page_limit'];
+        $limit = array_key_exists('page_limit', $this->arguments)
+            ? filter_var($this->arguments['page_limit'], FILTER_VALIDATE_INT)
+            : null;
+
+        $page = array_key_exists('page', $this->arguments)
+            ? filter_var($this->arguments['page'], FILTER_VALIDATE_INT)
+            : null;
+
+        if ($limit === false) {
+            throw new RestBadRequestException('Error, limit must be an integer greater than zero');
         }
-        $stmt = $this->pearDB->prepare($queryHostGroup);
-        $stmt->bindParam(':hgName', $queryValues["hgName"], PDO::PARAM_STR);
+
+        if ($page === false) {
+            throw new RestBadRequestException('Error, page must be an integer greater than zero');
+        }
+
+        $queryValues['hostGroupName'] = $query !== '' ? '%' . $query . '%' : '%%';
+
+        $range = '';
+        if (
+            $page !== null
+            && $limit !== null
+        ) {
+            $range = ' LIMIT :offset, :limit';
+            $queryValues['offset'] = (int) (($page - 1) * $limit);
+            $queryValues['limit'] = $limit;
+        }
+
+        $request = <<<SQL
+                SELECT SQL_CALC_FOUND_ROWS DISTINCT
+                    hg.hg_name,
+                    hg.hg_id,
+                    hg.hg_activate
+                FROM hostgroup hg
+                WHERE hg.hg_name LIKE :hostGroupName {$aclHostGroups} {$enableFilter}
+                ORDER BY hg.hg_name
+                {$range}
+            SQL;
+
+        $statement = $this->pearDB->prepare($request);
+
+        $statement->bindValue(':hostGroupName', $queryValues['hostGroupName'], PDO::PARAM_STR);
+
         if (isset($queryValues['offset'])) {
-            $stmt->bindParam(':offset', $queryValues["offset"], PDO::PARAM_INT);
-            $stmt->bindParam(':limit', $queryValues["limit"], PDO::PARAM_INT);
-        }
-        $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception("An error occured");
+            $statement->bindValue(':offset', $queryValues['offset'], PDO::PARAM_INT);
+            $statement->bindValue(':limit', $queryValues['limit'], PDO::PARAM_INT);
         }
 
-        $hostGroupList = array();
-        while ($data = $stmt->fetch()) {
+        $statement->execute();
+
+        $hostGroupList = [];
+
+        while ($record = $statement->fetch()) {
             $hostGroupList[] = [
-                'id' => htmlentities($data['hg_id']),
-                'text' => $data['hg_name'],
-                'status' => (bool) $data['hg_activate'],
+                'id' => htmlentities($record['hg_id']),
+                'text' => $record['hg_name'],
+                'status' => (bool) $record['hg_activate'],
             ];
         }
 
-        return array(
+        return [
             'items' => $hostGroupList,
-            'total' => (int) $this->pearDB->numberRows()
-        );
+            'total' => (int) $this->pearDB->numberRows(),
+        ];
     }
 
     /**
-     * @return array
+     * @throws PDOException
      * @throws RestBadRequestException
+     * @return array
      */
     public function getHostList()
     {
@@ -132,76 +156,99 @@ class CentreonConfigurationHostgroup extends CentreonConfigurationObjects
 
         $userId = $centreon->user->user_id;
         $isAdmin = $centreon->user->admin;
-        $aclHostGroups = '';
-        $aclHosts = '';
-        $queryValues = array();
-        $hgIdList = '';
+        $queryValues = [];
 
-        /* Get ACL if user is not admin */
-
-        if (!$isAdmin) {
+        // Get ACL if user is not admin
+        if (! $isAdmin) {
             $acl = new CentreonACL($userId, $isAdmin);
-            $aclHostGroups .= ' AND hg.hg_id IN (' . $acl->getHostGroupsString('ID') . ') ';
-            $aclHosts .= ' AND h.host_id IN (' . $acl->getHostsString('ID', $this->pearDBMonitoring) . ') ';
+            if ($centreon->user->access->hasAccessToAllHostGroups === false) {
+                $filters[] = ' hg.hg_id IN (' . $acl->getHostGroupsString() . ') ';
+            }
+
+            $filters[] = ' h.host_id IN (' . $acl->getHostsString($this->pearDBMonitoring) . ') ';
         }
 
-        // Check for select2 'q' argument
-        if (isset($this->arguments['hgid'])) {
-            $listId = explode(',', $this->arguments['hgid']);
-            foreach ($listId as $key => $idHg) {
-                if (!is_numeric($idHg)) {
-                    throw new \RestBadRequestException('Error, host group id must be numerical');
+        // Handle search by host group ids
+        $hostGroupIdsString = filter_var($this->arguments['hgid'] ?? '', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+
+        $whereCondition = '';
+        if ($hostGroupIdsString !== '') {
+            $hostGroupIds = array_values(explode(',', $hostGroupIdsString));
+
+            foreach ($hostGroupIds as $key => $hostGroupId) {
+                if (! is_numeric($hostGroupId)) {
+                    throw new RestBadRequestException('Error, host group id must be numerical');
                 }
-                $hgIdList .= ':hgid' . $idHg . ',';
-                $queryValues['hgid'][$idHg] = (int)$idHg;
+                $queryValues[':hostGroupId' . $key] = (int) $hostGroupId;
             }
-            $hgIdList = rtrim($hgIdList, ',');
-        } else {
-            $queryValues['hgid'][0] = '""';
-            $hgIdList .= ':hgid0';
+
+            $whereCondition .= ' WHERE hg.hg_id IN (' . implode(',', $queryValues) . ')';
         }
 
-        $queryHostGroup = 'SELECT SQL_CALC_FOUND_ROWS DISTINCT h.host_name , h.host_id FROM hostgroup hg ' .
-            'INNER JOIN hostgroup_relation hgr ON hg.hg_id = hgr.hostgroup_hg_id ' .
-            'INNER JOIN host h ON  h.host_id = hgr.host_host_id ' .
-            'WHERE hg.hg_id IN (' . $hgIdList . ') ' .
-            $aclHostGroups .
-            $aclHosts;
+        // Handle pagination and limit
+        $limit = array_key_exists('page_limit', $this->arguments)
+            ? filter_var($this->arguments['page_limit'], FILTER_VALIDATE_INT)
+            : null;
 
-        if (isset($this->arguments['page_limit']) && isset($this->arguments['page'])) {
-            if (
-                !is_numeric($this->arguments['page'])
-                || !is_numeric($this->arguments['page_limit'])
-                || $this->arguments['page_limit'] < 1
-            ) {
-                throw new \RestBadRequestException('Error, limit must be an integer greater than zero');
-            }
-            $offset = ($this->arguments['page'] - 1) * $this->arguments['page_limit'];
-            $queryHostGroup .= 'LIMIT :offset, :limit';
-            $queryValues['offset'] = (int)$offset;
-            $queryValues['limit'] = (int)$this->arguments['page_limit'];
-        }
-        $stmt = $this->pearDB->prepare($queryHostGroup);
+        $page = array_key_exists('page', $this->arguments)
+            ? filter_var($this->arguments['page'], FILTER_VALIDATE_INT)
+            : null;
 
-        foreach ($queryValues["hgid"] as $k => $v) {
-            $stmt->bindValue(':hgid' . $k, $v, PDO::PARAM_INT);
-        }
-        if (isset($queryValues['offset'])) {
-            $stmt->bindParam(':offset', $queryValues["offset"], PDO::PARAM_INT);
-            $stmt->bindParam(':limit', $queryValues["limit"], PDO::PARAM_INT);
-        }
-        $stmt->execute();
-        $hostList = array();
-        while ($data = $stmt->fetch()) {
-            $hostList[] = array(
-                'id' => htmlentities($data['host_id']),
-                'text' => $data['host_name']
-            );
+        if ($limit === false) {
+            throw new RestBadRequestException('Error, limit must be an integer greater than zero');
         }
 
-        return array(
+        if ($page === false) {
+            throw new RestBadRequestException('Error, page must be an integer greater than zero');
+        }
+
+        $range = '';
+        if (
+            $page !== null
+            && $limit !== null
+        ) {
+            $range = ' LIMIT :offset, :limit';
+            $queryValues['offset'] = (int) (($page - 1) * $limit);
+            $queryValues['limit'] = $limit;
+        }
+
+        $request = <<<'SQL_WRAP'
+            SELECT SQL_CALC_FOUND_ROWS DISTINCT
+                h.host_name,
+                h.host_id
+            FROM hostgroup hg
+            INNER JOIN hostgroup_relation hgr
+                ON hg.hg_id = hgr.hostgroup_hg_id
+            INNER JOIN host h
+                ON h.host_id = hgr.host_host_id
+            SQL_WRAP;
+
+        if ($filters !== []) {
+            $whereCondition .= empty($whereCondition) ? ' WHERE ' : ' AND ';
+            $whereCondition .= implode(' AND ', $filters);
+        }
+
+        $request .= $whereCondition . $range;
+
+        $statement = $this->pearDB->prepare($request);
+
+        foreach ($queryValues as $key => $value) {
+            $statement->bindValue($key, $value, PDO::PARAM_INT);
+        }
+
+        $statement->execute();
+
+        $hostList = [];
+        while ($record = $statement->fetch()) {
+            $hostList[] = [
+                'id' => htmlentities($record['host_id']),
+                'text' => $record['host_name'],
+            ];
+        }
+
+        return [
             'items' => $hostList,
-            'total' => (int) $this->pearDB->numberRows()
-        );
+            'total' => (int) $this->pearDB->numberRows(),
+        ];
     }
 }

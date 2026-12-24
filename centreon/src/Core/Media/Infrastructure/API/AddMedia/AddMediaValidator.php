@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,17 +19,17 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Infrastructure\API\AddMedia;
 
-use Core\Media\Infrastructure\API\Exception\AddMediaException;
+use Core\Media\Infrastructure\API\Exception\MediaException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 
 class AddMediaValidator
 {
-    /** @var array<string, mixed> */
+    /** @var array<string|int, mixed> */
     private array $allProperties = [];
 
     public function __construct(readonly private Request $request)
@@ -40,12 +40,12 @@ class AddMediaValidator
     }
 
     /**
-     * @throws AddMediaException
+     * @throws MediaException
      */
     public function assertFilesSent(): void
     {
         if (! in_array('data', $this->allProperties, true)) {
-            throw AddMediaException::propertyNotPresent('data');
+            throw MediaException::propertyNotPresent('data');
         }
         $files = $this->request->files->get('data');
         // The presence of an array means that it contains files.
@@ -55,29 +55,29 @@ class AddMediaValidator
     }
 
     /**
-     * @throws AddMediaException
+     * @throws MediaException
      */
     public function assertDirectory(): void
     {
         if (! in_array('directory', $this->allProperties, true)) {
-            AddMediaException::propertyNotPresent('directory');
+            MediaException::propertyNotPresent('directory');
         }
 
-        $value = $this->request->get('directory');
+        $value = $this->request->request->get('directory');
         if (empty($value)) {
-            AddMediaException::stringPropertyCanNotBeEmpty('directory');
+            MediaException::stringPropertyCanNotBeEmpty('directory');
         }
     }
 
     /**
      * @param mixed $file
      *
-     * @throws AddMediaException
+     * @throws MediaException
      */
     private function assertUploadedFile(mixed $file): void
     {
         if (! $file instanceof UploadedFile) {
-            throw AddMediaException::wrongFileType('data');
+            throw MediaException::wrongFileType('data');
         }
     }
 }

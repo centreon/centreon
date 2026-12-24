@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,13 +18,18 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Domain\MonitoringServer;
 
+use Centreon\Domain\Contact\Contact;
+use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\MonitoringServer\Exception\MonitoringServerException;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerRepositoryInterface;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerServiceInterface;
+use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
  * This class is designed to manage monitoring servers and their associated resources.
@@ -34,17 +39,17 @@ use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerServiceInterface
 class MonitoringServerService implements MonitoringServerServiceInterface
 {
     /**
-     * @var MonitoringServerRepositoryInterface
-     */
-    private $monitoringServerRepository;
-
-    /**
      * PollerService constructor.
-     * @param MonitoringServerRepositoryInterface $pollerRepository
+     *
+     * @param MonitoringServerRepositoryInterface $monitoringServerRepository
+     * @param ReadAccessGroupRepositoryInterface $readAccessGroupsRepository
+     * @param ContactInterface $contact
      */
-    public function __construct(MonitoringServerRepositoryInterface $pollerRepository)
-    {
-        $this->monitoringServerRepository = $pollerRepository;
+    public function __construct(
+        private readonly MonitoringServerRepositoryInterface $monitoringServerRepository,
+        private readonly ReadAccessGroupRepositoryInterface $readAccessGroupsRepository,
+        private readonly ContactInterface $contact,
+    ) {
     }
 
     /**
@@ -53,7 +58,24 @@ class MonitoringServerService implements MonitoringServerServiceInterface
     public function findServers(): array
     {
         try {
-            return $this->monitoringServerRepository->findServersWithRequestParameters();
+            if (
+                ! $this->contact->hasTopologyRole(Contact::ROLE_CONFIGURATION_MONITORING_SERVER_READ)
+                && ! $this->contact->hasTopologyRole(Contact::ROLE_CONFIGURATION_MONITORING_SERVER_READ_WRITE)
+            ) {
+                throw new AccessDeniedException();
+            }
+
+            if ($this->contact->isAdmin()) {
+                return $this->monitoringServerRepository->findServersWithRequestParameters();
+            }
+            $accessGroups = $this->readAccessGroupsRepository->findByContact($this->contact);
+
+            return $this->monitoringServerRepository->findServersWithRequestParametersAndAccessGroups(
+                $accessGroups
+            );
+
+        } catch (AccessDeniedException $ex) {
+            throw new AccessDeniedException('You are not allowed to access this resource');
         } catch (\Exception $ex) {
             throw new MonitoringServerException('Error when searching for monitoring servers', 0, $ex);
         }
@@ -141,6 +163,18 @@ class MonitoringServerService implements MonitoringServerServiceInterface
             $this->monitoringServerRepository->deleteServer($monitoringServerId);
         } catch (\Exception $ex) {
             throw new MonitoringServerException('Error when deleting a monitoring server', 0, $ex);
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findRemoteServersIps(): array
+    {
+        try {
+            return $this->monitoringServerRepository->findRemoteServersIps();
+        } catch (\Exception $ex) {
+            throw new MonitoringServerException('Error when searching for remote servers IPs', 0, $ex);
         }
     }
 }

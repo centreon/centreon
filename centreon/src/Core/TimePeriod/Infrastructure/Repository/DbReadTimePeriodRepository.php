@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,6 @@ namespace Core\TimePeriod\Infrastructure\Repository;
 use Assert\AssertionFailedException;
 use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
-use Centreon\Domain\RequestParameters\RequestParameters;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Core\Common\Domain\TrimmedString;
@@ -109,7 +108,7 @@ class DbReadTimePeriodRepository extends AbstractRepositoryRDB implements ReadTi
      */
     public function findByIds(array $timePeriodIds): array
     {
-        if ([] === $timePeriodIds) {
+        if ($timePeriodIds === []) {
 
             return $timePeriodIds;
         }
@@ -142,9 +141,6 @@ class DbReadTimePeriodRepository extends AbstractRepositoryRDB implements ReadTi
     {
         $this->info('Find time periods by request parameter');
         $sqlRequestTranslator = new SqlRequestParametersTranslator($requestParameters);
-        $sqlRequestTranslator
-            ->getRequestParameters()
-            ->setConcordanceStrictMode(RequestParameters::CONCORDANCE_MODE_STRICT);
         $sqlRequestTranslator->setConcordanceArray([
             'id' => 'tp_id',
             'name' => 'tp_name',

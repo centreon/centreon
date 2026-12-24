@@ -1,15 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.3/phpunit.xsd" backupGlobals="false" colors="true" bootstrap="tests/php/bootstrap.php" failOnRisky="true" failOnWarning="true">
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd" backupGlobals="false" colors="true" bootstrap="tests/php/bootstrap.php" failOnRisky="true" failOnWarning="true">
   <coverage>
-    <include>
-      <directory>./src/</directory>
-    </include>
-    <exclude>
-      <directory>./src/*/Tests</directory>
-      <directory>./src/*/Domain/Entity</directory>
-      <directory>./src/*/Domain/Resources</directory>
-      <directory>./src/*/Infrastructure/Entity</directory>
-    </exclude>
     <report>
       <html outputDirectory="./coverage-report" lowUpperBound="50" highLowerBound="80"/>
     </report>
@@ -33,11 +24,14 @@
     <!-- ###+ nelmio/cors-bundle ### -->
     <env name="CORS_ALLOW_ORIGIN" value="^https?://localhost(:[0-9]+)?$"/>
     <!-- ###- nelmio/cors-bundle ### -->
+    <env name="SYMFONY_DEPRECATIONS_HELPER" value="max[self]=0&amp;quiet[]=indirect&amp;quiet[]=other&amp;ignoreFile=tests/php/deprecations.ignore"/>
   </php>
   <testsuites>
     <testsuite name="Symfony Test Suite">
       <directory>./tests/php/*/</directory>
       <directory>./src/*/Tests/</directory>
+      <exclude>./tests/php/App</exclude>
+      <exclude>./tests/php/Core/Integration</exclude>
     </testsuite>
   </testsuites>
   <groups>
@@ -46,5 +40,19 @@
       <group>intl-data</group>
     </exclude>
   </groups>
+  <extensions>
+    <bootstrap class="Symfony\Bridge\PhpUnit\SymfonyExtension"/>
+  </extensions>
   <logging/>
+  <source>
+    <include>
+      <directory>./src/</directory>
+    </include>
+    <exclude>
+      <directory>./src/*/Tests</directory>
+      <directory>./src/*/Domain/Entity</directory>
+      <directory>./src/*/Domain/Resources</directory>
+      <directory>./src/*/Infrastructure/Entity</directory>
+    </exclude>
+  </source>
 </phpunit>

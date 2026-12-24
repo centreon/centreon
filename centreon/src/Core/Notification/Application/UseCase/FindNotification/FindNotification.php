@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,13 +31,14 @@ use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\InvalidArgumentResponse;
 use Core\Application\Common\UseCase\NotFoundResponse;
+use Core\Contact\Domain\AdminResolver;
 use Core\Contact\Domain\Model\ContactGroup;
 use Core\Notification\Application\Exception\NotificationException;
 use Core\Notification\Application\Repository\NotificationResourceRepositoryProviderInterface;
 use Core\Notification\Application\Repository\ReadNotificationRepositoryInterface;
-use Core\Notification\Domain\Model\ConfigurationUser;
+use Core\Notification\Domain\Model\Contact as NotificationContact;
+use Core\Notification\Domain\Model\Message;
 use Core\Notification\Domain\Model\Notification;
-use Core\Notification\Domain\Model\NotificationMessage;
 use Core\Notification\Domain\Model\NotificationResource;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 
@@ -45,17 +46,12 @@ final class FindNotification
 {
     use LoggerTrait;
 
-    /**
-     * @param ReadNotificationRepositoryInterface $notificationRepository
-     * @param ContactInterface $user
-     * @param NotificationResourceRepositoryProviderInterface $resourceRepositoryProvider
-     * @param ReadAccessGroupRepositoryInterface $readAccessGroupRepository
-     */
     public function __construct(
         private readonly ReadNotificationRepositoryInterface $notificationRepository,
         private readonly ContactInterface $user,
         private readonly NotificationResourceRepositoryProviderInterface $resourceRepositoryProvider,
         private readonly ReadAccessGroupRepositoryInterface $readAccessGroupRepository,
+        private readonly AdminResolver $adminResolver,
     ) {
     }
 
@@ -88,9 +84,11 @@ final class FindNotification
                 $presenter->presentResponse(new NotFoundResponse(_('Notification')));
             } else {
                 $notificationMessages = $this->notificationRepository->findMessagesByNotificationId($notificationId);
-                $notifiedUsers = array_values($this->notificationRepository->findUsersByNotificationId($notificationId));
-                $notifiedContactGroups = $this->findContactGroupsByNotificationId($notificationId);
-                $notificationResources = $this->findResourcesByNotificationId($notificationId);
+
+                $isAdmin = $this->adminResolver->isAdmin($this->user);
+                $notifiedUsers = $this->findNotificationUsers($notificationId, $isAdmin);
+                $notifiedContactGroups = $this->findContactGroupsByNotificationId($notificationId, $isAdmin);
+                $notificationResources = $this->findResourcesByNotificationId($notificationId, $isAdmin);
 
                 $presenter->presentResponse($this->createResponse(
                     $notification,
@@ -101,13 +99,13 @@ final class FindNotification
                 ));
             }
         } catch (AssertionFailedException $ex) {
-            $this->error('An error occurred while retrieving the details of the notification',[
+            $this->error('An error occurred while retrieving the details of the notification', [
                 'notification_id' => $notificationId,
                 'trace' => (string) $ex,
             ]);
             $presenter->presentResponse(new InvalidArgumentResponse($ex->getMessage()));
         } catch (\Throwable $ex) {
-            $this->error('Unable to retrieve the details of the notification',[
+            $this->error('Unable to retrieve the details of the notification', [
                 'notification_id' => $notificationId,
                 'trace' => (string) $ex,
             ]);
@@ -116,17 +114,32 @@ final class FindNotification
     }
 
     /**
-     * @param int $notificationId
-     *
-     * @throws \Throwable
-     *
+     * @return NotificationContact[]
+     */
+    private function findNotificationUsers(int $notificationId, bool $isAdmin): array
+    {
+        if ($isAdmin === true) {
+            $notifiedUsers = array_values($this->notificationRepository->findUsersByNotificationId($notificationId));
+        } else {
+            $accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
+            $notifiedUsers = array_values($this->notificationRepository->findUsersByNotificationIdUserAndAccessGroups(
+                $notificationId,
+                $this->user,
+                $accessGroups
+            ));
+        }
+
+        return $notifiedUsers;
+    }
+
+    /**
      * @return NotificationResource[]
      */
-    private function findResourcesByNotificationId(int $notificationId): array
+    private function findResourcesByNotificationId(int $notificationId, bool $isAdmin): array
     {
         $resources = [];
         foreach ($this->resourceRepositoryProvider->getRepositories() as $repository) {
-            if ($this->user->isAdmin()) {
+            if ($isAdmin === true) {
                 $resource = $repository->findByNotificationId($notificationId);
             } else {
                 $accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
@@ -134,7 +147,7 @@ final class FindNotification
             }
 
             if ($resource !== null) {
-                $resources[$resource->getType()] = $resource;
+                $resources[] = $resource;
             }
         }
 
@@ -142,23 +155,19 @@ final class FindNotification
     }
 
     /**
-     * Retrieve notification contactgroup with user rights.
-     *
-     * @param int $notificationId
-     *
-     * @throws \Throwable
-     *
      * @return ContactGroup[]
      */
-    private function findContactGroupsByNotificationId(int $notificationId): array
+    private function findContactGroupsByNotificationId(int $notificationId, bool $isAdmin): array
     {
-        if ($this->user->isAdmin()) {
+        if ($isAdmin === true) {
             return $this->notificationRepository->findContactGroupsByNotificationId($notificationId);
         }
+        $accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
 
-        return $this->notificationRepository->findContactGroupsByNotificationIdAndUserId(
+        return $this->notificationRepository->findContactGroupsByNotificationIdAndAccessGroups(
             $notificationId,
-            $this->user->getId()
+            $this->user,
+            $accessGroups
         );
     }
 
@@ -166,8 +175,8 @@ final class FindNotification
      * create FindNotificationResponse Dto.
      *
      * @param Notification $notification
-     * @param NotificationMessage[] $notificationMessages
-     * @param ConfigurationUser[] $notifiedUsers
+     * @param Message[] $notificationMessages
+     * @param NotificationContact[] $notifiedUsers
      * @param ContactGroup[] $notifiedContactGroups
      * @param NotificationResource[] $notificationResources
      *
@@ -178,7 +187,7 @@ final class FindNotification
         array $notificationMessages,
         array $notifiedUsers,
         array $notifiedContactGroups,
-        array $notificationResources
+        array $notificationResources,
     ): FindNotificationResponse {
         $response = new FindNotificationResponse();
 
@@ -189,7 +198,7 @@ final class FindNotification
         $response->isActivated = $notification->isActivated();
 
         $response->messages = array_map(
-            static fn(NotificationMessage $message): array => [
+            static fn (Message $message): array => [
                 'channel' => $message->getChannel()->value,
                 'subject' => $message->getSubject(),
                 'message' => $message->getRawMessage(),
@@ -199,12 +208,12 @@ final class FindNotification
         );
 
         $response->users = array_map(
-            static fn(ConfigurationUser $user): array => ['id' => $user->getId(), 'name' => $user->getName()],
+            static fn (NotificationContact $user): array => ['id' => $user->getId(), 'alias' => $user->getAlias()],
             $notifiedUsers
         );
 
         $response->contactGroups = array_map(
-            static fn(ContactGroup $contactGroup): array => [
+            static fn (ContactGroup $contactGroup): array => [
                 'id' => $contactGroup->getId(),
                 'name' => $contactGroup->getName(),
             ],
@@ -221,7 +230,7 @@ final class FindNotification
                 ),
             ];
             if (
-                $resource->getType() === NotificationResource::HOSTGROUP_RESOURCE_TYPE
+                $resource->getType() === NotificationResource::TYPE_HOST_GROUP
                 && ! empty($resource->getServiceEvents())
             ) {
                 $responseResource['extra'] = [

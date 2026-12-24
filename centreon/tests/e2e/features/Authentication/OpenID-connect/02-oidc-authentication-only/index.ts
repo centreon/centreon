@@ -1,32 +1,32 @@
-import { Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
+import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
+import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
+import { PAGES } from 'fixtures/shared/constants/pages';
 
-import {
-  initializeOIDCUserAndGetLoginPage,
-  configureOpenIDConnect
-} from '../common';
 import { configureProviderAcls } from '../../../../commons';
+import {
+  configureOpenIdConnect,
+  initializeOidcUserAndGetLoginPage
+} from '../common';
 
 before(() => {
-  cy.startWebContainer()
-    .startOpenIdProviderContainer()
-    .then(() => {
-      configureProviderAcls();
-      initializeOIDCUserAndGetLoginPage();
-    });
+  cy.startContainers({ profiles: ['openid'] }).then(() => {
+    configureProviderAcls();
+    initializeOidcUserAndGetLoginPage();
+  });
 });
 
 beforeEach(() => {
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/internal.php?object=centreon_topology&action=navigationList'
+    url: INTERCEPTORS.api.navigation_list
   }).as('getNavigationList');
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/latest/administration/authentication/providers/openid'
+    url: `${INTERCEPTORS.api.authentication_provider}/openid`
   }).as('getOIDCProvider');
   cy.intercept({
     method: 'PUT',
-    url: '/centreon/api/latest/administration/authentication/providers/openid'
+    url: `${INTERCEPTORS.api.authentication_provider}/openid`
   }).as('updateOIDCProvider');
 });
 
@@ -37,10 +37,7 @@ Given('an administrator is logged on the platform', () => {
 When(
   'the administrator sets authentication mode to OpenID Connect only',
   () => {
-    cy.navigateTo({
-      page: 'Authentication',
-      rootItemNumber: 4
-    })
+    cy.visit(PAGES.configuration.authentication)
       .get('div[role="tablist"] button:nth-child(2)')
       .click();
 
@@ -56,7 +53,7 @@ When(
       tag: 'input'
     }).check();
 
-    configureOpenIDConnect();
+    configureOpenIdConnect();
 
     cy.getByLabel({ label: 'save button', tag: 'button' }).click();
 
@@ -82,9 +79,7 @@ Then(
 
     cy.loginKeycloak('admin');
 
-    cy.get('#input-error')
-      .should('be.visible')
-      .and('include.text', 'Invalid username or password.');
+    cy.contains('Invalid username or password.');
 
     cy.loginKeycloak(username);
     cy.url().should('include', '/monitoring/resources');
@@ -92,5 +87,5 @@ Then(
 );
 
 after(() => {
-  cy.stopWebContainer().stopOpenIdProviderContainer();
+  cy.stopContainers();
 });

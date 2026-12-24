@@ -1,26 +1,29 @@
 <?php
+
 /*
- * Copyright 2016-2019 Centreon (http://www.centreon.com/)
- *
- * Centreon is a full-fledged industry-strength solution that meets
- * the needs in IT infrastructure and application monitoring for
- * service performance.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *    http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,*
+ * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
  */
+
+use Centreon\Domain\Log\LoggerTrait;
 
 class SerenaProvider extends AbstractProvider
 {
+    use LoggerTrait;
     public const ARG_PROJECT_ID = 1;
     public const ARG_SUBJECT = 2;
     public const ARG_CONTENT = 3;
@@ -28,23 +31,32 @@ class SerenaProvider extends AbstractProvider
     public const ARG_SUB_CATEGORY = 5;
     public const ARG_SUB_CATEGORY_DETAILS = 6;
 
-    protected $internal_arg_name = array(
-        self::ARG_PROJECT_ID => 'project_id',
-        self::ARG_SUBJECT => 'subject',
-        self::ARG_CONTENT => 'content',
-        self::ARG_CATEGORY => 'category',
-        self::ARG_SUB_CATEGORY => 'subcategory',
-        self::ARG_SUB_CATEGORY_DETAILS => 'subcategory_details',
-    );
+    /** @var array<int, string> */
+    protected $internal_arg_name = [self::ARG_PROJECT_ID => 'project_id', self::ARG_SUBJECT => 'subject', self::ARG_CONTENT => 'content', self::ARG_CATEGORY => 'category', self::ARG_SUB_CATEGORY => 'subcategory', self::ARG_SUB_CATEGORY_DETAILS => 'subcategory_details'];
 
-    function __destruct()
+    /** @var string */
+    protected $ws_error;
+
+    /** @var string */
+    protected $_ticket_number;
+
+    /** @var mixed */
+    protected $otrs_call_response;
+
+    public function __destruct()
     {
+    }
+
+    public function validateFormatPopup()
+    {
+        $result = ['code' => 0, 'message' => 'ok'];
+        $this->validateFormatPopupLists($result);
+
+        return $result;
     }
 
     /**
      * Set default extra value
-     *
-     * @return void
      */
     protected function setDefaultValueExtra()
     {
@@ -52,15 +64,8 @@ class SerenaProvider extends AbstractProvider
         $this->default_data['namespace'] = 'XXXXXXX';
         $this->default_data['timeout'] = 60;
 
-        $this->default_data['clones']['mappingTicket'] = array(
-            array(
-                'Arg' => self::ARG_SUBJECT,
-                'Value' => 'Issue {include file="file:$centreon_open_tickets_path/providers/' .
-                    'Abstract/templates/display_title.ihtml"}'
-            ),
-            array('Arg' => self::ARG_CONTENT, 'Value' => '{$body}'),
-            array('Arg' => self::ARG_PROJECT_ID, 'Value' => '1'),
-        );
+        $this->default_data['clones']['mappingTicket'] = [['Arg' => self::ARG_SUBJECT, 'Value' => 'Issue {include file="file:$centreon_open_tickets_path/providers/'
+            . 'Abstract/templates/display_title.ihtml"}'], ['Arg' => self::ARG_CONTENT, 'Value' => '{$body}'], ['Arg' => self::ARG_PROJECT_ID, 'Value' => '1']];
     }
 
     protected function setDefaultValueMain($body_html = 0)
@@ -87,8 +92,6 @@ class SerenaProvider extends AbstractProvider
 
     /**
      * Check form
-     *
-     * @return a string
      */
     protected function checkConfigForm()
     {
@@ -113,55 +116,43 @@ class SerenaProvider extends AbstractProvider
 
     /**
      * Build the specifc config: from, to, subject, body, headers
-     *
-     * @return void
      */
     protected function getConfigContainer1Extra()
     {
         $tpl = $this->initSmartyTemplate('providers/Serena/templates');
 
-        $tpl->assign("centreon_open_tickets_path", $this->centreon_open_tickets_path);
-        $tpl->assign("img_brick", "./modules/centreon-open-tickets/images/brick.png");
-        $tpl->assign("header", array("serena" => _("Serena")));
+        $tpl->assign('centreon_open_tickets_path', $this->centreon_open_tickets_path);
+        $tpl->assign('img_brick', './modules/centreon-open-tickets/images/brick.png');
+        $tpl->assign('header', ['serena' => _('Serena')]);
 
         // Form
-        $endpoint_html = '<input size="50" name="endpoint" type="text" value="' .
-            $this->getFormValue('endpoint') . '" />';
-        $namespace_html = '<input size="50" name="namespace" type="text" value="' .
-            $this->getFormValue('namespace') . '" />';
-        $username_html = '<input size="50" name="username" type="text" value="' .
-            $this->getFormValue('username') . '" />';
-        $password_html = '<input size="50" name="password" type="password" value="' .
-            $this->getFormValue('password') . '" autocomplete="off" />';
-        $timeout_html = '<input size="2" name="timeout" type="text" value="' .
-            $this->getFormValue('timeout') . '" />';
+        $endpoint_html = '<input size="50" name="endpoint" type="text" value="'
+            . $this->getFormValue('endpoint') . '" />';
+        $namespace_html = '<input size="50" name="namespace" type="text" value="'
+            . $this->getFormValue('namespace') . '" />';
+        $username_html = '<input size="50" name="username" type="text" value="'
+            . $this->getFormValue('username') . '" />';
+        $password_html = '<input size="50" name="password" type="password" value="'
+            . $this->getFormValue('password') . '" autocomplete="off" />';
+        $timeout_html = '<input size="2" name="timeout" type="text" value="'
+            . $this->getFormValue('timeout') . '" />';
 
-        $array_form = array(
-            'endpoint' => array('label' => _("Endpoint") . $this->required_field, 'html' => $endpoint_html),
-            'namespace' => array('label' => _("Namespace"), 'html' => $namespace_html),
-            'username' => array('label' => _("Username") . $this->required_field, 'html' => $username_html),
-            'password' => array('label' => _("Password") . $this->required_field, 'html' => $password_html),
-            'timeout' => array('label' => _("Timeout"), 'html' => $timeout_html),
-            'mappingticket' => array('label' => _("Mapping ticket arguments")),
-        );
+        $array_form = ['endpoint' => ['label' => _('Endpoint') . $this->required_field, 'html' => $endpoint_html], 'namespace' => ['label' => _('Namespace'), 'html' => $namespace_html], 'username' => ['label' => _('Username') . $this->required_field, 'html' => $username_html], 'password' => ['label' => _('Password') . $this->required_field, 'html' => $password_html], 'timeout' => ['label' => _('Timeout'), 'html' => $timeout_html], 'mappingticket' => ['label' => _('Mapping ticket arguments')]];
 
         // mapping Ticket clone
-        $mappingTicketValue_html = '<input id="mappingTicketValue_#index#" name="mappingTicketValue[#index#]" ' .
-            'size="20"  type="text" />';
-        $mappingTicketArg_html = '<select id="mappingTicketArg_#index#" name="mappingTicketArg[#index#]" ' .
-            'type="select-one">'.
-            '<option value="' . self::ARG_PROJECT_ID . '">' . _('Project ID') . '</options>' .
-            '<option value="' . self::ARG_SUBJECT . '">' . _('Subject') . '</options>' .
-            '<option value="' . self::ARG_CONTENT . '">' . _('Content') . '</options>' .
-            '<option value="' . self::ARG_CATEGORY . '">' . _('Category') . '</options>' .
-            '<option value="' . self::ARG_SUB_CATEGORY . '">' . _('Sub-Category') . '</options>' .
-            '<option value="' . self::ARG_SUB_CATEGORY_DETAILS . '">' . _('Sub-Category Details') . '</options>' .
-        '</select>';
+        $mappingTicketValue_html = '<input id="mappingTicketValue_#index#" name="mappingTicketValue[#index#]" '
+            . 'size="20"  type="text" />';
+        $mappingTicketArg_html = '<select id="mappingTicketArg_#index#" name="mappingTicketArg[#index#]" '
+            . 'type="select-one">'
+            . '<option value="' . self::ARG_PROJECT_ID . '">' . _('Project ID') . '</options>'
+            . '<option value="' . self::ARG_SUBJECT . '">' . _('Subject') . '</options>'
+            . '<option value="' . self::ARG_CONTENT . '">' . _('Content') . '</options>'
+            . '<option value="' . self::ARG_CATEGORY . '">' . _('Category') . '</options>'
+            . '<option value="' . self::ARG_SUB_CATEGORY . '">' . _('Sub-Category') . '</options>'
+            . '<option value="' . self::ARG_SUB_CATEGORY_DETAILS . '">' . _('Sub-Category Details') . '</options>'
+        . '</select>';
         $mappingTicketArg_html .= '</select>';
-        $array_form['mappingTicket'] = array(
-            array('label' => _("Argument"), 'html' => $mappingTicketArg_html),
-            array('label' => _("Value"), 'html' => $mappingTicketValue_html),
-        );
+        $array_form['mappingTicket'] = [['label' => _('Argument'), 'html' => $mappingTicketArg_html], ['label' => _('Value'), 'html' => $mappingTicketValue_html]];
 
         $tpl->assign('form', $array_form);
         $this->config['container1_html'] .= $tpl->fetch('conf_container1extra.ihtml');
@@ -170,18 +161,9 @@ class SerenaProvider extends AbstractProvider
 
     /**
      * Build the specific advanced config: -
-     *
-     * @return void
      */
     protected function getConfigContainer2Extra()
     {
-    }
-
-    public function validateFormatPopup()
-    {
-        $result = array('code' => 0, 'message' => 'ok');
-        $this->validateFormatPopupLists($result);
-        return $result;
     }
 
     protected function saveConfigExtra()
@@ -194,28 +176,23 @@ class SerenaProvider extends AbstractProvider
 
         $this->save_config['clones']['mappingTicket'] = $this->getCloneSubmitted(
             'mappingTicket',
-            array('Arg', 'Value')
+            ['Arg', 'Value']
         );
     }
 
     protected function doSubmit($db_storage, $contact, $host_problems, $service_problems)
     {
-        $result = array(
-            'ticket_id' => null,
-            'ticket_error_message' => null,
-            'ticket_is_ok' => 0,
-            'ticket_time' => time()
-        );
+        $result = ['ticket_id' => null, 'ticket_error_message' => null, 'ticket_is_ok' => 0, 'ticket_time' => time()];
 
         $tpl = $this->initSmartyTemplate();
 
-        $tpl->assign("centreon_open_tickets_path", $this->centreon_open_tickets_path);
+        $tpl->assign('centreon_open_tickets_path', $this->centreon_open_tickets_path);
         $tpl->assign('user', $contact);
         $tpl->assign('host_selected', $host_problems);
         $tpl->assign('service_selected', $service_problems);
         $this->assignSubmittedValues($tpl);
 
-        $ticket_arguments = array();
+        $ticket_arguments = [];
         if (isset($this->rule_data['clones']['mappingTicket'])) {
             foreach ($this->rule_data['clones']['mappingTicket'] as $value) {
                 $tpl->assign('string', $value['Value']);
@@ -232,94 +209,79 @@ class SerenaProvider extends AbstractProvider
         $code = $this->createTicketSerena($ticket_arguments);
         if ($code == -1) {
             $result['ticket_error_message'] = $this->ws_error;
+
             return $result;
         }
 
         $this->saveHistory(
             $db_storage,
             $result,
-            array(
-                'contact' => $contact,
-                'host_problems' => $host_problems,
-                'service_problems' => $service_problems,
-                'ticket_value' => $this->_ticket_number,
-                'subject' => $ticket_arguments[
-                    $this->internal_arg_name[self::ARG_SUBJECT]
-                ],
-                'data_type' => self::DATA_TYPE_JSON,
-                'data' => json_encode(
-                    array('arguments' => $ticket_arguments)
-                )
-            )
+            ['contact' => $contact, 'host_problems' => $host_problems, 'service_problems' => $service_problems, 'ticket_value' => $this->_ticket_number, 'subject' => $ticket_arguments[
+                $this->internal_arg_name[self::ARG_SUBJECT]
+            ], 'data_type' => self::DATA_TYPE_JSON, 'data' => json_encode(
+                ['arguments' => $ticket_arguments]
+            )]
         );
 
         return $result;
     }
 
-    /*
-     *
+    /**
      * REST API
      *
+     * @param string $error
+     * @return void
      */
     protected function setWsError($error)
     {
         $this->ws_error = $error;
     }
 
+    /**
+     * @param array $ticket_arguments
+     * @return int
+     */
     protected function createTicketSerena($ticket_arguments)
     {
-        $extended_fields = "";
-        $listing = array(
-            $this->internal_arg_name[self::ARG_SUB_CATEGORY_DETAILS] => array(
-                'dbName' => 'OT_SUB_CATEGORY_DETAILS',
-                'displayName' => 'Sub-category details'
-            ),
-            $this->internal_arg_name[self::ARG_SUB_CATEGORY] => array(
-                'dbName' => 'OT_SUB_CATEGORY',
-                'displayName' => 'Sub-category'
-            ),
-            $this->internal_arg_name[self::ARG_CATEGORY] => array(
-                'dbName' => 'OT_CATEGORY',
-                'displayName' => 'OT_CATEGORY'
-            ),
-        );
+        $extended_fields = '';
+        $listing = [$this->internal_arg_name[self::ARG_SUB_CATEGORY_DETAILS] => ['dbName' => 'OT_SUB_CATEGORY_DETAILS', 'displayName' => 'Sub-category details'], $this->internal_arg_name[self::ARG_SUB_CATEGORY] => ['dbName' => 'OT_SUB_CATEGORY', 'displayName' => 'Sub-category'], $this->internal_arg_name[self::ARG_CATEGORY] => ['dbName' => 'OT_CATEGORY', 'displayName' => 'OT_CATEGORY']];
         foreach ($ticket_arguments as $ticket_argument => $value) {
             if (isset($listing[$ticket_argument])) {
-                $extended_fields .= "
+                $extended_fields .= '
     <ae:extendedField>
         <ae:id>
-            <ae:displayName>" . $listing[$ticket_argument]['displayName']. "</ae:displayName>
+            <ae:displayName>' . $listing[$ticket_argument]['displayName'] . '</ae:displayName>
             <ae:id></ae:id>
             <ae:uuid></ae:uuid>
-            <ae:dbName>" . $listing[$ticket_argument]['dbName']. "</ae:dbName>
+            <ae:dbName>' . $listing[$ticket_argument]['dbName'] . '</ae:dbName>
         </ae:id>
         <ae:setValueBy>DISPLAY-VALUE</ae:setValueBy>
         <ae:setValueMethod>REPLACE-VALUES</ae:setValueMethod>
         <ae:value>
-            <ae:displayValue>" . $value . "</ae:displayValue>
+            <ae:displayValue>' . $value . '</ae:displayValue>
             <ae:internalValue></ae:internalValue>
             <ae:uuid></ae:uuid>
         </ae:value>
     </ae:extendedField>
-";
+';
             }
         }
 
-        $data = "<?xml version=\"1.0\"?>
+        $data = '<?xml version="1.0"?>
 <SOAP-ENV:Envelope
-  xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\"
-  SOAP-ENV:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\">
+  xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
+  SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
 <SOAP-ENV:Body>
-<ae:CreatePrimaryItem xmlns:ae=\"urn:" . $this->rule_data['namespace'] . "\">
+<ae:CreatePrimaryItem xmlns:ae="urn:' . $this->rule_data['namespace'] . '">
     <ae:auth>
-        <ae:userId>" . $this->rule_data['username'] . "</ae:userId>
-        <ae:password><![CDATA[" . $this->rule_data['password'] . "]]></ae:password>
+        <ae:userId>' . $this->rule_data['username'] . '</ae:userId>
+        <ae:password><![CDATA[' . $this->rule_data['password'] . ']]></ae:password>
         <ae:hostname></ae:hostname>
         <ae:loginAsUserId></ae:loginAsUserId>
     </ae:auth>
     <ae:project>
         <ae:displayName></ae:displayName>
-        <ae:id>" . $ticket_arguments[$this->internal_arg_name[self::ARG_PROJECT_ID]] . "</ae:id>
+        <ae:id>' . $ticket_arguments[$this->internal_arg_name[self::ARG_PROJECT_ID]] . '</ae:id>
         <ae:uuid></ae:uuid>
         <ae:fullyQualifiedName></ae:fullyQualifiedName>
     </ae:project>
@@ -340,10 +302,10 @@ class SerenaProvider extends AbstractProvider
                 <ae:uuid></ae:uuid>
                 <ae:fullyQualifiedName></ae:fullyQualifiedName>
         </ae:project>
-        <ae:title><![CDATA[" .
-                $ticket_arguments[$this->internal_arg_name[self::ARG_SUBJECT]] . "]]></ae:title>
-        <ae:description><![CDATA[" .
-                $ticket_arguments[$this->internal_arg_name[self::ARG_CONTENT]] . "]]></ae:description>
+        <ae:title><![CDATA['
+                . $ticket_arguments[$this->internal_arg_name[self::ARG_SUBJECT]] . ']]></ae:title>
+        <ae:description><![CDATA['
+                . $ticket_arguments[$this->internal_arg_name[self::ARG_CONTENT]] . ']]></ae:description>
         <ae:createdBy>
                 <ae:displayName></ae:displayName>
                 <ae:id></ae:id>
@@ -373,12 +335,12 @@ class SerenaProvider extends AbstractProvider
         </ae:owner>
         <ae:url/>
         <ae:subtasks/>
-        " . $extended_fields . "
+        ' . $extended_fields . '
     </ae:item>
 </ae:CreatePrimaryItem>
 </SOAP-ENV:Body>
 </SOAP-ENV:Envelope>
-";
+';
 
         if ($this->callSOAP($data) == 1) {
             return -1;
@@ -387,6 +349,10 @@ class SerenaProvider extends AbstractProvider
         return 0;
     }
 
+    /**
+     * @param array|string $data
+     * @return int
+     */
     protected function callSOAP($data)
     {
         $this->otrs_call_response = null;
@@ -394,30 +360,54 @@ class SerenaProvider extends AbstractProvider
         $base_url = $this->rule_data['endpoint'];
         $ch = curl_init($base_url);
         if ($ch == false) {
-            $this->setWsError("cannot init curl object");
+            $this->setWsError('cannot init curl object');
+
             return 1;
         }
 
-        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
+        // ssl peer verification
+        $peerVerify = ($this->rule_data['peer_verify'] ?? 'yes') === 'yes';
+        $verifyHost = $peerVerify ? 2 : 0;
+        $caCertPath = $this->rule_data['ca_cert_path'] ?? '';
+
+        $payload = is_string($data) ? $data : json_encode($data);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $this->rule_data['timeout']);
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->rule_data['timeout']);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $peerVerify);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $verifyHost);
         curl_setopt(
             $ch,
             CURLOPT_HTTPHEADER,
-            array(
-                'Content-Type:  text/xml;charset=UTF-8',
-                'SOAPAction: ae:CreatePrimaryItem',
-                'Content-Length: ' . strlen($data)
-            )
+            ['Content-Type:  text/xml;charset=UTF-8', 'SOAPAction: ae:CreatePrimaryItem', 'Content-Length: ' . strlen($payload)]
         );
+        $optionsToLog = [
+            'apiAddress' => $base_url,
+            'method' => 'POST',
+            'peerVerify' => $peerVerify,
+            'verifyHost' => $verifyHost,
+            'caCertPath' => '',
+        ];
+
+        // Use custom CA only when verification is enabled
+        if ($peerVerify && $caCertPath !== '') {
+            curl_setopt($ch, CURLOPT_CAINFO, $caCertPath);
+            $optionsToLog['caCertPath'] = $caCertPath;
+        }
+
+        // log the curl options
+        $this->debug('Serena API request options', [
+            'options' => $optionsToLog,
+        ]);
+
         $result = curl_exec($ch);
         curl_close($ch);
 
         if ($result == false) {
             $this->setWsError(curl_error($ch));
+
             return 1;
         }
 
@@ -432,12 +422,14 @@ class SerenaProvider extends AbstractProvider
         *           <faultcode>SOAP-ENV:Client</faultcode><faultstring>Invalid project 0.</faultstring>
         */
 
-        if (!preg_match('/<ae:id xsi:type="ae:ItemIdentifier">.*?<ae:displayName>(.*?)</', $result, $matches)) {
+        if (! preg_match('/<ae:id xsi:type="ae:ItemIdentifier">.*?<ae:displayName>(.*?)</', $result, $matches)) {
             $this->setWsError($result);
+
             return 1;
         }
 
         $this->_ticket_number = $matches[1];
+
         return 0;
     }
 }

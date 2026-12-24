@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -96,7 +96,10 @@ class PollerConnectionConfigurationService extends ServerConnectionConfiguration
             }
         }
 
-        // add poller module output flow to send data to the central server
+        /**
+         *  Add poller module output flow to send data to the central server.
+         *  Do not handle vault credential storage, has there is no crednetials inserted for now.
+         */
         foreach ($configCentreonBrokerInfoData['central-module']['output'] as $row) {
             if ($row['config_key'] == 'host') {
                 $row['config_value'] = $outputHost;

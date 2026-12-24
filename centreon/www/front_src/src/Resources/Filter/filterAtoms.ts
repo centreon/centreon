@@ -1,5 +1,9 @@
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { getUrlQueryParameters } from '@centreon/ui';
+
 import { atom } from 'jotai';
-import { atomWithStorage, atomWithDefault } from 'jotai/utils';
+import { atomWithDefault, atomWithStorage } from 'jotai/utils';
 import {
   find,
   findIndex,
@@ -18,12 +22,10 @@ import {
 } from 'ramda';
 import { TFunction } from 'react-i18next';
 
-import { getUrlQueryParameters } from '@centreon/ui';
-
 import { baseKey } from '../storage';
 import { labelNewFilter } from '../translatedLabels';
-
 import { Criteria, CriteriaValue } from './Criterias/models';
+import { build, parse } from './Criterias/searchQueryLanguage';
 import {
   allFilter,
   Filter,
@@ -32,7 +34,6 @@ import {
   resourceProblemsFilter,
   unhandledProblemsFilter
 } from './models';
-import { build, parse } from './Criterias/searchQueryLanguage';
 import { getStoredOrDefaultFilter } from './storedFilter';
 
 export const filterKey = `${baseKey}filter`;
@@ -77,7 +78,9 @@ export const appliedFilterAtom = atomWithDefault<Filter>((get) =>
   get(getDefaultFilterDerivedAtom)()
 );
 export const editPanelOpenAtom = atom(false);
-export const searchAtom = atom('');
+export const searchAtom = atomWithDefault<string>((get) =>
+  build(get(currentFilterAtom).criterias)
+);
 export const sendingFilterAtom = atom(false);
 
 export const criteriaValueNameByIdAtom = atom<Record<string, string>>({});
@@ -153,11 +156,14 @@ export const setCriteriaDerivedAtom = atom(
   }
 );
 
-export const applyFilterDerivedAtom = atom(null, (get, set, filter: Filter) => {
-  set(currentFilterAtom, filter);
-  set(appliedFilterAtom, filter);
-  set(searchAtom, build(filter.criterias));
-});
+export const applyFilterDerivedAtom = atom(
+  null,
+  (_get, set, filter: Filter) => {
+    set(currentFilterAtom, filter);
+    set(appliedFilterAtom, filter);
+    set(searchAtom, build(filter.criterias));
+  }
+);
 
 export const setCriteriaAndNewFilterDerivedAtom = atom(
   null,

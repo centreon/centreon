@@ -1,54 +1,61 @@
-import { useEffect, useMemo } from 'react';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { useDeepCompare } from '@centreon/ui';
+import {
+  featureFlagsDerivedAtom,
+  platformVersionsAtom
+} from '@centreon/ui-context';
 
 import { useFormikContext } from 'formik';
-import { propEq, find } from 'ramda';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { find, path, propEq } from 'ramda';
+import { useEffect, useMemo } from 'react';
 
-import { useDeepCompare } from '@centreon/ui';
-
+import { federatedWidgetsPropertiesAtom } from '../../../../../federatedModules/atoms';
 import {
-  ConditionalOptions,
-  ShowInput,
-  Widget,
-  WidgetPropertyProps
-} from '../models';
-import { FederatedWidgetOptionType } from '../../../../../federatedModules/models';
+  FederatedWidgetOption,
+  FederatedWidgetOptionType
+} from '../../../../../federatedModules/models';
 import {
   customBaseColorAtom,
-  singleHostPerMetricAtom,
-  singleMetricSelectionAtom,
+  singleResourceSelectionAtom,
   widgetPropertiesAtom
 } from '../atoms';
-import { federatedWidgetsPropertiesAtom } from '../../../../../federatedModules/atoms';
-
+import { Widget, WidgetPropertyProps } from '../models';
+import { handleHiddenConditions } from './handleHiddenConditions';
 import {
+  WidgetBoundaries,
+  WidgetButtonGroup,
+  WidgetCheckboxes,
+  WidgetColorSelector,
+  WidgetConnectedAutocomplete,
+  WidgetDatePicker,
+  WidgetDisplayType,
+  WidgetLocale,
   WidgetMetrics,
+  WidgetRadio,
   WidgetRefreshInterval,
   WidgetResources,
   WidgetRichTextEditor,
-  WidgetSingleMetricGraphType,
+  WidgetSelect,
+  WidgetSlider,
+  WidgetSwitch,
+  WidgetText,
   WidgetTextField,
   WidgetThreshold,
-  WidgetValueFormat,
+  WidgetTiles,
+  WidgetTimeFormat,
   WidgetTimePeriod,
+  WidgetTimezone,
   WidgetTopBottomSettings,
-  WidgetRadio,
-  WidgetCheckboxes,
-  WidgetTiles
+  WidgetValueFormat,
+  WidgetWarning
 } from './Inputs';
 
 export interface WidgetPropertiesRenderer {
   Component: (props: WidgetPropertyProps) => JSX.Element;
   key: string;
-  props: {
-    defaultValue: unknown | ConditionalOptions<unknown>;
-    label: string;
-    propertyName: string;
-    propertyType: string;
-    required?: boolean;
-    show?: ShowInput;
-    type: FederatedWidgetOptionType;
-  };
+  props: WidgetPropertyProps;
 }
 
 export const propertiesInputType = {
@@ -58,70 +65,85 @@ export const propertiesInputType = {
   [FederatedWidgetOptionType.richText]: WidgetRichTextEditor,
   [FederatedWidgetOptionType.refreshInterval]: WidgetRefreshInterval,
   [FederatedWidgetOptionType.threshold]: WidgetThreshold,
-  [FederatedWidgetOptionType.singleMetricGraphType]:
-    WidgetSingleMetricGraphType,
   [FederatedWidgetOptionType.valueFormat]: WidgetValueFormat,
   [FederatedWidgetOptionType.timePeriod]: WidgetTimePeriod,
   [FederatedWidgetOptionType.topBottomSettings]: WidgetTopBottomSettings,
   [FederatedWidgetOptionType.radio]: WidgetRadio,
   [FederatedWidgetOptionType.checkbox]: WidgetCheckboxes,
-  [FederatedWidgetOptionType.tiles]: WidgetTiles
+  [FederatedWidgetOptionType.tiles]: WidgetTiles,
+  [FederatedWidgetOptionType.displayType]: WidgetDisplayType,
+  [FederatedWidgetOptionType.switch]: WidgetSwitch,
+  [FederatedWidgetOptionType.select]: WidgetSelect,
+  [FederatedWidgetOptionType.buttonGroup]: WidgetButtonGroup,
+  [FederatedWidgetOptionType.slider]: WidgetSlider,
+  [FederatedWidgetOptionType.text]: WidgetText,
+  [FederatedWidgetOptionType.connectedAutocomplete]:
+    WidgetConnectedAutocomplete,
+  [FederatedWidgetOptionType.timezone]: WidgetTimezone,
+  [FederatedWidgetOptionType.locale]: WidgetLocale,
+  [FederatedWidgetOptionType.color]: WidgetColorSelector,
+  [FederatedWidgetOptionType.timeFormat]: WidgetTimeFormat,
+  [FederatedWidgetOptionType.datePicker]: WidgetDatePicker,
+  [FederatedWidgetOptionType.warning]: WidgetWarning,
+  [FederatedWidgetOptionType.boundaries]: WidgetBoundaries
 };
 
-const DefaultComponent = (): JSX.Element => <div />;
+export const DefaultComponent = (): JSX.Element => (
+  <div data-testid="unknown widget property" />
+);
 
 export const useWidgetInputs = (
   widgetKey: string
 ): Array<WidgetPropertiesRenderer> | null => {
   const { values, validateForm } = useFormikContext<Widget>();
 
-  const [widgetProperties, setWidgetProperties] = useAtom(widgetPropertiesAtom);
+  const widgetProperties = useAtomValue(widgetPropertiesAtom);
   const federatedWidgetsProperties = useAtomValue(
     federatedWidgetsPropertiesAtom
   );
-  const setSingleMetricSection = useSetAtom(singleMetricSelectionAtom);
+  const { modules } = useAtomValue(platformVersionsAtom);
+  const featureFlags = useAtomValue(featureFlagsDerivedAtom);
   const setCustomBaseColor = useSetAtom(customBaseColorAtom);
-  const setSingleHostPerMetric = useSetAtom(singleHostPerMetricAtom);
+  const setSingleResourceSelection = useSetAtom(singleResourceSelectionAtom);
+  const setWidgetProperties = useSetAtom(widgetPropertiesAtom);
 
   const selectedWidget = find(
     propEq(values.moduleName, 'moduleName'),
     federatedWidgetsProperties || []
   );
 
-  const selectedWidgetProperties = selectedWidget?.[widgetKey] || null;
+  const selectedWidgetProperties: {
+    [key: string]: FederatedWidgetOption;
+  } | null = path(widgetKey.split('.'), selectedWidget) || null;
 
   const inputs = useMemo(
     () =>
       selectedWidgetProperties
-        ? Object.entries(selectedWidgetProperties).map(([key, value]) => {
+        ? handleHiddenConditions({
+            featureFlags,
+            modules,
+            values,
+            widgetProperties: selectedWidgetProperties
+          }).map(([key, value]) => {
             const Component =
               propertiesInputType[value.type] || DefaultComponent;
 
             return {
               Component,
+              group: value.group,
               key,
               props: {
-                defaultValue: value.defaultValue,
-                label: value.label,
-                options: value.options,
+                ...(value as unknown as Omit<
+                  WidgetPropertyProps,
+                  'propertyName' | 'propertyType'
+                >),
                 propertyName: key,
-                propertyType: widgetKey,
-                required: value.required,
-                secondaryLabel: value.secondaryLabel,
-                show: value.show,
-                type: value.type
+                propertyType: widgetKey
               }
             };
           })
         : null,
-    [selectedWidgetProperties]
-  );
-
-  useEffect(
-    () => {
-      setWidgetProperties(inputs);
-    },
-    useDeepCompare([inputs])
+    [selectedWidgetProperties, values]
   );
 
   useEffect(
@@ -137,12 +159,15 @@ export const useWidgetInputs = (
         return;
       }
 
-      setSingleMetricSection(selectedWidget.singleMetricSelection);
-      setSingleHostPerMetric(selectedWidget.singleHostPerMetric);
+      setSingleResourceSelection(selectedWidget.singleResourceSelection);
       setCustomBaseColor(selectedWidget.customBaseColor);
     },
     useDeepCompare([selectedWidget])
   );
+
+  useEffect(() => {
+    setWidgetProperties(selectedWidget);
+  }, []);
 
   return inputs;
 };

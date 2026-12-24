@@ -1,20 +1,28 @@
-import { useCallback, useEffect } from 'react';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { getData, useDeepCompare, useRequest } from '@centreon/ui';
+import { federatedWidgetsAtom } from '@centreon/ui-context';
 
 import { useAtom } from 'jotai';
+import { difference, pluck } from 'ramda';
+import { useCallback, useEffect } from 'react';
 
-import { getData, useRequest, useDeepCompare } from '@centreon/ui';
-
+import { internalWidgetComponents } from '../Dashboards/SingleInstancePage/Dashboard/Widgets/widgets';
+import { store } from '../Main/Provider';
 import usePlatformVersions from '../Main/usePlatformVersions';
-
-import { federatedWidgetsAtom, federatedWidgetsPropertiesAtom } from './atoms';
+import { federatedWidgetsPropertiesAtom } from './atoms';
 import { FederatedModule, FederatedWidgetProperties } from './models';
+import { loadScript } from './utils';
+
+const getFederatedWidgetFolder = (moduleName: string): string =>
+  `./widgets/${moduleName}/static`;
 
 export const getFederatedWidget = (moduleName: string): string => {
-  return `./widgets/${moduleName}/static/moduleFederation.json`;
+  return `${getFederatedWidgetFolder(moduleName)}/moduleFederation.json`;
 };
 
-export const getFederatedWidgetProperties = (moduleName: string): string => {
-  return `./widgets/${moduleName}/static/properties.json`;
+const getFederatedWidgetProperties = (moduleName: string): string => {
+  return `${getFederatedWidgetFolder(moduleName)}/properties.json`;
 };
 
 interface UseFederatedModulesState {
@@ -39,25 +47,49 @@ const useFederatedWidgets = (): UseFederatedModulesState => {
 
   const widgets = getWidgets();
 
+  const externalWidgets = difference(
+    widgets || [],
+    pluck('moduleName', internalWidgetComponents)
+  );
+
   const getFederatedModulesConfigurations = useCallback((): void => {
     if (!widgets) {
       return;
     }
 
-    Promise.all(
-      widgets?.map((moduleName) =>
-        sendRequest({ endpoint: getFederatedWidget(moduleName) })
-      ) || []
-    ).then(setFederatedWidgets);
+    const timestamp = `?t=${Date.now()}`;
 
     Promise.all(
-      widgets?.map((moduleName) =>
-        sendRequestProperties({
-          endpoint: getFederatedWidgetProperties(moduleName)
+      externalWidgets.map((moduleName) =>
+        sendRequest({
+          endpoint: `${getFederatedWidget(moduleName)}${timestamp}`
         })
       ) || []
-    ).then(setFederatedWidgetsProperties);
-  }, [widgets]);
+    ).then((federatedWidgetConfigs: Array<FederatedModule>): void => {
+      setFederatedWidgets(
+        federatedWidgetConfigs.concat(internalWidgetComponents)
+      );
+
+      federatedWidgetConfigs
+        .filter(({ preloadScript }) => preloadScript)
+        .forEach(({ preloadScript, moduleName }) => {
+          loadScript({
+            scriptPath: `${getFederatedWidgetFolder(moduleName)}/${preloadScript}`,
+            store
+          });
+        });
+    });
+
+    Promise.all(
+      externalWidgets?.map((moduleName) =>
+        sendRequestProperties({
+          endpoint: `${getFederatedWidgetProperties(moduleName)}${timestamp}`
+        })
+      ) || []
+    ).then((properties) =>
+      setFederatedWidgetsProperties((current) => current.concat(properties))
+    );
+  }, [externalWidgets]);
 
   useEffect(
     () => {

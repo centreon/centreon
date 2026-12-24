@@ -1,34 +1,19 @@
 <?php
 
 /*
- * Copyright 2005-2022 Centreon
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
@@ -38,38 +23,39 @@ require_once __DIR__ . '/webService.class.php';
 require_once __DIR__ . '/../../class/centreonDB.class.php';
 require_once __DIR__ . '/../../class/centreonContact.class.php';
 
+/**
+ * Class
+ *
+ * @class CentreonTopCounter
+ */
 class CentreonTopCounter extends CentreonWebService
 {
-    /**
-     * @var CentreonDB
-     */
+    /** @var CentreonDB */
     protected $pearDBMonitoring;
 
-    /**
-     * @var int
-     */
+    /** @var int */
     protected $timeUnit = 60;
 
-    /**
-     * @var int
-     */
+    /** @var int */
     protected $refreshTime;
 
+    /** @var bool */
     protected $hasAccessToTopCounter = false;
 
+    /** @var bool */
     protected $hasAccessToPollers = false;
 
+    /** @var bool */
     protected $hasAccessToProfile = false;
 
+    /** @var bool */
     protected $soundNotificationsEnabled = false;
 
-    /**
-     * @var Centreon
-     */
+    /** @var Centreon */
     protected $centreon;
 
     /**
-     * CentreonTopCounter constructor.
+     * CentreonTopCounter constructor
      * @throws Exception
      */
     public function __construct()
@@ -87,56 +73,11 @@ class CentreonTopCounter extends CentreonWebService
     }
 
     /**
-     * Get refresh interval of top counter
-     *
-     * @return void
-     */
-    private function initRefreshInterval()
-    {
-        $refreshInterval = 60;
-
-        $query = 'SELECT `value` FROM options WHERE `key` = "AjaxTimeReloadStatistic"';
-        $res = $this->pearDB->query($query);
-        if ($row = $res->fetch()) {
-            $refreshInterval = (int)$row['value'];
-        }
-
-        $this->refreshTime = $refreshInterval;
-    }
-
-    /**
-     * @throws RestUnauthorizedException
-     */
-    private function checkAccess()
-    {
-        if ($this->centreon->user->access->admin == 0) {
-            $tabActionACL = $this->centreon->user->access->getActions();
-            session_start();
-            $_SESSION['centreon'] = $this->centreon;
-            session_write_close();
-            if (isset($tabActionACL["top_counter"])) {
-                $this->hasAccessToTopCounter = true;
-            }
-            if (isset($tabActionACL["poller_stats"])) {
-                $this->hasAccessToPollers = true;
-            }
-        } else {
-            $this->hasAccessToTopCounter = true;
-            $this->hasAccessToPollers = true;
-        }
-
-        if (
-            isset($this->centreon->user->access->topology[50104]) &&
-            $this->centreon->user->access->topology[50104] === 1
-        ) {
-            $this->hasAccessToProfile = true;
-        }
-    }
-
-    /**
      * The current time of the server
      *
      * Method GET
+     *
+     * @return array
      */
     public function getClock()
     {
@@ -144,52 +85,52 @@ class CentreonTopCounter extends CentreonWebService
             ? null
             : $this->centreon->user->lang;
 
-        return array(
-            'time' => time(),
-            'locale' => $locale,
-            'timezone' => $this->centreon->CentreonGMT->getActiveTimezone($this->centreon->user->gmt)
-        );
+        return ['time' => time(), 'locale' => $locale, 'timezone' => $this->centreon->CentreonGMT->getActiveTimezone($this->centreon->user->gmt)];
     }
 
     /**
      * If the user must be disconnected
      *
      * Method GET
+     *
+     * @throws CentreonDbException
+     * @return bool[]
      */
     public function getAutologout()
     {
         $logout = true;
         if (isset($_SESSION['centreon'])) {
             $query = $this->pearDB->prepare('SELECT user_id FROM session WHERE session_id = ?');
-            $res = $this->pearDB->execute($query, array(session_id()));
+            $res = $this->pearDB->execute($query, [session_id()]);
             if ($res->rowCount()) {
                 $logout = false;
             }
         }
 
-        return array(
-            'autologout' => $logout
-        );
+        return ['autologout' => $logout];
     }
 
     /**
      * Get the user information
      *
      * Method PUT
+     *
+     * @throws PDOException
+     * @return void
      */
-    public function putAutoLoginToken()
+    public function putAutoLoginToken(): void
     {
-        $userId = $this->arguments['userId'];
+        $userId = (int) $this->centreon->user->user_id;
         $autoLoginKey = $this->arguments['token'];
 
-        $query = "UPDATE contact SET contact_autologin_key = :autoKey WHERE contact_id = :userId";
+        $query = 'UPDATE contact SET contact_autologin_key = :autoKey WHERE contact_id = :userId';
         $stmt = $this->pearDB->prepare($query);
         $stmt->bindParam(':autoKey', $autoLoginKey, PDO::PARAM_STR);
         $stmt->bindParam(':userId', $userId, PDO::PARAM_INT);
         $res = $stmt->execute();
 
-        if (!$res) {
-            throw new \Exception('Error while update autologinKey ' . $autoLoginKey);
+        if (! $res) {
+            throw new Exception('Error while update autologinKey ' . $autoLoginKey);
         }
 
         /**
@@ -202,6 +143,10 @@ class CentreonTopCounter extends CentreonWebService
      * Get the user information
      *
      * Method GET
+     *
+     * @throws RestInternalServerErrorException
+     * @throws RestUnauthorizedException
+     * @return array
      */
     public function getUser()
     {
@@ -210,19 +155,15 @@ class CentreonTopCounter extends CentreonWebService
             : $this->centreon->user->lang;
         $autoLoginKey = null;
 
-        if (isset($_SESSION['disable_sound'])) {
-            $this->soundNotificationsEnabled = !$_SESSION['disable_sound'];
-        } else {
-            $this->soundNotificationsEnabled = true;
-        }
+        $this->soundNotificationsEnabled = isset($_SESSION['disable_sound']) ? ! $_SESSION['disable_sound'] : true;
 
         // Is the autologin feature enabled ?
         try {
             $res = $this->pearDB->query(
                 'SELECT value FROM options WHERE options.key = "enable_autologin"'
             );
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException('Error getting the user.');
+        } catch (Exception $e) {
+            throw new RestInternalServerErrorException('Error getting the user.');
         }
 
         $rowEnableShortcut = $res->fetch();
@@ -232,8 +173,8 @@ class CentreonTopCounter extends CentreonWebService
             $res = $this->pearDB->query(
                 'SELECT value FROM options WHERE options.key = "display_autologin_shortcut"'
             );
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException('Error getting the user.');
+        } catch (Exception $e) {
+            throw new RestInternalServerErrorException('Error getting the user.');
         }
 
         $rowEnableAutoLogin = $res->fetch();
@@ -241,8 +182,8 @@ class CentreonTopCounter extends CentreonWebService
         // If the autologin feature is enabled then fetch the autologin key
         // And display the shortcut if the option is enabled
         if (
-            isset($rowEnableAutoLogin['value'])
-            && isset($rowEnableShortcut['value'])
+            isset($rowEnableAutoLogin['value'], $rowEnableShortcut['value'])
+
             && $rowEnableAutoLogin['value'] === '1'
             && $rowEnableShortcut['value'] === '1'
         ) {
@@ -251,14 +192,14 @@ class CentreonTopCounter extends CentreonWebService
                 $res = $this->pearDB->prepare(
                     'SELECT contact_autologin_key FROM contact WHERE contact_id = :userId'
                 );
-                $res->bindValue(':userId', (int) $this->centreon->user->user_id, \PDO::PARAM_INT);
+                $res->bindValue(':userId', (int) $this->centreon->user->user_id, PDO::PARAM_INT);
                 $res->execute();
-            } catch (\Exception $e) {
-                throw new \RestInternalServerErrorException('Error getting the user.');
+            } catch (Exception $e) {
+                throw new RestInternalServerErrorException('Error getting the user.');
             }
 
             if ($res->rowCount() === 0) {
-                throw new \RestUnauthorizedException('User does not exist.');
+                throw new RestUnauthorizedException('User does not exist.');
             }
 
             $row = $res->fetch();
@@ -279,65 +220,22 @@ class CentreonTopCounter extends CentreonWebService
     }
 
     /**
-     * Get password remaining time
-     * null : never expired
-     * int : number of seconds before expiration
-     *
-     * @return int|null
-     */
-    private function getPasswordRemainingTime(): ?int
-    {
-        if ($this->centreon->user->authType === CentreonAuth::AUTH_TYPE_LDAP) {
-            return null;
-        }
-        $passwordRemainingTime = null;
-        $contact = new CentreonContact($this->pearDB);
-        $passwordCreationDate = $contact->findLastPasswordCreationDate((int) $this->centreon->user->user_id);
-
-        if ($passwordCreationDate !== null) {
-            $passwordPolicy = $contact->getPasswordSecurityPolicy();
-            $expirationDelay = $passwordPolicy['password_expiration']['expiration_delay'];
-            $excludedUsers = $passwordPolicy['password_expiration']['excluded_users'];
-
-            if ($expirationDelay !== null && !in_array($this->centreon->user->alias, $excludedUsers)) {
-                $passwordRemainingTime = $passwordCreationDate->getTimestamp() + $expirationDelay - time();
-                if ($passwordRemainingTime < 0) {
-                    $passwordRemainingTime = 0;
-                }
-            }
-        }
-
-        return $passwordRemainingTime;
-    }
-
-    /**
      * Get the pollers status
      *
      * Method GET
+     *
+     * @throws RestInternalServerErrorException
+     * @throws RestUnauthorizedException
+     * @return array
      */
     public function getPollersStatus()
     {
-        if (!$this->hasAccessToPollers) {
-            throw new \RestUnauthorizedException("You're not authorized to access poller datas");
+        if (! $this->hasAccessToPollers) {
+            throw new RestUnauthorizedException("You're not authorized to access poller datas");
         }
 
         $pollers = $this->pollersStatusList();
-        $result = array(
-            'latency' => array(
-                'warning' => 0,
-                'critical' => 0
-            ),
-            'stability' => array(
-                'warning' => 0,
-                'critical' => 0
-            ),
-            'database' => array(
-                'warning' => 0,
-                'critical' => 0
-            ),
-            'total' => count($pollers),
-            'refreshTime' => $this->refreshTime
-        );
+        $result = ['latency' => ['warning' => 0, 'critical' => 0], 'stability' => ['warning' => 0, 'critical' => 0], 'database' => ['warning' => 0, 'critical' => 0], 'total' => count($pollers), 'refreshTime' => $this->refreshTime];
 
         foreach ($pollers as $poller) {
             if ($poller['stability'] === 1) {
@@ -360,24 +258,27 @@ class CentreonTopCounter extends CentreonWebService
         return $result;
     }
 
-
     /**
      * Get the list of pollers by status type
      *
      * Method GET
+     *
+     * @throws RestBadRequestException
+     * @throws RestInternalServerErrorException
+     * @return array
      */
     public function getPollers()
     {
         $listType = ['configuration', 'stability', 'database', 'latency'];
-        if (!isset($this->arguments['type']) || !in_array($this->arguments['type'], $listType)) {
-            throw new \RestBadRequestException('Missing type argument or bad type name.');
+        if (! isset($this->arguments['type']) || ! in_array($this->arguments['type'], $listType)) {
+            throw new RestBadRequestException('Missing type argument or bad type name.');
         }
 
         $result = [
             'type' => $this->arguments['type'],
             'pollers' => [],
             'total' => 0,
-            'refreshTime' => $this->refreshTime
+            'refreshTime' => $this->refreshTime,
         ];
 
         if ($this->arguments['type'] === 'configuration') {
@@ -389,12 +290,7 @@ class CentreonTopCounter extends CentreonWebService
             $changeStateServers = getChangeState($changeStateServers);
             foreach ($pollers as $poller) {
                 if ($poller['updated']) {
-                    $result['pollers'][] = array(
-                        'id' => $poller['id'],
-                        'name' => $poller['name'],
-                        'status' => 1,
-                        'information' => ''
-                    );
+                    $result['pollers'][] = ['id' => $poller['id'], 'name' => $poller['name'], 'status' => 1, 'information' => ''];
                 }
             }
         } else {
@@ -410,17 +306,13 @@ class CentreonTopCounter extends CentreonWebService
                     $info = $poller[$type]['time'];
                 }
                 if ($state > 0) {
-                    $result['pollers'][] = array(
-                        'id' => $poller['id'],
-                        'name' => $poller['name'],
-                        'status' => $state,
-                        'information' => $info
-                    );
+                    $result['pollers'][] = ['id' => $poller['id'], 'name' => $poller['name'], 'status' => $state, 'information' => $info];
                 }
             }
         }
 
         $result['total'] = count($pollers);
+
         return $result;
     }
 
@@ -428,110 +320,56 @@ class CentreonTopCounter extends CentreonWebService
      * Get the list of pollers with problems
      *
      * Method GET
+     *
+     * @throws RestInternalServerErrorException
+     * @throws RestUnauthorizedException
+     * @return array
      */
     public function getPollersListIssues()
     {
-        if (!$this->hasAccessToPollers) {
-            throw new \RestUnauthorizedException(_("You're not authorized to access poller data"));
+        if (! $this->hasAccessToPollers) {
+            throw new RestUnauthorizedException(_("You're not authorized to access poller data"));
         }
 
         $pollers = $this->pollersStatusList();
-        $result = array(
-            'issues' => array(
-                'latency' => array(
-                    'warning' => array(
-                        'poller' => array(),
-                        'total' => 0
-                    ),
-                    'critical' => array(
-                        'poller' => array(),
-                        'total' => 0
-                    ),
-                    'total' => 0
-                ),
-                'stability' => array(
-                    'warning' => array(
-                        'poller' => array(),
-                        'total' => 0
-                    ),
-                    'critical' => array(
-                        'poller' => array(),
-                        'total' => 0
-                    ),
-                    'total' => 0
-                ),
-                'database' => array(
-                    'warning' => array(
-                        'poller' => array(),
-                        'total' => 0
-                    ),
-                    'critical' => array(
-                        'poller' => array(),
-                        'total' => 0
-                    ),
-                    'total' => 0
-                )
-            ),
-            'total' => count($pollers),
-            'refreshTime' => $this->refreshTime
-        );
-
-        $staWar = $staCri = $datWar = $datCri = $latWar = $latCri = 0;
+        $result = ['issues' => ['latency' => ['warning' => ['poller' => [], 'total' => 0], 'critical' => ['poller' => [], 'total' => 0], 'total' => 0], 'stability' => ['warning' => ['poller' => [], 'total' => 0], 'critical' => ['poller' => [], 'total' => 0], 'total' => 0], 'database' => ['warning' => ['poller' => [], 'total' => 0], 'critical' => ['poller' => [], 'total' => 0], 'total' => 0]], 'total' => count($pollers), 'refreshTime' => $this->refreshTime];
+        $staWar = 0;
+        $staCri = 0;
+        $datWar = 0;
+        $datCri = 0;
+        $latWar = 0;
+        $latCri = 0;
 
         foreach ($pollers as $poller) {
-            //stability
+            // stability
             if ($poller['stability'] === 1) {
-                $result['issues']['stability']['warning']['poller'][] = array(
-                    'id' => $poller['id'],
-                    'name' => $poller['name'],
-                    'since' => ''
-                );
+                $result['issues']['stability']['warning']['poller'][] = ['id' => $poller['id'], 'name' => $poller['name'], 'since' => ''];
                 $staWar++;
             } elseif ($poller['stability'] === 2) {
-                $result['issues']['stability']['critical']['poller'][] = array(
-                    'id' => $poller['id'],
-                    'name' => $poller['name'],
-                    'since' => ''
-                );
+                $result['issues']['stability']['critical']['poller'][] = ['id' => $poller['id'], 'name' => $poller['name'], 'since' => ''];
                 $staCri++;
             }
 
-            //database
+            // database
             if ($poller['database']['state'] === 1) {
-                $result['issues']['database']['warning']['poller'][] = array(
-                    'id' => $poller['id'],
-                    'name' => $poller['name'],
-                    'since' => $poller['database']['time']
-                );
+                $result['issues']['database']['warning']['poller'][] = ['id' => $poller['id'], 'name' => $poller['name'], 'since' => $poller['database']['time']];
                 $datWar++;
             } elseif ($poller['database']['state'] === 2) {
-                $result['issues']['database']['critical']['poller'][] = array(
-                    'id' => $poller['id'],
-                    'name' => $poller['name'],
-                    'since' => $poller['database']['time']
-                );
+                $result['issues']['database']['critical']['poller'][] = ['id' => $poller['id'], 'name' => $poller['name'], 'since' => $poller['database']['time']];
                 $datCri++;
             }
 
-            //latency
+            // latency
             if ($poller['latency']['state'] === 1) {
-                $result['issues']['latency']['warning']['poller'][] = array(
-                    'id' => $poller['id'],
-                    'name' => $poller['name'],
-                    'since' => $poller['latency']['time']
-                );
+                $result['issues']['latency']['warning']['poller'][] = ['id' => $poller['id'], 'name' => $poller['name'], 'since' => $poller['latency']['time']];
                 $latWar++;
             } elseif ($poller['latency']['state'] === 2) {
-                $result['issues']['latency']['critical']['poller'][] = array(
-                    'id' => $poller['id'],
-                    'name' => $poller['name'],
-                    'since' => $poller['latency']['time']
-                );
+                $result['issues']['latency']['critical']['poller'][] = ['id' => $poller['id'], 'name' => $poller['name'], 'since' => $poller['latency']['time']];
                 $latCri++;
             }
         }
 
-        //total and unset empty
+        // total and unset empty
         $staTotal = $staWar + $staCri;
         if ($staTotal === 0) {
             unset($result['issues']['stability']);
@@ -590,16 +428,20 @@ class CentreonTopCounter extends CentreonWebService
      * Get the hosts status
      *
      * Method GET
+     *
+     * @throws RestInternalServerErrorException
+     * @throws RestUnauthorizedException
+     * @return array|mixed
      */
     public function getHosts_status()
     {
-        if (!$this->hasAccessToTopCounter) {
-            throw new \RestUnauthorizedException("You're not authorized to access resource data");
+        if (! $this->hasAccessToTopCounter) {
+            throw new RestUnauthorizedException("You're not authorized to access resource data");
         }
 
         if (
-            isset($_SESSION['topCounterHostStatus']) &&
-            (time() - $this->refreshTime) < $_SESSION['topCounterHostStatus']['time']
+            isset($_SESSION['topCounterHostStatus'])
+            && (time() - $this->refreshTime) < $_SESSION['topCounterHostStatus']['time']
         ) {
             return $_SESSION['topCounterHostStatus'];
         }
@@ -619,7 +461,7 @@ class CentreonTopCounter extends CentreonWebService
             AND h.enabled = 1
             AND h.name NOT LIKE "\_Module\_%"';
 
-        if (!$this->centreon->user->admin) {
+        if (! $this->centreon->user->admin) {
             $query .= ' AND EXISTS (
                 SELECT a.host_id FROM centreon_acl a
                   WHERE a.host_id = h.host_id
@@ -628,29 +470,16 @@ class CentreonTopCounter extends CentreonWebService
 
         try {
             $res = $this->pearDBMonitoring->query($query);
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException($e);
+        } catch (Exception $e) {
+            throw new RestInternalServerErrorException($e);
         }
 
         $row = $res->fetch();
 
-        $result = array(
-            'down' => array(
-                'total' => $row['down_total'],
-                'unhandled' => $row['down_unhandled']
-            ),
-            'unreachable' => array(
-                'total' => $row['unreachable_total'],
-                'unhandled' => $row['unreachable_unhandled']
-            ),
-            'ok' => $row['up_total'],
-            'pending' => $row['pending_total'],
-            'total' => $row['up_total'] + $row['pending_total'] + $row['down_total'] + $row['unreachable_total'],
-            'refreshTime' => $this->refreshTime,
-            'time' => time()
-        );
+        $result = ['down' => ['total' => $row['down_total'], 'unhandled' => $row['down_unhandled']], 'unreachable' => ['total' => $row['unreachable_total'], 'unhandled' => $row['unreachable_unhandled']], 'ok' => $row['up_total'], 'pending' => $row['pending_total'], 'total' => $row['up_total'] + $row['pending_total'] + $row['down_total'] + $row['unreachable_total'], 'refreshTime' => $this->refreshTime, 'time' => time()];
 
         CentreonSession::writeSessionClose('topCounterHostStatus', $result);
+
         return $result;
     }
 
@@ -658,16 +487,20 @@ class CentreonTopCounter extends CentreonWebService
      * Get the services status
      *
      * Method GET
+     *
+     * @throws RestInternalServerErrorException
+     * @throws RestUnauthorizedException
+     * @return array|mixed
      */
     public function getServicesStatus()
     {
-        if (!$this->hasAccessToTopCounter) {
-            throw new \RestUnauthorizedException("You're not authorized to access resource data");
+        if (! $this->hasAccessToTopCounter) {
+            throw new RestUnauthorizedException("You're not authorized to access resource data");
         }
 
         if (
-            isset($_SESSION['topCounterServiceStatus']) &&
-            (time() - $this->refreshTime) < $_SESSION['topCounterServiceStatus']['time']
+            isset($_SESSION['topCounterServiceStatus'])
+            && (time() - $this->refreshTime) < $_SESSION['topCounterServiceStatus']['time']
         ) {
             return $_SESSION['topCounterServiceStatus'];
         }
@@ -694,7 +527,7 @@ class CentreonTopCounter extends CentreonWebService
             AND (h.name NOT LIKE "\_Module\_%" OR h.name LIKE "\_Module\_Meta%")
             AND s.enabled = 1
             AND h.host_id = s.host_id';
-        if (!$this->centreon->user->admin) {
+        if (! $this->centreon->user->admin) {
             $query .= ' AND EXISTS (
                 SELECT a.service_id FROM centreon_acl a
                     WHERE a.host_id = h.host_id
@@ -705,48 +538,34 @@ class CentreonTopCounter extends CentreonWebService
 
         try {
             $res = $this->pearDBMonitoring->query($query);
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException($e);
+        } catch (Exception $e) {
+            throw new RestInternalServerErrorException($e);
         }
 
         $row = $res->fetch();
 
-        $result = array(
-            'critical' => array(
-                'total' => $row['critical_total'],
-                'unhandled' => $row['critical_unhandled']
-            ),
-            'warning' => array(
-                'total' => $row['warning_total'],
-                'unhandled' => $row['warning_unhandled']
-            ),
-            'unknown' => array(
-                'total' => $row['unknown_total'],
-                'unhandled' => $row['unknown_unhandled']
-            ),
-            'ok' => $row['ok_total'],
-            'pending' => $row['pending_total'],
-            'total' => $row['ok_total'] + $row['pending_total'] + $row['critical_total'] + $row['unknown_total'] +
-                $row['warning_total'],
-            'refreshTime' => $this->refreshTime,
-            'time' => time()
-        );
+        $result = ['critical' => ['total' => $row['critical_total'], 'unhandled' => $row['critical_unhandled']], 'warning' => ['total' => $row['warning_total'], 'unhandled' => $row['warning_unhandled']], 'unknown' => ['total' => $row['unknown_total'], 'unhandled' => $row['unknown_unhandled']], 'ok' => $row['ok_total'], 'pending' => $row['pending_total'], 'total' => $row['ok_total'] + $row['pending_total'] + $row['critical_total'] + $row['unknown_total']
+            + $row['warning_total'], 'refreshTime' => $this->refreshTime, 'time' => time()];
 
         CentreonSession::writeSessionClose('topCounterServiceStatus', $result);
+
         return $result;
     }
 
     /**
      * Get intervals for refreshing header data
      * Method: GET
+     *
+     * @throws RestInternalServerErrorException
+     * @return array
      */
     public function getRefreshIntervals()
     {
         $query = "SELECT * FROM `options` WHERE `key` IN ('AjaxTimeReloadMonitoring','AjaxTimeReloadStatistic')";
         try {
             $res = $this->pearDB->query($query);
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException($e);
+        } catch (Exception $e) {
+            throw new RestInternalServerErrorException($e);
         }
         $row = $res->fetchAll();
 
@@ -759,113 +578,150 @@ class CentreonTopCounter extends CentreonWebService
     }
 
     /**
+     * Authorize to access to the action
+     *
+     * @param string $action The action name
+     * @param CentreonUser $user The current user
+     * @param bool $isInternal If the api is call in internal
+     * @return bool If the has access to the action
+     */
+    public function authorize($action, $user, $isInternal = false)
+    {
+        return (bool) (
+            parent::authorize($action, $user, $isInternal)
+            || ($user && $user->hasAccessRestApiRealtime())
+        );
+    }
+
+    /**
      * Get the configured pollers
+     *
+     * @throws RestInternalServerErrorException
+     * @return array
      */
     protected function pollersList()
     {
-        /* Get the list of configured pollers */
-        $listPoller = array();
-        $query = 'SELECT id, name, last_restart, updated FROM nagios_server WHERE ns_activate = "1"';
+        // Get the list of configured pollers
+        $listPoller = [];
+        $query = 'SELECT id, name, uid, last_restart, updated FROM nagios_server WHERE ns_activate = "1"';
 
-        /* Add ACL */
+        // Add ACL
         $aclPoller = $this->centreon->user->access->getPollerString('id');
-        if (!$this->centreon->user->admin) {
+        if (! $this->centreon->user->admin) {
             if ($aclPoller === '') {
-                return array();
+                return [];
             }
             $query .= ' AND id IN (' . $aclPoller . ')';
         }
 
         try {
             $res = $this->pearDB->query($query);
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException($e);
+        } catch (Exception $e) {
+            throw new RestInternalServerErrorException($e);
         }
 
         if ($res->rowCount() === 0) {
-            return array();
+            return [];
         }
         while ($row = $res->fetch()) {
-            $listPoller[$row['id']] = array(
-                'id' => $row['id'],
-                'name' => $row['name'],
-                'lastRestart' => $row['last_restart'],
-                'updated' => $row['updated']
-            );
+            $listPoller[$row['id']] = ['id' => $row['id'], 'name' => $row['name'], 'uid' => $row['uid'], 'lastRestart' => $row['last_restart'], 'updated' => $row['updated']];
         }
+
         return $listPoller;
     }
 
     /**
      * Get information for pollers
+     *
+     * @throws RestInternalServerErrorException
+     * @return array
      */
     protected function pollersStatusList()
     {
-        $listPoller = array();
+        $listPoller = [];
+        // Map instances.instance_id (Snowflake UID stored in nagios_server.uid) to the poller config id.
+        $uidToId = [];
         $listConfPoller = $this->pollersList();
         foreach ($listConfPoller as $poller) {
-            $listPoller[$poller['id']] = array(
-                'id' => $poller['id'],
-                'name' => $poller['name'],
-                'stability' => 0,
-                'database' => array(
-                    'state' => 0,
-                    'time' => null
-                ),
-                'latency' => array(
-                    'state' => 0,
-                    'time' => null
-                )
-            );
+            $listPoller[$poller['id']] = ['id' => $poller['id'], 'name' => $poller['name'], 'stability' => 0, 'database' => ['state' => 0, 'time' => null], 'latency' => ['state' => 0, 'time' => null]];
+            $uidToId[$poller['uid']] = $poller['id'];
+            // Legacy pollers unaware of the Snowflake UID still report nagios_server.id as instance_id.
+            $uidToId[$poller['id']] = $poller['id'];
         }
 
-        /* Get status of pollers */
+        if ($uidToId === []) {
+            return $listPoller;
+        }
+
+        // Get status of pollers
         $query = 'SELECT 1 AS REALTIME, instance_id, last_alive, running FROM instances
-            WHERE deleted = 0 AND instance_id IN (' . implode(', ', array_keys($listPoller)) . ')';
+            WHERE deleted = 0 AND instance_id IN (' . implode(', ', array_keys($uidToId)) . ')';
 
         try {
             $res = $this->pearDBMonitoring->query($query);
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException($e);
+        } catch (Exception $e) {
+            throw new RestInternalServerErrorException($e);
         }
 
+        // Keep the freshest instances row per poller so a stale legacy row cannot
+        // override the fresh Snowflake-uid one after a 26.07 upgrade.
+        $freshestByPoller = [];
         while ($row = $res->fetch()) {
-            /* Test if poller running and activity */
-            if (time() - $row['last_alive'] >= $this->timeUnit * 10) {
-                $listPoller[$row['instance_id']]['stability'] = 2;
-                $listPoller[$row['instance_id']]['database']['state'] = 2;
-                $listPoller[$row['instance_id']]['database']['time'] = time() - $row['last_alive'];
-            } elseif (time() - $row['last_alive'] >= $this->timeUnit * 5) {
-                $listPoller[$row['instance_id']]['stability'] = 1;
-                $listPoller[$row['instance_id']]['database']['state'] = 1;
-                $listPoller[$row['instance_id']]['database']['time'] = time() - $row['last_alive'];
-            }
-            if ($row['running'] == 0) {
-                $listPoller[$row['instance_id']]['stability'] = 2;
+            $pollerId = $uidToId[$row['instance_id']];
+            if (
+                ! isset($freshestByPoller[$pollerId])
+                || (int) $row['last_alive'] > (int) $freshestByPoller[$pollerId]['last_alive']
+            ) {
+                $freshestByPoller[$pollerId] = $row;
             }
         }
-        /* Get latency */
+
+        foreach ($freshestByPoller as $pollerId => $row) {
+            // Test if poller running and activity
+            if (time() - $row['last_alive'] >= $this->timeUnit * 10) {
+                $listPoller[$pollerId]['stability'] = 2;
+                $listPoller[$pollerId]['database']['state'] = 2;
+                $listPoller[$pollerId]['database']['time'] = time() - $row['last_alive'];
+            } elseif (time() - $row['last_alive'] >= $this->timeUnit * 5) {
+                $listPoller[$pollerId]['stability'] = 1;
+                $listPoller[$pollerId]['database']['state'] = 1;
+                $listPoller[$pollerId]['database']['time'] = time() - $row['last_alive'];
+            }
+            if ($row['running'] == 0) {
+                $listPoller[$pollerId]['stability'] = 2;
+            }
+        }
+        // Get latency
         $query = 'SELECT 1 AS REALTIME, n.stat_value, i.instance_id
             FROM nagios_stats n, instances i
             WHERE n.stat_label = "Service Check Latency"
                 AND n.stat_key = "Average"
                 AND n.instance_id = i.instance_id
                 AND i.deleted = 0
-                AND i.instance_id IN (' . implode(', ', array_keys($listPoller)) . ')';
+                AND i.instance_id IN (' . implode(', ', array_keys($uidToId)) . ')';
 
         try {
             $res = $this->pearDBMonitoring->query($query);
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException($e);
+        } catch (Exception $e) {
+            throw new RestInternalServerErrorException($e);
         }
 
         while ($row = $res->fetch()) {
+            $pollerId = $uidToId[$row['instance_id']];
+            // Only trust the latency of the freshest instances row so a stale legacy
+            // row cannot raise a false latency alert.
+            if (
+                ! isset($freshestByPoller[$pollerId])
+                || $row['instance_id'] != $freshestByPoller[$pollerId]['instance_id']
+            ) {
+                continue;
+            }
             if ($row['stat_value'] >= 120) {
-                $listPoller[$row['instance_id']]['latency']['state'] = 2;
-                $listPoller[$row['instance_id']]['latency']['time'] = $row['stat_value'];
+                $listPoller[$pollerId]['latency']['state'] = 2;
+                $listPoller[$pollerId]['latency']['time'] = $row['stat_value'];
             } elseif ($row['stat_value'] >= 60) {
-                $listPoller[$row['instance_id']]['latency']['state'] = 1;
-                $listPoller[$row['instance_id']]['latency']['time'] = $row['stat_value'];
+                $listPoller[$pollerId]['latency']['state'] = 1;
+                $listPoller[$pollerId]['latency']['time'] = $row['stat_value'];
             }
         }
 
@@ -873,63 +729,83 @@ class CentreonTopCounter extends CentreonWebService
     }
 
     /**
-     * Duplicate code because include doesn't work
+     * Get refresh interval of top counter
+     *
+     * @throws PDOException
+     * @return void
      */
-    protected function checkChangeState($pollerId, $lastRestart)
+    private function initRefreshInterval(): void
     {
-        global $conf_centreon;
+        $refreshInterval = 60;
 
-        if (!isset($lastRestart) || $lastRestart == "") {
-            return true;
+        $query = 'SELECT `value` FROM options WHERE `key` = "AjaxTimeReloadStatistic"';
+        $res = $this->pearDB->query($query);
+        if ($row = $res->fetch()) {
+            $refreshInterval = (int) $row['value'];
         }
 
-        $query = "SELECT 1 AS REALTIME, log_action.* FROM log_action WHERE action_log_date > $lastRestart " .
-            "AND ((object_type = 'host' AND ((action_type = 'd' AND object_id IN (SELECT host_id FROM hosts)) " .
-            "OR object_id IN (SELECT host_host_id FROM `" .
-            $conf_centreon['db'] . "`.ns_host_relation WHERE nagios_server_id = '$pollerId'))) " .
-            "OR (object_type = 'service' AND ((action_type = 'd' AND object_id IN (SELECT service_id FROM services)) OR " .
-            "object_id IN (SELECT service_service_id FROM `" .
-            $conf_centreon['db'] . "`.ns_host_relation nhr, `" . $conf_centreon['db'] . "`.host_service_relation hsr " .
-            "WHERE nagios_server_id = '$pollerId' AND hsr.host_host_id = nhr.host_host_id)))" .
-            "OR (object_type = 'servicegroup' AND ((action_type = 'd' AND object_id IN (SELECT DISTINCT servicegroup_id " .
-            "FROM services_servicegroups)) OR object_id IN (SELECT DISTINCT servicegroup_sg_id FROM `" .
-            $conf_centreon['db'] . "`.servicegroup_relation sgr,
-            `" . $conf_centreon['db'] . "`.ns_host_relation nhr " .
-            "WHERE sgr.host_host_id = nhr.host_host_id AND nhr.nagios_server_id = '$pollerId')))" .
-            "OR (object_type = 'hostgroup' AND ((action_type = 'd' AND object_id IN (SELECT DISTINCT hostgroup_id " .
-            "FROM hosts_hostgroups)) OR object_id IN (SELECT DISTINCT hr.hostgroup_hg_id FROM `" .
-            $conf_centreon['db'] . "`.hostgroup_relation hr, `" . $conf_centreon['db'] . "`.ns_host_relation nhr " .
-            "WHERE hr.host_host_id = nhr.host_host_id AND nhr.nagios_server_id = '$pollerId'))))";
-
-        try {
-            $dbResult = $this->pearDBMonitoring->query($query);
-        } catch (\Exception $e) {
-            throw new \RestInternalServerErrorException($e);
-        }
-
-        if ($dbResult->rowCount()) {
-            return true;
-        }
-        return false;
+        $this->refreshTime = $refreshInterval;
     }
 
     /**
-     * Authorize to access to the action
-     *
-     * @param string $action The action name
-     * @param array $user The current user
-     * @param boolean $isInternal If the api is call in internal
-     * @return boolean If the has access to the action
+     * @return void
      */
-    public function authorize($action, $user, $isInternal = false)
+    private function checkAccess(): void
     {
-        if (
-            parent::authorize($action, $user, $isInternal)
-            || ($user && $user->hasAccessRestApiRealtime())
-        ) {
-            return true;
+        if ($this->centreon->user->access->admin == 0) {
+            $tabActionACL = $this->centreon->user->access->getActions();
+            session_start();
+            $_SESSION['centreon'] = $this->centreon;
+            session_write_close();
+            if (isset($tabActionACL['top_counter'])) {
+                $this->hasAccessToTopCounter = true;
+            }
+            if (isset($tabActionACL['poller_stats'])) {
+                $this->hasAccessToPollers = true;
+            }
+        } else {
+            $this->hasAccessToTopCounter = true;
+            $this->hasAccessToPollers = true;
         }
 
-        return false;
+        if (
+            isset($this->centreon->user->access->topology[50104])
+            && $this->centreon->user->access->topology[50104] === 1
+        ) {
+            $this->hasAccessToProfile = true;
+        }
+    }
+
+    /**
+     * Get password remaining time
+     * null : never expired
+     * int : number of seconds before expiration
+     *
+     * @throws PDOException
+     * @return int|null
+     */
+    private function getPasswordRemainingTime(): ?int
+    {
+        if ($this->centreon->user->authType !== CentreonAuth::AUTH_TYPE_LOCAL) {
+            return null;
+        }
+        $passwordRemainingTime = null;
+        $contact = new CentreonContact($this->pearDB);
+        $passwordCreationDate = $contact->findLastPasswordCreationDate((int) $this->centreon->user->user_id);
+
+        if ($passwordCreationDate !== null) {
+            $passwordPolicy = $contact->getPasswordSecurityPolicy();
+            $expirationDelay = $passwordPolicy['password_expiration']['expiration_delay'];
+            $excludedUsers = $passwordPolicy['password_expiration']['excluded_users'];
+
+            if ($expirationDelay !== null && ! in_array($this->centreon->user->alias, $excludedUsers)) {
+                $passwordRemainingTime = $passwordCreationDate->getTimestamp() + $expirationDelay - time();
+                if ($passwordRemainingTime < 0) {
+                    $passwordRemainingTime = 0;
+                }
+            }
+        }
+
+        return $passwordRemainingTime;
     }
 }

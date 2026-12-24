@@ -1,6 +1,7 @@
-import { ParentSize } from '../..';
+import { Skeleton } from '@mui/material';
 
-import { SingleBarProps } from './models';
+import { ParentSize } from '../..';
+import type { SingleBarProps } from './models';
 import ResponsiveSingleBar from './ResponsiveSingleBar';
 
 const SingleBar = ({ data, ...props }: SingleBarProps): JSX.Element | null => {
@@ -10,14 +11,20 @@ const SingleBar = ({ data, ...props }: SingleBarProps): JSX.Element | null => {
 
   return (
     <ParentSize>
-      {({ width, height }) => (
-        <ResponsiveSingleBar
-          {...props}
-          data={data}
-          height={height}
-          width={width}
-        />
-      )}
+      {({ width, height }) => {
+        if (!height || !width) {
+          return <Skeleton height={20} variant="rectangular" width="100%" />;
+        }
+
+        return (
+          <ResponsiveSingleBar
+            {...props}
+            data={data}
+            height={height}
+            width={width}
+          />
+        );
+      }}
     </ParentSize>
   );
 };

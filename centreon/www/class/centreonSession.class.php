@@ -1,39 +1,32 @@
 <?php
 
 /*
- * Copyright 2005-2021 Centreon
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
+
+/**
+ * Class
+ *
+ * @class CentreonSession
+ */
 class CentreonSession
 {
     /**
@@ -47,6 +40,9 @@ class CentreonSession
         }
     }
 
+    /**
+     * @return void
+     */
     public static function stop(): void
     {
         // destroy the session
@@ -54,6 +50,9 @@ class CentreonSession
         session_destroy();
     }
 
+    /**
+     * @return void
+     */
     public static function restart(): void
     {
         static::stop();
@@ -65,8 +64,8 @@ class CentreonSession
     /**
      * Write value in php session and close it
      *
-     * @param  string $key   session attribute
-     * @param  mixed  $value session value to save
+     * @param string $key session attribute
+     * @param mixed $value session value to save
      */
     public static function writeSessionClose($key, $value): void
     {
@@ -88,18 +87,18 @@ class CentreonSession
      */
     public function registerVar($registerVar): void
     {
-        if (!isset($_SESSION[$registerVar])) {
-            $_SESSION[$registerVar] = $$registerVar;
+        if (! isset($_SESSION[$registerVar])) {
+            $_SESSION[$registerVar] = ${$registerVar};
         }
     }
 
     /**
      * Check user session status
      *
-     * @param  string        $sessionId Session id to check
-     * @param  CentreonDB    $db
-     * @return bool
+     * @param string $sessionId Session id to check
+     * @param CentreonDB $db
      * @throws PDOException
+     * @return bool
      */
     public static function checkSession($sessionId, CentreonDB $db): bool
     {
@@ -107,15 +106,18 @@ class CentreonSession
             return false;
         }
         $prepare = $db->prepare('SELECT `session_id` FROM session WHERE `session_id` = :session_id');
-        $prepare->bindValue(':session_id', $sessionId, \PDO::PARAM_STR);
+        $prepare->bindValue(':session_id', $sessionId, PDO::PARAM_STR);
         $prepare->execute();
-        return $prepare->fetch(\PDO::FETCH_ASSOC) !== false;
+
+        return $prepare->fetch(PDO::FETCH_ASSOC) !== false;
     }
 
     /**
      * Update session to keep alive
      *
-     * @param \CentreonDB $pearDB
+     * @param CentreonDB $pearDB
+     *
+     * @throws PDOException
      * @return bool If the session is updated or not
      */
     public function updateSession($pearDB): bool
@@ -126,43 +128,39 @@ class CentreonSession
         $sessionId = session_id();
 
         if (self::checkSession($sessionId, $pearDB)) {
-            try {
-                $sessionStatement = $pearDB->prepare(
-                    "UPDATE `session`
+            $sessionStatement = $pearDB->prepare(
+                'UPDATE `session`
                     SET `last_reload` = :lastReload, `ip_address` = :ipAddress
-                    WHERE `session_id` = :sessionId"
-                );
-                $sessionStatement->bindValue(':lastReload', time(), \PDO::PARAM_INT);
-                $sessionStatement->bindValue(':ipAddress', $_SERVER["REMOTE_ADDR"], \PDO::PARAM_STR);
-                $sessionStatement->bindValue(':sessionId', $sessionId, \PDO::PARAM_STR);
-                $sessionStatement->execute();
+                    WHERE `session_id` = :sessionId'
+            );
+            $sessionStatement->bindValue(':lastReload', time(), PDO::PARAM_INT);
+            $sessionStatement->bindValue(':ipAddress', $_SERVER['REMOTE_ADDR'], PDO::PARAM_STR);
+            $sessionStatement->bindValue(':sessionId', $sessionId, PDO::PARAM_STR);
+            $sessionStatement->execute();
 
-                $sessionExpire = 120;
-                $optionResult = $pearDB->query(
-                    "SELECT `value`
+            $sessionExpire = 120;
+            $optionResult = $pearDB->query(
+                "SELECT `value`
                     FROM `options`
                     WHERE `key` = 'session_expire'"
-                );
-                if (($option = $optionResult->fetch()) && !empty($option['value'])) {
-                    $sessionExpire = (int) $option['value'];
-                }
-
-                $expirationDate = (new \Datetime())
-                    ->add(new DateInterval('PT' . $sessionExpire . 'M'))
-                    ->getTimestamp();
-                $tokenStatement = $pearDB->prepare(
-                    "UPDATE `security_token`
-                    SET `expiration_date` = :expirationDate
-                    WHERE `token` = :sessionId"
-                );
-                $tokenStatement->bindValue(':expirationDate', $expirationDate, \PDO::PARAM_INT);
-                $tokenStatement->bindValue(':sessionId', $sessionId, \PDO::PARAM_STR);
-                $tokenStatement->execute();
-
-                $sessionUpdated = true; // return true if session is properly updated
-            } catch (\PDOException $e) {
-                $sessionUpdated = false; // return false if session is not properly updated in database
+            );
+            if (($option = $optionResult->fetch()) && ! empty($option['value'])) {
+                $sessionExpire = (int) $option['value'];
             }
+
+            $expirationDate = (new Datetime())
+                ->add(new DateInterval('PT' . $sessionExpire . 'M'))
+                ->getTimestamp();
+            $tokenStatement = $pearDB->prepare(
+                'UPDATE `security_token`
+                    SET `expiration_date` = :expirationDate
+                    WHERE `token` = :sessionId'
+            );
+            $tokenStatement->bindValue(':expirationDate', $expirationDate, PDO::PARAM_INT);
+            $tokenStatement->bindValue(':sessionId', $sessionId, PDO::PARAM_STR);
+            $tokenStatement->execute();
+
+            $sessionUpdated = true; // return true if session is properly updated
         } else {
             $sessionUpdated = false; // return false if session does not exist
         }
@@ -172,20 +170,60 @@ class CentreonSession
 
     /**
      * @param string $sessionId
-     * @param \CentreonDB $pearDB
+     * @param CentreonDB $pearDB
+     *
+     * @throws PDOException
      * @return int|string
      */
     public static function getUser($sessionId, $pearDB)
     {
-        $sessionId = str_replace(array('_', '%'), array('', ''), $sessionId);
-        $DBRESULT = $pearDB->query(
-            "SELECT user_id FROM session
-                WHERE `session_id` = '" . htmlentities(trim($sessionId), ENT_QUOTES, "UTF-8") . "'"
+        $sessionId = mb_trim(str_replace(['_', '%'], ['', ''], $sessionId));
+        $userId = $pearDB->fetchOne(
+            'SELECT user_id FROM session WHERE `session_id` = :session_id',
+            QueryParameters::create([QueryParameter::string('session_id', $sessionId)])
         );
-        $row = $DBRESULT->fetchRow();
-        if (!$row) {
+        if ($userId === false) {
             return 0;
         }
-        return $row['user_id'];
+
+        return $userId;
+    }
+
+    public static function resolveSessionCookie(): string
+    {
+        // Build session cookie name/value robustly to support subdomains (e.g., PHPSESSID_{SITE})
+        $sessionName = session_name();
+        if ($sessionName === '' || $sessionName === false) {
+            $iniSessionName = ini_get('session.name');
+            $sessionName = is_string($iniSessionName) && $iniSessionName !== '' ? $iniSessionName : 'PHPSESSID';
+        }
+
+        $sessionId = session_id();
+        if ($sessionId === '' || $sessionId === false) {
+            // Fallback: try cookie matching the current session name
+            if (isset($_COOKIE[$sessionName]) && is_string($_COOKIE[$sessionName])) {
+                $sessionId = $_COOKIE[$sessionName];
+            } else {
+                // Last resort: find any cookie starting with session name (e.g., PHPSESSID_{SITE})
+                foreach ($_COOKIE as $cookieKey => $cookieVal) {
+                    if (is_string($cookieKey) && str_starts_with($cookieKey, $sessionName) && is_string($cookieVal)) {
+                        $sessionName = $cookieKey;
+                        $sessionId = $cookieVal;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (empty($sessionId)) {
+            CentreonLog::create()->error(
+                CentreonLog::TYPE_BUSINESS_LOG,
+                'Unable to resolve session cookie: no valid session ID found'
+            );
+
+            throw new RuntimeException('Unable to resolve session cookie: no valid session ID found');
+        }
+
+        return $sessionName . '=' . $sessionId;
     }
 }

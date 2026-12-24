@@ -1,29 +1,32 @@
-import * as React from 'react';
+import { Typography } from '@mui/material';
+import type { AutocompleteRenderInputParams } from '@mui/material/Autocomplete';
 
 import {
-  remove,
   equals,
-  pipe,
-  type,
-  last,
-  inc,
   F,
-  length,
+  findIndex,
+  inc,
   isEmpty,
   isNil,
+  last,
+  length,
   not,
-  findIndex,
+  pipe,
+  pluck,
   propEq,
-  pluck
+  remove
 } from 'ramda';
+import {
+  type ChangeEvent,
+  type HTMLAttributes,
+  useEffect,
+  useState
+} from 'react';
 
-import { Typography } from '@mui/material';
-
-import { ConnectedAutoCompleteFieldProps } from '../Connected';
-import { Props as SingleAutocompletefieldProps } from '..';
 import TextField from '../../../Text';
-
-import SortableList, { DraggableSelectEntry } from './SortableList';
+import type { Props as SingleAutocompletefieldProps } from '..';
+import type { ConnectedAutoCompleteFieldProps } from '../Connected';
+import SortableList, { type DraggableSelectEntry } from './SortableList';
 
 export interface ItemActionProps {
   anchorElement?: HTMLElement | null;
@@ -44,9 +47,15 @@ interface Props {
   required?: boolean;
 }
 
+// biome-ignore lint/suspicious/noExplicitAny: HOC accepts varied multi-autocomplete shapes
+type MultiAutocompleteLike = (props: any) => JSX.Element;
+
 const DraggableAutocomplete = (
-  MultiAutocomplete: (props) => JSX.Element
-): ((props) => JSX.Element) => {
+  MultiAutocomplete: MultiAutocompleteLike
+): ((
+  props: Props &
+    (ConnectedAutoCompleteFieldProps<string> | SingleAutocompletefieldProps)
+) => JSX.Element) => {
   const InnerDraggableAutocompleteField = ({
     onSelectedValuesChange,
     initialValues,
@@ -61,20 +70,22 @@ const DraggableAutocomplete = (
       | ConnectedAutoCompleteFieldProps<string>
       | SingleAutocompletefieldProps
     )): JSX.Element => {
-    const [selectedValues, setSelectedValues] = React.useState<
+    const [selectedValues, setSelectedValues] = useState<
       Array<DraggableSelectEntry>
     >(initialValues || []);
-    const [totalValues, setTotalValues] = React.useState<number>(
+    const [totalValues, setTotalValues] = useState<number>(
       length(initialValues || [])
     );
-    const [inputText, setInputText] = React.useState<string | null>(null);
+    const [inputText, setInputText] = useState<string | null>(null);
 
-    const onChangeSelectedValuesOrder = (newSelectedValues): void => {
+    const onChangeSelectedValuesOrder = (
+      newSelectedValues: Array<DraggableSelectEntry>
+    ): void => {
       setSelectedValues(newSelectedValues);
       onSelectedValuesChange?.(newSelectedValues);
     };
 
-    const deleteValue = (id): void => {
+    const deleteValue = (id: string | number): void => {
       itemHover?.(null);
       setSelectedValues((values: Array<DraggableSelectEntry>) => {
         const index = findIndex(propEq(id, 'id'), values);
@@ -87,7 +98,10 @@ const DraggableAutocomplete = (
       });
     };
 
-    const onChange = (_, newValue): void => {
+    const onChange = (
+      _: React.SyntheticEvent,
+      newValue: Array<DraggableSelectEntry | string>
+    ): void => {
       if (isEmpty(newValue)) {
         setInputText(null);
         onSelectedValuesChange?.([]);
@@ -95,8 +109,8 @@ const DraggableAutocomplete = (
         return;
       }
       const lastValue = last(newValue);
-      if (pipe(type, equals('String'))(lastValue)) {
-        const lastDraggableItem = {
+      if (typeof lastValue === 'string') {
+        const lastDraggableItem: DraggableSelectEntry = {
           createOption: lastValue,
           id: `${lastValue}_${totalValues}`,
           name: lastValue
@@ -113,11 +127,11 @@ const DraggableAutocomplete = (
 
         return;
       }
-      const lastItem = last<DraggableSelectEntry>(
-        newValue
+      const lastItem = last(
+        newValue as Array<DraggableSelectEntry>
       ) as DraggableSelectEntry;
 
-      const lastDraggableItem = {
+      const lastDraggableItem: DraggableSelectEntry = {
         id: `${lastItem.name}_${totalValues}`,
         name: lastItem.name
       };
@@ -144,7 +158,7 @@ const DraggableAutocomplete = (
       );
     };
 
-    const changeInput = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const changeInput = (e: ChangeEvent<HTMLInputElement>): void => {
       if (pipe(isNil, not)(e)) {
         setInputText(e.target.value);
       }
@@ -169,7 +183,10 @@ const DraggableAutocomplete = (
       setInputText(null);
     };
 
-    const renderOption = (renderProps, option): JSX.Element => (
+    const renderOption = (
+      renderProps: HTMLAttributes<HTMLLIElement>,
+      option: DraggableSelectEntry
+    ): JSX.Element => (
       <div key={option.id} style={{ width: '100%' }}>
         <li {...renderProps}>
           <Typography variant="body2">{option.name}</Typography>
@@ -177,23 +194,38 @@ const DraggableAutocomplete = (
       </div>
     );
 
-    const renderInput = (renderProps): JSX.Element => (
+    const renderInput = (
+      renderProps: AutocompleteRenderInputParams & {
+        inputLabel?: Record<string, unknown>;
+      }
+    ): JSX.Element => (
       <TextField
         {...renderProps}
+        dataTestId={label}
         error={error}
         helperText={error}
-        inputProps={{
-          ...renderProps.inputProps,
-          value: inputText || ''
-        }}
         label={label}
-        required={required}
         onBlur={blurInput}
         onChange={changeInput}
+        required={required}
+        textFieldSlotsAndSlotProps={{
+          slotProps: {
+            htmlInput: {
+              ...renderProps.inputProps,
+              value: inputText || ''
+            },
+            input: {
+              ...renderProps?.InputProps
+            },
+            inputLabel: {
+              ...renderProps?.inputLabel
+            }
+          }
+        }}
       />
     );
 
-    React.useEffect(() => {
+    useEffect(() => {
       if (isNil(initialValues)) {
         return;
       }
@@ -208,21 +240,21 @@ const DraggableAutocomplete = (
       }
 
       setSelectedValues(initialValues);
-    }, [initialValues]);
+    }, [initialValues, selectedValues]);
 
     return (
       <MultiAutocomplete
+        disableCloseOnSelect={false}
         disableSortedOptions
         freeSolo
         handleHomeEndKeys
-        selectOnFocus
-        disableCloseOnSelect={false}
         isOptionEqualToValue={F}
+        onChange={onChange}
         renderInput={renderInput}
         renderOption={renderOption}
         renderTags={renderTags}
+        selectOnFocus
         value={selectedValues}
-        onChange={onChange}
         {...props}
       />
     );

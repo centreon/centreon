@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,9 @@ namespace Core\Macro\Application\Repository;
 
 use Core\Macro\Domain\Model\Macro;
 
+/**
+ * This interface is designed to read macros for both hosts and host templates.
+ */
 interface ReadHostMacroRepositoryInterface
 {
     /**
@@ -48,4 +51,13 @@ interface ReadHostMacroRepositoryInterface
      * @return Macro[]
      */
     public function findByHostId(int $hostId): array;
+
+    /**
+     * Find password macros.
+     *
+     * @throws \Throwable
+     *
+     * @return Macro[]
+     */
+    public function findPasswords(): array;
 }

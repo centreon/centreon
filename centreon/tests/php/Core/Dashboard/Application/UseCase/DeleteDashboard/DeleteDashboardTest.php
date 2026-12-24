@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,20 +23,22 @@ declare(strict_types=1);
 
 namespace Tests\Core\Dashboard\Application\UseCase\DeleteDashboard;
 
-use Core\Dashboard\Domain\Model\Dashboard;
-use Core\Dashboard\Domain\Model\DashboardRights;
+use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Core\Application\Common\UseCase\ErrorResponse;
-use Core\Application\Common\UseCase\NotFoundResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\NoContentResponse;
-use Core\Dashboard\Domain\Model\Refresh;
-use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Core\Application\Common\UseCase\NotFoundResponse;
 use Core\Dashboard\Application\Exception\DashboardException;
-use Core\Dashboard\Domain\Model\Refresh\RefreshType;
-use Core\Dashboard\Application\UseCase\DeleteDashboard\DeleteDashboard;
 use Core\Dashboard\Application\Repository\ReadDashboardRepositoryInterface;
-use Core\Dashboard\Application\Repository\WriteDashboardRepositoryInterface;
 use Core\Dashboard\Application\Repository\ReadDashboardShareRepositoryInterface;
+use Core\Dashboard\Application\Repository\WriteDashboardRepositoryInterface;
+use Core\Dashboard\Application\UseCase\DeleteDashboard\DeleteDashboard;
+use Core\Dashboard\Domain\Model\Dashboard;
+use Core\Dashboard\Domain\Model\DashboardRights;
+use Core\Dashboard\Domain\Model\Refresh;
+use Core\Dashboard\Domain\Model\Refresh\RefreshType;
+use Core\Media\Application\Repository\WriteMediaRepositoryInterface;
+use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 
 beforeEach(function (): void {
     $this->presenter = new DeleteDashboardPresenterStub();
@@ -45,13 +47,15 @@ beforeEach(function (): void {
         $this->writeDashboardRepository = $this->createMock(WriteDashboardRepositoryInterface::class),
         $this->readDashboardShareRepository = $this->createMock(ReadDashboardShareRepositoryInterface::class),
         $this->rights = $this->createMock(DashboardRights::class),
-        $this->contact = $this->createMock(ContactInterface::class)
+        $this->contact = $this->createMock(ContactInterface::class),
+        $this->readAccessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class),
+        $this->mediaRepository = $this->createMock(WriteMediaRepositoryInterface::class),
+        $this->isCloudPlatform = false
     );
 
     $this->testedDashboard = new Dashboard(
         $this->testedDashboardId = 1,
         $this->testedDashboardName = 'dashboard-name',
-        $this->testedDashboardDescription = 'dashboard-description',
         $this->testedDashboardCreatedBy = 2,
         $this->testedDashboardUpdatedBy = 3,
         $this->testedDashboardCreatedAt = new \DateTimeImmutable('2023-05-09T12:00:00+00:00'),
@@ -83,7 +87,7 @@ it(
         $this->rights->expects($this->once())
             ->method('hasAdminRole')->willReturn(false);
         $this->rights->expects($this->once())
-            ->method('canAccess')->willReturn(false);
+            ->method('canCreate')->willReturn(false);
 
         ($this->useCase)($this->testedDashboardId, $this->presenter);
 
@@ -115,7 +119,7 @@ it(
         $this->rights->expects($this->once())
             ->method('hasAdminRole')->willReturn(false);
         $this->rights->expects($this->once())
-            ->method('canAccess')->willReturn(true);
+            ->method('canCreate')->willReturn(true);
         $this->rights->expects($this->once())
             ->method('canDelete')->willReturn(true);
         $this->readDashboardRepository->expects($this->once())
@@ -135,7 +139,7 @@ it(
         $this->rights->expects($this->once())
             ->method('hasAdminRole')->willReturn(false);
         $this->rights->expects($this->once())
-            ->method('canAccess')->willReturn(true);
+            ->method('canCreate')->willReturn(true);
         $this->rights->expects($this->once())
             ->method('canDelete')->willReturn(false);
         $this->readDashboardRepository->expects($this->once())
@@ -155,7 +159,7 @@ it(
         $this->rights->expects($this->once())
             ->method('hasAdminRole')->willReturn(false);
         $this->rights->expects($this->once())
-            ->method('canAccess')->willReturn(true);
+            ->method('canCreate')->willReturn(true);
         $this->readDashboardRepository->expects($this->once())
             ->method('findOneByContact')->willReturn(null);
 

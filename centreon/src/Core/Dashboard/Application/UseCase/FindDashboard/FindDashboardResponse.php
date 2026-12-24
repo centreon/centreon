@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 namespace Core\Dashboard\Application\UseCase\FindDashboard;
 
-use Core\Dashboard\Application\UseCase\FindDashboard\Response\{PanelResponseDto, RefreshResponseDto, UserResponseDto};
+use Core\Dashboard\Application\UseCase\FindDashboard\Response\{PanelResponseDto, RefreshResponseDto, ThumbnailResponseDto, UserResponseDto};
 use Core\Dashboard\Domain\Model\Role\DashboardSharingRole;
 
 final class FindDashboardResponse
@@ -32,7 +32,7 @@ final class FindDashboardResponse
 
     public string $name = '';
 
-    public string $description = '';
+    public ?string $description = null;
 
     public ?UserResponseDto $createdBy = null;
 
@@ -48,6 +48,8 @@ final class FindDashboardResponse
     public DashboardSharingRole $ownRole = DashboardSharingRole::Viewer;
 
     public RefreshResponseDto $refresh;
+
+    public ?ThumbnailResponseDto $thumbnail = null;
 
     /**
      * @var array{
@@ -66,7 +68,10 @@ final class FindDashboardResponse
      */
     public array $shares = ['contacts' => [], 'contact_groups' => []];
 
-    public function __construct() {
+    public bool $isFavorite = false;
+
+    public function __construct()
+    {
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = new \DateTimeImmutable();
         $this->refresh = new RefreshResponseDto();

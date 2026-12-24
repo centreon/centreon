@@ -1,0 +1,7 @@
+type: object
+required: ['data']
+properties:
+  data:
+    type: string
+    format: binary
+    description: "File content"

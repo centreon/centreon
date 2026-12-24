@@ -1,7 +1,8 @@
-/* eslint-disable react/no-array-index-key */
+import { Box, LinearProgress, Table, TableBody } from '@mui/material';
 
-import * as React from 'react';
+import { ListingVariant } from '@centreon/ui-context';
 
+import { useAtomValue } from 'jotai';
 import {
   concat,
   differenceWith,
@@ -9,7 +10,7 @@ import {
   filter,
   findIndex,
   gt,
-  gte,
+  identity,
   includes,
   isNil,
   last,
@@ -18,30 +19,32 @@ import {
   map,
   not,
   pick,
-  pluck,
   prop,
   propEq,
-  reduce,
   reject,
   slice,
   subtract,
   uniqBy
 } from 'ramda';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAtomValue } from 'jotai';
 
-import { Box, LinearProgress, Table, TableBody } from '@mui/material';
-
-import { ListingVariant } from '@centreon/ui-context';
-
-import { useKeyObserver, useMemoComponent } from '../utils';
 import { ParentSize } from '..';
-
+import { useKeyObserver, useMemoComponent } from '../utils';
 import ListingActionBar from './ActionBar';
 import Cell from './Cell';
 import DataCell from './Cell/DataCell';
 import Checkbox from './Checkbox';
-import {
+import { EmptyResult } from './EmptyResult/EmptyResult';
+import { ListingHeader } from './Header';
+import type {
   Column,
   ColumnConfiguration,
   PredefinedRowSelection,
@@ -50,13 +53,12 @@ import {
   SortOrder
 } from './models';
 import ListingRow from './Row/Row';
-import { labelNoResultFound } from './translatedLabels';
-import useStyleTable from './useStyleTable';
-import { useListingStyles } from './Listing.styles';
-import { EmptyResult } from './EmptyResult/EmptyResult';
 import { SkeletonLoader } from './Row/SkeletonLoaderRows';
-import { ListingHeader } from './Header';
 import { subItemsPivotsAtom } from './tableAtoms';
+import { labelNoResultFound as defaultLabelNoResultFound } from './translatedLabels';
+import useStyleTable, { useColumnStyle } from './useStyleTable';
+
+const subItemPrefixKey = 'listing';
 
 const getVisibleColumns = ({
   columnConfiguration,
@@ -68,9 +70,9 @@ const getVisibleColumns = ({
     return columns;
   }
 
-  return selectedColumnIds.map((id) =>
-    columns.find(propEq(id, 'id'))
-  ) as Array<Column>;
+  return selectedColumnIds
+    .map((id) => columns.find(propEq(id, 'id')))
+    .filter(identity) as Array<Column>;
 };
 
 interface CustomStyle {
@@ -93,19 +95,22 @@ export interface Props<TRow> {
   columnConfiguration?: ColumnConfiguration;
   columns: Array<Column>;
   currentPage?: number;
+  customListingComponent?: JSX.Element;
   customPaginationClassName?: string;
-  disableRowCheckCondition?: (row) => boolean;
-  disableRowCondition?: (row) => boolean;
+  disableRowCheckCondition?: (row: TRow) => boolean;
+  disableRowCondition?: (row: TRow) => boolean;
+  displayCustomListing?: boolean;
   getHighlightRowCondition?: (row: TRow) => boolean;
   getId?: (row: TRow) => RowId;
   headerMemoProps?: Array<unknown>;
   innerScrollDisabled?: boolean;
+  isResponsive?: boolean;
   limit?: number;
   listingVariant?: ListingVariant;
   loading?: boolean;
   moveTablePagination?: boolean;
-  onLimitChange?: (limit) => void;
-  onPaginate?: (page) => void;
+  onLimitChange?: (limit: string | number) => void;
+  onPaginate?: (page: number) => void;
   onResetColumns?: () => void;
   onRowClick?: (row: TRow) => void;
   onSelectColumns?: (selectedColumnIds: Array<string>) => void;
@@ -121,28 +126,38 @@ export interface Props<TRow> {
   subItems?: {
     canCheckSubItems: boolean;
     enable: boolean;
-    getRowProperty: (row?) => string;
+    getRowProperty: (row?: TRow) => string;
     labelCollapse: string;
     labelExpand: string;
   };
   totalRows?: number;
+  approximateTotalRows?: boolean;
+  onApproximateCountClick?: () => void;
+  isApproximateCountLoading?: boolean;
   viewerModeConfiguration?: ViewerModeConfiguration;
-  visualizationActions?: JSX.Element;
   widthToMoveTablePagination?: number;
+  isActionBarVisible?: boolean;
+  labelNoResultFound?: string | JSX.Element;
 }
 
 const defaultColumnConfiguration = {
   sortable: false
 };
 
-export const performanceRowsLimit = 60;
-
-const Listing = <TRow extends { id: RowId }>({
+const Listing = <
+  TRow extends {
+    id: RowId;
+    internalListingParentId?: RowId;
+    internalListingParentRow?: TRow;
+  }
+>({
+  customListingComponent,
+  displayCustomListing,
   limit = 10,
-  visualizationActions,
   columns,
   columnConfiguration = defaultColumnConfiguration,
   customPaginationClassName,
+  isResponsive = false,
   onResetColumns,
   onSelectColumns,
   rows = [],
@@ -179,77 +194,120 @@ const Listing = <TRow extends { id: RowId }>({
     getRowProperty: () => '',
     labelCollapse: 'Collapse',
     labelExpand: 'Expand'
-  }
+  },
+  isActionBarVisible = true,
+  labelNoResultFound = defaultLabelNoResultFound,
+  approximateTotalRows = false,
+  onApproximateCountClick,
+  isApproximateCountLoading = false
 }: Props<TRow>): JSX.Element => {
   const currentVisibleColumns = getVisibleColumns({
     columnConfiguration,
     columns
   });
-  const { dataStyle, getGridTemplateColumn } = useStyleTable({
-    checkable,
-    currentVisibleColumns,
+  const { dataStyle } = useStyleTable({
     listingVariant
+  });
+  const gridTemplateColumn = useColumnStyle({
+    checkable,
+    currentVisibleColumns
   });
 
   const { t } = useTranslation();
 
-  const [hoveredRowId, setHoveredRowId] = React.useState<RowId | null>(null);
-  const [shiftKeyDownRowPivot, setShiftKeyDownRowPivot] = React.useState<
+  const [hoveredRowId, setHoveredRowId] = useState<RowId | null>(null);
+  const [shiftKeyDownRowPivot, setShiftKeyDownRowPivot] = useState<
     number | null
   >(null);
-  const [lastSelectionIndex, setLastSelectionIndex] = React.useState<
-    number | null
-  >(null);
-  const containerRef = React.useRef<HTMLDivElement>();
-  const actionBarRef = React.useRef<HTMLDivElement>();
+  const [lastSelectionIndex, setLastSelectionIndex] = useState<number | null>(
+    null
+  );
+  const containerRef = useRef<HTMLDivElement>(null);
+  const actionBarRef = useRef<HTMLDivElement>(null);
 
   const subItemsPivots = useAtomValue(subItemsPivotsAtom);
 
-  const rowsToDisplay = React.useMemo(
+  const allSubItemIds = useMemo(
+    () =>
+      rows.reduce<Array<string | number>>(
+        (acc, row) => [
+          ...acc,
+          ...(
+            ((row as Record<string, unknown>)[
+              subItems?.getRowProperty() || ''
+            ] as Array<{ id: string | number }> | undefined) || []
+          ).map(
+            ({ id }: { id: string | number }) =>
+              `${subItemPrefixKey}_${getId(row)}_${id}`
+          )
+        ],
+        []
+      ),
+    [rows, subItems, getId]
+  );
+
+  const rowsToDisplay = useMemo(
     () =>
       subItems?.enable
-        ? reduce<TRow, Array<TRow>>(
-            (acc, row): Array<TRow> => {
-              if (
-                row[subItems.getRowProperty()] &&
-                subItemsPivots.includes(row.id)
-              ) {
-                return [...acc, row, ...row[subItems.getRowProperty()]];
-              }
+        ? rows.reduce<Array<TRow>>((acc, row): Array<TRow> => {
+            const rowAsRecord = row as Record<string, unknown>;
+            if (
+              rowAsRecord[subItems.getRowProperty()] &&
+              subItemsPivots.includes(row.id)
+            ) {
+              return [
+                ...acc,
+                row,
+                ...(rowAsRecord[subItems.getRowProperty()] as Array<TRow>).map(
+                  (subRow: TRow) => ({
+                    ...subRow,
+                    internalListingParentId: row.id,
+                    internalListingParentRow: row
+                  })
+                )
+              ];
+            }
 
-              return [...acc, row];
-            },
-            [],
-            rows
-          )
+            return [...acc, row];
+          }, [])
         : rows,
     [rows, subItemsPivots, subItems]
   );
 
-  const { classes } = useListingStyles({
-    dataStyle,
-    getGridTemplateColumn,
-    listingVariant,
-    rows: rowsToDisplay
-  });
+  const getSubItemRowId = useCallback((row: TRow) => {
+    return `${subItemPrefixKey}_${row.internalListingParentId}_${row.id}`;
+  }, []);
 
+  const getIsSubItem = useCallback(
+    (row: TRow) => {
+      return allSubItemIds.includes(getSubItemRowId(row));
+    },
+    [allSubItemIds, getSubItemRowId]
+  );
+
+  const getRowId = useCallback(
+    (row: TRow) => {
+      return getIsSubItem(row) ? getSubItemRowId(row) : getId(row);
+    },
+    [getId, getIsSubItem, getSubItemRowId]
+  );
   const { isShiftKeyDown } = useKeyObserver();
 
   const haveSameId = (row: TRow, rowToCompare: TRow): boolean =>
     equals(getId(row), getId(rowToCompare));
 
-  const selectedRowsInclude = (row): boolean => {
+  const selectedRowsInclude = (row: TRow): boolean => {
     return !!selectedRows.find((includedRow) =>
       equals(getId(includedRow), getId(row))
     );
   };
 
-  const selectAllRows = (event): void => {
+  const selectAllRows = (event: React.ChangeEvent<HTMLInputElement>): void => {
     if (
       event.target.checked &&
       event.target.getAttribute('data-indeterminate') === 'false'
     ) {
-      onSelectRows(reject(disableRowCheckCondition, rows));
+      onSelectRows(reject(disableRowCheckCondition, rowsToDisplay));
       setLastSelectionIndex(null);
 
       return;
@@ -259,13 +317,15 @@ const Listing = <TRow extends { id: RowId }>({
     setLastSelectionIndex(null);
   };
 
-  const onSelectRowsWithCondition = (condition: (row) => boolean): void => {
+  const onSelectRowsWithCondition = (
+    condition: (row: TRow) => boolean
+  ): void => {
     onSelectRows(reject(disableRowCheckCondition, filter(condition, rows)));
     setLastSelectionIndex(null);
   };
 
   interface GetSelectedRowsWithShiftKeyProps {
-    compareFunction;
+    compareFunction: (a: number, b: number) => boolean;
     comparisonSliceEndIndex: number;
     comparisonSliceStartIndex: number;
     newSelection: Array<TRow>;
@@ -285,7 +345,10 @@ const Listing = <TRow extends { id: RowId }>({
       return differenceWith(haveSameId, selectedRows, newSelection);
     }
     if (
-      compareFunction(lastSelectionIndex, last(selectedRowsIndex) as number)
+      compareFunction(
+        lastSelectionIndex as number,
+        last(selectedRowsIndex) as number
+      )
     ) {
       const normalizedNewSelection = slice(
         comparisonSliceStartIndex,
@@ -321,7 +384,11 @@ const Listing = <TRow extends { id: RowId }>({
   const selectRowsWithShiftKey = (selectedRowIndex: number): void => {
     const lastSelectedIndex = lastSelectionIndex as number;
     if (isNil(shiftKeyDownRowPivot)) {
-      const selectedRowsFromTheStart = slice(0, selectedRowIndex + 1, rows);
+      const selectedRowsFromTheStart = slice(
+        0,
+        selectedRowIndex + 1,
+        rowsToDisplay
+      );
 
       onSelectRows(reject(disableRowCheckCondition, selectedRowsFromTheStart));
 
@@ -330,7 +397,10 @@ const Listing = <TRow extends { id: RowId }>({
 
     const selectedRowsIndex = map(
       (row) =>
-        findIndex((listingRow) => equals(getId(row), getId(listingRow)), rows),
+        findIndex(
+          (listingRow) => equals(getId(row), getId(listingRow)),
+          rowsToDisplay
+        ),
       selectedRows
     ).sort(subtract);
 
@@ -338,7 +408,7 @@ const Listing = <TRow extends { id: RowId }>({
       const newSelection = slice(
         selectedRowIndex,
         (lastSelectionIndex as number) + 1,
-        rows
+        rowsToDisplay
       );
       onSelectRows(
         reject(
@@ -357,7 +427,11 @@ const Listing = <TRow extends { id: RowId }>({
       return;
     }
 
-    const newSelection = slice(lastSelectedIndex, selectedRowIndex + 1, rows);
+    const newSelection = slice(
+      lastSelectedIndex,
+      selectedRowIndex + 1,
+      rowsToDisplay
+    );
     onSelectRows(
       reject(
         disableRowCheckCondition,
@@ -373,7 +447,7 @@ const Listing = <TRow extends { id: RowId }>({
     );
   };
 
-  const selectRow = (event: React.MouseEvent, row): void => {
+  const selectRow = (event: React.MouseEvent, row: TRow): void => {
     event.preventDefault();
     event.stopPropagation();
     // This prevents unwanted text selection
@@ -381,7 +455,7 @@ const Listing = <TRow extends { id: RowId }>({
 
     const selectedRowIndex = findIndex(
       (listingRow) => equals(getId(row), getId(listingRow)),
-      rows
+      rowsToDisplay
     );
 
     if (isShiftKeyDown) {
@@ -407,24 +481,22 @@ const Listing = <TRow extends { id: RowId }>({
     onSelectRows([...selectedRows, row]);
   };
 
-  const hoverRow = (row): void => {
-    if (equals(hoveredRowId, getId(row))) {
+  const hoverRow = (row: TRow): void => {
+    if (equals(hoveredRowId, getRowId(row))) {
       return;
     }
-    setHoveredRowId(getId(row));
+    setHoveredRowId(getRowId(row));
   };
 
   const clearHoveredRow = (): void => {
     setHoveredRowId(null);
   };
 
-  const isSelected = (row): boolean => {
+  const isSelected = (row: TRow): boolean => {
     return selectedRowsInclude(row);
   };
 
-  const emptyRows = limit - Math.min(limit, totalRows - currentPage * limit);
-
-  const changeLimit = (updatedLimit: string): void => {
+  const changeLimit = (updatedLimit: string | number): void => {
     onLimitChange?.(Number(updatedLimit));
   };
 
@@ -433,7 +505,7 @@ const Listing = <TRow extends { id: RowId }>({
     columns
   });
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (not(isShiftKeyDown)) {
       setShiftKeyDownRowPivot(null);
 
@@ -444,56 +516,55 @@ const Listing = <TRow extends { id: RowId }>({
 
   const areColumnsEditable = not(isNil(onSelectColumns));
 
-  const allSubItemIds = React.useMemo(
-    () =>
-      reduce<TRow | number, Array<string | number>>(
-        (acc, row) => [
-          ...acc,
-          ...pluck('id', row[subItems?.getRowProperty() || ''] || [])
-        ],
-        [],
-        rows
-      ),
-    [rows, subItems]
-  );
+  const disableRowConditionForCell = disableRowCondition as (
+    row: Record<string, unknown>
+  ) => boolean;
+  const getHighlightRowConditionForCell = getHighlightRowCondition as
+    | ((row: Record<string, unknown>) => boolean)
+    | undefined;
 
   return (
-    <div className={classes.listingContainer}>
+    <div className="h-full w-full overflow-hidden">
       {loading && rows.length > 0 && (
-        <LinearProgress className={classes.loadingIndicator} />
+        <LinearProgress className="w-full h-[3px]" />
       )}
       {(!loading || (loading && rows.length < 1)) && (
-        <div className={classes.loadingIndicator} />
+        <div className="w-full h-[3px]" />
       )}
       <div
-        className={classes.container}
-        ref={containerRef as React.RefObject<HTMLDivElement>}
+        className="bg-[none] flex flex-col h-full w-full"
+        ref={containerRef as RefObject<HTMLDivElement>}
       >
-        <div
-          className={classes.actionBar}
-          ref={actionBarRef as React.RefObject<HTMLDivElement>}
-        >
-          <ListingActionBar
-            actions={actions}
-            actionsBarMemoProps={actionsBarMemoProps}
-            columnConfiguration={columnConfiguration}
-            columns={columns}
-            currentPage={currentPage}
-            customPaginationClassName={customPaginationClassName}
-            limit={limit}
-            listingVariant={listingVariant}
-            moveTablePagination={moveTablePagination}
-            paginated={paginated}
-            totalRows={totalRows}
-            viewerModeConfiguration={viewerModeConfiguration}
-            visualizationActions={visualizationActions}
-            widthToMoveTablePagination={widthToMoveTablePagination}
-            onLimitChange={changeLimit}
-            onPaginate={onPaginate}
-            onResetColumns={onResetColumns}
-            onSelectColumns={onSelectColumns}
-          />
-        </div>
+        {isActionBarVisible && (
+          <div
+            className="flex items-center"
+            ref={actionBarRef as RefObject<HTMLDivElement>}
+          >
+            <ListingActionBar
+              actions={actions}
+              actionsBarMemoProps={actionsBarMemoProps}
+              approximateTotalRows={approximateTotalRows}
+              columnConfiguration={columnConfiguration}
+              columns={columns}
+              currentPage={currentPage}
+              customPaginationClassName={customPaginationClassName}
+              isApproximateCountLoading={isApproximateCountLoading}
+              limit={limit}
+              listingVariant={listingVariant}
+              moveTablePagination={moveTablePagination}
+              onApproximateCountClick={onApproximateCountClick}
+              onLimitChange={changeLimit}
+              onPaginate={onPaginate}
+              onResetColumns={onResetColumns}
+              onSelectColumns={onSelectColumns}
+              paginated={paginated}
+              totalRows={totalRows}
+              viewerModeConfiguration={viewerModeConfiguration}
+              widthToMoveTablePagination={widthToMoveTablePagination}
+            />
+          </div>
+        )}
+
         <ParentSize
           parentSizeStyles={{
             height: '100%',
@@ -503,138 +574,165 @@ const Listing = <TRow extends { id: RowId }>({
         >
           {({ height }) => (
             <Box
-              className={classes.tableWrapper}
+              className="border-b-[none] overflow-auto"
               component="div"
               style={{
                 height: innerScrollDisabled ? '100%' : `calc(${height}px - 4px)`
               }}
             >
-              <Table
-                stickyHeader
-                className={classes.table}
-                component="div"
-                role={undefined}
-                size="small"
-              >
-                <ListingHeader
-                  areColumnsEditable={areColumnsEditable}
-                  checkable={checkable}
-                  columnConfiguration={columnConfiguration}
-                  columns={columns}
-                  listingVariant={listingVariant}
-                  memoProps={headerMemoProps}
-                  predefinedRowsSelection={predefinedRowsSelection}
-                  rowCount={limit - emptyRows}
-                  selectedRowCount={selectedRows.length}
-                  sortField={sortField}
-                  sortOrder={sortOrder}
-                  onSelectAllClick={selectAllRows}
-                  onSelectColumns={onSelectColumns}
-                  onSelectRowsWithCondition={onSelectRowsWithCondition}
-                  onSort={onSort}
-                />
-
-                <TableBody
-                  className={classes.tableBody}
+              {displayCustomListing ? (
+                customListingComponent
+              ) : (
+                <Table
+                  className="grid items-center relative"
                   component="div"
-                  onMouseLeave={clearHoveredRow}
+                  size="small"
+                  stickyHeader
+                  style={{
+                    gridTemplateColumns: gridTemplateColumn,
+                    gridTemplateRows: `${dataStyle.header.height}px repeat(${
+                      rowsToDisplay.length || 1
+                    }, ${isResponsive ? 'auto' : `${dataStyle.body.height}px`})`
+                  }}
                 >
-                  {rowsToDisplay.map((row, index) => {
-                    const isRowSelected = isSelected(row);
-                    const isRowHovered = equals(hoveredRowId, getId(row));
-                    const isSubItem = allSubItemIds.includes(row.id);
+                  <ListingHeader
+                    areColumnsEditable={areColumnsEditable}
+                    checkable={checkable}
+                    columnConfiguration={columnConfiguration}
+                    columns={columns}
+                    listingVariant={listingVariant}
+                    memoProps={headerMemoProps}
+                    onSelectAllClick={selectAllRows}
+                    onSelectColumns={onSelectColumns}
+                    onSelectRowsWithCondition={onSelectRowsWithCondition}
+                    onSort={onSort}
+                    predefinedRowsSelection={predefinedRowsSelection}
+                    rowCount={rowsToDisplay.length}
+                    selectedRowCount={selectedRows.length}
+                    sortField={sortField}
+                    sortOrder={sortOrder}
+                  />
 
-                    return (
-                      <ListingRow
-                        checkable={
-                          checkable && (!isSubItem || subItems.canCheckSubItems)
-                        }
-                        columnConfiguration={columnConfiguration}
-                        columnIds={columns.map(prop('id'))}
-                        disableRowCondition={disableRowCondition}
-                        isHovered={isRowHovered}
-                        isSelected={isRowSelected}
-                        isShiftKeyDown={isShiftKeyDown}
-                        key={
-                          gte(limit, performanceRowsLimit)
-                            ? `row_${index}`
-                            : getId(row)
-                        }
-                        lastSelectionIndex={lastSelectionIndex}
-                        limit={limit}
-                        listingVariant={listingVariant}
-                        row={row}
-                        rowColorConditions={rowColorConditions}
-                        shiftKeyDownRowPivot={shiftKeyDownRowPivot}
-                        subItemsPivots={subItemsPivots}
-                        tabIndex={-1}
-                        visibleColumns={visibleColumns}
-                        onClick={(): void => {
-                          onRowClick(row);
-                        }}
-                        onFocus={(): void => hoverRow(row)}
-                        onMouseOver={(): void => hoverRow(row)}
-                      >
-                        {checkable &&
-                          (!isSubItem || subItems.canCheckSubItems ? (
-                            <Cell
-                              align="left"
-                              className={classes.checkbox}
-                              disableRowCondition={disableRowCondition}
-                              isRowHovered={isRowHovered}
-                              row={row}
-                              rowColorConditions={rowColorConditions}
-                              onClick={(event): void => selectRow(event, row)}
-                            >
-                              <Checkbox
-                                checked={isRowSelected}
-                                disabled={
-                                  disableRowCheckCondition(row) ||
-                                  disableRowCondition(row)
+                  <TableBody
+                    className="contents relative"
+                    component="div"
+                    onMouseLeave={clearHoveredRow}
+                  >
+                    {rowsToDisplay.map((row) => {
+                      const isRowSelected = isSelected(row);
+                      const isSubItem = allSubItemIds.includes(
+                        getSubItemRowId(row)
+                      );
+                      const isRowHovered = equals(hoveredRowId, getRowId(row));
+
+                      return (
+                        <ListingRow
+                          checkable={
+                            checkable &&
+                            (!isSubItem || subItems.canCheckSubItems)
+                          }
+                          columnConfiguration={columnConfiguration}
+                          columnIds={columns.map(prop('id'))}
+                          disableRowCondition={disableRowConditionForCell}
+                          isHovered={isRowHovered}
+                          isSelected={isRowSelected}
+                          isShiftKeyDown={isShiftKeyDown}
+                          key={getRowId(row)}
+                          lastSelectionIndex={lastSelectionIndex}
+                          limit={limit}
+                          listingVariant={listingVariant}
+                          onClick={
+                            isSubItem
+                              ? undefined
+                              : (): void => {
+                                  onRowClick(row);
                                 }
-                                inputProps={{
-                                  'aria-label': `Select row ${getId(row)}`
-                                }}
+                          }
+                          onFocus={(): void => hoverRow(row)}
+                          onMouseOver={(): void => hoverRow(row)}
+                          row={row}
+                          rowColorConditions={rowColorConditions}
+                          shiftKeyDownRowPivot={shiftKeyDownRowPivot}
+                          subItemsPivots={subItemsPivots}
+                          tabIndex={-1}
+                          visibleColumns={visibleColumns}
+                        >
+                          {checkable &&
+                            (!isSubItem || subItems.canCheckSubItems ? (
+                              <Cell
+                                align="left"
+                                className="justify-start"
+                                disableRowCondition={disableRowConditionForCell}
+                                isRowHovered={isRowHovered}
+                                onClick={(event): void => selectRow(event, row)}
+                                row={row}
+                                rowColorConditions={rowColorConditions}
+                              >
+                                <Checkbox
+                                  checked={isRowSelected}
+                                  className="pl-1"
+                                  disabled={
+                                    disableRowCheckCondition(row) ||
+                                    disableRowCondition(row)
+                                  }
+                                  slotProps={{
+                                    input: {
+                                      'aria-label': `Select row ${getId(row)}`
+                                    }
+                                  }}
+                                />
+                              </Cell>
+                            ) : (
+                              <Cell
+                                align="left"
+                                disableRowCondition={disableRowConditionForCell}
+                                isRowHovered={isRowHovered}
+                                row={row}
+                                rowColorConditions={rowColorConditions}
                               />
-                            </Cell>
-                          ) : (
-                            <Cell
-                              align="left"
-                              disableRowCondition={disableRowCondition}
+                            ))}
+
+                          {visibleColumns.map((column) => (
+                            <DataCell
+                              column={column}
+                              disableRowCondition={disableRowConditionForCell}
+                              getHighlightRowCondition={
+                                getHighlightRowConditionForCell
+                              }
                               isRowHovered={isRowHovered}
+                              isRowSelected={isRowSelected}
+                              key={`${getId(row)}-${column.id}`}
+                              labelCollapse={subItems.labelCollapse}
+                              labelExpand={subItems.labelExpand}
+                              listingVariant={listingVariant}
                               row={row}
                               rowColorConditions={rowColorConditions}
+                              subItemsRowProperty={subItems?.getRowProperty(
+                                row
+                              )}
                             />
                           ))}
+                        </ListingRow>
+                      );
+                    })}
 
-                        {visibleColumns.map((column) => (
-                          <DataCell
-                            column={column}
-                            disableRowCondition={disableRowCondition}
-                            getHighlightRowCondition={getHighlightRowCondition}
-                            isRowHovered={isRowHovered}
-                            isRowSelected={isRowSelected}
-                            key={`${getId(row)}-${column.id}`}
-                            labelCollapse={subItems.labelCollapse}
-                            labelExpand={subItems.labelExpand}
-                            listingVariant={listingVariant}
-                            row={row}
-                            rowColorConditions={rowColorConditions}
-                            subItemsRowProperty={subItems?.getRowProperty(row)}
-                          />
-                        ))}
-                      </ListingRow>
-                    );
-                  })}
-
-                  {rows.length < 1 &&
-                    (loading ? (
-                      <SkeletonLoader rows={limit} />
-                    ) : (
-                      <EmptyResult label={t(labelNoResultFound)} />
-                    ))}
-                </TableBody>
-              </Table>
+                    {rows.length < 1 &&
+                      (loading ? (
+                        <SkeletonLoader rows={limit} />
+                      ) : (
+                        <EmptyResult
+                          label={
+                            labelNoResultFound
+                              ? typeof labelNoResultFound === 'string'
+                                ? t(labelNoResultFound)
+                                : labelNoResultFound
+                              : t(defaultLabelNoResultFound)
+                          }
+                        />
+                      ))}
+                  </TableBody>
+                </Table>
+              )}
             </Box>
           )}
         </ParentSize>
@@ -666,20 +764,28 @@ export const MemoizedListing = <TRow extends { id: string | number }>({
   moveTablePagination,
   widthToMoveTablePagination,
   listingVariant,
+  labelNoResultFound,
+  approximateTotalRows,
+  onApproximateCountClick,
+  isApproximateCountLoading,
   ...props
 }: MemoizedListingProps<TRow>): JSX.Element =>
   useMemoComponent({
     Component: (
       <Listing
+        approximateTotalRows={approximateTotalRows}
         checkable={checkable}
         columnConfiguration={columnConfiguration}
         columns={columns}
         currentPage={currentPage}
         innerScrollDisabled={innerScrollDisabled}
+        isApproximateCountLoading={isApproximateCountLoading}
+        labelNoResultFound={labelNoResultFound}
         limit={limit}
         listingVariant={listingVariant}
         loading={loading}
         moveTablePagination={moveTablePagination}
+        onApproximateCountClick={onApproximateCountClick}
         paginated={paginated}
         rowColorConditions={rowColorConditions}
         rows={rows}
@@ -693,9 +799,8 @@ export const MemoizedListing = <TRow extends { id: string | number }>({
     ),
     memoProps: [
       ...memoProps,
-      pick(
-        ['id', 'label', 'disabled', 'width', 'shortLabel', 'sortField'],
-        columns
+      columns.map(
+        pick(['id', 'label', 'disabled', 'width', 'shortLabel', 'sortField'])
       ),
       columnConfiguration,
       limit,
@@ -710,7 +815,10 @@ export const MemoizedListing = <TRow extends { id: string | number }>({
       sortOrder,
       sortField,
       innerScrollDisabled,
-      listingVariant
+      listingVariant,
+      labelNoResultFound,
+      approximateTotalRows,
+      isApproximateCountLoading
     ]
   });
 

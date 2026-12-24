@@ -1,30 +1,29 @@
-import { ChangeEvent, useEffect, useMemo, useRef } from 'react';
-
-import { useTranslation } from 'react-i18next';
-import { useFormikContext } from 'formik';
-import { equals, has, isNil } from 'ramda';
-
-import { RadioGroup, FormControlLabel, Radio } from '@mui/material';
-
-import { SelectEntry } from '@centreon/ui';
-
 import {
-  ConditionalOptions,
-  Widget,
-  WidgetPropertyProps
-} from '../../../models';
-import { editProperties } from '../../../../hooks/useCanEditDashboard';
+  FormControlLabel,
+  Radio,
+  RadioGroup,
+  Stack,
+  Typography
+} from '@mui/material';
+
+import { useFormikContext } from 'formik';
+import { equals } from 'ramda';
+import { ChangeEvent, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import Subtitle from '../../../../components/Subtitle';
+import { useCanEditProperties } from '../../../../hooks/useCanEditDashboard';
+import { Widget, WidgetPropertyProps } from '../../../models';
+import Tooltip from '../common/Tooltip';
 import { getProperty } from '../utils';
 
 const WidgetRadio = ({
   propertyName,
   options,
   label,
-  defaultValue
+  isInGroup,
+  secondaryLabel
 }: WidgetPropertyProps): JSX.Element => {
-  const previousDependencyValue = useRef<undefined | unknown>(undefined);
-
   const { t } = useTranslation();
 
   const { values, setFieldValue, setFieldTouched } = useFormikContext<Widget>();
@@ -34,56 +33,26 @@ const WidgetRadio = ({
     [getProperty({ obj: values, propertyName })]
   );
 
-  const { canEditField } = editProperties.useCanEditProperties();
-
-  const dependencyValue = has('when', options)
-    ? values.options[options.when]
-    : undefined;
-
-  const getOptions = (): Array<SelectEntry> => {
-    if (has('when', options)) {
-      return equals(dependencyValue, options.is)
-        ? options.then
-        : options.otherwise;
-    }
-
-    return options || [];
-  };
-
-  const optionsToDisplay = getOptions();
+  const { canEditField } = useCanEditProperties();
 
   const change = (event: ChangeEvent<HTMLInputElement>): void => {
     setFieldTouched(`options.${propertyName}`, true);
     setFieldValue(`options.${propertyName}`, event.target.value);
   };
 
-  useEffect(() => {
-    if (isNil(dependencyValue)) {
-      return;
-    }
-
-    const canApplyDefaultValue = !!previousDependencyValue.current;
-
-    if (!canApplyDefaultValue) {
-      previousDependencyValue.current = dependencyValue;
-
-      return;
-    }
-
-    const { is, then, otherwise } = defaultValue as ConditionalOptions<unknown>;
-
-    setFieldValue(
-      `options.${propertyName}`,
-      equals(is, dependencyValue) ? then : otherwise
-    );
-  }, [dependencyValue]);
+  const Label = useMemo(() => (isInGroup ? Typography : Subtitle), [isInGroup]);
 
   return (
     <div>
-      <Subtitle>{t(label)}</Subtitle>
-      <RadioGroup value={value} onChange={change}>
-        {optionsToDisplay.map(({ id, name }) => (
+      <Stack alignItems="center" direction="row" gap={1.5}>
+        <Label>{t(label)}</Label>
+        <Tooltip propertyName={propertyName} secondaryLabel={secondaryLabel} />
+      </Stack>
+      <RadioGroup onChange={change} value={value}>
+        {(options || []).map(({ id, name }) => (
           <FormControlLabel
+            aria-label={t(name)}
+            checked={equals(id, value)}
             control={<Radio />}
             disabled={!canEditField}
             key={id}

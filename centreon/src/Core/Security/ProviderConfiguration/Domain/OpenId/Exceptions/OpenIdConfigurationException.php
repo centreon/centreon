@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -106,18 +106,20 @@ class OpenIdConfigurationException extends \Exception
     }
 
     /**
-     * Exception thrown when the Authentication Endpoints is not valid.
-     *
-     * @param string $endpoint
+     * @param string $credential
      *
      * @return self
      */
-    public static function invalidAuthenticationConditionsEndpoint(string $endpoint): self
+    public static function unableToRetrieveCredentialFromVault(string $credential): self
+    {
+        return new self(_(sprintf("Unable to retrieve credentials ['%s'] from vault", $credential)));
+    }
+
+    public static function unknownProviderType(string $type): self
     {
         return new self(_(sprintf(
-            'The authentication conditions endpoint should match your introspection or user information endpoints:'
-                . ' %s given',
-            $endpoint
+            'Unknown provider type: %s',
+            $type
         )));
     }
 }

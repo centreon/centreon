@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,55 +23,39 @@ declare(strict_types=1);
 
 namespace Core\Security\ProviderConfiguration\Infrastructure\Api\FindProviderConfigurations;
 
-use Centreon\Infrastructure\Service\Exception\NotFoundException;
 use Core\Application\Common\UseCase\AbstractPresenter;
-use Core\Infrastructure\Common\Api\HttpUrlTrait;
-use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
+use Core\Application\Common\UseCase\ErrorResponse;
+use Core\Application\Common\UseCase\ResponseStatusInterface;
+use Core\Common\Infrastructure\ExceptionLogger\ExceptionLogger;
 use Core\Security\ProviderConfiguration\Application\UseCase\FindProviderConfigurations\{
-    FindProviderConfigurationsPresenterInterface
-};
-use Core\Security\ProviderConfiguration\Infrastructure\Api\FindProviderConfigurations\ProviderPresenter\{
-    ProviderPresenterInterface
-};
+    FindProviderConfigurationsPresenterInterface, FindProviderConfigurationsResponse, ProviderConfigurationDto};
 
 class FindProviderConfigurationsPresenter extends AbstractPresenter implements FindProviderConfigurationsPresenterInterface
 {
-    use HttpUrlTrait;
-
-    /** @var ProviderPresenterInterface[] */
-    private array $providerPresenters;
-
     /**
-     * @param \Traversable<ProviderPresenterInterface> $presenters
-     * @param PresenterFormatterInterface $presenterFormatter
+     * @inheritDoc
      */
-    public function __construct(
-        \Traversable $presenters,
-        protected PresenterFormatterInterface $presenterFormatter
-    ) {
-        parent::__construct($presenterFormatter);
-        if (iterator_count($presenters) === 0) {
-            throw new NotFoundException(_('No provider presenters could be found'));
-        }
-        $this->providerPresenters = iterator_to_array($presenters);
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @param mixed[] $data
-     */
-    public function present(mixed $data): void
+    public function presentResponse(ResponseStatusInterface|FindProviderConfigurationsResponse $data): void
     {
-        $formattedResponse = [];
-
-        foreach ($data as $response) {
-            foreach ($this->providerPresenters as $presenterProvider) {
-                if ($presenterProvider->isValidFor($response)) {
-                    $formattedResponse[] = $presenterProvider->present($response);
-                }
+        if ($data instanceof ResponseStatusInterface) {
+            if ($data instanceof ErrorResponse && ! is_null($data->getException())) {
+                ExceptionLogger::create()->log($data->getException());
             }
+            $this->setResponseStatus($data);
+
+            return;
         }
-        parent::present($formattedResponse);
+
+        $this->present(array_map(
+            fn (ProviderConfigurationDto $dto): array => [
+                'id' => $dto->id,
+                'type' => $dto->type,
+                'name' => $dto->name,
+                'authentication_uri' => $dto->authenticationUri,
+                'is_active' => $dto->isActive,
+                'is_forced' => $dto->isForced,
+            ],
+            $data->providerConfigurations
+        ));
     }
 }

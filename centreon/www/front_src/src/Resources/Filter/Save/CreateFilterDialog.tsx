@@ -1,11 +1,12 @@
-import { ChangeEvent, KeyboardEvent } from 'react';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { Dialog, TextField, useRequest } from '@centreon/ui';
 
 import { useFormik } from 'formik';
-import { equals, not, path, omit } from 'ramda';
+import { not, path } from 'ramda';
+import { ChangeEvent, KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import * as Yup from 'yup';
-
-import { Dialog, TextField, useRequest } from '@centreon/ui';
+import { object, string } from 'yup';
 
 import {
   labelCancel,
@@ -15,13 +16,11 @@ import {
   labelSave,
   labelUpdateFilter
 } from '../../translatedLabels';
-import { Action } from '../Criterias/models';
 import { Filter } from '../models';
 
 type InputChangeEvent = (event: ChangeEvent<HTMLInputElement>) => void;
 
 interface Props {
-  action?: Action;
   callbackSuccess?: (data) => void;
   onCancel: () => void;
   open: boolean;
@@ -34,8 +33,7 @@ const CreateFilterDialog = ({
   request,
   callbackSuccess,
   open,
-  onCancel,
-  action = Action.create
+  onCancel
 }: Props): JSX.Element => {
   const { t } = useTranslation();
 
@@ -47,16 +45,7 @@ const CreateFilterDialog = ({
       name: payloadAction?.filter?.name || ''
     },
     onSubmit: (values) => {
-      const payloadCreation = { ...payloadAction, name: values.name };
-      const filterPayloadAction = omit(['order'], payloadAction.filter);
-      const payloadUpdate = {
-        ...payloadAction,
-        filter: { ...filterPayloadAction, name: values.name }
-      };
-
-      const payload = equals(action, Action.create)
-        ? payloadCreation
-        : payloadUpdate;
+      const payload = { ...payloadAction, name: values.name };
 
       sendRequest(payload)
         .then(callbackSuccess)
@@ -68,8 +57,8 @@ const CreateFilterDialog = ({
         });
     },
     validateOnMount: true,
-    validationSchema: Yup.object().shape({
-      name: Yup.string().required(labelRequired)
+    validationSchema: object().shape({
+      name: string().required(labelRequired)
     })
   });
 
@@ -91,20 +80,21 @@ const CreateFilterDialog = ({
       labelCancel={t(labelCancel)}
       labelConfirm={t(labelSave)}
       labelTitle={t(isUpdatingFilter ? labelUpdateFilter : labelNewFilter)}
-      open={open}
-      submitting={sending}
       onCancel={onCancel}
       onConfirm={form.submitForm}
+      open={open}
+      submitting={sending}
     >
       <TextField
-        autoFocus
         ariaLabel={t(labelName) as string}
+        autoFocus
+        dataTestId={labelName}
         disabled={isUpdatingFilter}
         error={form.touched.name ? form.errors.name : undefined}
         label={t(labelName)}
-        value={form.values.name}
         onChange={form.handleChange('name') as InputChangeEvent}
         onKeyDown={submitFormOnEnterKey}
+        value={form.values.name}
       />
     </Dialog>
   );

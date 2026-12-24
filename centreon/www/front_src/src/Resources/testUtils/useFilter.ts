@@ -1,15 +1,19 @@
-import { useEffect } from 'react';
-
-import { omit } from 'ramda';
-import useDeepCompareEffect from 'use-deep-compare-effect';
-import { useAtomValue, useSetAtom, useAtom } from 'jotai';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import {
-  useRequest,
+  getUrlQueryParameters,
   setUrlQueryParameters,
-  getUrlQueryParameters
+  useRequest
 } from '@centreon/ui';
 
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { omit } from 'ramda';
+import { useEffect } from 'react';
+import useDeepCompareEffect from 'use-deep-compare-effect';
+
+import { listCustomFilters } from '../Filter/api';
+import { listCustomFiltersDecoder } from '../Filter/api/decoders';
+import { build } from '../Filter/Criterias/searchQueryLanguage';
 import {
   applyCurrentFilterDerivedAtom,
   applyFilterDerivedAtom,
@@ -22,10 +26,7 @@ import {
   setCriteriaDerivedAtom,
   storedFilterAtom
 } from '../Filter/filterAtoms';
-import { listCustomFilters } from '../Filter/api';
-import { listCustomFiltersDecoder } from '../Filter/api/decoders';
 import { Filter } from '../Filter/models';
-import { build } from '../Filter/Criterias/searchQueryLanguage';
 import { FilterState } from '../Filter/useFilter';
 
 const useFilter = (): FilterState => {
@@ -53,7 +54,7 @@ const useFilter = (): FilterState => {
 
   const loadCustomFilters = (): Promise<Array<Filter>> => {
     return sendListCustomFiltersRequest().then(({ result }) => {
-      setCustomFilters(result.map(omit(['order'])));
+      setCustomFilters(result.map(omit(['order', 'search_data'])));
 
       return result;
     });

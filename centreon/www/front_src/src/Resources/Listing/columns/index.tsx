@@ -1,89 +1,47 @@
-import {
-  pipe,
-  split,
-  head,
-  propOr,
-  T,
-  equals,
-  insert,
-  map,
-  propEq,
-  reject
-} from 'ramda';
-import { makeStyles } from 'tss-react/mui';
-
-import { ColumnType } from '@centreon/ui';
 import type { Column } from '@centreon/ui';
+import { ColumnType, truncate } from '@centreon/ui';
 import { FeatureFlags } from '@centreon/ui-context';
 
-import {
-  labelResource,
-  labelStatus,
-  labelDuration,
-  labelTries,
-  labelInformation,
-  labelState,
-  labelLastCheck,
-  labelParent,
-  labelNotes,
-  labelAction,
-  labelGraph,
-  labelAlias,
-  labelFqdn,
-  labelMonitoringServer,
-  labelNotification,
-  labelCheck,
-  labelSeverity,
-  labelParentAlias,
-  labelService,
-  labelHost,
-  labelServices
-} from '../../translatedLabels';
-import truncate from '../../truncate';
+import { equals, head, pipe, propOr, split, T } from 'ramda';
+
 import { Visualization } from '../../models';
-
-import StateColumn from './State';
-import GraphColumn from './Graph';
-import NotesUrlColumn from './Url/Notes';
-import ActionUrlColumn from './Url/Action';
-import StatusColumn from './Status';
-import SeverityColumn from './Severity';
-import ResourceColumn from './Resource';
-import ParentResourceColumn from './Parent';
-import NotificationColumn from './Notification';
+import {
+  labelAction,
+  labelAlias,
+  labelCheck,
+  labelDuration,
+  labelFqdn,
+  labelGraph,
+  labelHost,
+  labelInformation,
+  labelLastCheck,
+  labelMonitoringServer,
+  labelNotes,
+  labelNotification,
+  labelParent,
+  labelParentAlias,
+  labelResource,
+  labelService,
+  labelServices,
+  labelSeverity,
+  labelState,
+  labelStatus,
+  labelTries
+} from '../../translatedLabels';
 import ChecksColumn from './Checks';
-import ParentAliasColumn from './ParentAlias';
+import GraphColumn from './Graph';
+import NotificationColumn from './Notification';
+import ParentResourceColumn from './Parent';
+import ResourceColumn from './Resource';
 import SubItem from './ServiceSubItemColumn/SubItem';
-
-interface StyleProps {
-  isHovered: boolean;
-}
-
-const useStyles = makeStyles<StyleProps>()((theme, { isHovered }) => ({
-  extraSmallChip: {
-    height: theme.spacing(1.25),
-    lineHeight: theme.spacing(1.25),
-    minWidth: theme.spacing(1.25)
-  },
-  resourceDetailsCell: {
-    alignItems: 'center',
-    display: 'flex',
-    flexWrap: 'nowrap'
-  },
-  resourceNameItem: {
-    lineHeight: 1,
-    whiteSpace: 'nowrap'
-  },
-  resourceNameText: {
-    color: isHovered
-      ? theme.palette.text.primary
-      : theme.palette.text.secondary,
-    paddingLeft: theme.spacing(0.5)
-  }
-}));
+import SeverityColumn from './Severity';
+import StateColumn from './State';
+import StatusColumn from './Status';
+import ActionUrlColumn from './Url/Action';
+import NotesUrlColumn from './Url/Notes';
 
 export interface ColumnProps {
-  actions;
+  actions: Record<string, (row: unknown) => void>;
   featureFlags?: FeatureFlags | null;
   t: (value: string) => string;
   visualization?: Visualization;
@@ -117,42 +75,70 @@ export const getColumns = ({
   featureFlags,
   t
 }: ColumnProps): Array<Column> => {
+  const isViewByService = equals(visualization, Visualization.Service);
+  const isViewByHost = equals(visualization, Visualization.Host);
+
+  const resourceLabel = isViewByHost
+    ? labelHost
+    : isViewByService
+      ? labelService
+      : labelResource;
+
+  const parentLabel = isViewByService ? labelHost : labelParent;
+
   const columns = [
-    {
-      Component: StatusColumn({ actions, t }),
-      clickable: true,
-      getRenderComponentOnRowUpdateCondition: T,
-      hasHoverableComponent: true,
-      id: 'status',
-      label: t(labelStatus),
-      rowMemoProps: ['status', 'severity_code', 'type'],
-      sortField: 'status_severity_code',
-      sortable: true,
-      type: ColumnType.component,
-      width: 'max-content'
-    },
+    ...(isViewByHost
+      ? []
+      : [
+          {
+            Component: StatusColumn({ actions, t }),
+            clickable: true,
+            getRenderComponentOnRowUpdateCondition: T,
+            hasHoverableComponent: true,
+            id: 'status',
+            label: t(labelStatus),
+            rowMemoProps: ['status', 'severity_code', 'type'],
+            sortable: true,
+            sortField: 'status_severity_code',
+            type: ColumnType.component,
+            width: 'max-content'
+          }
+        ]),
     {
       Component: ResourceColumn,
       getRenderComponentOnRowUpdateCondition: T,
       id: 'resource',
-      label: t(labelResource),
+      label: t(resourceLabel),
       rowMemoProps: ['icon', 'short_type', 'name'],
+      sortable: true,
       sortField: 'name',
-      sortable: true,
       type: ColumnType.component,
       width: 'max-content'
     },
-    {
-      Component: ParentResourceColumn,
-      getRenderComponentOnRowUpdateCondition: T,
-      id: 'parent_resource',
-      label: t(labelParent),
-      rowMemoProps: ['parent'],
-      sortField: 'parent_name',
-      sortable: true,
-      type: ColumnType.component,
-      width: 'max-content'
-    },
+    ...(isViewByHost
+      ? [
+          {
+            Component: SubItem,
+            displaySubItemsCaret: true,
+            id: 'services',
+            label: t(labelServices),
+            type: ColumnType.component,
+            width: 'max-content'
+          }
+        ]
+      : [
+          {
+            Component: ParentResourceColumn,
+            getRenderComponentOnRowUpdateCondition: T,
+            id: 'parent_resource',
+            label: t(parentLabel),
+            rowMemoProps: ['parent'],
+            sortable: true,
+            sortField: 'parent_name',
+            type: ColumnType.component,
+            width: 'max-content'
+          }
+        ]),
     {
       Component: GraphColumn({ onClick: actions.onDisplayGraph }),
       getRenderComponentOnRowUpdateCondition: T,
@@ -163,16 +149,17 @@ export const getColumns = ({
       type: ColumnType.component
     },
     {
-      getFormattedString: ({ duration }): string => duration,
+      getFormattedString: ({ duration }: { duration: string }): string =>
+        duration,
       id: 'duration',
       label: t(labelDuration),
-      sortField: 'last_status_change',
       sortable: true,
+      sortField: 'last_status_change',
       type: ColumnType.string,
       width: 'max-content'
     },
     {
-      getFormattedString: ({ tries }): string => tries,
+      getFormattedString: ({ tries }: { tries: string }): string => tries,
       id: 'tries',
       label: t(labelTries),
       sortable: true,
@@ -180,7 +167,8 @@ export const getColumns = ({
       width: 'max-content'
     },
     {
-      getFormattedString: ({ last_check }): string => last_check,
+      getFormattedString: ({ last_check }: { last_check: string }): string =>
+        last_check,
       id: 'last_check',
       label: t(labelLastCheck),
       sortable: true,
@@ -192,8 +180,8 @@ export const getColumns = ({
         propOr('', 'information'),
         split('\n'),
         head,
-        truncate
-      ) as (row) => string,
+        (information: string) => truncate({ content: information })
+      ) as (row: unknown) => string,
       id: 'information',
       label: t(labelInformation),
       rowMemoProps: ['information'],
@@ -208,8 +196,8 @@ export const getColumns = ({
       label: t(labelSeverity),
       rowMemoProps: ['severity_level'],
       shortLabel: 'S',
-      sortField: 'severity_level',
       sortable: true,
+      sortField: 'severity_level',
       type: ColumnType.component
     },
     {
@@ -243,26 +231,33 @@ export const getColumns = ({
       width: 'max-content'
     },
     {
-      getFormattedString: ({ alias }): string => alias,
+      getFormattedString: ({ alias }: { alias: string }): string => alias,
       id: 'alias',
       label: t(labelAlias),
       sortable: true,
       type: ColumnType.string,
       width: 'max-content'
     },
+    ...(isViewByHost
+      ? []
+      : [
+          {
+            getFormattedString: ({
+              parent
+            }: {
+              parent?: { alias: string };
+            }): string => parent?.alias as string,
+            id: 'parent_alias',
+            label: t(labelParentAlias),
+            rowMemoProps: ['parent'],
+            sortable: true,
+            sortField: 'parent_alias',
+            type: ColumnType.string,
+            width: 'max-content'
+          }
+        ]),
     {
-      Component: ParentAliasColumn,
-      getFormattedString: ({ parent }): string => parent?.alias,
-      id: 'parent_alias',
-      label: t(labelParentAlias),
-      rowMemoProps: ['parent'],
-      sortField: 'parent_alias',
-      sortable: true,
-      type: ColumnType.string,
-      width: 'max-content'
-    },
-    {
-      getFormattedString: ({ fqdn }): string => fqdn,
+      getFormattedString: ({ fqdn }: { fqdn: string }): string => fqdn,
       id: 'fqdn',
       label: t(labelFqdn),
       sortable: true,
@@ -270,8 +265,11 @@ export const getColumns = ({
       width: 'max-content'
     },
     {
-      getFormattedString: ({ monitoring_server_name }): string =>
-        monitoring_server_name,
+      getFormattedString: ({
+        monitoring_server_name
+      }: {
+        monitoring_server_name: string;
+      }): string => monitoring_server_name,
       id: 'monitoring_server_name',
       label: t(labelMonitoringServer),
       sortable: true,
@@ -302,52 +300,5 @@ export const getColumns = ({
     }
   ];
 
-  if (equals(visualization, Visualization.Service)) {
-    const changeResourceLabel = (column: Column): Column =>
-      equals(column.label, labelResource)
-        ? { ...column, label: t(labelService) }
-        : column;
-
-    const changeParentLabel = (column: Column): Column =>
-      equals(column.label, labelParent)
-        ? { ...column, label: t(labelHost) }
-        : column;
-
-    const columnsForVisualizationByService = pipe(
-      map(changeResourceLabel),
-      map(changeParentLabel)
-    )(columns);
-
-    return columnsForVisualizationByService;
-  }
-
-  if (equals(visualization, Visualization.Host)) {
-    const subItemColumn = {
-      Component: SubItem,
-      displaySubItemsCaret: true,
-      id: 'services',
-      label: t(labelServices),
-      type: ColumnType.component,
-      width: 'max-content'
-    };
-
-    const changeResourceLabel = (column: Column): Column =>
-      equals(column.label, labelResource)
-        ? { ...column, label: t(labelHost) }
-        : column;
-
-    const columnsForVisualizationByHost = pipe(
-      reject(propEq('status', 'id')),
-      reject(propEq('parent_resource', 'id')),
-      reject(propEq('parent_alias', 'id')),
-      insert(1, subItemColumn),
-      map(changeResourceLabel)
-    )(columns) as Array<Column>;
-
-    return columnsForVisualizationByHost;
-  }
-
-  return columns;
+  return columns as unknown as Array<Column>;
 };
-
-export { useStyles as useColumnStyles };

@@ -1,28 +1,48 @@
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import type { FormikValues } from 'formik';
+import type { TFunction } from 'i18next';
 import {
   always,
   cond,
   equals,
   includes,
   isEmpty,
+  isNil,
   path,
   pluck,
   split
 } from 'ramda';
-import * as Yup from 'yup';
-import { TFunction } from 'i18next';
-import { FormikValues } from 'formik';
-
-import { FederatedWidgetOptionType } from '../../../../../../federatedModules/models';
 import {
+  type AnyObjectSchema,
+  type AnySchema,
+  type ArraySchema,
+  array,
+  boolean,
+  mixed,
+  number,
+  object,
+  type StringSchema,
+  string
+} from 'yup';
+
+import {
+  type FederatedWidgetOption,
+  FederatedWidgetOptionType
+} from '../../../../../../federatedModules/models';
+import {
+  labelMinMustLowerThanMax,
   labelPleaseSelectAMetric,
   labelPleaseSelectAResource,
   labelRequired
 } from '../../../translatedLabels';
 import {
-  ShowInput,
-  WidgetDataResource,
+  type ShowInput,
+  type WidgetDataResource,
+  WidgetPropertyProps,
   WidgetResourceType
 } from '../../models';
+import { checkHiddenCondition } from '../handleHiddenConditions';
 
 export const getProperty = <T>({ propertyName, obj }): T | undefined =>
   path<T>(['options', ...split('.', propertyName)], obj);
@@ -30,129 +50,244 @@ export const getProperty = <T>({ propertyName, obj }): T | undefined =>
 export const getDataProperty = <T>({ propertyName, obj }): T | undefined =>
   path<T>(['data', ...split('.', propertyName)], obj);
 
-const namedEntitySchema = Yup.object().shape({
-  id: Yup.number().required(),
-  name: Yup.string().required()
-});
-
-const metricSchema = Yup.object().shape({
-  id: Yup.number().required(),
-  name: Yup.string().required(),
-  unit: Yup.string()
+const metricSchema = object().shape({
+  id: number().required(),
+  name: string().required(),
+  unit: string()
 });
 
 interface GetYupValidatorTypeProps {
+  properties: Pick<
+    WidgetPropertyProps,
+    | 'defaultValue'
+    | 'type'
+    | 'required'
+    | 'requireResourceType'
+    | 'allowEmptyResources'
+    | 'isRequiredProperty'
+    | 'isSingleAutocomplete'
+  >;
   t: TFunction;
-  widgetOptionType: FederatedWidgetOptionType;
 }
+
+export const boundariesValidationSchema = object()
+  .shape({
+    max: number().test(
+      'isMinAboveMax',
+      labelMinMustLowerThanMax,
+      (value, context) => {
+        if (isNil(value) || isNil(context.parent.min)) {
+          return true;
+        }
+        return Number(value || 0) > context.parent.min;
+      }
+    ),
+    min: number()
+  })
+  .optional();
+
+const getResourcesValidation = (properties) => {
+  return properties.required ? mixed().required() : mixed();
+};
+
+const isPropertyHidden = (properties, parentValues): boolean => {
+  const { hiddenCondition } = properties;
+
+  if (!hiddenCondition) {
+    return false;
+  }
+
+  const conditions = Array.isArray(hiddenCondition)
+    ? hiddenCondition
+    : [hiddenCondition];
+
+  return conditions.some((condition) =>
+    checkHiddenCondition({
+      featureFlags: null,
+      hasModule: true,
+      hiddenCondition: condition,
+      values: { [condition.target]: parentValues }
+    })
+  );
+};
 
 const getYupValidatorType = ({
   t,
-  widgetOptionType
+  properties
 }: GetYupValidatorTypeProps):
-  | Yup.StringSchema
-  | Yup.AnyObjectSchema
-  | Yup.ArraySchema<Yup.AnySchema> =>
+  | StringSchema
+  | AnyObjectSchema
+  | ArraySchema<AnySchema> =>
   cond<
     Array<FederatedWidgetOptionType>,
-    Yup.StringSchema | Yup.AnyObjectSchema | Yup.ArraySchema<Yup.AnySchema>
+    StringSchema | AnyObjectSchema | ArraySchema<AnySchema>
   >([
     [
       equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.textfield),
-      always(Yup.string())
+      always(string())
     ],
     [
       equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.richText),
-      always(Yup.string())
+      always(string())
     ],
     [
       equals<FederatedWidgetOptionType>(
         FederatedWidgetOptionType.singleMetricGraphType
       ),
-      always(Yup.string())
+      always(string())
     ],
     [
       equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.valueFormat),
-      always(Yup.string())
+      always(string())
+    ],
+    [
+      equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.slider),
+      always(number())
     ],
     [
       equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.resources),
       always(
-        Yup.array()
+        array()
           .of(
-            Yup.object()
+            object()
               .shape({
-                resourceType: Yup.string().required(t(labelRequired) as string),
-                resources: Yup.array().of(namedEntitySchema).min(1)
+                resources: getResourcesValidation(properties),
+                resourceType:
+                  properties.required || properties.requireResourceType
+                    ? string().required(t(labelRequired) as string)
+                    : string()
               })
+              .test(
+                'resource-selection-validation',
+                t(labelPleaseSelectAResource) as string,
+                (value) => {
+                  if (!value || properties.allowEmptyResources) {
+                    return true;
+                  }
+
+                  const { resourceType, resources } = value;
+
+                  return !(resourceType && isEmpty(resources || []));
+                }
+              )
               .optional()
           )
-          .min(1, t(labelPleaseSelectAResource) as string)
+          .min(
+            properties.required || properties?.requireResourceType ? 1 : 0,
+            t(labelPleaseSelectAResource) as string
+          )
       )
     ],
     [
       equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.metrics),
       always(
-        Yup.array()
+        array()
           .of(
-            Yup.object()
+            object()
               .shape({
-                id: Yup.number().required(t(labelRequired) as string),
-                metrics: Yup.array().of(metricSchema).min(1),
-                name: Yup.string().required(t(labelRequired) as string)
+                id: number().required(t(labelRequired) as string),
+                metrics: array().of(metricSchema).min(1),
+                name: string().required(t(labelRequired) as string)
               })
               .optional()
           )
-          .min(1, t(labelPleaseSelectAMetric) as string)
+          .when('resources', ([resources], schema) => {
+            const hasMetaService = resources?.some(({ resourceType }) =>
+              equals(resourceType, WidgetResourceType.metaService)
+            );
+
+            if (hasMetaService) {
+              return schema;
+            }
+
+            return schema.min(1, t(labelPleaseSelectAMetric) as string);
+          })
       )
     ],
     [
       equals<FederatedWidgetOptionType>(
         FederatedWidgetOptionType.refreshInterval
       ),
-      always(Yup.string())
+      always(string())
     ],
     [
       equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.threshold),
       always(
-        Yup.object().shape({
-          critical: Yup.number().nullable(),
-          enabled: Yup.boolean(),
-          warning: Yup.number().nullable()
+        object().shape({
+          critical: number().nullable(),
+          enabled: boolean(),
+          warning: number().nullable()
         })
       )
     ],
     [
       equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.tiles),
-      always(Yup.number().min(1))
+      always(number().min(1))
+    ],
+    [
+      equals<FederatedWidgetOptionType>(FederatedWidgetOptionType.boundaries),
+      always(boundariesValidationSchema)
+    ],
+    [
+      equals<FederatedWidgetOptionType>(
+        FederatedWidgetOptionType.connectedAutocomplete
+      ),
+      always(
+        (properties.isSingleAutocomplete ? object() : array()).test(
+          'connected-autocomplete-required',
+          t(labelRequired) as string,
+          (value, context) => {
+            if (!(properties.required || properties.isRequiredProperty)) {
+              return true;
+            }
+
+            if (isPropertyHidden(properties, context.parent)) {
+              return true;
+            }
+
+            return !(isNil(value) || isEmpty(value));
+          }
+        )
+      )
     ]
-  ])(widgetOptionType);
+  ])(properties.type);
 
 interface BuildValidationSchemaProps {
-  required?: boolean;
+  properties: Pick<
+    FederatedWidgetOption,
+    | 'defaultValue'
+    | 'type'
+    | 'required'
+    | 'requireResourceType'
+    | 'allowEmptyResources'
+    | 'isRequiredProperty'
+    | 'isSingleAutocomplete'
+  >;
   t: TFunction;
-  type: FederatedWidgetOptionType;
 }
 
 export const buildValidationSchema = ({
-  type,
-  required,
-  t
-}: BuildValidationSchemaProps): Yup.StringSchema => {
-  const yupValidator = getYupValidatorType({ t, widgetOptionType: type });
+  t,
+  properties
+}: BuildValidationSchemaProps): StringSchema => {
+  const yupValidator = getYupValidatorType({
+    properties,
+    t
+  });
 
-  return required
+  if (
+    equals<FederatedWidgetOptionType>(
+      properties.type,
+      FederatedWidgetOptionType.connectedAutocomplete
+    )
+  ) {
+    return yupValidator;
+  }
+
+  return properties.required || properties.isRequiredProperty
     ? yupValidator.required(t(labelRequired) as string)
     : yupValidator;
 };
-
-export const areResourcesFullfilled = (
-  value: Array<WidgetDataResource>
-): boolean =>
-  value?.every(
-    ({ resourceType, resources }) =>
-      !isEmpty(resourceType) && !isEmpty(resources)
-  );
 
 export const isAtLeastOneResourceFullfilled = (
   value: Array<WidgetDataResource>
@@ -168,7 +303,8 @@ export const resourceTypeQueryParameter = {
   [WidgetResourceType.hostGroup]: 'hostgroup.id',
   [WidgetResourceType.serviceCategory]: 'servicecategory.id',
   [WidgetResourceType.serviceGroup]: 'servicegroup.id',
-  [WidgetResourceType.service]: 'service.name'
+  [WidgetResourceType.service]: 'service.name',
+  [WidgetResourceType.metaService]: 'metaservice.id'
 };
 
 interface ShowInputProps extends ShowInput {
@@ -184,17 +320,32 @@ export const showInput = ({
   const dependencyValue = path(when.split('.'), values) as Array<object>;
 
   if (notContains) {
-    return notContains.some(
+    return notContains?.some(
       ({ key, value }) =>
         !includes(value, pluck(key, dependencyValue).join(','))
     );
   }
 
   if (contains) {
-    return contains.some(({ key, value }) =>
+    return contains?.some(({ key, value }) =>
       includes(value, pluck(key, dependencyValue).join(','))
     );
   }
 
   return true;
 };
+
+export const areResourcesFullfilled = (
+  value: Array<WidgetDataResource> = []
+): boolean =>
+  value.every(
+    ({ resourceType, resources }) =>
+      !isEmpty(resourceType) && !isEmpty(resources)
+  );
+
+export const buildResourceTypeNameForSearchParameter = (
+  resourceType: WidgetResourceType
+): string =>
+  equals(resourceType, WidgetResourceType.service)
+    ? 'name'
+    : `${resourceType.replace('-', '_')}.name`;

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,20 +27,20 @@ use Centreon\Domain\Common\Assertion\Assertion;
 
 class MetaService
 {
-    public const CALCULTATION_TYPE_AVERAGE = 'average',
-                 CALCULTATION_TYPE_MINIMUM = 'minimum',
-                 CALCULTATION_TYPE_MAXIMUM = 'maximum',
-                 CALCULTATION_TYPE_SUM = 'sum';
+    public const CALCULTATION_TYPE_AVERAGE = 'average';
+    public const CALCULTATION_TYPE_MINIMUM = 'minimum';
+    public const CALCULTATION_TYPE_MAXIMUM = 'maximum';
+    public const CALCULTATION_TYPE_SUM = 'sum';
     public const AVAILABLE_CALCULATION_TYPES = [
         self::CALCULTATION_TYPE_AVERAGE,
         self::CALCULTATION_TYPE_MAXIMUM,
         self::CALCULTATION_TYPE_MINIMUM,
         self::CALCULTATION_TYPE_SUM,
     ];
-    public const DATA_SOURCE_GAUGE = 'gauge',
-                 DATA_SOURCE_COUNTER = 'counter',
-                 DATA_SOURCE_DERIVE = 'derive',
-                 DATA_SOURCE_ABSOLUTE = 'absolute';
+    public const DATA_SOURCE_GAUGE = 'gauge';
+    public const DATA_SOURCE_COUNTER = 'counter';
+    public const DATA_SOURCE_DERIVE = 'derive';
+    public const DATA_SOURCE_ABSOLUTE = 'absolute';
     public const AVAILABLE_DATA_SOURCE_TYPES = [
         self::DATA_SOURCE_ABSOLUTE,
         self::DATA_SOURCE_COUNTER,
@@ -84,7 +84,7 @@ class MetaService
         private string $name,
         private string $calculationType,
         private int $metaSelectionMode,
-        private string $dataSourceType
+        private string $dataSourceType,
     ) {
         Assertion::maxLength($name, self::MAX_NAME_LENGTH, 'MetaService::name');
         Assertion::notEmpty($name, 'MetaService::name');

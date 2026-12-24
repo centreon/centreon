@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,14 +26,16 @@ namespace Core\HostCategory\Infrastructure\Repository;
 use Assert\AssertionFailedException;
 use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
-use Centreon\Domain\RequestParameters\RequestParameters;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Core\Common\Domain\TrimmedString;
 use Core\Common\Infrastructure\Repository\AbstractRepositoryRDB;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Common\Infrastructure\RequestParameters\Normalizer\BoolToEnumNormalizer;
 use Core\HostCategory\Application\Repository\ReadHostCategoryRepositoryInterface;
 use Core\HostCategory\Domain\Model\HostCategory;
+use Core\HostCategory\Domain\Model\HostCategoryNamesById;
+use Core\HostGroup\Infrastructure\Repository\HostGroupRepositoryTrait;
 use Utility\SqlConcatenator;
 
 /**
@@ -48,6 +50,9 @@ use Utility\SqlConcatenator;
 class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements ReadHostCategoryRepositoryInterface
 {
     use LoggerTrait;
+    use SqlMultipleBindTrait;
+    use HostGroupRepositoryTrait;
+    use HostCategoryRepositoryTrait;
 
     /**
      * @param DatabaseConnection $db
@@ -60,49 +65,129 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
     /**
      * @inheritDoc
      */
-    public function findAll(?RequestParametersInterface $requestParameters): array
+    public function findNames(array $hostCategoryIds): HostCategoryNamesById
     {
-        $this->info('Getting all host categories');
-
         $concatenator = new SqlConcatenator();
-        $concatenator->withCalcFoundRows(true);
+
+        $hostCategoryIds = array_unique($hostCategoryIds);
+
         $concatenator->defineSelect(
-            'SELECT hc.hc_id, hc.hc_name, hc.hc_alias, hc.hc_activate, hc.hc_comment
-            FROM `:db`.hostcategories hc'
+            <<<'SQL'
+                    SELECT hc.hc_id, hc.hc_name
+                    FROM `:db`.hostcategories hc
+                    WHERE hc.hc_id IN (:hostCategoryIds)
+                SQL
         );
 
-        return $this->retrieveHostCategories($concatenator, $requestParameters);
+        $concatenator->storeBindValueMultiple(':hostCategoryIds', $hostCategoryIds, \PDO::PARAM_INT);
+        $statement = $this->db->prepare($this->translateDbName($concatenator->__toString()));
+        $concatenator->bindValuesToStatement($statement);
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        $names = new HostCategoryNamesById();
+
+        foreach ($statement as $record) {
+            /** @var array{hc_id:int,hc_name:string} $record */
+            $names->addName(
+                $record['hc_id'],
+                new TrimmedString($record['hc_name'])
+            );
+        }
+
+        return $names;
     }
 
     /**
      * @inheritDoc
      */
-    public function findAllByAccessGroups(array $accessGroups, ?RequestParametersInterface $requestParameters): array
+    public function findAll(?RequestParametersInterface $requestParameters): array
     {
-        $this->info('Getting all host categories by access groups');
+        $request = <<<'SQL_WRAP'
+            SELECT SQL_CALC_FOUND_ROWS DISTINCT
+                hc.hc_id,
+                hc.hc_name,
+                hc.hc_alias,
+                hc.hc_activate,
+                hc.hc_comment
+            FROM `:db`.hostcategories hc
+            SQL_WRAP;
 
-        if ($accessGroups === []) {
-            $this->debug('No access group for this user, return empty');
+        // Setup for search, pagination and order
+        $sqlTranslator = $requestParameters ? new SqlRequestParametersTranslator($requestParameters) : null;
+        $sqlTranslator?->setConcordanceArray([
+            'id' => 'hc.hc_id',
+            'name' => 'hc.hc_name',
+            'alias' => 'hc.hc_alias',
+            'is_activated' => 'hc.hc_activate',
+            'hostgroup.id' => 'hg.hg_id',
+            'hostgroup.name' => 'hg.hg_name',
+        ]);
+        $sqlTranslator?->addNormalizer('is_activated', new BoolToEnumNormalizer());
 
+        // Update the SQL string builder with the RequestParameters through SqlRequestParametersTranslator
+        $searchRequest = $sqlTranslator?->translateSearchParameterToSql();
+
+        if ($searchRequest !== null && str_contains($searchRequest, 'hg.')) {
+            $request .= <<<'SQL'
+
+                    INNER JOIN `:db`.hostcategories_relation hcr
+                        ON hc.hc_id = hcr.hostcategories_hc_id
+                    INNER JOIN `:db`.hostgroup_relation hgr
+                        ON hcr.host_host_id = hgr.host_host_id
+                    INNER JOIN `:db`.hostgroup hg
+                        ON hgr.hostgroup_hg_id = hg.hg_id
+                SQL;
+        }
+
+        $request .= $searchRequest !== null ? $searchRequest . ' AND ' : ' WHERE ';
+
+        // avoid severities
+        $request .= 'hc.level IS NULL';
+
+        // handle sort
+        $request .= $sqlTranslator?->translateSortParameterToSql();
+
+        // handle pagination
+        $request .= $sqlTranslator?->translatePaginationToSql();
+
+        $statement = $this->db->prepare($this->translateDbName($request));
+
+        $sqlTranslator?->bindSearchValues($statement);
+
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        // Calculate the number of rows for the pagination.
+        $sqlTranslator?->calculateNumberOfRows($this->db);
+
+        $hostCategories = [];
+        while (is_array($result = $statement->fetch())) {
+            /** @var array{hc_id:int,hc_name:string,hc_alias:string,hc_activate:'0'|'1',hc_comment:string|null} $result */
+            $hostCategories[] = $this->createHostCategoryFromArray($result);
+        }
+
+        return $hostCategories;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findAllByAccessGroupIds(array $accessGroupIds, ?RequestParametersInterface $requestParameters): array
+    {
+        if ($accessGroupIds === []) {
             return [];
         }
 
-        $accessGroupIds = array_map(
-            fn ($accessGroup) => $accessGroup->getId(),
-            $accessGroups
-        );
+        [$bindValues, $bindQuery] = $this->createMultipleBindQuery($accessGroupIds, ':access_group_id_');
 
-        // if host categories are not filtered in ACLs, then user has access to ALL host categories
-        if (! $this->hasRestrictedAccessToHostCategories($accessGroupIds)) {
-            $this->info('Host categories access not filtered');
-
-            return $this->findAll($requestParameters);
-        }
-
-        $concatenator = new SqlConcatenator();
-        $concatenator->withCalcFoundRows(true);
-        $concatenator->defineSelect(
-            'SELECT hc.hc_id, hc.hc_name, hc.hc_alias, hc.hc_activate, hc.hc_comment
+        $request = <<<'SQL_WRAP'
+            SELECT SQL_CALC_FOUND_ROWS DISTINCT
+                hc.hc_id,
+                hc.hc_name,
+                hc.hc_alias,
+                hc.hc_activate,
+                hc.hc_comment
             FROM `:db`.hostcategories hc
             INNER JOIN `:db`.acl_resources_hc_relations arhr
                 ON hc.hc_id = arhr.hc_id
@@ -111,12 +196,76 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
             INNER JOIN `:db`.acl_res_group_relations argr
                 ON res.acl_res_id = argr.acl_res_id
             INNER JOIN `:db`.acl_groups ag
-                ON argr.acl_group_id = ag.acl_group_id'
-        );
-        $concatenator->storeBindValueMultiple(':access_group_ids', $accessGroupIds, \PDO::PARAM_INT)
-            ->appendWhere('ag.acl_group_id IN (:access_group_ids)');
+                ON argr.acl_group_id = ag.acl_group_id
+            SQL_WRAP;
 
-        return $this->retrieveHostCategories($concatenator, $requestParameters);
+        // Setup for search, pagination and order
+        $sqlTranslator = $requestParameters ? new SqlRequestParametersTranslator($requestParameters) : null;
+        $sqlTranslator?->setConcordanceArray([
+            'id' => 'hc.hc_id',
+            'name' => 'hc.hc_name',
+            'alias' => 'hc.hc_alias',
+            'is_activated' => 'hc.hc_activate',
+            'hostgroup.id' => 'hg.hg_id',
+            'hostgroup.name' => 'hg.hg_name',
+        ]);
+        $sqlTranslator?->addNormalizer('is_activated', new BoolToEnumNormalizer());
+
+        // Update the SQL string builder with the RequestParameters through SqlRequestParametersTranslator
+        $searchRequest = $sqlTranslator?->translateSearchParameterToSql();
+
+        if ($searchRequest !== null && str_contains($searchRequest, 'hg.')) {
+            $request .= <<<'SQL'
+                    INNER JOIN `:db`.hostcategories_relation hcr
+                        ON hc.hc_id = hcr.hostcategories_hc_id
+                    INNER JOIN `:db`.hostgroup_relation hgr
+                        ON hcr.host_host_id = hgr.host_host_id
+                    INNER JOIN `:db`.hostgroup hg
+                        ON hgr.hostgroup_hg_id = hg.hg_id
+                SQL;
+
+            if (! $this->hasAccessToAllHostGroups($accessGroupIds)) {
+                $hostGroupAcl = $this->generateHostGroupAclSubRequest($accessGroupIds);
+                $request .= <<<SQL
+                        AND hgr.hostgroup_hg_id IN ({$hostGroupAcl})
+                    SQL;
+            }
+        }
+
+        $request .= $searchRequest !== null
+            ? $searchRequest . ' AND '
+            : ' WHERE ';
+
+        // avoid severities
+        $request .= "hc.level IS NULL AND ag.acl_group_id IN ({$bindQuery})";
+
+        // handle sort
+        $request .= $sqlTranslator?->translateSortParameterToSql();
+
+        // handle pagination
+        $request .= $sqlTranslator?->translatePaginationToSql();
+
+        $statement = $this->db->prepare($this->translateDbName($request));
+
+        $sqlTranslator?->bindSearchValues($statement);
+
+        foreach ($bindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
+
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        // Calculate the number of rows for the pagination.
+        $sqlTranslator?->calculateNumberOfRows($this->db);
+
+        $hostCategories = [];
+        while (is_array($result = $statement->fetch())) {
+            /** @var array{hc_id:int,hc_name:string,hc_alias:string,hc_activate:'0'|'1',hc_comment:string|null} $result */
+            $hostCategories[] = $this->createHostCategoryFromArray($result);
+        }
+
+        return $hostCategories;
     }
 
     /**
@@ -146,7 +295,7 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
             ['id' => $hostCategoryId, 'accessgroups' => $accessGroups]
         );
 
-        if (empty($accessGroups)) {
+        if ($accessGroups === []) {
             $this->debug('Access groups array empty');
 
             return false;
@@ -238,7 +387,7 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
             return [];
         }
 
-        if (empty($accessGroups)) {
+        if ($accessGroups === []) {
             $this->debug('Access groups array empty');
 
             return [];
@@ -311,12 +460,13 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
     {
         $this->info('Get a host category with ID #' . $hostCategoryId);
 
-        $request = $this->translateDbName(<<<'SQL'
-            SELECT hc.hc_id, hc.hc_name, hc.hc_alias, hc.hc_activate, hc.hc_comment
-            FROM `:db`.hostcategories hc
-            WHERE hc.hc_id = :hostCategoryId
-            AND hc.level IS NULL
-            SQL
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT hc.hc_id, hc.hc_name, hc.hc_alias, hc.hc_activate, hc.hc_comment
+                FROM `:db`.hostcategories hc
+                WHERE hc.hc_id = :hostCategoryId
+                AND hc.level IS NULL
+                SQL
         );
         $statement = $this->db->prepare($request);
         $statement->bindValue(':hostCategoryId', $hostCategoryId, \PDO::PARAM_INT);
@@ -348,13 +498,14 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
             $bindValues[':hct_' . $index] = $categoryId;
         }
 
-        $hostCategoryIdsQuery = implode(', ',array_keys($bindValues));
-        $request = $this->translateDbName(<<<SQL
-            SELECT hc.hc_id, hc.hc_name, hc.hc_alias, hc.hc_activate, hc.hc_comment
-            FROM `:db`.hostcategories hc
-            WHERE hc.hc_id IN ({$hostCategoryIdsQuery})
-            AND hc.level IS NULL
-            SQL
+        $hostCategoryIdsQuery = implode(', ', array_keys($bindValues));
+        $request = $this->translateDbName(
+            <<<SQL
+                SELECT hc.hc_id, hc.hc_name, hc.hc_alias, hc.hc_activate, hc.hc_comment
+                FROM `:db`.hostcategories hc
+                WHERE hc.hc_id IN ({$hostCategoryIdsQuery})
+                AND hc.level IS NULL
+                SQL
         );
 
         $statement = $this->db->prepare($request);
@@ -454,18 +605,19 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
      * @param SqlConcatenator $concatenator
      * @param RequestParametersInterface|null $requestParameters
      *
+     * @throws AssertionFailedException
+     *
      * @return HostCategory[]
      */
     private function retrieveHostCategories(
         SqlConcatenator $concatenator,
-        ?RequestParametersInterface $requestParameters
+        ?RequestParametersInterface $requestParameters,
     ): array {
         // Exclude severities from the results
         $concatenator->appendWhere('hc.level IS NULL');
 
         // Settup for search, pagination, order
         $sqlTranslator = $requestParameters ? new SqlRequestParametersTranslator($requestParameters) : null;
-        $sqlTranslator?->getRequestParameters()->setConcordanceStrictMode(RequestParameters::CONCORDANCE_MODE_STRICT);
         $sqlTranslator?->setConcordanceArray([
             'id' => 'hc.hc_id',
             'name' => 'hc.hc_name',
@@ -495,6 +647,8 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
     /**
      * @param _Category $result
      *
+     * @throws AssertionFailedException
+     *
      * @return HostCategory
      */
     private function createHostCategoryFromArray(array $result): HostCategory
@@ -508,42 +662,5 @@ class DbReadHostCategoryRepository extends AbstractRepositoryRDB implements Read
         $hostCategory->setComment($result['hc_comment']);
 
         return $hostCategory;
-    }
-
-    /**
-     * Determine if host categories are filtered for given access group ids
-     * true: accessible host categories are filtered
-     * false: accessible host categories are not filtered.
-     *
-     * @param int[] $accessGroupIds
-     *
-     * @phpstan-param non-empty-array<int> $accessGroupIds
-     *
-     * @return bool
-     */
-    private function hasRestrictedAccessToHostCategories(array $accessGroupIds): bool
-    {
-        $concatenator = new SqlConcatenator();
-
-        $concatenator->defineSelect(
-            'SELECT 1
-            FROM `:db`.acl_resources_hc_relations arhr
-            INNER JOIN `:db`.acl_resources res
-                ON arhr.acl_res_id = res.acl_res_id
-            INNER JOIN `:db`.acl_res_group_relations argr
-                ON res.acl_res_id = argr.acl_res_id
-            INNER JOIN `:db`.acl_groups ag
-                ON argr.acl_group_id = ag.acl_group_id'
-        );
-
-        $concatenator->storeBindValueMultiple(':access_group_ids', $accessGroupIds, \PDO::PARAM_INT)
-            ->appendWhere('ag.acl_group_id IN (:access_group_ids)');
-
-        $statement = $this->db->prepare($this->translateDbName($concatenator->__toString()));
-
-        $concatenator->bindValuesToStatement($statement);
-        $statement->execute();
-
-        return (bool) $statement->fetchColumn();
     }
 }

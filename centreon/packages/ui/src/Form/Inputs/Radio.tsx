@@ -1,19 +1,18 @@
-import { FormikValues, useFormikContext } from 'formik';
-import { equals, includes, path, split, type } from 'ramda';
-import { useTranslation } from 'react-i18next';
-
 import {
   FormControlLabel,
   FormGroup,
   FormLabel,
-  RadioGroup,
-  Radio as MUIRadio
+  Radio as MUIRadio,
+  RadioGroup
 } from '@mui/material';
+
+import { type FormikValues, useFormikContext } from 'formik';
+import { equals, includes, path, split, type } from 'ramda';
+import { useTranslation } from 'react-i18next';
 
 import { useMemoComponent } from '../..';
 import { getNormalizedId } from '../../utils';
-
-import { InputPropsWithoutGroup } from './models';
+import type { InputPropsWithoutGroup } from './models';
 
 const Radio = ({
   dataTestId,
@@ -26,12 +25,23 @@ const Radio = ({
 }: InputPropsWithoutGroup): JSX.Element => {
   const { t } = useTranslation();
 
-  const { values, setFieldValue } = useFormikContext<FormikValues>();
+  const { values, setFieldValue, setFieldTouched, setValues, setTouched } =
+    useFormikContext<FormikValues>();
 
-  const changeRadio = (_, value): void => {
+  const changeRadio = (
+    _: React.ChangeEvent<HTMLInputElement>,
+    value: string
+  ): void => {
     if (includes(value, ['true', 'false'])) {
       if (change) {
-        change({ setFieldValue, value: equals(value, 'true') });
+        change({
+          setFieldTouched,
+          setFieldValue,
+          setTouched,
+          setValues,
+          value: equals(value, 'true'),
+          values
+        });
 
         return;
       }
@@ -42,7 +52,13 @@ const Radio = ({
     }
 
     if (change) {
-      change({ setFieldValue, value });
+      change({
+        setFieldTouched,
+        setFieldValue,
+        setValues,
+        value,
+        values
+      } as Parameters<NonNullable<InputPropsWithoutGroup['change']>>[0]);
 
       return;
     }
@@ -61,9 +77,9 @@ const Radio = ({
       <FormGroup>
         <FormLabel>{t(label)}</FormLabel>
         <RadioGroup
+          onChange={changeRadio}
           row={radio?.row || false}
           value={value}
-          onChange={changeRadio}
         >
           {radio?.options?.map(({ value: optionValue, label: optionLabel }) => (
             <FormControlLabel
@@ -72,11 +88,13 @@ const Radio = ({
                   data-testid={`${dataTestId} ${optionLabel}`}
                   disabled={disabled}
                   id={getNormalizedId(`${dataTestId}${optionLabel}`)}
-                  inputProps={{
-                    'aria-label':
-                      (equals(type(optionLabel), 'String') &&
-                        t(optionLabel as string)) ||
-                      ''
+                  slotProps={{
+                    input: {
+                      'aria-label':
+                        (equals(type(optionLabel), 'String') &&
+                          t(optionLabel as string)) ||
+                        ''
+                    }
                   }}
                 />
               }

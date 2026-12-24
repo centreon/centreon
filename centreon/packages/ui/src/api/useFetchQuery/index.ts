@@ -1,26 +1,29 @@
-import { useEffect, useMemo, useRef } from 'react';
-
-import 'ulog';
 import {
-  QueryKey,
-  QueryObserverBaseResult,
+  type QueryKey,
+  type QueryObserverBaseResult,
+  type UseQueryOptions,
   useQuery,
-  useQueryClient,
-  UseQueryOptions
+  useQueryClient
 } from '@tanstack/react-query';
-import { JsonDecoder } from 'ts.data.json';
-import anylogger from 'anylogger';
-import { has, includes, isNil, not, omit } from 'ramda';
+import { equals, has, includes, isNil, not, omit } from 'ramda';
+import { useEffect, useMemo, useRef } from 'react';
+import type { JsonDecoder } from 'ts.data.json';
 
-import { CatchErrorProps, customFetch, ResponseError } from '../customFetch';
 import useSnackbar from '../../Snackbar/useSnackbar';
 import { useDeepCompare } from '../../utils';
+import {
+  type CatchErrorProps,
+  customFetch,
+  type ResponseError
+} from '../customFetch';
+import { errorLog } from '../logger';
 
 export interface UseFetchQueryProps<T> {
   baseEndpoint?: string;
   catchError?: (props: CatchErrorProps) => void;
   decoder?: JsonDecoder.Decoder<T>;
   defaultFailureMessage?: string;
+  doNotCancelCallsOnUnmount?: boolean;
   fetchHeaders?: HeadersInit;
   getEndpoint: (params?: PrefetchEndpointParams) => string;
   getQueryKey: () => QueryKey;
@@ -32,22 +35,34 @@ export interface UseFetchQueryProps<T> {
     UseQueryOptions<T | ResponseError, Error, T | ResponseError, QueryKey>,
     'queryKey' | 'queryFn'
   >;
+  useLongCache?: boolean;
+}
+
+export interface PrefetchQueryParams {
+  endpointParams?: PrefetchEndpointParams;
+  queryKey: QueryKey;
+}
+
+export interface PrefetchPageParams {
+  getPrefetchQueryKey: (page: number) => QueryKey;
+  page: number;
 }
 
 export type UseFetchQueryState<T> = {
   data?: T;
   error: Omit<ResponseError, 'isError'> | null;
   fetchQuery: () => Promise<T | ResponseError>;
-  prefetchNextPage: ({ page, getPrefetchQueryKey }) => void;
-  prefetchPreviousPage: ({ page, getPrefetchQueryKey }) => void;
-  prefetchQuery: ({ endpointParams, queryKey }) => void;
+  prefetchNextPage: ({ page, getPrefetchQueryKey }: PrefetchPageParams) => void;
+  prefetchPreviousPage: ({
+    page,
+    getPrefetchQueryKey
+  }: PrefetchPageParams) => void;
+  prefetchQuery: ({ endpointParams, queryKey }: PrefetchQueryParams) => void;
 } & Omit<QueryObserverBaseResult, 'data' | 'error'>;
 
 export interface PrefetchEndpointParams {
   page: number;
 }
-
-const log = anylogger('API Request');
 
 const useFetchQuery = <T extends object>({
   getEndpoint,
@@ -59,11 +74,22 @@ const useFetchQuery = <T extends object>({
   isPaginated,
   queryOptions,
   httpCodesBypassErrorSnackbar = [],
-  baseEndpoint
+  baseEndpoint,
+  doNotCancelCallsOnUnmount = false,
+  useLongCache
 }: UseFetchQueryProps<T>): UseFetchQueryState<T> => {
   const dataRef = useRef<T | undefined>(undefined);
 
   const { showErrorMessage } = useSnackbar();
+
+  const isCypressTest = equals(
+    (window as Window & { Cypress?: { testingType: string } }).Cypress
+      ?.testingType,
+    'component'
+  );
+
+  const cacheOptions =
+    !isCypressTest && useLongCache ? { gcTime: 60 * 1000 } : {};
 
   const queryData = useQuery<T | ResponseError, Error>({
     queryFn: ({ signal }): Promise<T | ResponseError> =>
@@ -77,6 +103,7 @@ const useFetchQuery = <T extends object>({
         signal
       }),
     queryKey: getQueryKey(),
+    ...cacheOptions,
     ...queryOptions
   });
 
@@ -85,7 +112,7 @@ const useFetchQuery = <T extends object>({
   const manageError = (): void => {
     const data = queryData.data as ResponseError | undefined;
     if (data?.isError) {
-      log.error(data.message);
+      errorLog(data.message);
       const hasACorrespondingHttpCode = includes(
         data?.statusCode || 0,
         httpCodesBypassErrorSnackbar
@@ -97,7 +124,10 @@ const useFetchQuery = <T extends object>({
     }
   };
 
-  const prefetchQuery = ({ endpointParams, queryKey }): void => {
+  const prefetchQuery = ({
+    endpointParams,
+    queryKey
+  }: PrefetchQueryParams): void => {
     queryClient.prefetchQuery({
       queryFn: ({ signal }): Promise<T | ResponseError> =>
         customFetch<T>({
@@ -113,27 +143,33 @@ const useFetchQuery = <T extends object>({
     });
   };
 
-  const prefetchNextPage = ({ page, getPrefetchQueryKey }): void => {
+  const prefetchNextPage = ({
+    page,
+    getPrefetchQueryKey
+  }: PrefetchPageParams): void => {
     if (!isPaginated) {
-      return undefined;
+      return;
     }
 
     const nextPage = page + 1;
 
-    return prefetchQuery({
+    prefetchQuery({
       endpointParams: { page: nextPage },
       queryKey: getPrefetchQueryKey(nextPage)
     });
   };
 
-  const prefetchPreviousPage = ({ page, getPrefetchQueryKey }): void => {
+  const prefetchPreviousPage = ({
+    page,
+    getPrefetchQueryKey
+  }: PrefetchPageParams): void => {
     if (!isPaginated) {
-      return undefined;
+      return;
     }
 
     const previousPage = page - 1;
 
-    return prefetchQuery({
+    prefetchQuery({
       endpointParams: { page: previousPage },
       queryKey: getPrefetchQueryKey(previousPage)
     });
@@ -169,9 +205,13 @@ const useFetchQuery = <T extends object>({
 
   useEffect(() => {
     return (): void => {
+      if (doNotCancelCallsOnUnmount) {
+        return;
+      }
+
       queryClient.cancelQueries({ queryKey: getQueryKey() });
     };
-  }, []);
+  }, [doNotCancelCallsOnUnmount]);
 
   useEffect(
     () => {

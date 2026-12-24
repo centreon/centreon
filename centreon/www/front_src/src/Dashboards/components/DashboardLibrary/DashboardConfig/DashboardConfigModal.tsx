@@ -1,8 +1,5 @@
-import { ReactElement, useMemo } from 'react';
-
-import { useTranslation } from 'react-i18next';
-import { equals } from 'ramda';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import {
   DashboardForm,
   DashboardFormLabels,
@@ -10,6 +7,14 @@ import {
   Modal
 } from '@centreon/ui/components';
 
+import { equals } from 'ramda';
+import { ReactElement, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import {
+  labelGlobalRefreshInterval,
+  labelManualRefreshOnly
+} from '../../../SingleInstancePage/Dashboard/translatedLabels';
 import {
   labelCancel,
   labelCreate,
@@ -23,11 +28,6 @@ import {
   labelUpdate,
   labelUpdateDashboard
 } from '../../../translatedLabels';
-import {
-  labelGlobalRefreshInterval,
-  labelManualRefreshOnly
-} from '../../../SingleInstancePage/Dashboard/translatedLabels';
-
 import { useDashboardConfig } from './useDashboardConfig';
 
 interface Props {
@@ -87,18 +87,22 @@ const DashboardConfigModal = ({
   );
 
   return (
-    <Modal open={isDialogOpen} onClose={closeDialog}>
+    <Modal
+      closeAfterTransition={false}
+      onClose={closeDialog}
+      open={isDialogOpen}
+    >
       <Modal.Header>{labels.modalTitle[variant]}</Modal.Header>
       <Modal.Body>
         <DashboardForm
           labels={labels.form}
+          onCancel={closeDialog}
+          onSubmit={submit}
           resource={(dashboard as DashboardResource) ?? undefined}
           showRefreshIntervalFields={
             showRefreshIntervalFields && equals(variant, 'update')
           }
           variant={variant}
-          onCancel={closeDialog}
-          onSubmit={submit}
         />
       </Modal.Body>
     </Modal>

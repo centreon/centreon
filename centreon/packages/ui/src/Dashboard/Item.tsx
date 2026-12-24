@@ -1,100 +1,171 @@
-import {
-  CSSProperties,
-  ForwardedRef,
-  forwardRef,
-  MouseEvent,
-  ReactElement
-} from 'react';
-
-import { isNil, prop } from 'ramda';
-
 import { Card, useTheme } from '@mui/material';
 
-import { useMemoComponent } from '../utils';
+import { useAtomValue } from 'jotai';
+import { equals, isNil, omit, type } from 'ramda';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type ReactElement,
+  RefObject,
+  useEffect,
+  useMemo
+} from 'react';
 
+import ExpandableContainer from '../components/ExpandableContainer';
+import type { Parameters } from '../components/ExpandableContainer/models';
+import { useMemoComponent, useViewportIntersection } from '../utils';
+import { isResizingItemAtom } from './atoms';
 import { useDashboardItemStyles } from './Dashboard.styles';
 
 interface DashboardItemProps {
+  additionalMemoProps?: Array<unknown>;
   canMove?: boolean;
-  children: ReactElement;
+  children: Array<
+    | ReactElement
+    | (({ isInViewport }: { isInViewport: boolean }) => ReactElement)
+  >;
   className?: string;
   disablePadding?: boolean;
-  header?: ReactElement;
+  header?: ReactElement | ((params: Parameters) => ReactElement);
   id: string;
   onMouseDown?: (e: MouseEvent<HTMLDivElement>) => void;
   onMouseUp?: (e: MouseEvent<HTMLDivElement>) => void;
-  onTouchEnd?: (e) => void;
+  onTouchEnd?: (e: React.TouchEvent<HTMLDivElement>) => void;
   style?: CSSProperties;
+  ref?: RefObject<HTMLDivElement>;
 }
 
-const Item = forwardRef<HTMLDivElement, DashboardItemProps>(
-  (
-    {
-      children,
-      style,
-      className,
-      header,
-      onMouseDown,
-      onMouseUp,
-      onTouchEnd,
-      id,
-      disablePadding = false,
-      canMove = false
-    }: DashboardItemProps,
-    ref: ForwardedRef<HTMLDivElement>
-  ): ReactElement => {
-    const hasHeader = !isNil(header);
+const Item = ({
+  children,
+  style,
+  className,
+  header,
+  onMouseDown,
+  onMouseUp,
+  onTouchEnd,
+  id,
+  disablePadding = false,
+  canMove = false,
+  additionalMemoProps = [],
+  ref
+}: DashboardItemProps): ReactElement => {
+  const { isInViewport, setElement } = useViewportIntersection({
+    rootMargin: '140px 0px 140px 0px'
+  });
+  const hasHeader = !isNil(header);
 
-    const { classes, cx } = useDashboardItemStyles({ hasHeader });
-    const theme = useTheme();
+  const { classes, cx } = useDashboardItemStyles({ hasHeader });
+  const theme = useTheme();
 
-    const listeners = {
-      onMouseDown,
-      onMouseUp,
-      onTouchEnd
-    };
+  const isResizingItem = useAtomValue(isResizingItemAtom);
 
-    const cardContainerListeners = !hasHeader ? listeners : {};
+  const isResizing = useMemo(
+    () => equals(id, isResizingItem),
+    [isResizingItem, id]
+  );
 
-    return useMemoComponent({
-      Component: (
-        <div
-          {...cardContainerListeners}
-          className={className}
-          ref={ref}
-          style={{
-            ...style,
-            width: `calc(${prop('width', style) || '0px'} - 12px)`
-          }}
-        >
-          <Card
-            className={classes.widgetContainer}
-            data-padding={!disablePadding}
-          >
-            {header && (
-              <div className={classes.widgetHeader} data-canMove={canMove}>
-                <div
-                  {...listeners}
-                  className={classes.widgetHeaderDraggable}
-                  data-testid={`${id}_move_panel`}
-                />
-                {header}
+  const sanitizedReactGridLayoutClassName = useMemo(
+    () => (isResizing ? className : className?.replace(' resizing ', '')),
+    [className, isResizing]
+  );
+
+  const listeners = {
+    onMouseDown,
+    onMouseUp,
+    onTouchEnd
+  };
+
+  const cardContainerListeners = !hasHeader ? listeners : {};
+
+  useEffect(() => {
+    if (isNil(ref?.current)) {
+      return;
+    }
+
+    setElement(ref.current);
+  }, [ref, setElement]);
+
+  const newTransform =
+    style?.transform &&
+    `translate3d(${style.transform.match(/translate\(([a-z0-9 ,-]+)\)/)?.[1]}, 0px)`;
+
+  return useMemoComponent({
+    Component: (
+      <div
+        {...cardContainerListeners}
+        className={sanitizedReactGridLayoutClassName}
+        ref={ref}
+        style={{
+          ...omit(['transform'], style || {}),
+          transform: newTransform
+        }}
+      >
+        <ExpandableContainer>
+          {({ isExpanded, label, key, ...rest }) => {
+            const canControl = isExpanded ? false : canMove;
+
+            const childrenHeader = equals(type(header), 'Function')
+              ? (header as (params: Parameters) => ReactElement)({
+                  isExpanded,
+                  key,
+                  label,
+                  ref: ref as RefObject<HTMLDivElement>,
+                  ...rest
+                })
+              : (header as ReactElement);
+
+            return (
+              <div className={classes.widgetSubContainer} key={key}>
+                <Card
+                  className={classes.widgetContainer}
+                  data-padding={!disablePadding}
+                >
+                  {childrenHeader && (
+                    <div
+                      className={classes.widgetHeader}
+                      data-can-move={canControl}
+                    >
+                      {canControl && (
+                        <div
+                          {...listeners}
+                          className={classes.widgetHeaderDraggable}
+                          data-testid={`${id}_move_panel`}
+                        />
+                      )}
+                      {childrenHeader}
+                    </div>
+                  )}
+                  <div
+                    className={cx(
+                      classes.widgetContent,
+                      !disablePadding && classes.widgetPadding
+                    )}
+                  >
+                    {children.map((child) =>
+                      typeof child === 'function'
+                        ? child({ isInViewport })
+                        : child
+                    )}
+                  </div>
+                </Card>
               </div>
-            )}
-            <div
-              className={cx(
-                classes.widgetContent,
-                !disablePadding && classes.widgetPadding
-              )}
-            >
-              {children}
-            </div>
-          </Card>
-        </div>
-      ),
-      memoProps: [style, className, header, theme.palette.mode, canMove]
-    });
-  }
-);
+            );
+          }}
+        </ExpandableContainer>
+      </div>
+    ),
+    memoProps: isInViewport
+      ? [
+          style,
+          className,
+          header,
+          theme.palette.mode,
+          canMove,
+          isInViewport,
+          ...additionalMemoProps
+        ]
+      : [isInViewport, theme.palette.mode, style]
+  });
+};
 
 export default Item;

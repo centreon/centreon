@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,21 +36,30 @@ use Core\TimePeriod\Domain\Model\Day;
 use Core\TimePeriod\Domain\Model\ExtraTimePeriod;
 use Core\TimePeriod\Domain\Model\Template;
 use Core\TimePeriod\Domain\Model\TimePeriod;
+use Core\TimePeriod\Domain\Rules\TimePeriodRuleStrategyInterface;
+use Throwable;
+use Traversable;
 
 final class FindTimePeriods
 {
     use LoggerTrait;
 
+    /** @var TimePeriodRuleStrategyInterface[] */
+    private array $strategies;
+
     /**
      * @param ReadTimePeriodRepositoryInterface $readTimePeriodRepository
      * @param RequestParametersInterface $requestParameters
      * @param ContactInterface $user
+     * @param Traversable<TimePeriodRuleStrategyInterface> $strategies
      */
     public function __construct(
         readonly private ReadTimePeriodRepositoryInterface $readTimePeriodRepository,
         readonly private RequestParametersInterface $requestParameters,
-        readonly private ContactInterface $user
+        readonly private ContactInterface $user,
+        Traversable $strategies,
     ) {
+        $this->strategies = iterator_to_array($strategies);
     }
 
     /**
@@ -67,7 +76,7 @@ final class FindTimePeriods
                     'user_id' => $this->user->getId(),
                 ]);
                 $presenter->setResponseStatus(
-                    new ForbiddenResponse(TimeperiodException::accessNotAllowed()->getMessage())
+                    new ForbiddenResponse(TimePeriodException::accessNotAllowed()->getMessage())
                 );
 
                 return;
@@ -75,7 +84,7 @@ final class FindTimePeriods
             $this->info('Find the time periods', ['parameters' => $this->requestParameters->getSearch()]);
             $timePeriods = $this->readTimePeriodRepository->findByRequestParameter($this->requestParameters);
             $presenter->present($this->createResponse($timePeriods));
-        } catch (\Throwable $ex) {
+        } catch (Throwable $ex) {
             $presenter->setResponseStatus(
                 new ErrorResponse(TimePeriodException::errorWhenSearchingForAllTimePeriods()->getMessage())
             );
@@ -121,6 +130,7 @@ final class FindTimePeriods
                     ],
                     $timePeriod->getExtraTimePeriods()
                 ),
+                'in_period' => $timePeriod->isDateTimeIncludedInPeriod(new \DateTimeImmutable(), $this->strategies),
             ];
         }
 

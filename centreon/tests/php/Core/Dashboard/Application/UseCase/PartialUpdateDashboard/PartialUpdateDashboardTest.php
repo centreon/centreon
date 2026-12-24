@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,25 +23,28 @@ declare(strict_types=1);
 
 namespace Tests\Core\Dashboard\Application\UseCase\PartialUpdateDashboard;
 
-use Core\Dashboard\Domain\Model\Dashboard;
-use Core\Dashboard\Domain\Model\DashboardRights;
-use Core\Application\Common\UseCase\ErrorResponse;
-use Core\Application\Common\UseCase\ForbiddenResponse;
-use Core\Application\Common\UseCase\NoContentResponse;
-use Core\Dashboard\Domain\Model\Refresh;
 use Centreon\Domain\Common\Assertion\AssertionException;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
-use Core\Application\Common\UseCase\InvalidArgumentResponse;
-use Core\Dashboard\Application\Exception\DashboardException;
-use Core\Dashboard\Domain\Model\Refresh\RefreshType;
 use Centreon\Domain\Repository\Interfaces\DataStorageEngineInterface;
-use Core\Dashboard\Application\Repository\ReadDashboardRepositoryInterface;
-use Core\Dashboard\Application\Repository\WriteDashboardRepositoryInterface;
+use Core\Application\Common\UseCase\ErrorResponse;
+use Core\Application\Common\UseCase\ForbiddenResponse;
+use Core\Application\Common\UseCase\InvalidArgumentResponse;
+use Core\Application\Common\UseCase\NoContentResponse;
+use Core\Dashboard\Application\Exception\DashboardException;
 use Core\Dashboard\Application\Repository\ReadDashboardPanelRepositoryInterface;
+use Core\Dashboard\Application\Repository\ReadDashboardRepositoryInterface;
 use Core\Dashboard\Application\Repository\ReadDashboardShareRepositoryInterface;
 use Core\Dashboard\Application\Repository\WriteDashboardPanelRepositoryInterface;
+use Core\Dashboard\Application\Repository\WriteDashboardRepositoryInterface;
 use Core\Dashboard\Application\UseCase\PartialUpdateDashboard\PartialUpdateDashboard;
 use Core\Dashboard\Application\UseCase\PartialUpdateDashboard\PartialUpdateDashboardRequest;
+use Core\Dashboard\Application\UseCase\PartialUpdateDashboard\Request\ThumbnailRequestDto;
+use Core\Dashboard\Domain\Model\Dashboard;
+use Core\Dashboard\Domain\Model\DashboardRights;
+use Core\Dashboard\Domain\Model\Refresh;
+use Core\Dashboard\Domain\Model\Refresh\RefreshType;
+use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 beforeEach(function (): void {
     $this->presenter = new PartialUpdateDashboardPresenterStub();
@@ -53,16 +56,20 @@ beforeEach(function (): void {
         $this->writeDashboardPanelRepository = $this->createMock(WriteDashboardPanelRepositoryInterface::class),
         $this->createMock(DataStorageEngineInterface::class),
         $this->rights = $this->createMock(DashboardRights::class),
-        $this->contact = $this->createMock(ContactInterface::class)
+        $this->contact = $this->createMock(ContactInterface::class),
+        $this->readAccessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class),
+        $this->eventDispatcher = $this->createMock(EventDispatcher::class),
+        $this->isCloudPlatform = false
     );
 
     $this->testedPartialUpdateDashboardRequest = new PartialUpdateDashboardRequest();
     $this->testedPartialUpdateDashboardRequest->name = 'updated-dashboard';
+    $this->testedPartialUpdateDashboardRequest->thumbnail = new ThumbnailRequestDto(null, __DIR__, 'logo.jpg');
+    $this->testedPartialUpdateDashboardRequest->thumbnail->content = file_get_contents(__DIR__ . '/logo.jpg');
 
     $this->testedDashboard = new Dashboard(
         $this->testedDashboardId = random_int(1, 1_000_000),
         $this->testedDashboardName = uniqid('name', true),
-        $this->testedDashboardDescription = uniqid('description', true),
         $this->testedDashboardCreatedBy = random_int(1, 1_000_000),
         $this->testedDashboardUpdatedBy = random_int(1, 1_000_000),
         $this->testedDashboardCreatedAt = new \DateTimeImmutable('2023-05-09T12:00:00+00:00'),
@@ -132,7 +139,7 @@ it(
         $this->rights->expects($this->once())
             ->method('hasAdminRole')->willReturn(false);
         $this->rights->expects($this->once())
-            ->method('canAccess')->willReturn(false);
+            ->method('canCreate')->willReturn(false);
 
         ($this->useCase)($this->testedDashboardId, $this->testedPartialUpdateDashboardRequest, $this->presenter);
 
@@ -204,7 +211,7 @@ it(
         $this->rights->expects($this->once())
             ->method('hasAdminRole')->willReturn(false);
         $this->rights->expects($this->once())
-            ->method('canAccess')->willReturn(false);
+            ->method('canCreate')->willReturn(false);
 
         ($this->useCase)($this->testedDashboardId, $this->testedPartialUpdateDashboardRequest, $this->presenter);
 
@@ -239,7 +246,7 @@ it(
         $this->rights->expects($this->once())
             ->method('hasAdminRole')->willReturn(false);
         $this->rights->expects($this->once())
-            ->method('canAccess')->willReturn(true);
+            ->method('canCreate')->willReturn(true);
         $this->contact->expects($this->atLeastOnce())
             ->method('getId')->willReturn(1);
         $this->rights->expects($this->once())
@@ -262,7 +269,7 @@ it(
         $this->rights->expects($this->once())
             ->method('hasAdminRole')->willReturn(false);
         $this->rights->expects($this->once())
-            ->method('canAccess')->willReturn(true);
+            ->method('canCreate')->willReturn(true);
         $this->contact->expects($this->atLeastOnce())
             ->method('getId')->willReturn(1);
         $this->writeDashboardRepository->expects($this->once())
@@ -280,4 +287,3 @@ it(
         expect($presentedData)->toBeInstanceOf(NoContentResponse::class);
     }
 );
-

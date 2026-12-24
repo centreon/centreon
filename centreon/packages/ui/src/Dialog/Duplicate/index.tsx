@@ -1,11 +1,10 @@
-import { useState } from 'react';
-
-import { isEmpty, or } from 'ramda';
-import { makeStyles } from 'tss-react/mui';
-
 import TextField from '@mui/material/TextField';
 
-import Dialog, { Props as DialogProps } from '..';
+import { isEmpty, or } from 'ramda';
+import { useState } from 'react';
+import { makeStyles } from 'tss-react/mui';
+
+import Dialog, { type Props as DialogProps } from '..';
 
 type Props = DialogProps & {
   labelInput?: string;
@@ -22,22 +21,27 @@ const Duplicate = ({
   labelInput = 'Count',
   labelConfirm = 'Duplicate',
   labelTitle = 'Duplicate',
-  limit = Infinity,
+  limit = Number.POSITIVE_INFINITY,
   onConfirm,
   ...rest
 }: Props): JSX.Element => {
   const { classes } = useStyles();
-  const [value, setValue] = useState(1);
+  const [value, setValue] = useState<string | number>(1);
 
-  const handleChange = ({ target }): void => {
+  const handleChange = ({
+    target
+  }: React.ChangeEvent<HTMLInputElement>): void => {
     setValue(target.value);
   };
 
-  const handleConfirm = (event): void => {
+  const handleConfirm = (event: React.MouseEvent<HTMLButtonElement>): void => {
     onConfirm(event, value);
   };
 
-  const isConfirmDisabled = or(isEmpty(value), parseInt(value, 10) > limit);
+  const isConfirmDisabled = or(
+    isEmpty(value),
+    Number.parseInt(value as unknown as string, 10) > limit
+  );
 
   return (
     <Dialog
@@ -50,19 +54,21 @@ const Duplicate = ({
     >
       <TextField
         autoFocus
-        fullWidth
         className={classes.container}
         color="primary"
-        inputProps={{
-          'aria-label': 'Duplications',
-          max: limit,
-          min: 1
-        }}
+        fullWidth
         label={labelInput}
         margin="dense"
+        onChange={handleChange}
+        slotProps={{
+          htmlInput: {
+            'aria-label': 'Duplications',
+            max: limit,
+            min: 1
+          }
+        }}
         type="number"
         value={value}
-        onChange={handleChange}
       />
     </Dialog>
   );

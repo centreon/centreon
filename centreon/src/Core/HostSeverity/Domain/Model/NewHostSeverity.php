@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,11 +28,11 @@ use Centreon\Domain\Common\Assertion\Assertion;
 
 class NewHostSeverity
 {
-    public const MAX_NAME_LENGTH = 200,
-        MAX_ALIAS_LENGTH = 200,
-        MAX_COMMENT_LENGTH = 65535,
-        MIN_LEVEL_VALUE = -128,
-        MAX_LEVEL_VALUE = 127;
+    public const MAX_NAME_LENGTH = 200;
+    public const MAX_ALIAS_LENGTH = 200;
+    public const MAX_COMMENT_LENGTH = 65535;
+    public const MIN_LEVEL_VALUE = -128;
+    public const MAX_LEVEL_VALUE = 127;
 
     protected bool $isActivated = true;
 
@@ -50,7 +50,7 @@ class NewHostSeverity
         protected string $name,
         protected string $alias,
         protected int $level,
-        protected int $iconId
+        protected int $iconId,
     ) {
         $this->name = trim($name);
         $this->alias = trim($alias);

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,13 +21,14 @@
 
 namespace CentreonLegacy\Core\Module;
 
+use App\Upgrade\Domain\Model\MigrationSet;
 use CentreonLegacy\Core\Utils\Utils;
 use CentreonLegacy\ServiceProvider;
 use Psr\Container\ContainerInterface;
 
 class Module
 {
-    /** @var \CentreonLegacy\Core\Module\Information */
+    /** @var Information */
     protected $informationObj;
 
     /** @var string */
@@ -36,20 +37,20 @@ class Module
     /** @var int */
     protected $moduleId;
 
-    /** @var \CentreonLegacy\Core\Utils\Utils */
+    /** @var Utils */
     protected $utils;
 
     /** @var array */
     protected $moduleConfiguration;
 
-    /** @var \Psr\Container\ContainerInterface */
+    /** @var ContainerInterface */
     protected $services;
 
     /**
-     * @param \Psr\Container\ContainerInterface $services
-     * @param \CentreonLegacy\Core\Module\Information $informationObj
+     * @param ContainerInterface $services
+     * @param Information $informationObj
      * @param string $moduleName
-     * @param \CentreonLegacy\Core\Utils\Utils $utils
+     * @param Utils $utils
      * @param int $moduleId
      */
     public function __construct(
@@ -57,7 +58,7 @@ class Module
         ?Information $informationObj = null,
         $moduleName = '',
         ?Utils $utils = null,
-        $moduleId = null
+        $moduleId = null,
     ) {
         $this->moduleId = $moduleId;
         $this->services = $services;
@@ -76,5 +77,58 @@ class Module
     public function getModulePath($moduleName = '')
     {
         return $this->utils->buildPath('/modules/' . $moduleName);
+    }
+
+    /**
+     * Before any script: the migrations of a module with an unsupported name could never run.
+     *
+     * @throws \RuntimeException
+     */
+    protected function assertMigrationsCanRun(): void
+    {
+        if (! $this->hasMigrations()) {
+            return;
+        }
+
+        try {
+            MigrationSet::module($this->moduleName);
+        } catch (\InvalidArgumentException $exception) {
+            throw new \RuntimeException(
+                \sprintf('The module "%s" ships migrations that cannot run: %s', $this->moduleName, $exception->getMessage()),
+                0,
+                $exception,
+            );
+        }
+    }
+
+    /**
+     * @throws \RuntimeException
+     */
+    protected function migrate(): void
+    {
+        if (! $this->hasMigrations()) {
+            return;
+        }
+
+        $this->services->get(ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER)->migrate($this->moduleName);
+    }
+
+    /**
+     * So that a reinstallation starts over: uninstall.sql drops what the migrations created.
+     */
+    protected function forgetUpgradeHistory(): void
+    {
+        $this->services->get(ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS)->clear($this->moduleName);
+
+        if (! MigrationSet::isModuleName($this->moduleName)) {
+            return;
+        }
+
+        $this->services->get('configuration_db')->executeStatement('DROP TABLE IF EXISTS `' . MigrationSet::module($this->moduleName)->metadataTable() . '`');
+    }
+
+    private function hasMigrations(): bool
+    {
+        return $this->services->get('filesystem')->exists($this->getModulePath($this->moduleName) . '/migrations');
     }
 }

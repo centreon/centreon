@@ -1,21 +1,16 @@
-import { makeStyles } from 'tss-react/mui';
-
 import IconCheck from '@mui/icons-material/CheckOutlined';
 import Divider from '@mui/material/Divider';
 import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Popper from '@mui/material/Popper';
-import ListItem from '@mui/material/ListItem';
 
-import {
-  labelCheck,
-  labelCheckDescription,
-  labelForcedCheck,
-  labelForcedCheckDescription
-} from '../../../translatedLabels';
+import { makeStyles } from 'tss-react/mui';
 
+import { labelCheck, labelForcedCheck } from '../../../translatedLabels';
+import { Data } from '../../model';
 import Text from './Text';
 
 const useStyles = makeStyles()((theme) => ({
@@ -80,8 +75,9 @@ const CheckOptionsList = ({
   isDefaultChecked,
   onClickForcedCheck,
   onClickCheck,
-  disabled
-}: Props): JSX.Element => {
+  disabled,
+  ...rest
+}: Props & Data['listOptions']): JSX.Element => {
   const { classes } = useStyles();
   const { disableForcedCheck, disableCheck } = disabled;
 
@@ -92,19 +88,19 @@ const CheckOptionsList = ({
       open={open}
       placement="bottom-start"
     >
-      <List disablePadding className={classes.container}>
+      <List className={classes.container} disablePadding>
         <ListItem disableGutters disablePadding>
           <ListItemButton
-            disableGutters
             className={classes.button}
             disabled={disableCheck}
+            disableGutters
             onClick={onClickCheck}
           >
             <Icon display={isDefaultChecked} />
             <ListItemText
               className={classes.itemText}
               primary={
-                <Text description={labelCheckDescription} title={labelCheck} />
+                <Text description={rest.descriptionCheck} title={labelCheck} />
               }
             />
           </ListItemButton>
@@ -112,9 +108,9 @@ const CheckOptionsList = ({
         <Divider variant="middle" />
         <ListItem disableGutters disablePadding>
           <ListItemButton
-            disableGutters
             className={classes.button}
             disabled={disableForcedCheck}
+            disableGutters
             onClick={onClickForcedCheck}
           >
             <Icon display={!isDefaultChecked} />
@@ -123,7 +119,7 @@ const CheckOptionsList = ({
               className={classes.itemText}
               primary={
                 <Text
-                  description={labelForcedCheckDescription}
+                  description={rest.descriptionForcedCheck}
                   title={labelForcedCheck}
                 />
               }

@@ -1,0 +1,267 @@
+---
+name: release-trigger-builds
+run-name: 'release-trigger-builds ${{ inputs.dispatch_target_release_branch }} ${{ inputs.dispatch_content }}${{ inputs.release_number && format('' {0}'', inputs.release_number) || '''' }}${{ inputs.replace_unrecorded_tag && '' (replace tag)'' || '''' }}${{ inputs.dry_run && '' (dry run)'' || '''' }}'
+
+# Two modes, chosen by "testing_tag_builds" in release-components.json at the target branch:
+# legacy (dispatch on the branch, job 1 only) or testing tag (job 1 checks + tags, job 2 records + dispatches).
+# Design and diagrams: delivery-tooling docs/release/testing-bundles.md and testing-bundles-flow.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      dispatch_target_release_branch:
+        description: "Release or hotfix branch to trigger"
+        required: true
+      dispatch_content:
+        description: "Dispatch content mode (affects what workflow is going to be triggered)"
+        required: true
+        type: choice
+        options:
+          - REGULAR # Centreon components only without libs
+          - CHANGED_ONLY # Anything that received a change
+          - FULL # Centreon components + libs
+      release_number:
+        description: "Release number YYYYMMNN (testing-tag mode only): release = YYYYMM00, hotfix = YYYYMM01.."
+        required: false
+        default: ""
+      dry_run:
+        description: "Check and show what would be created and dispatched, without doing it"
+        required: false
+        type: boolean
+        default: true
+      abandon_previous_bundle:
+        description: "Tick only after re-running the stuck component runs failed: the opener then opens bundle N+1 although bundle N has components without state"
+        required: false
+        type: boolean
+        default: false
+      bundle_repositories:
+        description: "Opener only (testing-tag mode): repositories taking part in the bundle, space separated. The bundle is complete once each has reported: remove the ones this release or hotfix skips"
+        required: false
+        default: "centreon-collect centreon centreon-modules"
+      replace_unrecorded_tag:
+        description: "Wrong inputs on the last run here: tag the same commit again with these inputs. Only while that run recorded nothing and started no build (cancelled before its job 2 recorded); otherwise start bundle N+1 from the opener. Never re-run the replaced run afterwards"
+        required: false
+        type: boolean
+        default: false
+
+# one run at a time per branch (two runs would pick the same bundle number); GitHub keeps at most one
+# waiting run per group: a third dispatch cancels the one still waiting
+concurrency:
+  group: release-trigger-builds-${{ inputs.dispatch_target_release_branch }}
+  cancel-in-progress: false
+
+env:
+  BUCKET: release-orchestrator
+  # tests only: true reads and writes the bundle status under dry-run/. The component reporters
+  # (release-bundle-status) need dry_run: true as well, or they report under bundles/
+  STATUS_DRY_RUN: "false"
+
+jobs:
+  dependency-scan:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: centreon/security-tools/.github/workflows/dependency-analysis.yml@main
+
+  release-trigger-builds:
+    needs: [dependency-scan]
+    if: github.repository == 'centreon/centreon'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    outputs:
+      mode: ${{ steps.prepare.outputs.mode }}
+      branch: ${{ steps.prepare.outputs.branch }}
+      head_sha: ${{ steps.prepare.outputs.head_sha }}
+      previous_stable_bundle_tag: ${{ steps.prepare.outputs.previous_stable_bundle_tag }}
+      previous_stable_bundle_tag_sha: ${{ steps.prepare.outputs.previous_stable_bundle_tag_sha }}
+      release_scope: ${{ steps.prepare.outputs.release_scope }}
+      tag: ${{ steps.validate.outputs.tag }}
+      role: ${{ steps.validate.outputs.role }}
+      bundle_repos: ${{ steps.validate.outputs.bundle_repos }}
+      stopped: ${{ steps.tag.outputs.stopped }}
+      tag_object: ${{ steps.tag.outputs.tag_object }}
+      abandoned_bundle: ${{ steps.validate.outputs.abandoned_bundle }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # logic shared by the 3 repos, components from release-components.json read at the branch
+      - name: Get references and the mode of the branch
+        id: prepare
+        env:
+          DISPATCH_TARGET_RELEASE_BRANCH: ${{ inputs.dispatch_target_release_branch }}
+          RELEASE_NUMBER: ${{ inputs.release_number }}
+          REPLACE_UNRECORDED_TAG: ${{ inputs.replace_unrecorded_tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          BRANCH_TOKEN: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
+        run: .github/scripts/release/release-trigger-builds.sh prepare
+
+      # --- legacy mode: dispatch on the branch ---
+
+      - name: Detect changed components since last stable release bundle tag
+        if: steps.prepare.outputs.mode == 'legacy'
+        uses: ./.github/actions/release-detect-changed-components
+        with:
+          base_sha: ${{ steps.prepare.outputs.previous_stable_bundle_tag_sha }}
+          head_sha: ${{ steps.prepare.outputs.head_sha }}
+          components_file: ${{ steps.prepare.outputs.components_file }}
+
+      - name: Generate release summary
+        if: steps.prepare.outputs.mode == 'legacy'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          BASE_SHA: ${{ steps.prepare.outputs.previous_stable_bundle_tag_sha }}
+          HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
+          PREVIOUS_RELEASE_BUNDLE_TAG: ${{ steps.prepare.outputs.previous_stable_bundle_tag }}
+          NEW_BRANCH: ${{ steps.prepare.outputs.branch }}
+        with:
+          script: await require('./.github/scripts/release/release-summary.js')({ core })
+
+      - name: Trigger components on selected branch
+        if: steps.prepare.outputs.mode == 'legacy'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODE: legacy
+          DISPATCH_CONTENT: ${{ inputs.dispatch_content }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          BRANCH: ${{ steps.prepare.outputs.branch }}
+          HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
+          COMPONENTS_FILE: ${{ steps.prepare.outputs.components_file }}
+          CHANGED_FILE: artifacts/changed-components.txt
+        run: .github/scripts/release/release-trigger-builds.sh dispatch
+
+      # --- testing-tag mode, job 1: every check, then the tag ---
+
+      - name: Detect changed components (plan)
+        if: steps.prepare.outputs.mode == 'testing'
+        env:
+          BASE_SHA: ${{ steps.prepare.outputs.previous_stable_bundle_tag_sha }}
+          HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
+          COMPONENTS_FILE: ${{ steps.prepare.outputs.components_file }}
+        run: .github/scripts/release/release-detect-changed-components.sh "$BASE_SHA" "$HEAD_SHA" "$COMPONENTS_FILE"
+
+      # a dry run still checks what it can when the bucket is not reachable
+      - name: Get credentials for the bundle status bucket
+        id: aws
+        if: steps.prepare.outputs.mode == 'testing'
+        continue-on-error: ${{ inputs.dry_run }}
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.RELEASE_ORCHESTRATOR_TRIGGER_ROLE_ARN }}
+          role-session-name: release-trigger-builds-${{ github.run_id }}
+          aws-region: eu-west-1
+
+      - name: Check the release and pick the bundle
+        id: validate
+        if: steps.prepare.outputs.mode == 'testing'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REMOTE_TOKEN: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
+          S3_AVAILABLE: ${{ steps.aws.outcome == 'success' }}
+          RELEASE_NUMBER: ${{ inputs.release_number }}
+          DISPATCH_CONTENT: ${{ inputs.dispatch_content }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          ABANDON_PREVIOUS_BUNDLE: ${{ inputs.abandon_previous_bundle }}
+          BUNDLE_REPOSITORIES: ${{ inputs.bundle_repositories }}
+          REPLACE_UNRECORDED_TAG: ${{ inputs.replace_unrecorded_tag }}
+          BRANCH: ${{ steps.prepare.outputs.branch }}
+          BRANCH_EXISTS: ${{ steps.prepare.outputs.branch_exists }}
+          HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
+          RELEASE_SCOPE: ${{ steps.prepare.outputs.release_scope }}
+          RELEASE_TYPE: ${{ steps.prepare.outputs.release_type }}
+          MAJOR: ${{ steps.prepare.outputs.major }}
+          COMPONENTS_FILE: ${{ steps.prepare.outputs.components_file }}
+          CHANGED_FILE: artifacts/changed-components.txt
+        run: .github/scripts/release/release-trigger-builds.sh validate
+
+      - name: Create the branch if needed, then the testing tag
+        id: tag
+        if: steps.prepare.outputs.mode == 'testing'
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          BRANCH_TOKEN: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
+          BRANCH: ${{ steps.prepare.outputs.branch }}
+          BRANCH_EXISTS: ${{ steps.prepare.outputs.branch_exists }}
+          BRANCH_BASE: ${{ steps.prepare.outputs.branch_base }}
+          HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
+          TAG: ${{ steps.validate.outputs.tag }}
+          STOP_AFTER_BRANCH: ${{ steps.validate.outputs.stop_after_branch }}
+          REPLACE_TAG: ${{ steps.validate.outputs.replace_tag }}
+        run: .github/scripts/release/release-trigger-builds.sh tag
+
+  # testing-tag mode, job 2: re-runnable with "Re-run failed jobs" (same tag, same plan)
+  record-and-dispatch:
+    needs: [release-trigger-builds]
+    if: needs.release-trigger-builds.outputs.mode == 'testing' && needs.release-trigger-builds.outputs.stopped != 'true'
+    runs-on: ubuntu-26.04
+    # the dispatch step waits for each stage of the build order: above its own limit (STAGE_WAIT_MINUTES)
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    env:
+      DRY_RUN: ${{ inputs.dry_run }}
+      DISPATCH_CONTENT: ${{ inputs.dispatch_content }}
+      BRANCH: ${{ needs.release-trigger-builds.outputs.branch }}
+      HEAD_SHA: ${{ needs.release-trigger-builds.outputs.head_sha }}
+      TAG: ${{ needs.release-trigger-builds.outputs.tag }}
+      ROLE: ${{ needs.release-trigger-builds.outputs.role }}
+      BUNDLE_REPOS: ${{ needs.release-trigger-builds.outputs.bundle_repos }}
+      RELEASE_SCOPE: ${{ needs.release-trigger-builds.outputs.release_scope }}
+      PREVIOUS_STABLE_BUNDLE_TAG: ${{ needs.release-trigger-builds.outputs.previous_stable_bundle_tag }}
+      ABANDONED_BUNDLE: ${{ needs.release-trigger-builds.outputs.abandoned_bundle }}
+      TAG_OBJECT: ${{ needs.release-trigger-builds.outputs.tag_object }}
+      CHANGED_FILE: artifacts/changed-components.txt
+      COMMIT_LISTS_DIR: artifacts/commit-lists
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Read the components mapping at the tagged commit
+        id: mapping
+        run: .github/scripts/release/release-trigger-builds.sh mapping
+
+      - name: Detect changed components since last stable release bundle tag
+        uses: ./.github/actions/release-detect-changed-components
+        with:
+          base_sha: ${{ needs.release-trigger-builds.outputs.previous_stable_bundle_tag_sha }}
+          head_sha: ${{ needs.release-trigger-builds.outputs.head_sha }}
+          components_file: ${{ steps.mapping.outputs.components_file }}
+
+      - name: Generate release summary
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          BASE_SHA: ${{ needs.release-trigger-builds.outputs.previous_stable_bundle_tag_sha }}
+          PREVIOUS_RELEASE_BUNDLE_TAG: ${{ needs.release-trigger-builds.outputs.previous_stable_bundle_tag }}
+          NEW_BRANCH: ${{ needs.release-trigger-builds.outputs.tag }}
+        with:
+          script: await require('./.github/scripts/release/release-summary.js')({ core })
+
+      - name: Get credentials for the bundle status bucket
+        if: inputs.dry_run == false
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.RELEASE_ORCHESTRATOR_TRIGGER_ROLE_ARN }}
+          role-session-name: release-trigger-builds-${{ github.run_id }}-${{ github.run_attempt }}
+          aws-region: eu-west-1
+
+      - name: Record the bundle in the status bucket
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMPONENTS_FILE: ${{ steps.mapping.outputs.components_file }}
+        run: .github/scripts/release/release-trigger-builds.sh record
+
+      - name: Trigger components on the testing tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODE: testing
+          COMPONENTS_FILE: ${{ steps.mapping.outputs.components_file }}
+        run: .github/scripts/release/release-trigger-builds.sh dispatch

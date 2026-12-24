@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,19 +19,18 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Infrastructure\API\FindMedias;
 
 use Centreon\Application\Controller\AbstractController;
 use Core\Media\Application\UseCase\FindMedias\FindMedias;
 use Core\Media\Application\UseCase\FindMedias\FindMediasPresenterInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 final class FindMediasController extends AbstractController
 {
-    public function __invoke(Request $request, FindMedias $useCase, FindMediasPresenterInterface $presenter): Response
+    public function __invoke(FindMedias $useCase, FindMediasPresenterInterface $presenter): Response
     {
         $this->denyAccessUnlessGrantedForApiConfiguration();
 

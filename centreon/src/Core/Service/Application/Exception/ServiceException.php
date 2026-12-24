@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -57,6 +57,14 @@ class ServiceException extends \Exception
     public static function accessNotAllowed(): self
     {
         return new self(_('You are not allowed to access services'));
+    }
+
+    /**
+     * @return self
+     */
+    public static function accessNotAllowedForRealTime(): self
+    {
+        return new self(_('You are not allowed to access services in the real time context'));
     }
 
     /**
@@ -165,5 +173,13 @@ class ServiceException extends \Exception
             ),
             self::CODE_CONFLICT
         );
+    }
+
+    /**
+     * @return ServiceException
+     */
+    public static function errorWhileRetrievingServiceStatusesCount(): self
+    {
+        return new self(_('Error while retrieving service statuses distribution'));
     }
 }

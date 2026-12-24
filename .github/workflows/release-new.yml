@@ -1,0 +1,269 @@
+---
+name: release-new
+run-name: "${{ inputs.dry_run && 'dry run of ' || '' }}${{ inputs.release_scope }} ${{ inputs.release_type }} of branch ${{ inputs.release_branch }} (release number ${{ inputs.release_number }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_branch:
+        description: 'Release or hotfix branch name'
+        required: true
+        default: '' # Default is empty, to avoid any accident
+        type: string
+      release_number:
+        description: 'Release number using YYYYMMDD format'
+        required: true
+        default: '00000000' # Default, should return an error if left untouched
+        type: string
+      release_type:
+        description: 'Release type, affects context of release action'
+        required: true
+        default: 'release' # Default is release
+        type: choice
+        options:
+          - hotfix
+          - release
+      release_scope:
+        description: 'Release scope, affects context of release action'
+        type: choice
+        options:
+          - cloud
+          - onprem
+      dry_run:
+        description: 'Dry run: run every check and list the writes without doing them. Untick to release.'
+        type: boolean
+        default: true
+      skip_bundle_check:
+        description: 'Skip the testing bundle check (only when the bundle was checked by hand)'
+        type: boolean
+        default: false
+
+# Tag pushes are not idempotent: a second run on the same train fails mid-loop, having pushed some
+# tags and not others. Never cancel-in-progress, which would strand a release between tags.
+concurrency:
+  group: release-new-${{ inputs.release_scope }}-${{ inputs.release_branch }}
+  cancel-in-progress: false
+
+jobs:
+  dependency-scan:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: centreon/security-tools/.github/workflows/dependency-analysis.yml@main
+
+  check-inputs:
+    needs: [dependency-scan]
+    if: ${{ github.repository == 'centreon/centreon' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    env:
+      RELEASE_BRANCH: ${{ inputs.release_branch }}
+      RELEASE_NUMBER: ${{ inputs.release_number }}
+      RELEASE_TYPE: ${{ inputs.release_type }}
+      RELEASE_SCOPE: ${{ inputs.release_scope }}
+    steps:
+      # release-new is dispatched from develop only: every other ref carries an older copy of it
+      - name: Check the ref the workflow is dispatched from
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/develop" ]]; then
+            echo "::error::release-new must be dispatched from develop (Use workflow from: develop), got $GITHUB_REF"
+            exit 1
+          fi
+        shell: bash
+
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Fight against empty inputs
+        run: |
+          if [[ -z "$RELEASE_BRANCH" || -z "$RELEASE_NUMBER" || "$RELEASE_NUMBER" == "00000000" ]]; then
+            echo "Invalid inputs were given for release-branch ($RELEASE_BRANCH) or release-number ($RELEASE_NUMBER). Exiting."
+            exit 1
+          else
+            echo "Inputs are not empty."
+          fi
+        shell: bash
+      - name: Check release branch and release type inputs coherence
+        run: |
+          # Extract release branch prefix
+          RELEASE_BRANCH_PREFIX="${RELEASE_BRANCH%%-*}"
+
+          echo "Checking inputs coherence on $RELEASE_BRANCH..."
+          if [[ "$RELEASE_BRANCH_PREFIX" == "$RELEASE_TYPE" ]]; then
+            echo "Inputs are ok, continue."
+          else
+            echo "Inputs are NOT ok, exiting."
+            exit 1
+          fi
+        shell: bash
+      - name: Check if release or hotfix branch exists
+        run: |
+          echo "Given inputs:"
+          echo "Release branch: $RELEASE_BRANCH"
+          echo "Release number: $RELEASE_NUMBER"
+          echo "Release type: $RELEASE_TYPE"
+          echo "Release scope: $RELEASE_SCOPE"
+          echo "Checking for release branch based on workflow input..."
+          if git ls-remote --exit-code --heads origin "refs/heads/$RELEASE_BRANCH"; then
+            echo "Branch $RELEASE_BRANCH does exist, using it as reference for versions."
+          else
+            echo "Branch $RELEASE_BRANCH does not exist, exiting."
+            exit 1
+          fi
+        shell: bash
+
+  # Lines built from testing tags only: the packages in testing must come from the head being released.
+  # Rules: delivery-tooling docs/release/testing-bundles.md ("release-new guard"). Legacy lines are skipped.
+  check-testing-bundle:
+    needs: [check-inputs]
+    if: ${{ github.repository == 'centreon/centreon' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      head_sha: ${{ steps.check.outputs.head_sha }}
+    env:
+      RELEASE_BRANCH: ${{ inputs.release_branch }}
+      RELEASE_NUMBER: ${{ inputs.release_number }}
+      RELEASE_TYPE: ${{ inputs.release_type }}
+      RELEASE_SCOPE: ${{ inputs.release_scope }}
+      SKIP_BUNDLE_CHECK: ${{ inputs.skip_bundle_check }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Read the mode of the release branch
+        id: mode
+        run: bash .github/scripts/release/release-new-bundle-guard.sh mode
+        shell: bash
+
+      # the AWS login below fails without saying why: say it first
+      - name: Check what the bundle check needs
+        if: steps.mode.outputs.mode != 'legacy'
+        env:
+          ROLE_SECRET_SET: ${{ secrets.RELEASE_ORCHESTRATOR_TRIGGER_ROLE_ARN != '' }}
+        run: |
+          problem=""
+          [[ "$GITHUB_REF_NAME" == "develop" ]] || problem="release-new was dispatched from $GITHUB_REF_NAME: the testing bundles can only be read from develop"
+          [[ "$ROLE_SECRET_SET" == "true" ]] || problem="the secret RELEASE_ORCHESTRATOR_TRIGGER_ROLE_ARN is not available to this repository"
+          [[ -n "$problem" ]] || exit 0
+          if [[ "$SKIP_BUNDLE_CHECK" == "true" ]]; then
+            echo "::warning::Testing bundle check: $problem (skip_bundle_check is ticked, going on)"
+          else
+            echo "::error::Testing bundle check: $problem"
+            exit 1
+          fi
+        shell: bash
+
+      # same role as release-trigger-builds (read access to the bundles, trusted on develop only);
+      # its ARN is an organisation secret, as for the API documentation publication
+      - name: Configure AWS credentials
+        if: steps.mode.outputs.mode != 'legacy'
+        continue-on-error: ${{ inputs.skip_bundle_check }}
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.RELEASE_ORCHESTRATOR_TRIGGER_ROLE_ARN }}
+          role-session-name: release-new-${{ github.run_id }}
+          aws-region: eu-west-1
+
+      - name: Check the testing bundle of this release
+        id: check
+        run: bash .github/scripts/release/release-new-bundle-guard.sh check
+        shell: bash
+
+  release:
+    needs: [check-inputs, check-testing-bundle]
+    if: ${{ github.repository == 'centreon/centreon' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    outputs:
+      new_release_bundle_tag: ${{ steps.build_release_bundle_tag.outputs.new_release_bundle_tag }}
+    env:
+      RELEASE_BRANCH: ${{ inputs.release_branch }}
+      RELEASE_NUMBER: ${{ inputs.release_number }}
+      RELEASE_SCOPE: ${{ inputs.release_scope }}
+
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Build new release bundle tag
+        id: build_release_bundle_tag
+        run: |
+          set -eux
+
+          echo "Building release bundle tag."
+          # Expected output: release-cloud-YYYYMMNN-AA.BB or release-onprem-YYYYMMNN-AA.BB
+          # YYYY is year
+          # MM is month
+          # NN is stable release iteration number (00 is always the first one)
+          # AA.BB is major version (ex: 25.05)
+          NEW_RELEASE_BUNDLE_TAG="release-$RELEASE_SCOPE-$RELEASE_NUMBER"
+
+          # Extract major version from release_branch input
+          MAJOR_VERSION=$(echo "$RELEASE_BRANCH" | cut -d "-" -f2)
+
+          # Concatenate final NEW_RELEASE_BUNDLE_TAG
+          NEW_RELEASE_BUNDLE_TAG="release-$RELEASE_SCOPE-$RELEASE_NUMBER-$MAJOR_VERSION"
+
+          # Output to GITHUB_ENV
+          echo "new_release_bundle_tag=$NEW_RELEASE_BUNDLE_TAG" >> "$GITHUB_OUTPUT"
+          echo "major_version=$MAJOR_VERSION" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+      - name: Release
+        id: release
+        uses: ./.github/actions/release-new
+        with:
+          github_ref_name: ${{ github.ref_name }}
+          jira_project_id: ${{ secrets.JIRA_PROJECT_ID }}
+          jira_user_email: ${{ secrets.JIRA_RELEASE_USER }}
+          jira_api_token: ${{ secrets.JIRA_RELEASE_TOKEN }}
+          jira_base_url: ${{ secrets.JIRA_BASE_URL }}
+          release_number: ${{ inputs.release_number }}
+          release_type: ${{ inputs.release_type }}
+          release_scope: ${{ inputs.release_scope }}
+          release_bundle_tag: ${{ steps.build_release_bundle_tag.outputs.new_release_bundle_tag }}
+          release_branch: ${{ inputs.release_branch }}
+          centreon_technique_pat: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
+          major_version: ${{ steps.build_release_bundle_tag.outputs.major_version }}
+          expected_head_sha: ${{ needs.check-testing-bundle.outputs.head_sha }}
+          dry_run: ${{ inputs.dry_run }}
+
+  # Publishes this release's source tarballs to download.centreon.com.
+  #
+  # always(), not success(): a release job that dies after pushing some of its component tags still
+  # produced publishable tarballs, and the aggregator takes its truth from the tags that exist
+  # rather than from what release-new intended to push.
+  publish-sources:
+    needs: [release]
+    # not always(): a cancelled release must not publish. A failed one still can, because the
+    # tags it managed to push are real and their components are already building.
+    if: |
+      !cancelled() &&
+      github.repository == 'centreon/centreon' &&
+      needs.release.outputs.new_release_bundle_tag != '' &&
+      inputs.dry_run == false
+    # a called workflow can only narrow the caller's token, never widen it
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/publish-sources-download-site.yml
+    # only what the callee uses; GITHUB_TOKEN is provided to it automatically
+    secrets:
+      CENTREON_TECHNIQUE_PAT: ${{ secrets.CENTREON_TECHNIQUE_PAT }}
+      WEBAPP_REPO: ${{ secrets.WEBAPP_REPO }}
+    with:
+      bundle_tag: ${{ needs.release.outputs.new_release_bundle_tag }}

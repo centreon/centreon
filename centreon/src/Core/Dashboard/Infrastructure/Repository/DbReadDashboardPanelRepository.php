@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,11 +25,11 @@ namespace Core\Dashboard\Infrastructure\Repository;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\Log\LoggerTrait;
+use Centreon\Domain\Repository\RepositoryException;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
 use Core\Dashboard\Application\Repository\ReadDashboardPanelRepositoryInterface;
 use Core\Dashboard\Domain\Model\DashboardPanel;
-use Core\Infrastructure\Common\Repository\RepositoryException;
 
 /**
  * @phpstan-type DashboardPanelResultSet array{
@@ -160,7 +160,7 @@ class DbReadDashboardPanelRepository extends AbstractRepositoryDRB implements Re
      */
     private function jsonDecodeWidgetSettings(string $settings): array
     {
-        if ('' === $settings) {
+        if ($settings === '') {
             return [];
         }
 

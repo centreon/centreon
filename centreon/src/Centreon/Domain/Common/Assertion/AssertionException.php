@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,10 +48,10 @@ class AssertionException extends \Assert\InvalidArgumentException
     // Error codes of Centreon assertion start from 1000
 
     public const INVALID_MAX_DATE = 1001;
-    public const INVALID_IP_OR_DOMAIN = 1002;
     public const INVALID_CHARACTERS = 1003;
     public const INVALID_ARRAY_JSON_ENCODABLE = 1004;
     public const INVALID_MIN_DATE = 1005;
+    public const INVALID_URL_IP_OR_DOMAIN = 1006;
 
     /**
      * The extended constructor is here only to enforce the types used
@@ -68,7 +68,7 @@ class AssertionException extends \Assert\InvalidArgumentException
         int $code = 0,
         ?string $propertyPath = null,
         mixed $value = null,
-        array $constraints = []
+        array $constraints = [],
     ) {
         parent::__construct($message, $code, $propertyPath, $value, $constraints);
     }
@@ -85,7 +85,7 @@ class AssertionException extends \Assert\InvalidArgumentException
     public static function unauthorizedCharacters(
         string $value,
         string $unauthorizedCharacters,
-        ?string $propertyPath = null
+        ?string $propertyPath = null,
     ): self {
         return new self(
             sprintf(
@@ -113,7 +113,7 @@ class AssertionException extends \Assert\InvalidArgumentException
         string $value,
         int $valueLength,
         int $maxLength,
-        ?string $propertyPath = null
+        ?string $propertyPath = null,
     ): self {
         return new self(
             sprintf(
@@ -146,7 +146,7 @@ class AssertionException extends \Assert\InvalidArgumentException
         string $value,
         int $valueLength,
         int $minLength,
-        ?string $propertyPath = null
+        ?string $propertyPath = null,
     ): self {
         return new self(
             sprintf(
@@ -262,7 +262,7 @@ class AssertionException extends \Assert\InvalidArgumentException
     public static function maxDate(
         \DateTimeInterface $date,
         \DateTimeInterface $maxDate,
-        ?string $propertyPath = null
+        ?string $propertyPath = null,
     ): self {
         $value = $date->format('c');
 
@@ -291,7 +291,7 @@ class AssertionException extends \Assert\InvalidArgumentException
     public static function minDate(
         \DateTimeInterface $date,
         \DateTimeInterface $minDate,
-        ?string $propertyPath = null
+        ?string $propertyPath = null,
     ): self {
         $value = $date->format('c');
 
@@ -429,7 +429,7 @@ class AssertionException extends \Assert\InvalidArgumentException
         int|float $value,
         int|float $minValue,
         int|float $maxValue,
-        ?string $propertyPath = null
+        ?string $propertyPath = null,
     ): self {
         return new self(
             sprintf(
@@ -439,28 +439,6 @@ class AssertionException extends \Assert\InvalidArgumentException
                 $maxValue
             ),
             self::INVALID_RANGE,
-            $propertyPath,
-            $value
-        );
-    }
-
-    /**
-     * Exception when the value does not respect ip format.
-     *
-     * @param string $value Tested value
-     * @param string|null $propertyPath Property's path (ex: Host::maxCheckAttempts)
-     *
-     * @return self
-     */
-    public static function ipOrDomain(string $value, ?string $propertyPath = null): self
-    {
-        return new self(
-            sprintf(
-                _('[%s] The value "%s" was expected to be a valid ip address or domain name'),
-                $propertyPath,
-                $value
-            ),
-            self::INVALID_IP_OR_DOMAIN,
             $propertyPath,
             $value
         );
@@ -502,7 +480,7 @@ class AssertionException extends \Assert\InvalidArgumentException
     public static function badInstanceOfObject(
         string $objectInstanceName,
         string $instanceNameRequired,
-        ?string $propertyPath = null
+        ?string $propertyPath = null,
     ): self {
         return new self(
             sprintf(
@@ -580,5 +558,27 @@ class AssertionException extends \Assert\InvalidArgumentException
     public static function invalidTypeInArray(string $type, string $propertyPath): self
     {
         return new self(sprintf('values type in the array are not [%s]', $type), self::INVALID_CHOICE, $propertyPath);
+    }
+
+    /**
+     * Exception when the value does not respect URL, IP address or domain format.
+     *
+     * @param string $value Tested value
+     * @param string|null $propertyPath Property's path (ex: Host::maxCheckAttempts)
+     *
+     * @return self
+     */
+    public static function urlOrIpOrDomain(string $value, ?string $propertyPath = null): self
+    {
+        return new self(
+            sprintf(
+                _('[%s] The value "%s" was expected to be a valid URL, IP address or domain'),
+                $propertyPath,
+                $value
+            ),
+            self::INVALID_URL_IP_OR_DOMAIN,
+            $propertyPath,
+            $value
+        );
     }
 }

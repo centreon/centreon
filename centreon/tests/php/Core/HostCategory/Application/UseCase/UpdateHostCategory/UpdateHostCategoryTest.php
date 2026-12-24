@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -29,6 +29,7 @@ use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\InvalidArgumentResponse;
 use Core\Application\Common\UseCase\NoContentResponse;
+use Core\Application\Common\UseCase\NotFoundResponse;
 use Core\HostCategory\Application\Exception\HostCategoryException;
 use Core\HostCategory\Application\Repository\ReadHostCategoryRepositoryInterface;
 use Core\HostCategory\Application\Repository\WriteHostCategoryRepositoryInterface;
@@ -38,9 +39,8 @@ use Core\HostCategory\Domain\Model\HostCategory;
 use Core\Infrastructure\Common\Api\DefaultPresenter;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
-use Core\Application\Common\UseCase\NotFoundResponse;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->writeHostCategoryRepository = $this->createMock(WriteHostCategoryRepositoryInterface::class);
     $this->readHostCategoryRepository = $this->createMock(ReadHostCategoryRepositoryInterface::class);
     $this->accessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class);
@@ -59,15 +59,15 @@ beforeEach(function () {
     );
 });
 
-it('should present an ErrorResponse when a generic exception is thrown', function () {
+it('should present an ErrorResponse when a generic exception is thrown', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
     $this->user
-    ->expects($this->once())
-    ->method('isAdmin')
-    ->willReturn(true);
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
     $this->readHostCategoryRepository
         ->expects($this->once())
         ->method('exists')
@@ -95,7 +95,7 @@ it('should present a ForbiddenResponse when a user has insufficient rights', fun
         ->toBe(HostCategoryException::writingActionsNotAllowed()->getMessage());
 });
 
-it('should present a NotFoundResponse when the host category does not exist (with admin user)', function () {
+it('should present a NotFoundResponse when the host category does not exist (with admin user)', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -117,7 +117,7 @@ it('should present a NotFoundResponse when the host category does not exist (wit
         ->toBe('Host category not found');
 });
 
-it('should present a NotFoundResponse when the host category does not exist (with non-admin user)', function () {
+it('should present a NotFoundResponse when the host category does not exist (with non-admin user)', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -139,7 +139,7 @@ it('should present a NotFoundResponse when the host category does not exist (wit
         ->toBe('Host category not found');
 });
 
-it('should present an ErrorResponse if the existing host category cannot be retrieved', function () {
+it('should present an ErrorResponse if the existing host category cannot be retrieved', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -165,7 +165,7 @@ it('should present an ErrorResponse if the existing host category cannot be retr
         ->toBe(HostCategoryException::errorWhileRetrievingObject()->getMessage());
 });
 
-it('should present a ConflictResponse when name is already used', function () {
+it('should present a ConflictResponse when name is already used', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -195,7 +195,7 @@ it('should present a ConflictResponse when name is already used', function () {
         ->toBe(HostCategoryException::hostNameAlreadyExists()->getMessage());
 });
 
-it('should present an InvalidArgumentResponse when an assertion fails', function () {
+it('should present an InvalidArgumentResponse when an assertion fails', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -224,7 +224,7 @@ it('should present an InvalidArgumentResponse when an assertion fails', function
     expect($this->presenter->getResponseStatus())->toBeInstanceOf(InvalidArgumentResponse::class);
 });
 
-it('should return created object on success', function () {
+it('should return created object on success', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -253,4 +253,3 @@ it('should return created object on success', function () {
 
     expect($this->presenter->getResponseStatus())->toBeInstanceOf(NoContentResponse::class);
 });
-

@@ -1,42 +1,62 @@
-import { useEffect, useState } from 'react';
+import { Box } from '@mui/material';
 
-import GridLayout, { Layout, WidthProvider } from 'react-grid-layout';
-import 'react-grid-layout/css/styles.css';
+import { useSetAtom } from 'jotai';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { type Layout, LayoutItem, ReactGridLayout } from 'react-grid-layout';
 
-import {
-  Responsive as ResponsiveHeight,
-  ParentSize,
-  useMemoComponent
-} from '..';
-
+import { ParentSize, useMemoComponent } from '..';
+import { isResizingItemAtom } from './atoms';
 import { useDashboardLayoutStyles } from './Dashboard.styles';
 import { getColumnsFromScreenSize, getLayout, rowHeight } from './utils';
-import Grid from './Grid';
-
-const ReactGridLayout = WidthProvider(GridLayout);
+import 'react-grid-layout/css/styles.css';
 
 interface DashboardLayoutProps<T> {
-  changeLayout?: (newLayout: Array<Layout>) => void;
-  children: Array<JSX.Element>;
+  additionalMemoProps?: Array<unknown>;
+  changeLayout?: (newLayout: Layout) => void;
+  children: Array<ReactElement>;
   displayGrid?: boolean;
   isStatic?: boolean;
   layout: Array<T>;
 }
 
-const DashboardLayout = <T extends Layout>({
+const Handle = (axis: string, ref: React.Ref<HTMLSpanElement>) => {
+  return (
+    <span
+      className={`react-resizable-handle react-resizable-handle-${axis}`}
+      ref={ref}
+    >
+      <span className={`handle-content-${axis}`} />
+    </span>
+  );
+};
+
+const DashboardLayout = <T extends LayoutItem>({
   children,
   changeLayout,
-  displayGrid,
   layout,
-  isStatic = false
-}: DashboardLayoutProps<T>): JSX.Element => {
+  isStatic = false,
+  additionalMemoProps = []
+}: DashboardLayoutProps<T>): ReactElement => {
   const { classes } = useDashboardLayoutStyles(isStatic);
 
   const [columns, setColumns] = useState(getColumnsFromScreenSize());
 
-  const resize = (): void => {
+  const setIsResizingItem = useSetAtom(isResizingItemAtom);
+
+  const resize = useCallback((): void => {
     setColumns(getColumnsFromScreenSize());
-  };
+  }, [JSON.stringify(getColumnsFromScreenSize())]);
+
+  const startResize = useCallback(
+    (_: Layout, _e: LayoutItem | null, newItem: LayoutItem | null) => {
+      setIsResizingItem((newItem as LayoutItem & { id: string })?.id ?? null);
+    },
+    [setIsResizingItem]
+  );
+
+  const stopResize = useCallback(() => {
+    setIsResizingItem(null);
+  }, [setIsResizingItem]);
 
   useEffect(() => {
     window.addEventListener('resize', resize);
@@ -44,35 +64,36 @@ const DashboardLayout = <T extends Layout>({
     return (): void => {
       window.removeEventListener('resize', resize);
     };
-  }, []);
+  }, [resize]);
+
+  const currentLayout = getLayout(layout);
 
   return useMemoComponent({
     Component: (
-      <ResponsiveHeight margin={40}>
+      <Box sx={{ overflowX: 'hidden', overflowY: 'auto' }}>
         <ParentSize>
-          {({ width, height }): JSX.Element => (
-            <div className={classes.container}>
-              {displayGrid && (
-                <Grid columns={columns} height={height} width={width} />
-              )}
+          {({ width }): ReactElement => (
+            <Box className={classes.container}>
               <ReactGridLayout
-                cols={columns}
-                containerPadding={[4, 0]}
-                layout={getLayout(layout)}
-                margin={[20, 20]}
-                resizeHandles={['s', 'e', 'se']}
-                rowHeight={rowHeight}
-                width={width}
+                gridConfig={{ cols: columns, margin: [12, 12], rowHeight }}
+                layout={currentLayout}
                 onLayoutChange={changeLayout}
+                onResizeStart={startResize}
+                onResizeStop={stopResize}
+                resizeConfig={{
+                  handleComponent: Handle,
+                  handles: ['s', 'e', 'se', 'sw', 'w']
+                }}
+                width={width}
               >
                 {children}
               </ReactGridLayout>
-            </div>
+            </Box>
           )}
         </ParentSize>
-      </ResponsiveHeight>
+      </Box>
     ),
-    memoProps: [columns, layout, displayGrid, isStatic]
+    memoProps: [columns, currentLayout, isStatic, ...additionalMemoProps]
   });
 };
 

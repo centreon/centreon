@@ -15,12 +15,14 @@ export const labelSelectAWidgetType = 'Select a widget type';
 export const labelSearch = 'Search';
 export const labelNoWidgetFound = 'No widget found';
 export const labelDeleteAWidget = 'Delete widget';
-export const labelDoYouWantToDeleteThisWidget =
-  'Do you want to delete this widget?';
 export const labelWidgetType = 'Widget type';
 export const labelPleaseChooseAWidgetToActivatePreview =
   'Select a widget type to activate the preview.';
 export const labelDeleteWidget = 'Delete widget';
+export const labelTheWidgetWillBeDeletedWithName =
+  'The {{name}} widget will be permanently deleted.';
+export const labelTheWidgetWillBeDeleted =
+  'The widget will be permanently deleted.';
 export const labelTitle = 'Title';
 export const labelDescription = 'Description';
 export const labelWidgetProperties = 'Widget properties';
@@ -35,6 +37,7 @@ export const labelServiceGroup = 'Service Group';
 export const labelServiceCategory = 'Service Category';
 export const labelHost = 'Host';
 export const labelService = 'Service';
+export const labelMetaService = 'Meta service';
 export const labelDelete = 'Delete';
 export const labelResourceType = 'Resource type';
 export const labelSelectAResource = 'Select resource';
@@ -47,13 +50,8 @@ export const labelServiceName = 'Service name';
 export const labelMetric = 'Metric';
 export const labelSelectMetric = 'Select metric';
 export const labelPleaseSelectAMetric = 'Please select a metric';
-export const labelYouCanSelectUpToTwoMetricUnits =
-  'You can select a maximum of 2 metric units.';
 export const labelShowDescription = 'Show description';
-export const labelOpenLinksInNewTab = 'Open links in new tab';
-export const labelOpenLinksInNewTabTooltip =
-  'By turning off this option, all links included in the widget will be opened in the same tab.';
-export const labelRefineFilter = 'Refine filter';
+export const labelAddFilter = 'Add filter';
 export const labelAddMetric = 'Add metric';
 export const labelAvailable = 'available';
 export const labelYourWidgetHasBeenModified =
@@ -74,13 +72,13 @@ export const labelCriticalThreshold = 'Critical threshold';
 export const labelDefault = 'Default';
 export const labelCustom = 'Custom';
 export const labelThresholdsAreAutomaticallyHidden =
-  'Thresholds are automatically hidden if you select 2 metric units.';
-export const labelDisplayType = 'Display type';
+  'Thresholds are automatically hidden when you select several metrics with different units.';
+export const labelDisplayAs = 'Display as';
 export const labelText = 'Text';
 export const labelGauge = 'Gauge';
 export const labelBar = 'Bar chart';
 export const labelDefaultValueIsDefinedByFirstMetricUsed =
-  'The default value is the value defined for the first metric used.';
+  'The default value is the value defined for the first selected metric.';
 export const labelNone = 'none';
 export const labelValueFormat = 'Value format';
 export const labelRawValue = 'Raw value';
@@ -92,7 +90,10 @@ export const labelYourRightsOnlyAllowToView =
   'Your rights only allow you to view the properties of a widget.';
 export const labelPleaseContactYourAdministrator =
   'Please contact your administrator for more information.';
-export const labelLastHour = 'Last hour (default)';
+export const labelLastHour = 'Last hour';
+export const labelLast3Hours = 'Last 3 hours';
+export const labelLast6Hours = 'Last 6 hours';
+export const labelLast12Hours = 'Last 12 hours';
 export const labelLast24Hours = 'Last 24 hours';
 export const labelLast7Days = 'Last 7 days';
 export const labelLast30Days = 'Last 30 days';
@@ -123,3 +124,38 @@ export const labelUnsavedChanges =
   'If you leave without saving your dashboard, changes will be permanently lost.';
 export const labelIsTheSelectedResource =
   'is the selected metric by default. Refine filters to select another specific resource.';
+export const labelSeeMore = 'See more on the {{ page }} page';
+export const labelResourcesStatus = 'Resources Status';
+export const labelBusinessActivity = 'Business Activity';
+export const labelBusinessView = 'Business View';
+export const labelDiscard = 'Discard';
+export const labelDoYouWantToSaveChanges = 'Do you want to save the changes?';
+export const labelIfYouClickOnDiscard =
+  'If you click on Discard, your changes will not be saved.';
+export const labelSelectTimezone = 'Select time zone';
+export const labelSelectTimeFormat = 'Select time format';
+export const labelBackgroundColor = 'Background color';
+export const label12Hours = '12 hours';
+export const label24Hours = '24 hours';
+export const labelLast14Days = 'Last 14 days';
+export const labelLast2Months = 'Last 2 months';
+export const labelGenericWidgets = 'Generic widgets';
+export const labelRealTimeWidgets = 'Real time widgets';
+export const labelMBIReportingWidgets = 'MBI reporting widgets';
+export const labelMinValue = 'Min value';
+export const labelMaxValue = 'Max value';
+export const labelMinMustLowerThanMax =
+  'The min value must be lower than the max value.';
+export const labelActivateRegex = 'Enter regex mode';
+export const labelDeactivateRegex = 'Exit regex mode';
+export const labelEnterRegex = 'Enter Regex';
+export const labelDoYouWantToLeaveTheRegexMode =
+  'Do you want to switch to classic mode?';
+export const labelYourChangesWillNotBeSavedIfYouSwitchRegexMode =
+  'Your changes will not be saved if you leave regex mode.';
+export const labelDoYouWantToLeaveTheClassicMode =
+  'Do you want to switch to regex mode?';
+export const labelYourChangesWillNotBeSavedIfYouSwitchClassicMode =
+  'Your changes will not be saved if you leave classic mode.';
+export const labelStay = 'Stay';
+export const labelLeave = 'Leave';

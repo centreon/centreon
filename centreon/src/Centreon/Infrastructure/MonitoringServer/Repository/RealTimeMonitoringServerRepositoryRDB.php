@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,6 @@ use Centreon\Domain\Entity\EntityCreator;
 use Centreon\Domain\MonitoringServer\Interfaces\RealTimeMonitoringServerRepositoryInterface;
 use Centreon\Domain\MonitoringServer\Model\RealTimeMonitoringServer;
 use Centreon\Domain\MonitoringServer\MonitoringServer;
-use Centreon\Domain\RequestParameters\RequestParameters;
 use Centreon\Infrastructure\CentreonLegacyDB\StatementCollector;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\MonitoringServer\Repository\Model\RealTimeMonitoringServerFactoryRdb;
@@ -53,9 +52,6 @@ class RealTimeMonitoringServerRepositoryRDB extends AbstractRepositoryDRB implem
     {
         $this->db = $db;
         $this->sqlRequestTranslator = $sqlRequestTranslator;
-        $this->sqlRequestTranslator
-            ->getRequestParameters()
-            ->setConcordanceStrictMode(RequestParameters::CONCORDANCE_MODE_STRICT);
     }
 
     /**
@@ -155,8 +151,7 @@ class RealTimeMonitoringServerRepositoryRDB extends AbstractRepositoryDRB implem
         ]);
         $this->sqlRequestTranslator->addNormalizer(
             'running',
-            new class implements NormalizerInterface
-            {
+            new class () implements NormalizerInterface {
                 /**
                  * @inheritDoc
                  */
@@ -171,7 +166,13 @@ class RealTimeMonitoringServerRepositoryRDB extends AbstractRepositoryDRB implem
             }
         );
 
-        $request = $this->translateDbName('SELECT SQL_CALC_FOUND_ROWS * FROM `:dbstg`.instances');
+        // instances.instance_id matches nagios_server.uid for up-to-date pollers. Legacy pollers
+        // unaware of the Snowflake UID still report nagios_server.id as instance_id, so fall back
+        // on the config id to keep showing the running state of every poller on a mixed-version
+        // platform. UIDs are large Snowflake integers and config ids small auto-increments, so a
+        // given instances row matches a single nagios_server row -- assuming a poller keeps one
+        // live instances row (a 26.07 -> legacy downgrade could briefly leave two and duplicate it).
+        $request = $this->translateDbName('SELECT SQL_CALC_FOUND_ROWS * FROM `:dbstg`.instances JOIN `:db`.nagios_server ON instances.instance_id = nagios_server.uid OR instances.instance_id = nagios_server.id');
         $whereCondition = false;
 
         // Search
@@ -182,7 +183,7 @@ class RealTimeMonitoringServerRepositoryRDB extends AbstractRepositoryDRB implem
             $whereCondition = true;
         }
 
-        if (! empty($ids)) {
+        if ($ids !== []) {
             $instanceIds = [];
             $request .= $whereCondition ? ' AND ' : ' WHERE ';
             $whereCondition = true;
@@ -191,10 +192,10 @@ class RealTimeMonitoringServerRepositoryRDB extends AbstractRepositoryDRB implem
                 $instanceIds[] = $key;
                 $collector->addValue($key, $instanceId, \PDO::PARAM_INT);
             }
-            $request .= 'instances.instance_id IN (' . implode(', ', $instanceIds) . ')';
+            $request .= 'nagios_server.id IN (' . implode(', ', $instanceIds) . ')';
         }
 
-        $request .= ($whereCondition ? ' AND ' : ' WHERE ') . 'deleted = 0';
+        $request .= ($whereCondition ? ' AND ' : ' WHERE ') . 'instances.deleted = 0 AND nagios_server.ns_activate = 1';
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();

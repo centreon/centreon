@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react';
-
-import { useQueryClient } from '@tanstack/react-query';
-
-import { styled } from '@mui/material/styles';
 import { Switch as MUISwitch } from '@mui/material';
+import { styled } from '@mui/material/styles';
 
 import {
-  Method,
   type ComponentColumnProps,
-  useMutationQuery,
-  ResponseError
+  Method,
+  ResponseError,
+  useMutationQuery
 } from '@centreon/ui';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 import { notificationEndpoint } from '../../Panel/api/endpoints';
 
@@ -41,15 +40,17 @@ const Activate = ({ row }: ComponentColumnProps): JSX.Element => {
   }, [row?.isActivated]);
 
   const { mutateAsync } = useMutationQuery({
-    getEndpoint: () => notificationEndpoint({ id: row.id }),
+    getEndpoint: () => notificationEndpoint({ id: row.id as number }),
     method: Method.PATCH
   });
 
-  const onClick = (event): void => {
+  const onClick = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const value = event.target.checked;
     setChecked(value);
 
-    mutateAsync({ is_activated: value }).then((response) => {
+    mutateAsync({
+      payload: { is_activated: value }
+    }).then((response) => {
       if ((response as ResponseError).isError) {
         setChecked(!value);
 
@@ -60,7 +61,12 @@ const Activate = ({ row }: ComponentColumnProps): JSX.Element => {
   };
 
   return (
-    <Switch checked={checked} color="success" size="small" onClick={onClick} />
+    <Switch
+      checked={Boolean(checked)}
+      color="success"
+      onClick={onClick as unknown as React.MouseEventHandler<HTMLButtonElement>}
+      size="small"
+    />
   );
 };
 

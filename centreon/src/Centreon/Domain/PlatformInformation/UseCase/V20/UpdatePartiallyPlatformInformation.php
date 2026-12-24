@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2021 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -23,47 +23,24 @@ declare(strict_types=1);
 
 namespace Centreon\Domain\PlatformInformation\UseCase\V20;
 
-use Centreon\Domain\Proxy\Proxy;
-use Centreon\Domain\RemoteServer\RemoteServerException;
-use Centreon\Domain\PlatformInformation\Model\Information;
-use Centreon\Domain\Proxy\Interfaces\ProxyServiceInterface;
-use Centreon\Domain\PlatformInformation\Model\InformationFactory;
-use Centreon\Domain\PlatformInformation\Model\PlatformInformation;
-use Centreon\Domain\PlatformInformation\Interfaces\DtoValidatorInterface;
-use Centreon\Domain\PlatformInformation\Model\PlatformInformationFactory;
-use Centreon\Domain\RemoteServer\Interfaces\RemoteServerServiceInterface;
+use Centreon\Domain\Contact\Contact;
+use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\PlatformInformation\Exception\PlatformInformationException;
-use Centreon\Domain\PlatformTopology\Interfaces\PlatformTopologyServiceInterface;
+use Centreon\Domain\PlatformInformation\Interfaces\DtoValidatorInterface;
 use Centreon\Domain\PlatformInformation\Interfaces\PlatformInformationReadRepositoryInterface;
 use Centreon\Domain\PlatformInformation\Interfaces\PlatformInformationWriteRepositoryInterface;
+use Centreon\Domain\PlatformInformation\Model\Information;
+use Centreon\Domain\PlatformInformation\Model\InformationFactory;
+use Centreon\Domain\PlatformInformation\Model\PlatformInformation;
+use Centreon\Domain\PlatformInformation\Model\PlatformInformationFactory;
+use Centreon\Domain\PlatformTopology\Interfaces\PlatformTopologyServiceInterface;
+use Centreon\Domain\Proxy\Interfaces\ProxyServiceInterface;
+use Centreon\Domain\Proxy\Proxy;
+use Centreon\Domain\RemoteServer\Interfaces\RemoteServerServiceInterface;
+use Centreon\Domain\RemoteServer\RemoteServerException;
 
 class UpdatePartiallyPlatformInformation
 {
-    /**
-     * @var PlatformInformationWriteRepositoryInterface
-     */
-    private $writeRepository;
-
-    /**
-     * @var PlatformInformationReadRepositoryInterface
-     */
-    private $readRepository;
-
-    /**
-     * @var ProxyServiceInterface
-     */
-    private $proxyService;
-
-    /**
-     * @var RemoteServerServiceInterface
-     */
-    private $remoteServerService;
-
-    /**
-     * @var PlatformTopologyServiceInterface
-     */
-    private $platformTopologyService;
-
     /**
      * Array of all available validators for this use case.
      *
@@ -71,17 +48,16 @@ class UpdatePartiallyPlatformInformation
      */
     private $validators = [];
 
-    /**
-     * @var string|null
-     */
+    /** @var string|null */
     private $encryptionFirstKey;
 
     public function __construct(
-        PlatformInformationWriteRepositoryInterface $writeRepository,
-        PlatformInformationReadRepositoryInterface $readRepository,
-        ProxyServiceInterface $proxyService,
-        RemoteServerServiceInterface $remoteServerService,
-        PlatformTopologyServiceInterface $platformTopologyService
+        private PlatformInformationWriteRepositoryInterface $writeRepository,
+        private PlatformInformationReadRepositoryInterface $readRepository,
+        private ProxyServiceInterface $proxyService,
+        private RemoteServerServiceInterface $remoteServerService,
+        private PlatformTopologyServiceInterface $platformTopologyService,
+        private ContactInterface $user,
     ) {
         $this->writeRepository = $writeRepository;
         $this->readRepository = $readRepository;
@@ -106,21 +82,24 @@ class UpdatePartiallyPlatformInformation
     }
 
     /**
-     * @param DtoValidatorInterface $dtoValidator
-     */
-    private function addValidator(DtoValidatorInterface $dtoValidator): void
-    {
-        $this->validators[] = $dtoValidator;
-    }
-
-    /**
      * Execute the use case for which this class was designed.
      *
      * @param array<string,mixed> $request
-     * @throws \Throwable
+     *
+     * @throws \Throwable|PlatformInformationException
      */
     public function execute(array $request): void
     {
+        if (
+            ! $this->user->isAdmin()
+            && ! (
+                $this->user->hasTopologyRole(Contact::ROLE_CONFIGURATION_MONITORING_SERVER_READ_WRITE)
+                && $this->user->hasRole(Contact::ROLE_CREATE_EDIT_POLLER_CFG)
+            )
+        ) {
+            throw PlatformInformationException::noRights();
+        }
+
         foreach ($this->validators as $validator) {
             $validator->validateOrFail($request);
         }
@@ -140,24 +119,32 @@ class UpdatePartiallyPlatformInformation
          * and just update the informations.
          */
         if (
-            (isset($request["isRemote"]) && $request["isRemote"] === true)
-            || (!isset($request["isRemote"]) && $currentPlatformInformation->isRemote() === true)
+            (isset($request['isRemote']) && $request['isRemote'] === true)
+            || (! isset($request['isRemote']) && $currentPlatformInformation->isRemote() === true)
         ) {
             $platformInformationToUpdate = $platformInformationFactory->createRemoteInformation($request);
         } else {
             $platformInformationToUpdate = $platformInformationFactory->createCentralInformation();
         }
-        if (isset($request["isRemote"])) {
+        if (isset($request['isRemote'])) {
             $this->updateRemoteOrCentralType($platformInformationToUpdate, $currentPlatformInformation);
         }
 
         foreach ($informationList as $information) {
-            if ($information->getKey() === "proxy") {
+            if ($information->getKey() === 'proxy') {
                 $this->updateProxyOptions($information, $platformInformationToUpdate->getCentralServerAddress());
             }
         }
 
         $this->writeRepository->updatePlatformInformation($platformInformationToUpdate);
+    }
+
+    /**
+     * @param DtoValidatorInterface $dtoValidator
+     */
+    private function addValidator(DtoValidatorInterface $dtoValidator): void
+    {
+        $this->validators[] = $dtoValidator;
     }
 
     /**
@@ -208,7 +195,7 @@ class UpdatePartiallyPlatformInformation
      */
     private function updateRemoteOrCentralType(
         PlatformInformation $platformInformationToUpdate,
-        PlatformInformation $currentPlatformInformation
+        PlatformInformation $currentPlatformInformation,
     ): void {
         if ($platformInformationToUpdate->isRemote()) {
             $this->convertCentralToRemote($platformInformationToUpdate, $currentPlatformInformation);
@@ -231,7 +218,7 @@ class UpdatePartiallyPlatformInformation
      */
     private function convertCentralToRemote(
         PlatformInformation $platformInformationToUpdate,
-        PlatformInformation $currentPlatformInformation
+        PlatformInformation $currentPlatformInformation,
     ): void {
         /**
          * If some parameters required fort registering the Remote Server are missing,
@@ -256,15 +243,15 @@ class UpdatePartiallyPlatformInformation
      */
     private function validateCentralServerAddressOrFail(
         string $centralServerAddress,
-        ?string $proxyAddress = null
+        ?string $proxyAddress = null,
     ): void {
         $platforms = $this->platformTopologyService->getPlatformTopology();
         foreach ($platforms as $platform) {
             if ($centralServerAddress === $platform->getAddress()) {
                 throw new PlatformInformationException(
                     sprintf(
-                        _('the address %s is already used in the topology and can\'t ' .
-                        'be provided as Central Server Address'),
+                        _('the address %s is already used in the topology and can\'t '
+                        . 'be provided as Central Server Address'),
                         $centralServerAddress
                     )
                 );
@@ -273,8 +260,8 @@ class UpdatePartiallyPlatformInformation
         if ($centralServerAddress === $proxyAddress) {
             throw new PlatformInformationException(
                 sprintf(
-                    _('the address %s is already used has proxy address and can\'t ' .
-                    'be provided as Central Server Address'),
+                    _('the address %s is already used has proxy address and can\'t '
+                    . 'be provided as Central Server Address'),
                     $centralServerAddress
                 )
             );
@@ -291,7 +278,7 @@ class UpdatePartiallyPlatformInformation
      */
     private function populateMissingInformationValues(
         PlatformInformation $platformInformationToUpdate,
-        PlatformInformation $currentPlatformInformation
+        PlatformInformation $currentPlatformInformation,
     ): PlatformInformation {
         if ($platformInformationToUpdate->getCentralServerAddress() !== null) {
             $this->validateCentralServerAddressOrFail($platformInformationToUpdate->getCentralServerAddress());

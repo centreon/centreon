@@ -1,21 +1,21 @@
-import * as React from 'react';
+import { useTheme } from '@mui/material';
 
 import {
+  type CollisionDetection,
   DndContext,
+  type DragEndEvent,
+  type DraggableSyntheticListeners,
+  type DragOverEvent,
   DragOverlay,
-  MouseSensor,
+  type DragStartEvent,
   KeyboardSensor,
+  MouseSensor,
+  type Over,
   PointerSensor,
   useSensor,
-  useSensors,
-  CollisionDetection,
-  DraggableSyntheticListeners,
-  DragOverEvent,
-  DragStartEvent,
-  DragEndEvent,
-  Over
+  useSensors
 } from '@dnd-kit/core';
-import { SortableContext, SortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable';
 import {
   equals,
   find,
@@ -24,28 +24,27 @@ import {
   move,
   not,
   path,
-  pipe,
-  propEq,
   pick,
-  pluck
+  pipe,
+  pluck,
+  propEq
 } from 'ramda';
+import { type RefObject, useEffect, useState } from 'react';
 
-import { useTheme } from '@mui/material';
-
-import SortableItem from './SortableItem';
 import Item from './Item';
+import SortableItem from './SortableItem';
 
 interface ContentProps {
-  attributes;
-  index;
+  attributes: Record<string, unknown>;
+  index: number;
   isDragging: boolean;
-  itemRef: React.RefObject<HTMLDivElement>;
+  itemRef: RefObject<HTMLDivElement>;
   listeners: DraggableSyntheticListeners;
-  style;
+  style: React.CSSProperties;
 }
 
 export interface RootComponentProps {
-  children: JSX.Element | null;
+  children: React.ReactNode;
   isInDragOverlay?: boolean;
 }
 
@@ -106,8 +105,8 @@ const SortableItems = <T extends { [propertyToFilterItemsOn]: string }>({
   const getItemsIds = (): Array<string> =>
     pluck(propertyToFilterItemsOn, items);
 
-  const [activeId, setActiveId] = React.useState<string | null>(null);
-  const [sortableItemsIds, setSortableItemsIds] = React.useState(getItemsIds());
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [sortableItemsIds, setSortableItemsIds] = useState(getItemsIds());
 
   const sensors = useSensors(
     useSensor(MouseSensor),
@@ -163,64 +162,62 @@ const SortableItems = <T extends { [propertyToFilterItemsOn]: string }>({
     onDragOver?.(event);
   };
 
-  const getItemById = (id): T | undefined =>
+  const getItemById = (id: string | null): T | undefined =>
     find(propEq(id, propertyToFilterItemsOn), items);
 
   const activeItem = getItemById(activeId) as Record<string, unknown>;
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (not(updateSortableItemsOnItemsChange)) {
       return;
     }
     setSortableItemsIds(getItemsIds());
-  }, [items]);
+  }, [updateSortableItemsOnItemsChange, items]);
 
   return (
     <DndContext
       collisionDetection={collisionDetection}
-      sensors={sensors}
       onDragCancel={dragCancel}
       onDragEnd={dragEnd}
       onDragOver={dragOver}
       onDragStart={dragStart}
+      sensors={sensors}
     >
       <SortableContext items={sortableItemsIds} strategy={sortingStrategy}>
         <RootComponent>
-          <>
-            {sortableItemsIds.map((sortableItemId, index) => {
-              const item = getItemById(sortableItemId) as
-                | Record<string, unknown>
-                | undefined;
+          {sortableItemsIds.map((sortableItemId, index) => {
+            const item = getItemById(sortableItemId) as
+              | Record<string, unknown>
+              | undefined;
 
-              if (isNil(item)) {
-                return null;
-              }
+            if (isNil(item)) {
+              return null;
+            }
 
-              return (
-                not(getDisableItemCondition(item as T)) && (
-                  <SortableItem
-                    Content={Content}
-                    index={index}
-                    itemId={sortableItemId}
-                    itemProps={itemProps}
-                    key={sortableItemId}
-                    memoProps={memoProps}
-                    {...pick(itemProps, item)}
-                    additionalProps={additionalProps}
-                  />
-                )
-              );
-            })}
-          </>
+            return (
+              not(getDisableItemCondition(item as T)) && (
+                <SortableItem
+                  Content={Content}
+                  index={index}
+                  itemId={sortableItemId}
+                  itemProps={itemProps}
+                  key={sortableItemId}
+                  memoProps={memoProps}
+                  {...pick(itemProps, item)}
+                  additionalProps={additionalProps}
+                />
+              )
+            );
+          })}
         </RootComponent>
       </SortableContext>
       <DragOverlay style={{ zIndex: theme.zIndex.tooltip }}>
         <RootComponent isInDragOverlay>
           {activeId ? (
             <Item
+              Content={Content}
               isDragging
               isInDragOverlay
-              Content={Content}
               title={activeId}
               {...pick(itemProps, activeItem)}
               {...additionalProps}

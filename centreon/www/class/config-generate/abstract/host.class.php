@@ -1,47 +1,49 @@
 <?php
 
 /*
- * Copyright 2005-2023 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
-require_once dirname(__FILE__) . '/object.class.php';
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
+use Core\Common\Application\UseCase\VaultTrait;
+use Core\Macro\Domain\Model\Macro as MacroDomain;
+use Symfony\Component\DependencyInjection\Exception\ServiceCircularReferenceException;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 
+require_once __DIR__ . '/object.class.php';
+
+/**
+ * Class
+ *
+ * @class AbstractHost
+ */
 abstract class AbstractHost extends AbstractObject
 {
-    const TYPE_HOST = 1;
-    const TYPE_TEMPLATE = 0;
-    const TYPE_VIRTUAL_HOST = 2;
+    use VaultTrait;
+    public const TYPE_HOST = 1;
+    public const TYPE_TEMPLATE = 0;
+    public const TYPE_VIRTUAL_HOST = 2;
 
+    /** @var array */
+    protected $hosts;
+
+    /** @var string */
     protected $attributes_select = '
         host_id,
         command_command_id as check_command_id,
@@ -91,238 +93,49 @@ abstract class AbstractHost extends AbstractObject
         host_location,
         host_acknowledgement_timeout as acknowledgement_timeout
     ';
-    protected $attributes_write = array(
-        'host_name',
-        'alias',
-        'address',
-        'display_name',
-        'contacts',
-        'contact_groups',
-        'check_command',
-        'check_period',
-        'notification_period',
-        'event_handler',
-        'max_check_attempts',
-        'check_interval',
-        'retry_interval',
-        'initial_state',
-        'freshness_threshold',
-        'low_flap_threshold',
-        'high_flap_threshold',
-        'flap_detection_options',
-        'notification_interval',
-        'notification_options',
-        'first_notification_delay',
-        'recovery_notification_delay',
-        'stalking_options',
-        'register',
-        'notes',
-        'notes_url',
-        'action_url',
-        'icon_image',
-        'icon_id',
-        'icon_image_alt',
-        'statusmap_image',
-        'timezone',
-        'acknowledgement_timeout'
-    );
-    protected $attributes_default = array(
-        'active_checks_enabled',
-        'passive_checks_enabled',
-        'event_handler_enabled',
-        'flap_detection_enabled',
-        'notifications_enabled',
-        'obsess_over_host',
-        'check_freshness',
-        'process_perf_data',
-        'retain_status_information',
-        'retain_nonstatus_information',
-    );
+
+    /** @var string[] */
+    protected $attributes_write = ['host_name', 'alias', 'address', 'display_name', 'contacts', 'contact_groups', 'check_command', 'check_period', 'notification_period', 'event_handler', 'max_check_attempts', 'check_interval', 'retry_interval', 'initial_state', 'freshness_threshold', 'low_flap_threshold', 'high_flap_threshold', 'flap_detection_options', 'notification_interval', 'notification_options', 'first_notification_delay', 'recovery_notification_delay', 'stalking_options', 'register', 'notes', 'notes_url', 'action_url', 'icon_image', 'icon_id', 'icon_image_alt', 'statusmap_image', 'timezone', 'acknowledgement_timeout'];
+
+    /** @var string[] */
+    protected $attributes_default = ['active_checks_enabled', 'passive_checks_enabled', 'event_handler_enabled', 'flap_detection_enabled', 'notifications_enabled', 'obsess_over_host', 'check_freshness', 'process_perf_data', 'retain_status_information', 'retain_nonstatus_information'];
+
+    /** @var string[] */
     protected $attributes_array = [
         'use',
         'parents',
         'category_tags',
         'group_tags',
     ];
-    protected $attributes_hash = array(
-        'macros'
-    );
-    protected $loop_htpl = array(); # To be reset
+
+    /** @var string[] */
+    protected $attributes_hash = ['macros'];
+
+    /** @var array */
+    protected $loop_htpl = []; // To be reset
+
+    /** @var null */
     protected $stmt_macro = null;
+
+    /** @var null */
     protected $stmt_htpl = null;
+
+    /** @var null */
     protected $stmt_contact = null;
+
+    /** @var null */
     protected $stmt_cg = null;
 
     /**
-     * @param int $hostId
-     * @param int|null $hostType
-     * @return mixed
+     * @param $host_id
+     * @param $host_tpl_id
+     *
+     * @return int
      */
-    protected function getHostById(int $hostId, ?int $hostType = self::TYPE_HOST)
-    {
-        $query = "SELECT {$this->attributes_select}
-            FROM host
-            LEFT JOIN extended_host_information
-              ON extended_host_information.host_host_id = host.host_id
-            WHERE host.host_id = :host_id
-              AND host.host_activate = '1'";
-        if (!is_null($hostType)) {
-            $query .= ' AND host.host_register = :host_register';
-        }
-        $stmt = $this->backend_instance->db->prepare($query);
-        $stmt->bindParam(':host_id', $hostId, PDO::PARAM_INT);
-        if (!is_null($hostType)) {
-            // host_register is an enum
-            $stmt->bindParam(':host_register', $hostType, PDO::PARAM_STR);
-        }
-        $stmt->execute();
-        return $stmt->fetch(PDO::FETCH_ASSOC);
-    }
-
-    protected function getImages(&$host)
-    {
-        $media = Media::getInstance($this->dependencyInjector);
-        if (!isset($host['icon_image'])) {
-            $host['icon_image'] = $media->getMediaPathFromId($host['icon_image_id']);
-            $host['icon_id'] = $host['icon_image_id'];
-        }
-        if (!isset($host['statusmap_image'])) {
-            $host['statusmap_image'] = $media->getMediaPathFromId($host['statusmap_image_id']);
-        }
-    }
-
-    protected function getMacros(&$host)
-    {
-        if (isset($host['macros'])) {
-            return 1;
-        }
-
-        if (! $this->isVaultEnabled) {
-            $this->getVaultConfigurationStatus();
-        }
-
-        if (is_null($this->stmt_macro)) {
-            $this->stmt_macro = $this->backend_instance->db->prepare("SELECT
-              host_macro_name, host_macro_value, is_password
-            FROM on_demand_macro_host
-            WHERE host_host_id = :host_id
-            ");
-        }
-        $this->stmt_macro->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
-        $this->stmt_macro->execute();
-        $macros = $this->stmt_macro->fetchAll(PDO::FETCH_ASSOC);
-
-        $host['macros'] = array();
-        foreach ($macros as $macro) {
-            # Modify macro value for Centreon Vault Storage
-            if (
-                $this->isVaultEnabled
-                && $macro['is_password'] === 1
-            ) {
-                $hostMacroName = preg_replace(
-                    '/\$(_HOST.*)\$/',
-                    '$1',
-                    $macro['host_macro_name']);
-                $macro['host_macro_value'] = sprintf("{%s::%s}", $hostMacroName, $macro['host_macro_value']);
-            }
-
-            $hostMacroName = preg_replace(
-                '/\$_HOST(.*)\$/',
-                '_$1',
-                $macro['host_macro_name']);
-            $host['macros'][$hostMacroName] = $macro['host_macro_value'];
-        }
-        if (!is_null($host['host_snmp_community']) && $host['host_snmp_community'] != '') {
-            if (preg_match(self::VAULT_PATH_REGEX, $host['host_snmp_community'])) {
-                $host['macros']['_SNMPCOMMUNITY'] = sprintf("{%s::%s}", "_HOSTSNMPCOMMUNITY", $host['host_snmp_community']);
-            } else {
-                $host['macros']['_SNMPCOMMUNITY'] = $host['host_snmp_community'];
-            }
-        }
-        if (!is_null($host['host_snmp_version']) && $host['host_snmp_version'] != 0) {
-            $host['macros']['_SNMPVERSION'] = $host['host_snmp_version'];
-        }
-
-        return 0;
-    }
-
-    /**
-     * @param array $host
-     * @param bool $generate
-     */
-    protected function getHostTemplates(array &$host, bool $generate = true): void
-    {
-        if (!isset($host['htpl'])) {
-            if (is_null($this->stmt_htpl)) {
-                $this->stmt_htpl = $this->backend_instance->db->prepare("
-                SELECT host_tpl_id
-                FROM host_template_relation
-                WHERE host_host_id = :host_id
-                ORDER BY `order` ASC
-                ");
-            }
-            $this->stmt_htpl->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
-            $this->stmt_htpl->execute();
-            $host['htpl'] = $this->stmt_htpl->fetchAll(PDO::FETCH_COLUMN);
-        }
-
-        if (!$generate) {
-            return;
-        }
-
-        $hostTemplate = HostTemplate::getInstance($this->dependencyInjector);
-        $host['use'] = array();
-        foreach ($host['htpl'] as $templateId) {
-            $host['use'][] = $hostTemplate->generateFromHostId($templateId);
-        }
-    }
-
-    /**
-     * @param array $host (passing by Reference)
-     */
-    protected function getContacts(array &$host): void
-    {
-        if (!isset($host['contacts_cache'])) {
-            if (is_null($this->stmt_contact)) {
-                $this->stmt_contact = $this->backend_instance->db->prepare("
-                SELECT chr.contact_id
-                FROM contact_host_relation chr, contact
-                WHERE host_host_id = :host_id
-                AND chr.contact_id = contact.contact_id
-                AND contact.contact_activate = '1'
-                ");
-            }
-            $this->stmt_contact->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
-            $this->stmt_contact->execute();
-            $host['contacts_cache'] = $this->stmt_contact->fetchAll(PDO::FETCH_COLUMN);
-        }
-    }
-
-    /**
-      * @param array $host (passing by Reference)
-     */
-    protected function getContactGroups(array &$host): void
-    {
-        if (!isset($host['contact_groups_cache'])) {
-            if (is_null($this->stmt_cg)) {
-                $this->stmt_cg = $this->backend_instance->db->prepare("
-                SELECT contactgroup_cg_id
-                FROM contactgroup_host_relation, contactgroup
-                WHERE host_host_id = :host_id
-                AND contactgroup_cg_id = cg_id
-                AND cg_activate = '1'
-                ");
-            }
-            $this->stmt_cg->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
-            $this->stmt_cg->execute();
-            $host['contact_groups_cache'] = $this->stmt_cg->fetchAll(PDO::FETCH_COLUMN);
-        }
-    }
-
     public function isHostTemplate($host_id, $host_tpl_id)
     {
-        $loop = array();
-        $stack = array();
+        $loop = [];
+        $stack = [];
 
         $hosts_tpl = HostTemplate::getInstance($this->dependencyInjector)->hosts;
         $stack = $this->hosts[$host_id]['htpl'];
@@ -340,109 +153,22 @@ abstract class AbstractHost extends AbstractObject
         return 0;
     }
 
-    protected function findCommandName($host_id, $command_label)
-    {
-        $loop = array();
-        $stack = array();
-
-        $hosts_tpl = HostTemplate::getInstance($this->dependencyInjector)->hosts;
-        $stack = $this->hosts[$host_id]['htpl'];
-        while (($host_id = array_shift($stack))) {
-            if (isset($loop[$host_id])) {
-                continue;
-            }
-            $loop[$host_id] = 1;
-            if (isset($hosts_tpl[$host_id][$command_label]) && !is_null($hosts_tpl[$host_id][$command_label])) {
-                return $hosts_tpl[$host_id][$command_label];
-            }
-            $stack = array_merge($hosts_tpl[$host_id]['htpl'], $stack);
-        }
-
-        return null;
-    }
-
-    protected function getHostTimezone(&$host)
-    {
-        $oTimezone = Timezone::getInstance($this->dependencyInjector);
-        $timezone = $oTimezone->getTimezoneFromId($host['host_location']);
-        if (!is_null($timezone)) {
-            $host['timezone'] = ':' . $timezone;
-        }
-    }
-
-    protected function getHostCommand(&$host, $result_name, $command_id_label, $command_arg_label)
-    {
-        $command_name = Command::getInstance($this->dependencyInjector)
-            ->generateFromCommandId($host[$command_id_label]);
-        $command_arg = '';
-
-        if (isset($host[$result_name])) {
-            return 1;
-        }
-        $host[$result_name] = $command_name;
-        if (isset($host[$command_arg_label])
-            && !is_null($host[$command_arg_label]) && $host[$command_arg_label] != ''
-        ) {
-            $command_arg = $host[$command_arg_label];
-            if (is_null($command_name)) {
-                # Find Command Name in templates
-                $command_name = $this->findCommandName($host['host_id'], $result_name);
-                # Can have 'args after'. We replace
-                if (!is_null($command_name)) {
-                    $command_name = preg_replace('/!.*/', '', $command_name);
-                    $host[$result_name] = $command_name . $command_arg;
-                }
-            } else {
-                $host[$result_name] = $command_name . $command_arg;
-            }
-        }
-
-        return 0;
-    }
-
-    protected function getHostCommands(&$host)
-    {
-        $this->getHostCommand($host, 'check_command', 'check_command_id', 'check_command_arg');
-        $this->getHostCommand($host, 'event_handler', 'event_handler_id', 'event_handler_arg');
-    }
-
-    protected function getHostPeriods(&$host)
-    {
-        $period = Timeperiod::getInstance($this->dependencyInjector);
-        $host['check_period'] = $period->generateFromTimeperiodId($host['check_period_id']);
-        $host['notification_period'] = $period->generateFromTimeperiodId($host['notification_period_id']);
-    }
-
+    /**
+     * @param $host_id
+     * @param $attr
+     *
+     * @return mixed|null
+     */
     public function getString($host_id, $attr)
     {
-        if (isset($this->hosts[$host_id][$attr])) {
-            return $this->hosts[$host_id][$attr];
-        }
-        return null;
-    }
-
-    /**
-     * @param array<string,mixed> $host
-     * @return array<string,mixed>
-     */
-    private function getHostCategoriesByHost(array $host): array
-    {
-        if (isset($host['hostCategories'])) {
-            return $host['hostCategories'];
-        }
-        $stmt = $this->backend_instance->db->prepare(
-            "SELECT hostcategories_hc_id
-            FROM hostcategories_relation
-            WHERE host_host_id = :host_id"
-        );
-        $stmt->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
-        $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+        return $this->hosts[$host_id][$attr] ?? null;
     }
 
     /**
      * @param HostCategory $hostCategory
      * @param array<string,mixed> $host
+     *
+     * @throws PDOException
      */
     public function insertHostInHostCategoryMembers(HostCategory $hostCategory, array &$host): void
     {
@@ -455,5 +181,376 @@ abstract class AbstractHost extends AbstractObject
                 $host['name'] ?? $host['host_name']
             );
         }
+    }
+
+    /**
+     * @param int $hostId
+     * @param int|null $hostType
+     *
+     * @throws PDOException
+     * @return mixed
+     */
+    protected function getHostById(int $hostId, ?int $hostType = self::TYPE_HOST)
+    {
+        $query = "SELECT {$this->attributes_select}
+            FROM host
+            LEFT JOIN extended_host_information
+              ON extended_host_information.host_host_id = host.host_id
+            WHERE host.host_id = :host_id
+              AND host.host_activate = '1'";
+        if (! is_null($hostType)) {
+            $query .= ' AND host.host_register = :host_register';
+        }
+        $stmt = $this->backend_instance->db->prepare($query);
+        $stmt->bindParam(':host_id', $hostId, PDO::PARAM_INT);
+        if (! is_null($hostType)) {
+            // host_register is an enum
+            $stmt->bindParam(':host_register', $hostType, PDO::PARAM_STR);
+        }
+        $stmt->execute();
+
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * @param $host
+     *
+     * @throws PDOException
+     * @return void
+     */
+    protected function getImages(&$host)
+    {
+        $media = Media::getInstance($this->dependencyInjector);
+        if (! isset($host['icon_image'])) {
+            $host['icon_image'] = $media->getMediaPathFromId($host['icon_image_id']);
+            $host['icon_id'] = $host['icon_image_id'];
+        }
+        if (! isset($host['statusmap_image'])) {
+            $host['statusmap_image'] = $media->getMediaPathFromId($host['statusmap_image_id']);
+        }
+    }
+
+    /**
+     * @param array $host
+     * @param bool $generate
+     * @param Macro[] $hostTemplateMacros
+     *
+     * @throws LogicException
+     * @throws PDOException
+     * @throws ServiceCircularReferenceException
+     * @throws ServiceNotFoundException
+     */
+    protected function getHostTemplates(array &$host, bool $generate = true, array $hostTemplateMacros = []): void
+    {
+        if (! isset($host['htpl'])) {
+            if (is_null($this->stmt_htpl)) {
+                $this->stmt_htpl = $this->backend_instance->db->prepare('
+                SELECT host_tpl_id
+                FROM host_template_relation
+                WHERE host_host_id = :host_id
+                ORDER BY `order` ASC
+                ');
+            }
+            $this->stmt_htpl->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
+            $this->stmt_htpl->execute();
+            $host['htpl'] = $this->stmt_htpl->fetchAll(PDO::FETCH_COLUMN);
+        }
+
+        if (! $generate) {
+            return;
+        }
+
+        $hostTemplate = HostTemplate::getInstance($this->dependencyInjector);
+        $host['use'] = [];
+        foreach ($host['htpl'] as $templateId) {
+            $host['use'][] = $hostTemplate->generateFromHostId($templateId, $hostTemplateMacros);
+        }
+    }
+
+    /**
+     * Format Macros for export.
+     * Warning: is to be run BEFORE running getSeverity to not override severity export.
+     *
+     * @param array<string, mixed> $host
+     * @param MacroDomain[] $hostMacros
+     */
+    protected function formatMacros(array &$host, array $hostMacros)
+    {
+        $host['macros'] = [];
+        if ($this->isVaultEnabled && $this->readVaultRepository !== null) {
+            $vaultPathByHosts = $this->getVaultPathByResources(
+                $hostMacros,
+                $host['host_id'],
+                $host['host_snmp_community'] ?? null
+            );
+            $vaultData = $this->readVaultRepository->findFromPaths($vaultPathByHosts);
+            foreach ($vaultData as $hostId => $macros) {
+                foreach ($macros as $macroName => $value) {
+                    if (str_starts_with($macroName, '_HOST')) {
+                        $newName = preg_replace('/^_HOST/', '', $macroName);
+                        $vaultData[$hostId][$newName] = $value;
+                        unset($vaultData[$hostId][$macroName]);
+                    }
+                }
+            }
+
+            // Set macro values
+            foreach ($hostMacros as $hostMacro) {
+                $hostId = $hostMacro->getOwnerId();
+                $macroName = $hostMacro->getName();
+                if (isset($vaultData[$hostId][$macroName])) {
+                    $hostMacro->setValue($vaultData[$hostId][$macroName]);
+                }
+            }
+        }
+
+        foreach ($hostMacros as $hostMacro) {
+            if ($hostMacro->getOwnerId() === $host['host_id']) {
+                if ($hostMacro->shouldBeEncrypted()) {
+                    if ($hostMacro->isPassword()) {
+                        $host['macros']['_' . $hostMacro->getName()] = 'encrypt::'
+                            . $this->engineContextEncryption->crypt($hostMacro->getValue());
+                    } else {
+                        $host['macros']['_' . $hostMacro->getName()] = 'raw::' . $hostMacro->getValue();
+                    }
+                } else {
+                    $host['macros']['_' . $hostMacro->getName()] = $hostMacro->getValue();
+                }
+            }
+        }
+        if (isset($host['host_snmp_community'])) {
+            $snmpCommunity = $vaultData[$host['host_id']]['SNMPCOMMUNITY'] ?? $host['host_snmp_community'];
+            $shouldEncrypt = $this->backend_instance->db->fetchAssociative(
+                <<<'SQL'
+                    SELECT 1 FROM nagios_server ns
+                    INNER JOIN ns_host_relation nsr
+                    ON ns.id = nsr.nagios_server_id
+                    WHERE nsr.host_host_id = :hostId
+                    AND ns.is_encryption_ready = 1
+                    SQL,
+                QueryParameters::create([QueryParameter::int('hostId', $host['host_id'])])
+            );
+            $host['macros']['_SNMPCOMMUNITY'] = $shouldEncrypt !== false
+                ? 'encrypt::' . $this->engineContextEncryption->crypt($snmpCommunity)
+                : $snmpCommunity;
+        }
+        if (! is_null($host['host_snmp_version']) && $host['host_snmp_version'] !== '0') {
+            $host['macros']['_SNMPVERSION'] = $host['host_snmp_version'];
+        }
+
+        $host['macros']['_HOST_ID'] = $host['host_id'];
+    }
+
+    /**
+     * @param array $host (passing by Reference)
+     *
+     * @throws PDOException
+     */
+    protected function getContacts(array &$host): void
+    {
+        if (! isset($host['contacts_cache'])) {
+            if (is_null($this->stmt_contact)) {
+                $this->stmt_contact = $this->backend_instance->db->prepare("
+                SELECT chr.contact_id
+                FROM contact_host_relation chr, contact
+                WHERE host_host_id = :host_id
+                AND chr.contact_id = contact.contact_id
+                AND contact.contact_activate = '1'
+                ");
+            }
+            $this->stmt_contact->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
+            $this->stmt_contact->execute();
+            $host['contacts_cache'] = $this->stmt_contact->fetchAll(PDO::FETCH_COLUMN);
+        }
+    }
+
+    /**
+     * @param array $host (passing by Reference)
+     *
+     * @throws PDOException
+     */
+    protected function getContactGroups(array &$host): void
+    {
+        if (! isset($host['contact_groups_cache'])) {
+            if (is_null($this->stmt_cg)) {
+                $this->stmt_cg = $this->backend_instance->db->prepare("
+                SELECT contactgroup_cg_id
+                FROM contactgroup_host_relation, contactgroup
+                WHERE host_host_id = :host_id
+                AND contactgroup_cg_id = cg_id
+                AND cg_activate = '1'
+                ");
+            }
+            $this->stmt_cg->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
+            $this->stmt_cg->execute();
+            $host['contact_groups_cache'] = $this->stmt_cg->fetchAll(PDO::FETCH_COLUMN);
+        }
+    }
+
+    /**
+     * @param $host_id
+     * @param $command_label
+     *
+     * @return mixed|null
+     */
+    protected function findCommandName($host_id, $command_label)
+    {
+        $loop = [];
+        $stack = [];
+
+        $hosts_tpl = HostTemplate::getInstance($this->dependencyInjector)->hosts;
+        $stack = $this->hosts[$host_id]['htpl'];
+        while (($host_id = array_shift($stack))) {
+            if (isset($loop[$host_id])) {
+                continue;
+            }
+            $loop[$host_id] = 1;
+            if (isset($hosts_tpl[$host_id][$command_label]) && ! is_null($hosts_tpl[$host_id][$command_label])) {
+                return $hosts_tpl[$host_id][$command_label];
+            }
+            $stack = array_merge($hosts_tpl[$host_id]['htpl'], $stack);
+        }
+
+        return null;
+    }
+
+    /**
+     * @param $host
+     *
+     * @throws PDOException
+     * @return void
+     */
+    protected function getHostTimezone(&$host)
+    {
+        $oTimezone = Timezone::getInstance($this->dependencyInjector);
+        $timezone = $oTimezone->getTimezoneFromId($host['host_location']);
+        if (! is_null($timezone)) {
+            $host['timezone'] = ':' . $timezone;
+        }
+    }
+
+    /**
+     * @param $host
+     * @param $result_name
+     * @param $command_id_label
+     * @param $command_arg_label
+     *
+     * @throws LogicException
+     * @throws PDOException
+     * @throws ServiceCircularReferenceException
+     * @throws ServiceNotFoundException
+     * @return int
+     */
+    protected function getHostCommand(&$host, $result_name, $command_id_label, $command_arg_label)
+    {
+        $command_name = Command::getInstance($this->dependencyInjector)
+            ->generateFromCommandId($host[$command_id_label]);
+        $command_arg = '';
+
+        if (isset($host[$result_name])) {
+            return 1;
+        }
+        $host[$result_name] = $command_name;
+        if (isset($host[$command_arg_label])
+            && ! is_null($host[$command_arg_label]) && $host[$command_arg_label] != ''
+        ) {
+            $command_arg = $host[$command_arg_label];
+            if (is_null($command_name)) {
+                // Find Command Name in templates
+                $command_name = $this->findCommandName($host['host_id'], $result_name);
+                // Can have 'args after'. We replace
+                if (! is_null($command_name)) {
+                    $command_name = preg_replace('/!.*/', '', $command_name);
+                    $host[$result_name] = $command_name . $command_arg;
+                }
+            } else {
+                $host[$result_name] = $command_name . $command_arg;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param $host
+     *
+     * @throws LogicException
+     * @throws PDOException
+     * @throws ServiceCircularReferenceException
+     * @throws ServiceNotFoundException
+     * @return void
+     */
+    protected function getHostCommands(&$host)
+    {
+        $this->getHostCommand($host, 'check_command', 'check_command_id', 'check_command_arg');
+        $this->getHostCommand($host, 'event_handler', 'event_handler_id', 'event_handler_arg');
+    }
+
+    /**
+     * @param $host
+     *
+     * @throws PDOException
+     * @return void
+     */
+    protected function getHostPeriods(&$host)
+    {
+        $period = Timeperiod::getInstance($this->dependencyInjector);
+        $host['check_period'] = $period->generateFromTimeperiodId($host['check_period_id']);
+        $host['notification_period'] = $period->generateFromTimeperiodId($host['notification_period_id']);
+    }
+
+    /**
+     * @param array<string,mixed> $host
+     *
+     * @throws PDOException
+     * @return array<string,mixed>
+     */
+    private function getHostCategoriesByHost(array $host): array
+    {
+        if (isset($host['hostCategories'])) {
+            return $host['hostCategories'];
+        }
+        $stmt = $this->backend_instance->db->prepare(
+            'SELECT hostcategories_hc_id
+            FROM hostcategories_relation
+            WHERE host_host_id = :host_id'
+        );
+        $stmt->bindParam(':host_id', $host['host_id'], PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /**
+     * Retrieves a mapping of resource IDs to their vault paths from macros and SNMP community.
+     *
+     * @param MacroDomain[] $macros
+     * @param int $hostId
+     * @param string|null $snmpCommunity
+     * @return array<int, string> Vault path indexed by resource (host) ID
+     */
+    private function getVaultPathByResources(array $macros, int $hostId, ?string $snmpCommunity = null): array
+    {
+        $vaultPathByResources = [];
+
+        // Collect vault paths from macros
+        foreach ($macros as $macro) {
+            $ownerId = $macro->getOwnerId();
+            $value = $macro->getValue();
+
+            // Store the vault path if not already stored for this owner
+            if ($this->isAVaultPath($value) && ! isset($vaultPathByResources[$ownerId])) {
+                $vaultPathByResources[$ownerId] = $value;
+            }
+        }
+
+        // If no vault path found in macros, check SNMP community
+        if ($vaultPathByResources === [] && $snmpCommunity !== null) {
+            if ($this->isAVaultPath($snmpCommunity)) {
+                $vaultPathByResources[$hostId] = $snmpCommunity;
+            }
+        }
+
+        return $vaultPathByResources;
     }
 }

@@ -1,33 +1,19 @@
 <?php
+
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
@@ -72,19 +58,20 @@
  * //$connector->isNameAvailable('norExists');
  */
 
+/**
+ * Class
+ *
+ * @class CentreonConnector
+ */
 class CentreonConnector
 {
-    /**
-     * The database connection
-     * @var CentreonDB
-     */
+    /** @var CentreonDB */
     protected $dbConnection;
 
     /**
-     * Constructor
+     * CentreonConnector constructor
      *
      * @param CentreonDB $dbConnection
-     * @return void
      */
     public function __construct($dbConnection)
     {
@@ -95,17 +82,15 @@ class CentreonConnector
      * Adds a connector to the database
      *
      * @param array $connector
-     * @param boolean $returnId
-     * @return CentreonConnector|integer
+     * @param bool $returnId
      * @throws InvalidArgumentException
      * @throws RuntimeException
+     * @return CentreonConnector|int
      */
     public function create(array $connector, $returnId = false)
     {
-        /**
-         * Checking data
-         */
-        if (!isset($connector['name'])) {
+        // Checking data
+        if (! isset($connector['name'])) {
             throw new InvalidArgumentException('No name for the connector set');
         }
 
@@ -113,24 +98,22 @@ class CentreonConnector
             throw new InvalidArgumentException('Empty name for the connector');
         }
 
-        if (!array_key_exists('description', $connector)) {
+        if (! array_key_exists('description', $connector)) {
             $connector['description'] = null;
         }
 
-        if (!array_key_exists('command_line', $connector)) {
+        if (! array_key_exists('command_line', $connector)) {
             $connector['command_line'] = null;
         }
 
-        if (!array_key_exists('enabled', $connector)) {
+        if (! array_key_exists('enabled', $connector)) {
             $connector['enabled'] = true;
         }
 
-        /**
-         * Inserting into database
-         */
+        // Inserting into database
         try {
             $success = $this->dbConnection->prepare(
-                <<<SQL
+                <<<'SQL'
                     INSERT INTO `connector` (
                                 `name`,
                                 `description`,
@@ -147,44 +130,43 @@ class CentreonConnector
                 $connector['command_line'],
                 $connector['enabled'],
                 $now = time(),
-                $now
+                $now,
             ]);
-        } catch (\PDOException $e) {
+        } catch (PDOException $e) {
             throw new RuntimeException('Cannot insert connector; Check the database schema');
         }
 
-        /**
-         * in case last inserted id needed
-         */
+        // in case last inserted id needed
         if ($returnId) {
             try {
                 $lastIdQueryResult = $this->dbConnection->prepare(
                     'SELECT `id` FROM `connector` WHERE `name` = ? LIMIT 1'
                 );
                 $lastIdQueryResult->execute([$connector['name']]);
-            } catch (\PDOException $e) {
+            } catch (PDOException $e) {
                 throw new RuntimeException('Cannot get last insert ID');
             }
             $lastId = $lastIdQueryResult->fetchRow();
-            if (!isset($lastId['id'])) {
+            if (! isset($lastId['id'])) {
                 throw new RuntimeException('Field id for connector not selected in query or connector not inserted');
-            } else {
-                if (isset($connector["command_id"])) {
-                    $statement = $this->dbConnection->prepare("UPDATE `command` " .
-                        "SET connector_id = :conId WHERE `command_id` = :value");
-                    foreach ($connector["command_id"] as $key => $value) {
-                        try {
-                            $statement->bindValue(':conId', (int) $lastId['id'], \PDO::PARAM_INT);
-                            $statement->bindValue(':value', (int) $value, \PDO::PARAM_INT);
-                            $statement->execute();
-                        } catch (\PDOException $e) {
-                            throw new RuntimeException('Cannot update connector');
-                        }
+            }
+            if (isset($connector['command_id'])) {
+                $statement = $this->dbConnection->prepare('UPDATE `command` '
+                    . 'SET connector_id = :conId WHERE `command_id` = :value');
+                foreach ($connector['command_id'] as $key => $value) {
+                    try {
+                        $statement->bindValue(':conId', (int) $lastId['id'], PDO::PARAM_INT);
+                        $statement->bindValue(':value', (int) $value, PDO::PARAM_INT);
+                        $statement->execute();
+                    } catch (PDOException $e) {
+                        throw new RuntimeException('Cannot update connector');
                     }
                 }
             }
+
             return $lastId['id'];
         }
+
         return $this;
     }
 
@@ -192,16 +174,20 @@ class CentreonConnector
      * Reads the connector
      *
      * @param int $id
+     *
+     * @throws InvalidArgumentException
+     * @throws PDOException
+     * @throws RuntimeException
      * @return array
      */
     public function read($id)
     {
-        if (!is_numeric($id)) {
+        if (! is_numeric($id)) {
             throw new InvalidArgumentException('Id is not integer');
         }
         try {
             $result = $this->dbConnection->prepare(
-                <<<SQL
+                <<<'SQL'
                     SELECT
                        `id`,
                        `name`,
@@ -219,21 +205,21 @@ class CentreonConnector
                     SQL
             );
             $result->execute([$id]);
-        } catch (\PDOException $e) {
+        } catch (PDOException $e) {
             throw new RuntimeException('Cannot select connector');
         }
 
         $connector = $result->fetchRow();
 
-        $connector['id'] = (int)$connector['id'];
-        $connector['enabled'] = (boolean)$connector['enabled'];
-        $connector['created'] = (int)$connector['created'];
-        $connector['modified'] = (int)$connector['modified'];
+        $connector['id'] = (int) $connector['id'];
+        $connector['enabled'] = (bool) $connector['enabled'];
+        $connector['created'] = (int) $connector['created'];
+        $connector['modified'] = (int) $connector['modified'];
 
-        $connector['command_id'] = array();
-        $DBRESULT = $this->dbConnection->query("SELECT command_id FROM command WHERE connector_id = '$id'");
+        $connector['command_id'] = [];
+        $DBRESULT = $this->dbConnection->query("SELECT command_id FROM command WHERE connector_id = '{$id}'");
         while ($row = $DBRESULT->fetchRow()) {
-            $connector['command_id'][] = $row["command_id"];
+            $connector['command_id'][] = $row['command_id'];
         }
         unset($row);
         $DBRESULT->closeCursor();
@@ -244,78 +230,84 @@ class CentreonConnector
     /**
      * Updates connector
      *
-     * @param int $id
+     * @param int $connectorId
+     * @param array $connector
+     *
+     * @throws RuntimeException
+     *
      * @return CentreonConnector
      */
-    public function update($id, $connector = array())
+    public function update(int $connectorId, array $connector = []): self
     {
-        if (!is_array($connector)) {
-            throw new InvalidArgumentException('Data is not an array');
-        }
-
-        if (!is_numeric($id)) {
-            throw new InvalidArgumentException('Id is not integer');
-        }
-
-        if (count($connector) === 0) {
+        if ($connector === []) {
             return $this;
         }
 
-        $data = array();
-
-        if (isset($connector['name'])) {
-            $data['name'] = $connector['name'];
-        }
-        if (isset($connector['description'])) {
-            $data['description'] = $connector['description'];
-        }
-        if (isset($connector['command_line'])) {
-            $data['command_line'] = $connector['command_line'];
-        }
-        if (isset($connector['enabled'])) {
-            $data['enabled'] = $connector['enabled'];
-        }
-        if (count($data) !== 0) {
-            $sqlParts = array();
-            $values = array();
-            $sqlParts[] = '`modified` =  ?';
-            $values[] = time();
-            foreach ($data as $fieldName => $fieldValue) {
-                $sqlParts[] = "`$fieldName` = ?";
-                $values[] = $fieldValue;
-            }
-            $sqlParts = implode(', ', $sqlParts);
-            $values[] = $id;
-            try {
-                $updateResult = $this->dbConnection->prepare(
-                    "UPDATE  `connector` SET $sqlParts WHERE  `connector`.`id` = ? LIMIT 1"
-                );
-                $updateResult->execute($values);
-            } catch (\PDOException $e) {
-                throw new RuntimeException('Cannot update connector');
-            }
-        }
-
         try {
-            $updateResult = $this->dbConnection->query(
-                "UPDATE `command` SET connector_id = NULL WHERE `connector_id` = $id"
+            $this->dbConnection->beginTransaction();
+            $bindValues = [];
+            $subRequest = '';
+
+            if (isset($connector['name'])) {
+                $bindValues[':name'] = $connector['name'];
+                $subRequest = ', `name` = :name';
+            }
+
+            if (isset($connector['description'])) {
+                $bindValues[':description'] = $connector['description'];
+                $subRequest .= ', `description` = :description';
+            }
+
+            if (isset($connector['command_line'])) {
+                $bindValues[':command_line'] = $connector['command_line'];
+                $subRequest .= ', `command_line` = :command_line';
+            }
+
+            if (isset($connector['enabled'])) {
+                $bindValues[':enabled'] = $connector['enabled'];
+                $subRequest .= ', `enabled` = :enabled';
+            }
+
+            if ($bindValues !== []) {
+                $bindValues[':date_now'] = time();
+                $subRequest = '`modified` = :date_now' . $subRequest;
+
+                $statement = $this->dbConnection->prepare(
+                    <<<SQL
+                        UPDATE `connector`
+                            SET {$subRequest}
+                        WHERE `connector`.`id` = :id
+                        LIMIT 1
+                        SQL
+                );
+                $statement->bindValue(':id', (int) $connectorId, PDO::PARAM_INT);
+                foreach ($bindValues as $fieldName => $fieldValue) {
+                    $statement->bindValue($fieldName, $fieldValue);
+                }
+                $statement->execute();
+            }
+
+            $statement = $this->dbConnection->prepare(
+                'UPDATE `command` SET connector_id = NULL WHERE `connector_id` = :id'
             );
-        } catch (\PDOException $e) {
+            $statement->bindValue(':id', (int) $connectorId, PDO::PARAM_INT);
+            $statement->execute();
+
+            $commandIds = $connector['command_id'] ?? [];
+            foreach ($commandIds as $commandId) {
+                $statement = $this->dbConnection->prepare(
+                    'UPDATE `command` SET `connector_id` = :id WHERE `command_id` = :command_id'
+                );
+                $statement->bindValue(':id', (int) $connectorId, PDO::PARAM_INT);
+                $statement->bindValue(':command_id', (int) $commandId, PDO::PARAM_INT);
+                $statement->execute();
+            }
+            $this->dbConnection->commit();
+        } catch (Throwable) {
+            $this->dbConnection->rollBack();
+
             throw new RuntimeException('Cannot update connector');
         }
-
-        if (isset($connector["command_id"])) {
-            foreach ($connector["command_id"] as $key => $value) {
-                try {
-                    $updateResult = $this->dbConnection->query(
-                        "UPDATE `command` SET connector_id = '$id' WHERE `command_id` = '$value'"
-                    );
-                } catch (\PDOException $e) {
-                    throw new RuntimeException('Cannot update connector');
-                }
-            }
-        }
-
 
         return $this;
     }
@@ -324,29 +316,33 @@ class CentreonConnector
      * Deletes connector
      *
      * @param int $id
+     *
+     * @throws InvalidArgumentException
+     * @throws RuntimeException
      * @return CentreonConnector
      */
     public function delete($id)
     {
-        if (!is_numeric($id)) {
+        if (! is_numeric($id)) {
             throw new InvalidArgumentException('Id should be integer');
         }
         try {
             $result = $this->dbConnection->prepare('DELETE FROM `connector` WHERE `id` = ? LIMIT 1');
             $result->execute([$id]);
-        } catch (\PDOException $e) {
+        } catch (PDOException $e) {
             throw new RuntimeException('Cannot delete connector');
         }
+
         return $this;
     }
 
     /**
      * Gets list of connectors
      *
-     * @param boolean $onlyEnabled
-     * @param int|boolean $page When false all connectors are returned
+     * @param bool $onlyEnabled
+     * @param int|bool $page When false all connectors are returned
      * @param int $perPage Ignored if $page == false
-     * @param boolean $usedByCommand
+     * @param bool $usedByCommand
      * @throws InvalidArgumentException
      * @throws RuntimeException
      */
@@ -355,10 +351,10 @@ class CentreonConnector
         /**
          * Checking parameters
          */
-        if (!is_numeric($page) && $page !== false) {
+        if (! is_numeric($page) && $page !== false) {
             throw new InvalidArgumentException('Page number should be integer');
         }
-        if (!is_numeric($perPage)) {
+        if (! is_numeric($perPage)) {
             throw new InvalidArgumentException('Per page parameter should be integer');
         }
 
@@ -369,10 +365,10 @@ class CentreonConnector
              * Calculating offset
              */
             $offset = $page * $perPage;
-            $restrictSql = " LIMIT $perPage OFFSET $offset";
+            $restrictSql = " LIMIT {$perPage} OFFSET {$offset}";
         }
 
-        $sql = "SELECT 
+        $sql = 'SELECT 
                     `id`,
                     `name`,
                     `description`,
@@ -381,19 +377,19 @@ class CentreonConnector
                     `created`,
                     `modified`
                 FROM
-                    `connector`";
-        $whereClauses = array();
+                    `connector`';
+        $whereClauses = [];
         if ($onlyEnabled) {
-            $whereClauses[] = " `enabled` = 1 ";
+            $whereClauses[] = ' `enabled` = 1 ';
         }
         if ($usedByCommand) {
-            $whereClauses[] = " `id` IN (SELECT DISTINCT `connector_id` FROM `command`) ";
+            $whereClauses[] = ' `id` IN (SELECT DISTINCT `connector_id` FROM `command`) ';
         }
         foreach ($whereClauses as $i => $clause) {
-            if (!$i) {
-                $sql .= " WHERE ";
+            if (! $i) {
+                $sql .= ' WHERE ';
             } else {
-                $sql .= " AND ";
+                $sql .= ' AND ';
             }
             $sql .= $clause;
         }
@@ -401,28 +397,32 @@ class CentreonConnector
 
         try {
             $connectorsResult = $this->dbConnection->query($sql);
-        } catch (\PDOException $e) {
+        } catch (PDOException $e) {
             throw new RuntimeException('Cannot select connectors');
         }
-        $connectors = array();
+        $connectors = [];
         while ($connector = $connectorsResult->fetchRow()) {
-            $connector['id'] = (int)$connector['id'];
-            $connector['enabled'] = (boolean)$connector['enabled'];
-            $connector['created'] = (int)$connector['created'];
-            $connector['modified'] = (int)$connector['modified'];
+            $connector['id'] = (int) $connector['id'];
+            $connector['enabled'] = (bool) $connector['enabled'];
+            $connector['created'] = (int) $connector['created'];
+            $connector['modified'] = (int) $connector['modified'];
             $connectors[] = $connector;
         }
+
         return $connectors;
     }
 
     /**
      * Copies existing connector
      *
-     * @param inr $id
-     * @param inr $numberOfcopies
-     * @param boolean $returnIds
-     * @return CentreonConnector|array
+     * @param int $id
+     * @param int $numberOfcopies
+     * @param bool $returnIds
+     *
+     * @throws InvalidArgumentException
+     * @throws PDOException
      * @throws RuntimeException
+     * @return CentreonConnector|array
      */
     public function copy($id, $numberOfcopies = 1, $returnIds = false)
     {
@@ -432,13 +432,13 @@ class CentreonConnector
             throw new RuntimeException('Cannot read connector', 404);
         }
 
-        $ids = array();
+        $ids = [];
         $originalName = $connector['name'];
         $suffix = 1;
 
         for ($i = 0; $i < $numberOfcopies; $i++) {
             $available = 0;
-            while (!$available) {
+            while (! $available) {
                 $newName = $originalName . '_' . $suffix;
                 $available = $this->isNameAvailable($newName);
                 ++$suffix;
@@ -458,20 +458,21 @@ class CentreonConnector
         if ($returnIds) {
             return $ids;
         }
+
         return $this;
     }
 
     /**
      * Counts total number of connectors
      *
-     * @param boolean $onlyEnabled
-     * @return int
+     * @param bool $onlyEnabled
      * @throws InvalidArgumentException
      * @throws RuntimeException
+     * @return int
      */
     public function count($onlyEnabled = true)
     {
-        if (!is_bool($onlyEnabled)) {
+        if (! is_bool($onlyEnabled)) {
             throw new InvalidArgumentException('Parameter "onlyEnabled" should be boolean');
         }
         $error = false;
@@ -483,11 +484,11 @@ class CentreonConnector
             } else {
                 $countResult = $this->dbConnection->query('SELECT COUNT(*) \'count\' FROM `connector`');
             }
-        } catch (\PDOException $e) {
+        } catch (PDOException $e) {
             $error = true;
         }
 
-        if ($error || !($count = $countResult->fetchRow())) {
+        if ($error || ! ($count = $countResult->fetchRow())) {
             throw new RuntimeException('Cannot count connectors');
         }
 
@@ -498,23 +499,27 @@ class CentreonConnector
      * Verifies if connector exists by name
      *
      * @param string $name
-     * @return boolean
+     * @param null $connectorId
+     *
+     * @throws InvalidArgumentException
+     * @throws PDOException
      * @throws RuntimeException
+     * @return bool
      */
     public function isNameAvailable($name, $connectorId = null)
     {
-        if (!is_string($name)) {
+        if (! is_string($name)) {
             throw new InvalidArgumentException('Name is not intrger');
         }
         if ($connectorId) {
-            if (!is_numeric($connectorId)) {
+            if (! is_numeric($connectorId)) {
                 throw new InvalidArgumentException('Id is not an integer');
             }
             $existsResult = $this->dbConnection->prepare(
                 'SELECT `id` FROM `connector` WHERE `id` = ? AND `name` = ? LIMIT 1'
             );
             $existsResult->execute([$connectorId, $name]);
-            if ((boolean)$existsResult->fetchRow()) {
+            if ((bool) $existsResult->fetchRow()) {
                 return true;
             }
         }
@@ -524,22 +529,22 @@ class CentreonConnector
                 'SELECT `id` FROM `connector` WHERE `name` = ? LIMIT 1'
             );
             $existsResult->execute([$name]);
-        } catch (\PDOException $e) {
+        } catch (PDOException $e) {
             throw new RuntimeException(
                 'Cannot verify if connector name already in use; Query not valid; Check the database schema'
             );
         }
-        return !((boolean)$existsResult->fetchRow());
+
+        return ! ((bool) $existsResult->fetchRow());
     }
 
     /**
-     *
-     * @param integer $field
+     * @param int $field
      * @return array
      */
     public static function getDefaultValuesParameters($field)
     {
-        $parameters = array();
+        $parameters = [];
         $parameters['currentObject']['table'] = 'connector';
         $parameters['currentObject']['id'] = 'connector_id';
         $parameters['currentObject']['name'] = 'connector_name';
@@ -562,41 +567,38 @@ class CentreonConnector
     /**
      * @param array $values
      * @param array $options
+     *
+     * @throws PDOException
      * @return array
      */
-    public function getObjectForSelect2($values = array(), $options = array())
+    public function getObjectForSelect2($values = [], $options = [])
     {
-        $items = array();
-        $listValues = '';
-        $queryValues = array();
-        if (!empty($values)) {
-            foreach ($values as $k => $v) {
-                $listValues .= ':id' . $v . ',';
-                $queryValues['id' . $v] = (int)$v;
-            }
-            $listValues = rtrim($listValues, ',');
-        } else {
-            $listValues .= '""';
+        // Without any selected values, there is nothing to fetch.
+        if (empty($values)) {
+            return [];
         }
 
-        # get list of selected connectors
-        $query = "SELECT id, name FROM connector " .
-            "WHERE id IN (" . $listValues . ") ORDER BY name ";
+        $bindParams = [];
+        $queryValues = [];
+        foreach (array_values($values) as $index => $value) {
+            $param = ':id' . $index;
+            $bindParams[] = $param;
+            $queryValues[$param] = (int) $value;
+        }
 
-        $stmt = $this->db->prepare($query);
+        // get list of selected connectors
+        $query = 'SELECT id, name FROM connector '
+            . 'WHERE id IN (' . implode(', ', $bindParams) . ') ORDER BY name ';
 
-        if (!empty($queryValues)) {
-            foreach ($queryValues as $key => $id) {
-                $stmt->bindValue(':' . $key, $id, PDO::PARAM_INT);
-            }
+        $stmt = $this->dbConnection->prepare($query);
+        foreach ($queryValues as $param => $id) {
+            $stmt->bindValue($param, $id, PDO::PARAM_INT);
         }
         $stmt->execute();
 
+        $items = [];
         while ($row = $stmt->fetch()) {
-            $items[] = array(
-                'id' => $row['id'],
-                'text' => $row['name']
-            );
+            $items[] = ['id' => $row['id'], 'text' => $row['name']];
         }
 
         return $items;

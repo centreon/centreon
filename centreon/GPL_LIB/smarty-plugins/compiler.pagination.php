@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,16 +20,10 @@
  */
 
 /**
- * This plugin exists to avoid using the deprecated {php} tag
- * when we use it only for the pagination.
+ * This plugin is a wrapper around the legacy commonly included file `include/common/pagination.php`
+ * which displays a pagination bar in the legacy pages before + after the tables.
  *
- * Before <pre>
- *     {php}
- *     include('./include/common/pagination.php');
- *     {/php}
- * </pre>
- *
- * After <pre>
+ * Usage: <pre>
  *     {pagination}
  * </pre>
  */

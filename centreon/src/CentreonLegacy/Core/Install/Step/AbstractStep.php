@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -82,6 +82,19 @@ abstract class AbstractStep implements StepInterface
         ];
 
         return $this->getConfiguration(self::TMP_INSTALL_DIR . '/admin.json', $configuration);
+    }
+
+    public function getVaultConfiguration()
+    {
+        $configuration = [
+            'address' => '',
+            'port' => '443',
+            'root_path' => '',
+            'role_id' => '',
+            'secret_id' => '',
+        ];
+
+        return $this->getConfiguration(self::TMP_INSTALL_DIR . '/vault.json', $configuration);
     }
 
     /**

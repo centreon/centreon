@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,7 +34,7 @@ use Core\Security\Authentication\Domain\Model\NewProviderToken;
 use Core\Security\ProviderConfiguration\Domain\Model\Configuration;
 use Security\Domain\Authentication\Interfaces\LocalProviderInterface;
 use Security\Domain\Authentication\Model\LocalProvider;
-use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Throwable;
 
 class Local implements ProviderAuthenticationInterface
@@ -46,13 +46,13 @@ class Local implements ProviderAuthenticationInterface
 
     /**
      * @param LocalProviderInterface $provider
-     * @param SessionInterface $session
+     * @param RequestStack $requestStack
      * @param ContactServiceInterface $contactService
      */
     public function __construct(
-        private LocalProviderInterface $provider,
-        private SessionInterface $session,
-        private ContactServiceInterface $contactService
+        readonly private LocalProviderInterface $provider,
+        readonly private RequestStack $requestStack,
+        readonly private ContactServiceInterface $contactService,
     ) {
     }
 
@@ -155,7 +155,7 @@ class Local implements ProviderAuthenticationInterface
      */
     public function getProviderRefreshToken(): ?NewProviderToken
     {
-        return $this->provider->getProviderRefreshToken($this->session->getId());
+        return $this->provider->getProviderRefreshToken($this->requestStack->getSession()->getId());
     }
 
     /**

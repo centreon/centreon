@@ -1,10 +1,10 @@
 /* eslint-disable react/no-array-index-key */
-import { Meta, StoryObj } from '@storybook/react';
 
 import { Typography } from '@mui/material';
 
-import { SelectField } from '../..';
+import type { Meta, StoryObj } from '@storybook/react';
 
+import { SelectField } from '../..';
 import { ItemComposition } from '.';
 
 const meta: Meta<typeof ItemComposition> = {
@@ -16,10 +16,12 @@ type Story = StoryObj<typeof ItemComposition>;
 
 const stub = (): void => undefined;
 
+const items = [0, 1, 2, 3, 4];
+
 export const Default: Story = {
   args: {
-    children: [...Array(5)].map((_, i) => (
-      <ItemComposition.Item key={i} labelDelete="Delete" onDeleteItem={stub}>
+    children: items.map((item) => (
+      <ItemComposition.Item key={item} labelDelete="Delete" onDeleteItem={stub}>
         <Typography>Item 1</Typography>
         <Typography>Item 2</Typography>
       </ItemComposition.Item>
@@ -54,24 +56,38 @@ const options = [
 
 export const WithSelectInputs: Story = {
   args: {
-    children: [...Array(5)].map((_, i) => (
+    children: items.map((i) => (
       <ItemComposition.Item key={i} labelDelete="Delete" onDeleteItem={stub}>
         <SelectField
           dataTestId="select 1"
           label="select 1"
+          onChange={stub}
           options={options}
           selectedOptionId={1}
-          onChange={stub}
         />
         <SelectField
           dataTestId="select 2"
           label="select 2"
+          onChange={stub}
           options={options}
           selectedOptionId={2}
-          onChange={stub}
         />
       </ItemComposition.Item>
     )),
+    labelAdd: 'Add',
+    onAddItem: stub
+  }
+};
+
+export const WithLinkedItems: Story = {
+  args: {
+    children: items.map((i) => (
+      <ItemComposition.Item key={i} labelDelete="Delete" onDeleteItem={stub}>
+        <Typography>Item 1</Typography>
+        <Typography>Item 2</Typography>
+      </ItemComposition.Item>
+    )),
+    displayItemsAsLinked: true,
     labelAdd: 'Add',
     onAddItem: stub
   }

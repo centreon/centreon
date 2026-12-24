@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,21 +38,32 @@ interface ReadServiceGroupRepositoryInterface
      *
      * @throws \Throwable
      *
-     * @return list<ServiceGroup>
+     * @return \Traversable<int, ServiceGroup>&\Countable
      */
-    public function findAll(?RequestParametersInterface $requestParameters): array;
+    public function findAll(?RequestParametersInterface $requestParameters): \Traversable&\Countable;
 
     /**
      * Find All service groups with access groups.
      *
      * @param RequestParametersInterface|null $requestParameters
-     * @param list<AccessGroup> $accessGroups
+     * @param int[] $accessGroupIds
+     *
+     * @throws \Throwable
+     *
+     * @return \Traversable<int, ServiceGroup>&\Countable
+     */
+    public function findAllByAccessGroupIds(?RequestParametersInterface $requestParameters, array $accessGroupIds): \Traversable&\Countable;
+
+    /**
+     * Find service groups by their ID.
+     *
+     * @param int ...$serviceGroupIds
      *
      * @throws \Throwable
      *
      * @return list<ServiceGroup>
      */
-    public function findAllByAccessGroups(?RequestParametersInterface $requestParameters, array $accessGroups): array;
+    public function findByIds(int ...$serviceGroupIds): array;
 
     /**
      * Find one service group without acl.
@@ -163,7 +174,20 @@ interface ReadServiceGroupRepositoryInterface
      *
      * @param int[] $serviceGroupIds
      *
+     * @throws \Throwable
+     *
      * @return ServiceGroupNamesById
      */
     public function findNames(array $serviceGroupIds): ServiceGroupNamesById;
+
+    /**
+     * Determine if accessGroups give access to all serviceGroups
+     * true: all service groups are accessible
+     * false: all service groups are NOT accessible.
+     *
+     * @param int[] $accessGroupIds
+     *
+     * @return bool
+     */
+    public function hasAccessToAllServiceGroups(array $accessGroupIds): bool;
 }

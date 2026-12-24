@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Core\Security\Token\Application\Repository;
 
 use Core\Security\Token\Domain\Model\NewToken;
+use Core\Security\Token\Domain\Model\Token;
 
 interface WriteTokenRepositoryInterface
 {
@@ -41,4 +42,11 @@ interface WriteTokenRepositoryInterface
      * @throws \Throwable
      */
     public function deleteByNameAndUserId(string $tokenName, int $userId): void;
+
+    /**
+     * @param Token $token
+     *
+     * @throws \Throwable
+     */
+    public function update(Token $token): void;
 }

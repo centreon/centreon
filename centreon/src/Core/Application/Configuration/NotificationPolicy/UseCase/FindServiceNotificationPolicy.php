@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -92,9 +92,27 @@ class FindServiceNotificationPolicy
             return;
         }
 
-        $notifiedContacts = $this->readServiceNotificationRepository->findNotifiedContactsById($hostId, $serviceId);
-        $notifiedContactGroups = $this->readServiceNotificationRepository->findNotifiedContactGroupsById($hostId,
-            $serviceId);
+        if (! $this->contact->isAdmin()) {
+            $accessGroups = $this->accessGroupRepository->findByContact($this->contact);
+
+            $notifiedContacts = $this->readServiceNotificationRepository->findNotifiedContactsByIdAndAccessGroups(
+                $hostId,
+                $serviceId,
+                $accessGroups
+            );
+
+            $notifiedContactGroups = $this->readServiceNotificationRepository->findNotifiedContactGroupsByIdAndAccessGroups(
+                $hostId,
+                $serviceId,
+                $accessGroups
+            );
+        } else {
+            $notifiedContacts = $this->readServiceNotificationRepository->findNotifiedContactsById($hostId, $serviceId);
+            $notifiedContactGroups = $this->readServiceNotificationRepository->findNotifiedContactGroupsById(
+                $hostId,
+                $serviceId
+            );
+        }
 
         $realtimeService = $this->readRealTimeServiceRepository->findServiceById($hostId, $serviceId);
         if ($realtimeService === null) {
@@ -157,7 +175,7 @@ class FindServiceNotificationPolicy
         } else {
             $accessGroups = $this->accessGroupRepository->findByContact($this->contact);
             $accessGroupIds = array_map(
-                fn($accessGroup) => $accessGroup->getId(),
+                fn ($accessGroup) => $accessGroup->getId(),
                 $accessGroups
             );
 
@@ -188,7 +206,7 @@ class FindServiceNotificationPolicy
         } else {
             $accessGroups = $this->accessGroupRepository->findByContact($this->contact);
             $accessGroupIds = array_map(
-                fn($accessGroup) => $accessGroup->getId(),
+                fn ($accessGroup) => $accessGroup->getId(),
                 $accessGroups
             );
 

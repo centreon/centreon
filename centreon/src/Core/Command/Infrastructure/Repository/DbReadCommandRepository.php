@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,6 @@ namespace Core\Command\Infrastructure\Repository;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
-use Centreon\Domain\RequestParameters\RequestParameters;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
@@ -240,16 +239,15 @@ class DbReadCommandRepository extends AbstractRepositoryRDB implements ReadComma
      */
     public function findByRequestParameterAndTypes(
         RequestParametersInterface $requestParameters,
-        array $commandTypes
+        array $commandTypes,
     ): array {
         $commands = [];
 
-        if ([] === $commandTypes) {
+        if ($commandTypes === []) {
             return $commands;
         }
 
         $sqlTranslator = new SqlRequestParametersTranslator($requestParameters);
-        $sqlTranslator->getRequestParameters()->setConcordanceStrictMode(RequestParameters::CONCORDANCE_MODE_STRICT);
         $sqlTranslator->setConcordanceArray([
             'id' => 'command_id',
             'name' => 'command_name',
@@ -300,19 +298,11 @@ class DbReadCommandRepository extends AbstractRepositoryRDB implements ReadComma
     /**
      * @inheritDoc
      */
-    public function findAll(): \Iterator&\Countable {
+    public function findAll(): \Iterator&\Countable
+    {
         $this->logger->debug(sprintf('Loading commands in blocks of %d elements', self::MAX_ITEMS_BY_REQUEST));
 
-        return new class (
-            $this->db,
-            self::MAX_ITEMS_BY_REQUEST,
-            $this->createCommand(...),
-            $this->findArgumentsByCommandId(...),
-            $this->findMacrosByCommandId(...),
-            $this->logger
-        )   extends AbstractRepositoryRDB
-            implements \Iterator, \Countable
-        {
+        return new class ($this->db, self::MAX_ITEMS_BY_REQUEST, $this->createCommand(...), $this->findArgumentsByCommandId(...), $this->findMacrosByCommandId(...), $this->logger) extends AbstractRepositoryRDB implements \Iterator, \Countable {
             /** @var callable */
             protected $createCommand;
 
@@ -349,13 +339,14 @@ class DbReadCommandRepository extends AbstractRepositoryRDB implements ReadComma
             private false|array $currentItem;
 
             public function __construct(
-                protected DatabaseConnection $db,
+                DatabaseConnection $db,
                 readonly private int $maxItemByRequest,
                 callable $createCommand,
                 callable $findArguments,
                 callable $findMacros,
-                readonly private LoggerInterface $logger
+                readonly private LoggerInterface $logger,
             ) {
+                $this->db = $db;
                 $this->createCommand = $createCommand;
                 $this->findArguments = $findArguments;
                 $this->findMacros = $findMacros;
@@ -436,10 +427,10 @@ class DbReadCommandRepository extends AbstractRepositoryRDB implements ReadComma
                     sprintf(
                         'Loading commands from %d/%d',
                         $this->requestIndex,
-                        $this->maxItemByRequest
+                        ($this->requestIndex + $this->maxItemByRequest)
                     )
                 );
-                $request = <<<'SQL'
+                $request = <<<'SQL_WRAP'
                     SELECT SQL_CALC_FOUND_ROWS
                         command_id,
                         command_name,
@@ -449,11 +440,17 @@ class DbReadCommandRepository extends AbstractRepositoryRDB implements ReadComma
                         command_activate,
                         command_locked
                     FROM `:db`.command
+                    WHERE command_type != :excludedCommandType
                     ORDER BY command_id
                     LIMIT :from, :max_item_by_request
-                    SQL;
+                    SQL_WRAP;
 
                 $this->statement = $this->db->prepare($this->translateDbName($request));
+                $this->statement->bindValue(
+                    ':excludedCommandType',
+                    CommandTypeConverter::toInt(CommandType::Notification),
+                    \PDO::PARAM_INT
+                );
                 $this->statement->bindValue(':from', $this->requestIndex, \PDO::PARAM_INT);
                 $this->statement->bindValue(':max_item_by_request', $this->maxItemByRequest, \PDO::PARAM_INT);
                 $this->statement->setFetchMode(\PDO::FETCH_ASSOC);
@@ -558,7 +555,7 @@ class DbReadCommandRepository extends AbstractRepositoryRDB implements ReadComma
          */
         foreach ($statement as $result) {
             $arguments[] = new Argument(
-                name: new TrimmedString($result['macro_name']),
+                name: new TrimmedString(str_replace(':', '', $result['macro_name'])),
                 description: new TrimmedString($result['macro_description'] ?? '')
             );
         }

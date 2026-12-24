@@ -1,11 +1,11 @@
-import { useTranslation } from 'react-i18next';
-import { equals } from 'ramda';
-
 import { Button, CircularProgress } from '@mui/material';
 
-import { WizardButtonsTypes } from '../models';
-import { labelPrevious, labelNext, labelApply } from '../translatedLabels';
+import { equals } from 'ramda';
+import { useTranslation } from 'react-i18next';
+
 import { useStyles } from '../../styles/partials/form/PollerWizardStyle';
+import { WizardButtonsTypes } from '../models';
+import { labelApply, labelNext, labelPrevious } from '../translatedLabels';
 
 interface Props {
   disabled: boolean;
@@ -32,7 +32,7 @@ const WizardButtons = ({
 
   return (
     <div className={classes.formButton}>
-      <Button size="small" onClick={goToPreviousStep}>
+      <Button onClick={goToPreviousStep} size="small">
         {t(labelPrevious)}
       </Button>
       <Button

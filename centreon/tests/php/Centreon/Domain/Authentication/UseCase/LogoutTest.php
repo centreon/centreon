@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2021 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,14 +18,14 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Tests\Centreon\Domain\Authentication\UseCase;
 
-use PHPUnit\Framework\TestCase;
 use Centreon\Domain\Authentication\UseCase\Logout;
 use Centreon\Domain\Authentication\UseCase\LogoutRequest;
-use Security\Domain\Authentication\Interfaces\AuthenticationServiceInterface;
+use PHPUnit\Framework\TestCase;
 use Security\Domain\Authentication\Interfaces\AuthenticationRepositoryInterface;
 
 /**
@@ -33,19 +33,11 @@ use Security\Domain\Authentication\Interfaces\AuthenticationRepositoryInterface;
  */
 class LogoutTest extends TestCase
 {
-    /**
-     * @var AuthenticationServiceInterface|\PHPUnit\Framework\MockObject\MockObject
-     */
-    private $authenticationService;
-
-    /**
-     * @var AuthenticationRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject
-     */
+    /** @var AuthenticationRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $authenticationRepository;
 
     protected function setUp(): void
     {
-        $this->authenticationService = $this->createMock(AuthenticationServiceInterface::class);
         $this->authenticationRepository = $this->createMock(AuthenticationRepositoryInterface::class);
     }
 
@@ -54,13 +46,9 @@ class LogoutTest extends TestCase
      */
     public function testExecute(): void
     {
-        $logout = new Logout($this->authenticationService, $this->authenticationRepository);
+        $logout = new Logout($this->authenticationRepository);
 
         $logoutRequest = new LogoutRequest('abc123');
-
-        $this->authenticationService
-            ->expects($this->once())
-            ->method('deleteExpiredSecurityTokens');
 
         $this->authenticationRepository
             ->expects($this->once())

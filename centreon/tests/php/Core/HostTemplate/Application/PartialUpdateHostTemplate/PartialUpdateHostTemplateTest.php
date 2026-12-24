@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -33,10 +33,15 @@ use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\InvalidArgumentResponse;
 use Core\Application\Common\UseCase\NoContentResponse;
 use Core\Application\Common\UseCase\NotFoundResponse;
+use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
+use Core\Command\Domain\Model\Command;
 use Core\CommandMacro\Application\Repository\ReadCommandMacroRepositoryInterface;
 use Core\CommandMacro\Domain\Model\CommandMacro;
 use Core\CommandMacro\Domain\Model\CommandMacroType;
 use Core\Common\Application\Converter\YesNoDefaultConverter;
+use Core\Common\Application\Repository\ReadVaultRepositoryInterface;
+use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
+use Core\Common\Application\VaultEligibilityService;
 use Core\Host\Application\Converter\HostEventConverter;
 use Core\Host\Application\InheritanceManager;
 use Core\Host\Domain\Model\HostEvent;
@@ -58,7 +63,7 @@ use Core\Macro\Application\Repository\WriteHostMacroRepositoryInterface;
 use Core\Macro\Domain\Model\Macro;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->readHostTemplateRepository = $this->createMock(ReadHostTemplateRepositoryInterface::class);
     $this->readHostMacroRepository = $this->createMock(ReadHostMacroRepositoryInterface::class);
     $this->readCommandMacroRepository = $this->createMock(ReadCommandMacroRepositoryInterface::class);
@@ -71,6 +76,7 @@ beforeEach(function () {
 
     $this->useCase = new PartialUpdateHostTemplate(
         $this->readHostTemplateRepository = $this->createMock(ReadHostTemplateRepositoryInterface::class),
+        $this->inheritanceManager = $this->createMock(InheritanceManager::class),
         $this->readHostMacroRepository = $this->createMock(ReadHostMacroRepositoryInterface::class),
         $this->readCommandMacroRepository = $this->createMock(ReadCommandMacroRepositoryInterface::class),
         $this->writeHostMacroRepository = $this->createMock(WriteHostMacroRepositoryInterface::class),
@@ -82,6 +88,10 @@ beforeEach(function () {
         $this->optionService = $this->createMock(OptionService::class),
         $this->dataStorageEngine = $this->createMock(DataStorageEngineInterface::class),
         $this->user = $this->createMock(ContactInterface::class),
+        $this->writeVaultRepository = $this->createMock(WriteVaultRepositoryInterface::class),
+        $this->readVaultRepository = $this->createMock(ReadVaultRepositoryInterface::class),
+        $this->readCommandRepository = $this->createMock(ReadCommandRepositoryInterface::class),
+        $this->vaultEligibilityService = $this->createMock(VaultEligibilityService::class),
     );
 
     $this->inheritanceModeOption = new Option();
@@ -134,7 +144,7 @@ beforeEach(function () {
     $this->request->highFlapThreshold = 5;
     $this->request->eventHandlerEnabled = 1;
     $this->request->eventHandlerCommandId = 2;
-    $this->request->eventHandlerCommandArgs = ["arg3", "  arg4"];
+    $this->request->eventHandlerCommandArgs = ['arg3', '  arg4'];
     $this->request->noteUrl = 'noteUrl-value edit';
     $this->request->note = 'note-value edit';
     $this->request->actionUrl = 'actionUrl-value edit';
@@ -189,13 +199,13 @@ beforeEach(function () {
     $this->request->templates = $this->parentTemplates;
 
     // Settup macros
-    $this->macroA = new Macro($this->hostTemplateId, 'macroNameA', 'macroValueA');
+    $this->macroA = new Macro(null, $this->hostTemplateId, 'macroNameA', 'macroValueA');
     $this->macroA->setOrder(0);
-    $this->macroB = new Macro($this->hostTemplateId, 'macroNameB', 'macroValueB');
+    $this->macroB = new Macro(null, $this->hostTemplateId, 'macroNameB', 'macroValueB');
     $this->macroB->setOrder(1);
-    $this->commandMacro = new CommandMacro(1, CommandMacroType::Host, 'commandMacroName');
+    $this->commandMacro = new CommandMacro(1, CommandMacroType::Host, 'COMMANDMACRONAME');
     $this->commandMacros = [
-        $this->commandMacro->getName() => $this->commandMacro
+        $this->commandMacro->getName() => $this->commandMacro,
     ];
     $this->hostMacros = [
         $this->macroA->getName() => $this->macroA,
@@ -208,16 +218,16 @@ beforeEach(function () {
 
     $this->request->macros = [
         [
-            'name' =>   $this->macroA->getName(),
-            'value' =>  $this->macroA->getValue() . '_edit',
-            'is_password' =>  $this->macroA->isPassword(),
-            'description' =>  $this->macroA->getDescription()
+            'name' => $this->macroA->getName(),
+            'value' => $this->macroA->getValue() . '_edit',
+            'is_password' => $this->macroA->isPassword(),
+            'description' => $this->macroA->getDescription(),
         ],
         [
-            'name' =>   'macroNameC',
-            'value' =>  'macroValueC',
-            'is_password' =>  false,
-            'description' =>  null
+            'name' => 'macroNameC',
+            'value' => 'macroValueC',
+            'is_password' => false,
+            'description' => null,
         ],
     ];
 
@@ -226,7 +236,6 @@ beforeEach(function () {
     $this->categoryB = new HostCategory(2, 'cat-name-B', 'cat-alias-B');
 
     $this->request->categories = [$this->categoryB->getId()];
-
 });
 
 // Generic usecase tests
@@ -245,15 +254,22 @@ it('should present a ForbiddenResponse when a user has insufficient rights', fun
         ->toBe(HostTemplateException::writeActionsNotAllowed()->getMessage());
 });
 
-it('should present an ErrorResponse when an exception is thrown', function () {
+it('should present an ErrorResponse when an exception is thrown', function (): void {
+    $this->request->checkCommandId = null;
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
         ->method('findById')
-        ->willThrowException(new \Exception);
+        ->willThrowException(new \Exception());
 
     ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
 
@@ -263,14 +279,20 @@ it('should present an ErrorResponse when an exception is thrown', function () {
         ->toBe(HostTemplateException::partialUpdateHostTemplate()->getMessage());
 });
 
-it('should present a NotFoundResponse when the host template does not exist', function () {
+it('should present a NotFoundResponse when the host template does not exist', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(false);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
-        ->method('findById')
+        ->method('findByIdAndAccessGroups')
         ->willReturn(null);
 
     ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
@@ -281,12 +303,18 @@ it('should present a NotFoundResponse when the host template does not exist', fu
         ->toBe('Host template not found');
 });
 
-it('should present a InvalidArgumentResponse when the host template is locked', function () {
+it('should present a InvalidArgumentResponse when the host template is locked', function (): void {
     $hostTemplate = new HostTemplate(id: 1, name: 'tpl-name', alias: 'tpl-alias', isLocked: true);
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
         ->method('findById')
@@ -300,13 +328,19 @@ it('should present a InvalidArgumentResponse when the host template is locked', 
         ->toBe(HostTemplateException::hostIsLocked($hostTemplate->getId())->getMessage());
 });
 
- // Tests for host template
+// Tests for host template
 
 it('should present a ConflictResponse when name is already used', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
         ->method('findById')
@@ -340,9 +374,15 @@ it('should present a ConflictResponse when host severity ID is not valid', funct
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(false);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
-        ->method('findById')
+        ->method('findByIdAndAccessGroups')
         ->willReturn($this->originalHostTemplate);
 
     $this->validation
@@ -365,6 +405,12 @@ it('should present a ConflictResponse when a host timezone ID is not valid', fun
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
         ->method('findById')
@@ -386,13 +432,20 @@ it('should present a ConflictResponse when a host timezone ID is not valid', fun
 });
 
 it('should present a ConflictResponse when a timeperiod ID is not valid', function (): void {
+    $this->request->checkCommandId = null;
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(false);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
-        ->method('findById')
+        ->method('findByIdAndAccessGroups')
         ->willReturn($this->originalHostTemplate);
 
     $this->validation
@@ -423,6 +476,12 @@ it('should present a ConflictResponse when a command ID is not valid', function 
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
         ->method('findById')
@@ -452,13 +511,20 @@ it('should present a ConflictResponse when a command ID is not valid', function 
 });
 
 it('should present a ConflictResponse when the host icon ID is not valid', function (): void {
+    $this->request->checkCommandId = null;
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
+
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(false);
+
     $this->readHostTemplateRepository
         ->expects($this->once())
-        ->method('findById')
+        ->method('findByIdAndAccessGroups')
         ->willReturn($this->originalHostTemplate);
 
     $this->validation
@@ -487,6 +553,7 @@ it('should present a ConflictResponse when the host icon ID is not valid', funct
 // Tests for parents templates
 
 it('should present a ConflictResponse when a parent template ID is not valid', function (): void {
+    $this->request->checkCommandId = null;
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -515,7 +582,7 @@ it('should present a ConflictResponse when a parent template ID is not valid', f
         ->method('assertAreValidTemplates')
         ->willThrowException(HostTemplateException::idsDoNotExist('templates', $this->request->templates));
 
-    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId );
+    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
 
     expect($this->presenter->getResponseStatus())
         ->toBeInstanceOf(ConflictResponse::class)
@@ -523,12 +590,109 @@ it('should present a ConflictResponse when a parent template ID is not valid', f
         ->toBe(
             HostTemplateException::idsDoNotExist(
                 'templates',
-                 $this->request->templates
+                $this->request->templates
             )->getMessage()
         );
 });
 
+it('should write nothing and present an InvalidArgumentResponse when a parent template is not licensed', function (): void {
+    $this->user
+        ->expects($this->once())
+        ->method('hasTopologyRole')
+        ->willReturn(true);
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->willReturn($this->originalHostTemplate);
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findByHostId')
+        ->with($this->hostTemplateId)
+        ->willReturn([4]);
+    $this->vaultEligibilityService
+        ->method('shouldUseVault')
+        ->willReturn(true);
+
+    $this->validation
+        ->expects($this->once())
+        ->method('assertAreLicensedTemplates')
+        ->with($this->request->templates, [4])
+        ->willThrowException(HostTemplateException::templatesNotLicensed($this->request->templates));
+
+    $this->writeVaultRepository->expects($this->never())->method('upsert');
+    $this->writeHostTemplateRepository->expects($this->never())->method('update');
+
+    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
+
+    expect($this->presenter->getResponseStatus())
+        ->toBeInstanceOf(InvalidArgumentResponse::class)
+        ->and($this->presenter->getResponseStatus()->getMessage())
+        ->toBe(HostTemplateException::templatesNotLicensed($this->request->templates)->getMessage());
+});
+
+it('should check the license against the current parent templates cast to integers', function (): void {
+    $this->user
+        ->expects($this->once())
+        ->method('hasTopologyRole')
+        ->willReturn(true);
+    $this->user
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->willReturn($this->originalHostTemplate);
+    // The repository reads the IDs with PDO::FETCH_COLUMN, which returns strings
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findByHostId')
+        ->with($this->hostTemplateId)
+        ->willReturn(['4', '7']);
+    $this->vaultEligibilityService
+        ->method('shouldUseVault')
+        ->willReturn(true);
+
+    $this->validation
+        ->expects($this->once())
+        ->method('assertAreLicensedTemplates')
+        ->with($this->request->templates, $this->identicalTo([4, 7]))
+        ->willThrowException(HostTemplateException::templatesNotLicensed($this->request->templates));
+
+    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
+
+    expect($this->presenter->getResponseStatus())->toBeInstanceOf(InvalidArgumentResponse::class);
+});
+
+it('should not check the license of the parent templates when they are not provided', function (): void {
+    $this->request = new PartialUpdateHostTemplateRequest();
+    $this->user
+        ->expects($this->once())
+        ->method('hasTopologyRole')
+        ->willReturn(true);
+    $this->user
+        ->method('isAdmin')
+        ->willReturn(true);
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->willReturn($this->originalHostTemplate);
+
+    $this->readHostTemplateRepository->expects($this->never())->method('findByHostId');
+    $this->validation->expects($this->never())->method('assertAreLicensedTemplates');
+    $this->writeHostTemplateRepository->expects($this->never())->method('deleteParents');
+
+    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
+
+    expect($this->presenter->getResponseStatus())->toBeInstanceOf(NoContentResponse::class);
+});
+
 it('should present a ConflictResponse when a parent template create a circular inheritance', function (): void {
+    $this->request->checkCommandId = null;
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -557,7 +721,7 @@ it('should present a ConflictResponse when a parent template create a circular i
         ->method('assertAreValidTemplates')
         ->willThrowException(HostTemplateException::circularTemplateInheritance());
 
-    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId );
+    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
 
     expect($this->presenter->getResponseStatus())
         ->toBeInstanceOf(ConflictResponse::class)
@@ -569,7 +733,7 @@ it('should present a ConflictResponse when a parent template create a circular i
 
 // Tests for categories
 
-it('should present a ConflictResponse when a host category does not exist', function () {
+it('should present a ConflictResponse when a host category does not exist', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -583,6 +747,14 @@ it('should present a ConflictResponse when a host category does not exist', func
         ->method('findById')
         ->willReturn($this->originalHostTemplate);
 
+    $this->readCommandRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->willReturn(new Command(
+            id: $this->request->checkCommandId,
+            name: 'check_command_name',
+            commandLine: 'command_line',
+        ));
     // Host template
     $this->optionService
         ->expects($this->once())
@@ -639,7 +811,7 @@ it('should present a ConflictResponse when a host category does not exist', func
 
 // Test for successful request
 
-it('should present a NoContentResponse on success', function () {
+it('should present a NoContentResponse on success', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -653,6 +825,14 @@ it('should present a NoContentResponse on success', function () {
         ->method('findById')
         ->willReturn($this->originalHostTemplate);
 
+    $this->readCommandRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->willReturn(new Command(
+            id: $this->request->checkCommandId,
+            name: 'check_command_name',
+            commandLine: 'command_line',
+        ));
     // Host template
     $this->optionService
         ->expects($this->once())
@@ -717,6 +897,169 @@ it('should present a NoContentResponse on success', function () {
     $this->writeHostCategoryRepository
         ->expects($this->once())
         ->method('unlinkFromHost');
+
+    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
+
+    expect($this->presenter->getResponseStatus())->toBeInstanceOf(NoContentResponse::class);
+});
+
+it('should load command macros from an inherited check command when the host template defines none', function (): void {
+    $this->request->checkCommandId = null;
+    $inheritedCommandId = 42;
+
+    $this->user
+        ->expects($this->once())
+        ->method('hasTopologyRole')
+        ->willReturn(true);
+    $this->user
+        ->expects($this->exactly(2))
+        ->method('isAdmin')
+        ->willReturn(true);
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->willReturn($this->originalHostTemplate);
+
+    $this->readCommandRepository
+        ->expects($this->never())
+        ->method('findById');
+    $this->optionService
+        ->expects($this->once())
+        ->method('findSelectedOptions')
+        ->willReturn(['inheritance_mode' => $this->inheritanceModeOption]);
+
+    $this->validation->expects($this->once())->method('assertIsValidSeverity');
+    $this->validation->expects($this->once())->method('assertIsValidTimezone');
+    $this->validation->expects($this->exactly(2))->method('assertIsValidTimePeriod');
+    $this->validation->expects($this->exactly(2))->method('assertIsValidCommand');
+    $this->validation->expects($this->once())->method('assertIsValidIcon');
+
+    $this->writeHostTemplateRepository
+        ->expects($this->once())
+        ->method('update');
+
+    // Parent templates
+    $this->validation->expects($this->once())->method('assertAreValidTemplates');
+    $this->writeHostTemplateRepository->expects($this->once())->method('deleteParents');
+    $this->writeHostTemplateRepository->expects($this->exactly(2))->method('addParent');
+
+    // Macros: host template has no checkCommandId; InheritanceManager resolves it from a parent
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findParents')
+        ->willReturn($this->inheritanceLineIds);
+    $this->readHostMacroRepository
+        ->expects($this->once())
+        ->method('findByHostIds')
+        ->willReturn($this->hostMacros);
+    $this->inheritanceManager
+        ->expects($this->once())
+        ->method('findInheritedCheckCommandId')
+        ->willReturn($inheritedCommandId);
+    $this->readCommandMacroRepository
+        ->expects($this->once())
+        ->method('findByCommandIdAndType')
+        ->with($inheritedCommandId, CommandMacroType::Host)
+        ->willReturn($this->commandMacros);
+    $this->writeHostMacroRepository->expects($this->once())->method('delete');
+    $this->writeHostMacroRepository->expects($this->once())->method('add');
+    $this->writeHostMacroRepository->expects($this->once())->method('update');
+
+    // Categories
+    $this->validation->expects($this->once())->method('assertAreValidCategories');
+    $this->readHostCategoryRepository
+        ->expects($this->once())
+        ->method('findByHost')
+        ->willReturn([$this->categoryA]);
+    $this->writeHostCategoryRepository->expects($this->once())->method('linkToHost');
+    $this->writeHostCategoryRepository->expects($this->once())->method('unlinkFromHost');
+
+    ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
+
+    expect($this->presenter->getResponseStatus())->toBeInstanceOf(NoContentResponse::class);
+});
+
+it('should delete a command macro from an inherited check command when its value is cleared', function (): void {
+    // Host template has no own check command — it inherits one from a parent template.
+    // A macro from that command was previously saved on the host template with a value.
+    // When the user clears the value, the macro must be deleted (step 8).
+    $this->request->checkCommandId = null;
+    $inheritedCommandId = 42;
+
+    $savedCommandMacro = new Macro(null, $this->hostTemplateId, 'commandMacroName', 'somevalue');
+
+    $this->request->macros = [
+        ['name' => 'commandMacroName', 'value' => '', 'is_password' => false, 'description' => null],
+    ];
+
+    $this->user
+        ->expects($this->once())
+        ->method('hasTopologyRole')
+        ->willReturn(true);
+    $this->user
+        ->expects($this->exactly(2))
+        ->method('isAdmin')
+        ->willReturn(true);
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findById')
+        ->willReturn($this->originalHostTemplate);
+
+    $this->readCommandRepository
+        ->expects($this->never())
+        ->method('findById');
+    $this->optionService
+        ->expects($this->once())
+        ->method('findSelectedOptions')
+        ->willReturn(['inheritance_mode' => $this->inheritanceModeOption]);
+
+    $this->validation->expects($this->once())->method('assertIsValidSeverity');
+    $this->validation->expects($this->once())->method('assertIsValidTimezone');
+    $this->validation->expects($this->exactly(2))->method('assertIsValidTimePeriod');
+    $this->validation->expects($this->exactly(2))->method('assertIsValidCommand');
+    $this->validation->expects($this->once())->method('assertIsValidIcon');
+
+    $this->writeHostTemplateRepository
+        ->expects($this->once())
+        ->method('update');
+
+    // Parent templates
+    $this->validation->expects($this->once())->method('assertAreValidTemplates');
+    $this->writeHostTemplateRepository->expects($this->once())->method('deleteParents');
+    $this->writeHostTemplateRepository->expects($this->exactly(2))->method('addParent');
+
+    // Macros: host template has no checkCommandId; commandMacroName was previously saved with a value
+    $this->readHostTemplateRepository
+        ->expects($this->once())
+        ->method('findParents')
+        ->willReturn($this->inheritanceLineIds);
+    $this->readHostMacroRepository
+        ->expects($this->once())
+        ->method('findByHostIds')
+        ->willReturn([$savedCommandMacro]);
+    $this->inheritanceManager
+        ->expects($this->once())
+        ->method('findInheritedCheckCommandId')
+        ->willReturn($inheritedCommandId);
+    $this->readCommandMacroRepository
+        ->expects($this->once())
+        ->method('findByCommandIdAndType')
+        ->with($inheritedCommandId, CommandMacroType::Host)
+        ->willReturn($this->commandMacros);
+
+    // Clearing the value must delete the macro, not update it
+    $this->writeHostMacroRepository->expects($this->once())->method('delete');
+    $this->writeHostMacroRepository->expects($this->never())->method('add');
+    $this->writeHostMacroRepository->expects($this->never())->method('update');
+
+    // Categories
+    $this->validation->expects($this->once())->method('assertAreValidCategories');
+    $this->readHostCategoryRepository
+        ->expects($this->once())
+        ->method('findByHost')
+        ->willReturn([$this->categoryA]);
+    $this->writeHostCategoryRepository->expects($this->once())->method('linkToHost');
+    $this->writeHostCategoryRepository->expects($this->once())->method('unlinkFromHost');
 
     ($this->useCase)($this->request, $this->presenter, $this->hostTemplateId);
 

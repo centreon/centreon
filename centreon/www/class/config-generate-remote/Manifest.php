@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -22,15 +23,28 @@ namespace ConfigGenerateRemote;
 
 use ConfigGenerateRemote\Abstracts\AbstractObject;
 
+/**
+ * Class
+ *
+ * @class Manifest
+ * @package ConfigGenerateRemote
+ */
 class Manifest extends AbstractObject
 {
+    /** @var string */
     protected $generateFilename = 'manifest.json';
+
+    /** @var array */
     protected $manifest = [];
+
+    /** @var string */
     protected $type = 'manifest';
+
+    /** @var string */
     protected $subdir = '';
 
     /**
-     * Constructor
+     * Manifest constructor
      *
      * @param \Pimple\Container $dependencyInjector
      */
@@ -50,9 +64,9 @@ class Manifest extends AbstractObject
                 'lines_clause' => [
                     'terminated_by' => $this->lineSeparatorInfile,
                     'starting_by' => '',
-                ]
+                ],
             ],
-            'data' => []
+            'data' => [],
         ];
     }
 
@@ -78,10 +92,10 @@ class Manifest extends AbstractObject
     /**
      * Add remote server
      *
-     * @param integer $remoteId
+     * @param int $remoteId
      * @return void
      */
-    public function addRemoteServer(int $remoteId)
+    public function addRemoteServer(int $remoteId): void
     {
         $this->manifest['remote_server'] = $remoteId;
     }
@@ -89,10 +103,10 @@ class Manifest extends AbstractObject
     /**
      * Add poller
      *
-     * @param integer $pollerId
+     * @param int $pollerId
      * @return void
      */
-    public function addPoller(int $pollerId)
+    public function addPoller(int $pollerId): void
     {
         $this->manifest['pollers'][] = $pollerId;
     }
@@ -106,13 +120,13 @@ class Manifest extends AbstractObject
      * @param array $columns
      * @return void
      */
-    public function addFile(string $filename, string $type, string $table, array $columns)
+    public function addFile(string $filename, string $type, string $table, array $columns): void
     {
         $this->manifest['import']['data'][$filename] = [
             'filename' => $filename,
             'type' => $type,
             'table' => $table,
-            'columns' => $columns
+            'columns' => $columns,
         ];
     }
 
@@ -121,7 +135,7 @@ class Manifest extends AbstractObject
      *
      * @return void
      */
-    public function clean()
+    public function clean(): void
     {
         $this->manifest['date'] = date('l jS \of F Y h:i:s A');
         $this->manifest['import']['data'] = [];

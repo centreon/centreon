@@ -1,53 +1,62 @@
 <?php
+
 /*
- * Copyright 2016-2019 Centreon (http://www.centreon.com/)
- *
- * Centreon is a full-fledged industry-strength solution that meets
- * the needs in IT infrastructure and application monitoring for
- * service performance.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *    http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,*
+ * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
  */
+
+use Centreon\Domain\Log\LoggerTrait;
 
 class RequestTracker2Provider extends AbstractProvider
 {
-    protected $proxy_enabled = 1;
-
+    use LoggerTrait;
     public const RT_QUEUE_TYPE = 10;
     public const RT_CUSTOMFIELD_TYPE = 11;
-
     public const ARG_QUEUE = 1;
     public const ARG_SUBJECT = 2;
     public const ARG_REQUESTOR = 3;
     public const ARG_CC = 4;
     public const ARG_CONTENT = 5;
 
-    protected $internal_arg_name = array(
-        self::ARG_QUEUE => 'Queue',
-        self::ARG_SUBJECT => 'Priority',
-        self::ARG_REQUESTOR => 'Requestor',
-        self::ARG_CC => 'Cc',
-        self::ARG_CONTENT => 'Content',
-    );
+    protected $proxy_enabled = 1;
 
-    function __destruct()
+    /** @var array<int, string> */
+    protected $internal_arg_name = [self::ARG_QUEUE => 'Queue', self::ARG_SUBJECT => 'Priority', self::ARG_REQUESTOR => 'Requestor', self::ARG_CC => 'Cc', self::ARG_CONTENT => 'Content'];
+
+    /** @var string */
+    protected $ws_error;
+
+    /** @var null|array */
+    protected $call_response;
+
+    public function __destruct()
     {
+    }
+
+    public function validateFormatPopup()
+    {
+        $result = ['code' => 0, 'message' => 'ok'];
+        $this->validateFormatPopupLists($result);
+
+        return $result;
     }
 
     /**
      * Set default extra value
-     *
-     * @return void
      */
     protected function setDefaultValueExtra()
     {
@@ -56,37 +65,19 @@ class RequestTracker2Provider extends AbstractProvider
         $this->default_data['https'] = 0;
         $this->default_data['timeout'] = 60;
 
-        $this->default_data['clones']['mappingTicket'] = array(
-            array(
-                'Arg' => self::ARG_SUBJECT,
-                'Value' => 'Issue {include file="file:$centreon_open_tickets_path/providers/' .
-                    'Abstract/templates/display_title.ihtml"}'
-            ),
-            array('Arg' => self::ARG_CONTENT, 'Value' => '{$body}'),
-            array('Arg' => self::ARG_REQUESTOR, 'Value' => '{$user.email}'),
-            array('Arg' => self::ARG_QUEUE, 'Value' => '{$select.rt_queue.value}'),
-        );
+        $this->default_data['clones']['mappingTicket'] = [['Arg' => self::ARG_SUBJECT, 'Value' => 'Issue {include file="file:$centreon_open_tickets_path/providers/'
+            . 'Abstract/templates/display_title.ihtml"}'], ['Arg' => self::ARG_CONTENT, 'Value' => '{$body}'], ['Arg' => self::ARG_REQUESTOR, 'Value' => '{$user.email}'], ['Arg' => self::ARG_QUEUE, 'Value' => '{$select.rt_queue.value}']];
     }
 
     protected function setDefaultValueMain($body_html = 0)
     {
         parent::setDefaultValueMain(0);
         $this->default_data['url'] = 'http://{$address}/SelfService/Display.html?id={$ticket_id}';
-        $this->default_data['clones']['groupList'] = array(
-            array(
-                'Id' => 'rt_queue',
-                'Label' => _('Rt queue'),
-                'Type' => self::RT_QUEUE_TYPE,
-                'Filter' => '',
-                'Mandatory' => '1'
-            ),
-        );
+        $this->default_data['clones']['groupList'] = [['Id' => 'rt_queue', 'Label' => _('Rt queue'), 'Type' => self::RT_QUEUE_TYPE, 'Filter' => '', 'Mandatory' => '1']];
     }
 
     /**
      * Check form
-     *
-     * @return a string
      */
     protected function checkConfigForm()
     {
@@ -108,67 +99,51 @@ class RequestTracker2Provider extends AbstractProvider
     }
 
     /**
-     * Build the specifc config: from, to, subject, body, headers
-     *
-     * @return void
+     * Build the specific config: from, to, subject, body, headers
      */
     protected function getConfigContainer1Extra()
     {
         $tpl = $this->initSmartyTemplate('providers/RequestTracker2/templates');
 
-        $tpl->assign("centreon_open_tickets_path", $this->centreon_open_tickets_path);
-        $tpl->assign("img_brick", "./modules/centreon-open-tickets/images/brick.png");
-        $tpl->assign("header", array("rt" => _("RequestTracker")));
+        $tpl->assign('centreon_open_tickets_path', $this->centreon_open_tickets_path);
+        $tpl->assign('img_brick', './modules/centreon-open-tickets/images/brick.png');
+        $tpl->assign('header', ['rt' => _('RequestTracker')]);
 
         // Form
-        $address_html = '<input size="50" name="address" type="text" value="' .
-            $this->getFormValue('address') . '" />';
-        $path_html = '<input size="50" name="path" type="text" value="' .
-            $this->getFormValue('path') . '" />';
-        $token_html = '<input size="50" name="token" type="password" value="' .
-            $this->getFormValue('token') . '" autocomplete="off" />';
-        $https_html = '<div class="md-checkbox md-checkbox-inline">' .
-            '<input type="checkbox" id="https" name="https" value="yes" ' .
-            ($this->getFormValue('https') === 'yes' ? 'checked' : '') . '/>' .
-            '<label class="empty-label" for="https"></label></div>';
-        $timeout_html = '<input size="2" name="timeout" type="text" value="' .
-            $this->getFormValue('timeout') . '" />';
+        $address_html = '<input size="50" name="address" type="text" value="'
+            . $this->getFormValue('address') . '" />';
+        $path_html = '<input size="50" name="path" type="text" value="'
+            . $this->getFormValue('path') . '" />';
+        $token_html = '<input size="50" name="token" type="password" value="'
+            . $this->getFormValue('token') . '" autocomplete="off" />';
+        $https_html = '<div class="md-checkbox md-checkbox-inline">'
+            . '<input type="checkbox" id="https" name="https" value="yes" '
+            . ($this->getFormValue('https') === 'yes' ? 'checked' : '') . '/>'
+            . '<label class="empty-label" for="https"></label></div>';
+        $timeout_html = '<input size="2" name="timeout" type="text" value="'
+            . $this->getFormValue('timeout') . '" />';
 
-        $array_form = array(
-            'address' => array('label' => _("Address") . $this->required_field, 'html' => $address_html),
-            'path' => array('label' => _("Path") . $this->required_field, 'html' => $path_html),
-            'token' => array('label' => _("Token") . $this->required_field, 'html' => $token_html),
-            'https' => array('label' => _("Use https"), 'html' => $https_html),
-            'timeout' => array('label' => _("Timeout"), 'html' => $timeout_html),
-            'mappingticket' => array('label' => _("Mapping ticket arguments")),
-            'mappingticketdynamicfield' => array('label' => _("Mapping ticket dynamic field")),
-        );
+        $array_form = ['address' => ['label' => _('Address') . $this->required_field, 'html' => $address_html], 'path' => ['label' => _('Path') . $this->required_field, 'html' => $path_html], 'token' => ['label' => _('Token') . $this->required_field, 'html' => $token_html], 'https' => ['label' => _('Use https'), 'html' => $https_html], 'timeout' => ['label' => _('Timeout'), 'html' => $timeout_html], 'mappingticket' => ['label' => _('Mapping ticket arguments')], 'mappingticketdynamicfield' => ['label' => _('Mapping ticket dynamic field')]];
 
         // mapping Ticket clone
-        $mappingTicketValue_html = '<input id="mappingTicketValue_#index#" name="mappingTicketValue[#index#]" ' .
-            'size="20"  type="text" />';
-        $mappingTicketArg_html = '<select id="mappingTicketArg_#index#" name="mappingTicketArg[#index#]" ' .
-            'type="select-one">' .
-        '<option value="' . self::ARG_QUEUE . '">' . _('Queue') . '</options>' .
-        '<option value="' . self::ARG_SUBJECT . '">' . _('Subject') . '</options>' .
-        '<option value="' . self::ARG_REQUESTOR . '">' . _('Requestor') . '</options>' .
-        '<option value="' . self::ARG_CC . '">' . _('Cc') . '</options>' .
-        '<option value="' . self::ARG_CONTENT . '">' . _('Content') . '</options>' .
-        '</select>';
-        $array_form['mappingTicket'] = array(
-            array('label' => _("Argument"), 'html' => $mappingTicketArg_html),
-            array('label' => _("Value"), 'html' => $mappingTicketValue_html),
-        );
+        $mappingTicketValue_html = '<input id="mappingTicketValue_#index#" name="mappingTicketValue[#index#]" '
+            . 'size="20"  type="text" />';
+        $mappingTicketArg_html = '<select id="mappingTicketArg_#index#" name="mappingTicketArg[#index#]" '
+            . 'type="select-one">'
+        . '<option value="' . self::ARG_QUEUE . '">' . _('Queue') . '</options>'
+        . '<option value="' . self::ARG_SUBJECT . '">' . _('Subject') . '</options>'
+        . '<option value="' . self::ARG_REQUESTOR . '">' . _('Requestor') . '</options>'
+        . '<option value="' . self::ARG_CC . '">' . _('Cc') . '</options>'
+        . '<option value="' . self::ARG_CONTENT . '">' . _('Content') . '</options>'
+        . '</select>';
+        $array_form['mappingTicket'] = [['label' => _('Argument'), 'html' => $mappingTicketArg_html], ['label' => _('Value'), 'html' => $mappingTicketValue_html]];
 
         // mapping Ticket DynamicField
-        $mappingTicketDynamicFieldName_html = '<input id="mappingTicketDynamicFieldName_#index#" ' .
-            'name="mappingTicketDynamicFieldName[#index#]" size="30"  type="text" />';
-        $mappingTicketDynamicFieldValue_html = '<input id="mappingTicketDynamicFieldValue_#index#" ' .
-            'name="mappingTicketDynamicFieldValue[#index#]" size="30"  type="text" />';
-        $array_form['mappingTicketDynamicField'] = array(
-            array('label' => _("Name"), 'html' => $mappingTicketDynamicFieldName_html),
-            array('label' => _("Value"), 'html' => $mappingTicketDynamicFieldValue_html),
-        );
+        $mappingTicketDynamicFieldName_html = '<input id="mappingTicketDynamicFieldName_#index#" '
+            . 'name="mappingTicketDynamicFieldName[#index#]" size="30"  type="text" />';
+        $mappingTicketDynamicFieldValue_html = '<input id="mappingTicketDynamicFieldValue_#index#" '
+            . 'name="mappingTicketDynamicFieldValue[#index#]" size="30"  type="text" />';
+        $array_form['mappingTicketDynamicField'] = [['label' => _('Name'), 'html' => $mappingTicketDynamicFieldName_html], ['label' => _('Value'), 'html' => $mappingTicketDynamicFieldValue_html]];
 
         $tpl->assign('form', $array_form);
         $this->config['container1_html'] .= $tpl->fetch('conf_container1extra.ihtml');
@@ -178,8 +153,6 @@ class RequestTracker2Provider extends AbstractProvider
 
     /**
      * Build the specific advanced config: -
-     *
-     * @return void
      */
     protected function getConfigContainer2Extra()
     {
@@ -197,43 +170,49 @@ class RequestTracker2Provider extends AbstractProvider
 
         $this->save_config['clones']['mappingTicket'] = $this->getCloneSubmitted(
             'mappingTicket',
-            array('Arg', 'Value')
+            ['Arg', 'Value']
         );
         $this->save_config['clones']['mappingTicketDynamicField'] = $this->getCloneSubmitted(
             'mappingTicketDynamicField',
-            array('Name', 'Value')
+            ['Name', 'Value']
         );
     }
 
+    /**
+     * @return string
+     */
     protected function getGroupListOptions()
     {
-        $str = '<option value="' . self::RT_QUEUE_TYPE . '">Rt queue</options>' . 
-               '<option value="' . self::RT_CUSTOMFIELD_TYPE . '">Rt custom field</options>';
-        return $str;
+        return '<option value="' . self::RT_QUEUE_TYPE . '">Rt queue</options>'
+               . '<option value="' . self::RT_CUSTOMFIELD_TYPE . '">Rt custom field</options>';
     }
 
+    /**
+     * @param array $entry
+     * @param array $groups_order
+     * @param array $groups
+     * @return int|void
+     */
     protected function assignRtQueue($entry, &$groups_order, &$groups)
     {
         // no filter $entry['Filter']. preg_match used
-        list($code, $items) = $this->listQueueRt();
+        [$code, $items] = $this->listQueueRt();
 
-        $groups[$entry['Id']] = array(
-            'label' => _($entry['Label']) . (
-                isset($entry['Mandatory']) && $entry['Mandatory'] == 1 ? $this->required_field : ''
-            ),
-            'sort' => (isset($entry['Sort']) && $entry['Sort'] == 1 ? 1 : 0)
-        );
+        $groups[$entry['Id']] = ['label' => _($entry['Label']) . (
+            isset($entry['Mandatory']) && $entry['Mandatory'] == 1 ? $this->required_field : ''
+        ), 'sort' => (isset($entry['Sort']) && $entry['Sort'] == 1 ? 1 : 0)];
         $groups_order[] = $entry['Id'];
 
         if ($code == -1) {
             $groups[$entry['Id']]['code'] = -1;
             $groups[$entry['Id']]['msg_error'] = $this->ws_error;
+
             return 0;
         }
 
         $result = [];
         foreach ($items as $row) {
-            if (!isset($entry['Filter']) || is_null($entry['Filter']) || $entry['Filter'] == '') {
+            if (! isset($entry['Filter']) || is_null($entry['Filter']) || $entry['Filter'] == '') {
                 $result[$row['id']] = $this->to_utf8($row['Name']);
                 continue;
             }
@@ -248,22 +227,26 @@ class RequestTracker2Provider extends AbstractProvider
         $groups[$entry['Id']]['values'] = $result;
     }
 
+    /**
+     * @param array $entry
+     * @param array $groups_order
+     * @param array $groups
+     * @return int|void
+     */
     protected function assignRtCustomField($entry, &$groups_order, &$groups)
     {
         // $entry['Filter']: to get the custom list
-        list($code, $items) = $this->listCustomFieldRt($entry['Filter']);
+        [$code, $items] = $this->listCustomFieldRt($entry['Filter']);
 
-        $groups[$entry['Id']] = array(
-            'label' => _($entry['Label']) . (
-                isset($entry['Mandatory']) && $entry['Mandatory'] == 1 ? $this->required_field : ''
-            ),
-            'sort' => (isset($entry['Sort']) && $entry['Sort'] == 1 ? 1 : 0)
-        );
+        $groups[$entry['Id']] = ['label' => _($entry['Label']) . (
+            isset($entry['Mandatory']) && $entry['Mandatory'] == 1 ? $this->required_field : ''
+        ), 'sort' => (isset($entry['Sort']) && $entry['Sort'] == 1 ? 1 : 0)];
         $groups_order[] = $entry['Id'];
 
         if ($code == -1) {
             $groups[$entry['Id']]['code'] = -1;
             $groups[$entry['Id']]['msg_error'] = $this->ws_error;
+
             return 0;
         }
 
@@ -277,22 +260,26 @@ class RequestTracker2Provider extends AbstractProvider
         $groups[$entry['Id']]['values'] = $result;
     }
 
+    /**
+     * @param array $entry
+     * @param array $groups_order
+     * @param array $groups
+     * @return int|void
+     */
     protected function assignOthers($entry, &$groups_order, &$groups)
     {
         if ($entry['Type'] == self::RT_QUEUE_TYPE) {
             $this->assignRtQueue($entry, $groups_order, $groups);
-        } else if ($entry['Type'] == self::RT_CUSTOMFIELD_TYPE) {
+        } elseif ($entry['Type'] == self::RT_CUSTOMFIELD_TYPE) {
             $this->assignRtCustomField($entry, $groups_order, $groups);
         }
     }
 
-    public function validateFormatPopup()
-    {
-        $result = array('code' => 0, 'message' => 'ok');
-        $this->validateFormatPopupLists($result);
-        return $result;
-    }
-
+    /**
+     * @param int|string $select_input_id
+     * @param int $selected_id
+     * @return mixed
+     */
     protected function assignSubmittedValuesSelectMore($select_input_id, $selected_id)
     {
         $session_name = null;
@@ -326,23 +313,18 @@ class RequestTracker2Provider extends AbstractProvider
 
     protected function doSubmit($db_storage, $contact, $host_problems, $service_problems)
     {
-        $result = array(
-            'ticket_id' => null,
-            'ticket_error_message' => null,
-            'ticket_is_ok' => 0,
-            'ticket_time' => time()
-        );
+        $result = ['ticket_id' => null, 'ticket_error_message' => null, 'ticket_is_ok' => 0, 'ticket_time' => time()];
 
         $tpl = $this->initSmartyTemplate();
 
-        $tpl->assign("centreon_open_tickets_path", $this->centreon_open_tickets_path);
+        $tpl->assign('centreon_open_tickets_path', $this->centreon_open_tickets_path);
         $tpl->assign('user', $contact);
         $tpl->assign('host_selected', $host_problems);
         $tpl->assign('service_selected', $service_problems);
 
         $this->assignSubmittedValues($tpl);
 
-        $ticket_arguments = array();
+        $ticket_arguments = [];
         if (isset($this->rule_data['clones']['mappingTicket'])) {
             foreach ($this->rule_data['clones']['mappingTicket'] as $value) {
                 $tpl->assign('string', $value['Value']);
@@ -355,15 +337,15 @@ class RequestTracker2Provider extends AbstractProvider
                 $ticket_arguments[$this->internal_arg_name[$value['Arg']]] = $result_str;
             }
         }
-        $ticket_dynamic_fields = array();
+        $ticket_dynamic_fields = [];
         if (isset($this->rule_data['clones']['mappingTicketDynamicField'])) {
             foreach ($this->rule_data['clones']['mappingTicketDynamicField'] as $value) {
                 if ($value['Name'] == '' ||  $value['Value'] == '') {
                     continue;
                 }
-                $array_tmp = array();
+                $array_tmp = [];
                 $tpl->assign('string', $value['Name']);
-                $array_tmp = array('Name' => $tpl->fetch('eval.ihtml'));
+                $array_tmp = ['Name' => $tpl->fetch('eval.ihtml')];
 
                 $tpl->assign('string', $value['Value']);
                 $array_tmp['Value'] = $tpl->fetch('eval.ihtml');
@@ -375,44 +357,38 @@ class RequestTracker2Provider extends AbstractProvider
         $code = $this->createTicketRt($ticket_arguments, $ticket_dynamic_fields);
         if ($code == -1) {
             $result['ticket_error_message'] = $this->ws_error;
+
             return $result;
         }
 
         $this->saveHistory(
             $db_storage,
             $result,
-            array(
-                'contact' => $contact,
-                'host_problems' => $host_problems,
-                'service_problems' => $service_problems,
-                'ticket_value' => $this->call_response['id'],
-                'subject' => $ticket_arguments['Subject'],
-                'data_type' => self::DATA_TYPE_JSON,
-                'data' => json_encode(
-                    array(
-                        'arguments' => $ticket_arguments,
-                        'dynamic_fields' => $ticket_dynamic_fields
-                    )
-                )
-            )
+            ['contact' => $contact, 'host_problems' => $host_problems, 'service_problems' => $service_problems, 'ticket_value' => $this->call_response['id'], 'subject' => $ticket_arguments['Subject'], 'data_type' => self::DATA_TYPE_JSON, 'data' => json_encode(
+                ['arguments' => $ticket_arguments, 'dynamic_fields' => $ticket_dynamic_fields]
+            )]
         );
 
         return $result;
     }
 
-    /*
-     *
+    /**
      * REST API
      *
+     * @param string $error
+     * @return void
      */
     protected function setWsError($error)
     {
         $this->ws_error = $error;
     }
 
+    /**
+     * @return array{int, array}
+     */
     protected function listQueueRt()
     {
-        $items = array();
+        $items = [];
         $page = 1;
         $per_page = 100;
         while (1) {
@@ -432,11 +408,16 @@ class RequestTracker2Provider extends AbstractProvider
         return [0, $items];
     }
 
+    /**
+     * @param ?string $filter
+     * @return array
+     */
     protected function listCustomFieldRt($filter)
     {
         $items = [];
         if (is_null($filter) || $filter === '') {
-            $this->setWsError("please set filter for the list");
+            $this->setWsError('please set filter for the list');
+
             return [-1, $items];
         }
 
@@ -455,7 +436,8 @@ class RequestTracker2Provider extends AbstractProvider
          *    }
          */
         if (is_null($customField)) {
-            $this->setWsError("cannot get a custom field with filter '$filter'");
+            $this->setWsError("cannot get a custom field with filter '{$filter}'");
+
             return [-1, $items];
         }
 
@@ -476,14 +458,14 @@ class RequestTracker2Provider extends AbstractProvider
         return [0, $items];
     }
 
+    /**
+     * @param array $ticket_arguments
+     * @param array $ticket_dynamic_fields
+     * @return int
+     */
     protected function createTicketRt($ticket_arguments, $ticket_dynamic_fields)
     {
-        $argument = array(
-            'Queue' => $ticket_arguments[$this->internal_arg_name[self::ARG_QUEUE]],
-            'Subject' => $ticket_arguments[$this->internal_arg_name[self::ARG_SUBJECT]],
-            'Requestor' => $ticket_arguments[$this->internal_arg_name[self::ARG_REQUESTOR]],
-            'Content' => $ticket_arguments[$this->internal_arg_name[self::ARG_CONTENT]],
-        );
+        $argument = ['Queue' => $ticket_arguments[$this->internal_arg_name[self::ARG_QUEUE]], 'Subject' => $ticket_arguments[$this->internal_arg_name[self::ARG_SUBJECT]], 'Requestor' => $ticket_arguments[$this->internal_arg_name[self::ARG_REQUESTOR]], 'Content' => $ticket_arguments[$this->internal_arg_name[self::ARG_CONTENT]]];
 
         if (
             isset($ticket_arguments[$this->internal_arg_name[self::ARG_CC]])
@@ -499,9 +481,6 @@ class RequestTracker2Provider extends AbstractProvider
             }
         }
 
-        $fp = fopen('/var/opt/rh/rh-php71/log/php-fpm/debug.txt', 'a+');
-        fwrite($fp, print_r($argument, true));
-        fclose($fp);
         if ($this->callRest('ticket', $argument) == 1) {
             return -1;
         }
@@ -509,10 +488,16 @@ class RequestTracker2Provider extends AbstractProvider
         return 0;
     }
 
+    /**
+     * @param string $function
+     * @param null|array $argument
+     * @return int
+     */
     protected function callRest($function, $argument = null)
     {
-        if (!extension_loaded("curl")) {
-            $this->setWsError("cannot load curl extension");
+        if (! extension_loaded('curl')) {
+            $this->setWsError('cannot load curl extension');
+
             return 1;
         }
 
@@ -526,59 +511,86 @@ class RequestTracker2Provider extends AbstractProvider
         $base_url = $proto . '://' . $this->rule_data['address'] . $this->rule_data['path'] . $function;
         $ch = curl_init($base_url);
         if ($ch == false) {
-            $this->setWsError("cannot init curl object");
+            $this->setWsError('cannot init curl object');
+
             return 1;
         }
 
         $method = 'GET';
-        $headers = array('Content-Type: application/json', 'Accept: application/json');
+        $headers = ['Content-Type: application/json', 'Accept: application/json'];
         $headers[] = 'Authorization: token ' . $this->getFormValue('token', false);
-        if (!is_null($argument)) {
+        if (! is_null($argument)) {
             $argument_json = json_encode($argument);
             curl_setopt($ch, CURLOPT_POSTFIELDS, $argument_json);
             $headers[] = 'Content-Length: ' . strlen($argument_json);
             $method = 'POST';
         }
+
+        // ssl peer verification
+        $peerVerify = ($this->rule_data['peer_verify'] ?? 'yes') === 'yes';
+        $verifyHost = $peerVerify ? 2 : 0;
+        $caCertPath = $this->rule_data['ca_cert_path'] ?? '';
+
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $this->rule_data['timeout']);
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->rule_data['timeout']);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $peerVerify);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $verifyHost);
 
         self::setProxy(
             $ch,
-            array(
-                'proxy_address' => $this->getFormValue('proxy_address', false),
-                'proxy_port' => $this->getFormValue('proxy_port', false),
-                'proxy_username' => $this->getFormValue('proxy_username', false),
-                'proxy_password' => $this->getFormValue('proxy_password', false),
-            )
+            ['proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false)]
         );
+
+        $optionsToLog = [
+            'apiAddress' => $base_url,
+            'method' => $method,
+            'peerVerify' => $peerVerify,
+            'verifyHost' => $verifyHost,
+            'caCertPath' => '',
+        ];
+
+        if ($peerVerify && $caCertPath !== '') {
+            curl_setopt($ch, CURLOPT_CAINFO, $caCertPath);
+            $optionsToLog['caCertPath'] = $caCertPath;
+        }
+
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+
+        // log the curl options
+        $this->debug('Request tracker API request options', [
+            'options' => $optionsToLog,
+        ]);
+
         $result = curl_exec($ch);
         if ($result == false) {
             $this->setWsError(curl_error($ch));
             curl_close($ch);
+
             return 1;
         }
 
         // 401 it's an error (unauthorized maybe)
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if (!preg_match_all('/^2/', $http_code)) {
+        if (! preg_match_all('/^2/', $http_code)) {
             curl_close($ch);
             $this->setWsError($http_code . ' code error');
+
             return 1;
         }
 
         $decoded_result = json_decode($result, true);
         if (is_null($decoded_result) || $decoded_result == false) {
             $this->setWsError($result);
+
             return 1;
         }
 
         curl_close($ch);
 
         $this->call_response = $decoded_result;
+
         return 0;
     }
 }

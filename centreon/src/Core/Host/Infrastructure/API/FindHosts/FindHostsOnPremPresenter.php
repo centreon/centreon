@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Host\Infrastructure\API\FindHosts;
 
@@ -30,9 +30,12 @@ use Core\Host\Application\UseCase\FindHosts\FindHostsPresenterInterface;
 use Core\Host\Application\UseCase\FindHosts\FindHostsResponse;
 use Core\Host\Application\UseCase\FindHosts\SimpleDto;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
+use Core\Infrastructure\Common\Presenter\PresenterTrait;
 
 final class FindHostsOnPremPresenter extends AbstractPresenter implements FindHostsPresenterInterface
 {
+    use PresenterTrait;
+
     public function __construct(
         private readonly RequestParametersInterface $requestParameters,
         protected PresenterFormatterInterface $presenterFormatter,
@@ -44,14 +47,13 @@ final class FindHostsOnPremPresenter extends AbstractPresenter implements FindHo
     {
         if ($response instanceof ResponseStatusInterface) {
             $this->setResponseStatus($response);
-        }
-        else {
+        } else {
             $result = [];
             foreach ($response->hostDto as $dto) {
                 $result[] = [
                     'id' => $dto->id,
                     'name' => $dto->name,
-                    'alias' => $dto->alias,
+                    'alias' => $this->emptyStringAsNull($dto->alias ?? ''),
                     'address' => $dto->ipAddress,
                     'monitoring_server' => [
                         'id' => $dto->poller->id,
@@ -67,12 +69,12 @@ final class FindHostsOnPremPresenter extends AbstractPresenter implements FindHo
                         ? [
                             'id' => $dto->notificationTimeperiod->id,
                             'name' => $dto->notificationTimeperiod->name,
-                        ]: null,
+                        ] : null,
                     'check_timeperiod' => $dto->checkTimeperiod !== null
                         ? [
                             'id' => $dto->checkTimeperiod->id,
                             'name' => $dto->checkTimeperiod->name,
-                        ]: null,
+                        ] : null,
                     'severity' => $dto->severity !== null
                         ? ['id' => $dto->severity->id, 'name' => $dto->severity->name]
                         : null,

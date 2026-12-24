@@ -1,24 +1,20 @@
+import { useAtomValue, useSetAtom } from 'jotai';
 import { useEffect } from 'react';
 
-import { useAtomValue, useSetAtom } from 'jotai';
-
+import type { WrapperTimePeriodProps } from './models';
 import {
-  customTimePeriodAtom,
-  getDatesDerivedAtom,
-  selectedTimePeriodAtom,
+  adjustTimePeriodDerivedAtom,
   errorTimePeriodAtom,
-  adjustTimePeriodDerivedAtom
+  getDatesDerivedAtom,
+  selectedTimePeriodAtom
 } from './timePeriodsAtoms';
-
-import { Props } from '.';
 
 const useTimePeriod = ({
   getParameters,
   getIsError,
   adjustTimePeriodData
-}: Omit<Props, 'extraTimePeriods' | 'disabled'>): void => {
+}: Omit<WrapperTimePeriodProps, 'extraTimePeriods' | 'disabled'>): void => {
   const selectedTimePeriod = useAtomValue(selectedTimePeriodAtom);
-  const customTimePeriod = useAtomValue(customTimePeriodAtom);
   const getCurrentEndStartInterval = useAtomValue(getDatesDerivedAtom);
   const errorTimePeriod = useAtomValue(errorTimePeriodAtom);
   const adjustTimeTimePeriod = useSetAtom(adjustTimePeriodDerivedAtom);
@@ -29,21 +25,26 @@ const useTimePeriod = ({
     }
 
     adjustTimeTimePeriod(adjustTimePeriodData);
-  }, [adjustTimePeriodData?.start, adjustTimePeriodData?.end]);
+  }, [
+    adjustTimePeriodData?.start,
+    adjustTimePeriodData?.end,
+    adjustTimePeriodData,
+    adjustTimeTimePeriod
+  ]);
 
   useEffect(() => {
     const [start, end, timelineEventsLimit] =
       getCurrentEndStartInterval(selectedTimePeriod);
 
     getParameters?.({ end, start, timelineEventsLimit });
-  }, [customTimePeriod.start, customTimePeriod.end, selectedTimePeriod]);
+  }, [selectedTimePeriod, getCurrentEndStartInterval, getParameters]);
 
   useEffect(() => {
     if (!errorTimePeriod) {
       return;
     }
     getIsError?.(errorTimePeriod);
-  }, [errorTimePeriod]);
+  }, [errorTimePeriod, getIsError]);
 };
 
 export default useTimePeriod;

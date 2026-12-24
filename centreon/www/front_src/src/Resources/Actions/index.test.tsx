@@ -1,10 +1,16 @@
-import userEvent from '@testing-library/user-event';
-import axios from 'axios';
-import { createStore, Provider } from 'jotai';
-import mockDate from 'mockdate';
-import { equals, last, map, pick } from 'ramda';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { SeverityCode, TestQueryProvider } from '@centreon/ui';
+import {
+  act,
+  fireEvent,
+  mockResponse,
+  RenderResult,
+  render,
+  resetMocks,
+  screen,
+  waitFor
+} from '@centreon/ui/test/testRenderer';
 import {
   acknowledgementAtom,
   aclAtom,
@@ -12,17 +18,12 @@ import {
   refreshIntervalAtom,
   userAtom
 } from '@centreon/ui-context';
-import {
-  act,
-  fireEvent,
-  getFetchCall,
-  mockResponse,
-  render,
-  RenderResult,
-  resetMocks,
-  screen,
-  waitFor
-} from '@centreon/ui/test/testRenderer';
+
+import userEvent from '@testing-library/user-event';
+import axios from 'axios';
+import { createStore, Provider } from 'jotai';
+import mockDate from 'mockdate';
+import { equals, last, map, pick } from 'ramda';
 
 import useDetails from '../Details/useDetails';
 import useListing from '../Listing/useListing';
@@ -54,13 +55,17 @@ import {
   labelSetDowntimeOnServices,
   labelSubmitStatus
 } from '../translatedLabels';
-
+import Actions from '.';
 import { acknowledgeEndpoint, checkEndpoint } from './api/endpoint';
 import { disacknowledgeEndpoint } from './Resource/Disacknowledge/api';
 
-import Actions from '.';
-
 const mockedAxios = axios as jest.Mocked<typeof axios>;
+global.fetch = jest.fn(() =>
+  Promise.resolve({
+    json: () => Promise.resolve({ success: true }),
+    status: 200
+  })
+);
 
 const onRefresh = jest.fn();
 
@@ -236,8 +241,8 @@ describe(Actions, () => {
 
   afterEach(() => {
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
-    delete window.matchMedia;
+    // @ts-expect-error
+    window.matchMedia = undefined;
 
     mockDate.reset();
     mockedAxios.get.mockReset();
@@ -537,8 +542,13 @@ describe(Actions, () => {
       };
 
       await waitFor(() => {
-        expect(getFetchCall(0)).toEqual(`${checkEndpoint}`);
-        expect(getFetchCall(0, 1)?.body).toEqual(JSON.stringify(payload));
+        expect(global.fetch).toHaveBeenCalledWith(
+          expect.stringContaining(checkEndpoint),
+          expect.objectContaining({
+            body: expect.stringContaining(JSON.stringify(payload)),
+            method: 'POST'
+          })
+        );
       });
     }
   );

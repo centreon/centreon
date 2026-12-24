@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -57,7 +57,6 @@ class FindHostTemplatesOnPremPresenter extends AbstractPresenter implements Find
                     'name' => $hostTemplate['name'],
                     'alias' => $hostTemplate['alias'],
                     'snmp_version' => $hostTemplate['snmpVersion'],
-                    'snmp_community' => $this->emptyStringAsNull($hostTemplate['snmpCommunity']),
                     'timezone_id' => $hostTemplate['timezoneId'],
                     'severity_id' => $hostTemplate['severityId'],
                     'check_command_id' => $hostTemplate['checkCommandId'],

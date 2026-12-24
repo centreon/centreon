@@ -1,35 +1,34 @@
-import { useCallback, useEffect } from 'react';
-
-import { useTranslation } from 'react-i18next';
-import { Formik } from 'formik';
-import { isNil } from 'ramda';
-import { useAtomValue } from 'jotai';
-
-import { Paper } from '@mui/material';
+import { Paper, useMediaQuery, useTheme } from '@mui/material';
 
 import { Modal } from '@centreon/ui/components';
 
+import { Formik } from 'formik';
+import { useAtomValue } from 'jotai';
+import { isNil } from 'ramda';
+import { useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { navigationMenuWidth } from '../../../../components/NavigationMenu/constants';
+import { isSidebarOpenAtom } from '../../../../Navigation/navigationAtoms';
+import { useCanEditProperties } from '../hooks/useCanEditDashboard';
 import {
   labelAddWidget,
   labelEditWidget,
   labelViewWidgetProperties
 } from '../translatedLabels';
-import Title from '../../../components/Title';
-import { editProperties } from '../hooks/useCanEditDashboard';
-import { isSidebarOpenAtom } from '../../../../Navigation/navigationAtoms';
-
-import useWidgetForm from './useWidgetModal';
+import Actions from './Actions';
 import { useAddWidgetStyles } from './addWidget.styles';
-import { Widget } from './models';
+import type { Widget } from './models';
+import UnsavedChanges from './UnsavedChanges';
+import useValidationSchema from './useValidationSchema';
+import useWidgetForm from './useWidgetModal';
 import {
   Preview,
   WidgetData,
+  WidgetMessage,
   WidgetProperties,
   WidgetSelection
 } from './WidgetProperties';
-import Actions from './Actions';
-import useValidationSchema from './useValidationSchema';
-import UnsavedChanges from './UnsavedChanges';
 
 const AddWidgetModal = (): JSX.Element | null => {
   const { t } = useTranslation();
@@ -38,7 +37,7 @@ const AddWidgetModal = (): JSX.Element | null => {
 
   const { classes } = useAddWidgetStyles();
 
-  const { canEditField } = editProperties.useCanEditProperties();
+  const { canEditField } = useCanEditProperties();
 
   const isSidebarOpen = useAtomValue(isSidebarOpenAtom);
 
@@ -52,6 +51,9 @@ const AddWidgetModal = (): JSX.Element | null => {
     discardChanges,
     closeModal
   } = useWidgetForm();
+
+  const theme = useTheme();
+  const isSmallDisplay = useMediaQuery(theme.breakpoints.down('sm'));
 
   const isAddingWidget = isNil(widgetFormInitialData?.id);
 
@@ -75,27 +77,38 @@ const AddWidgetModal = (): JSX.Element | null => {
 
   return (
     <Formik<Widget>
+      initialValues={widgetFormInitialData as Widget}
+      onSubmit={isAddingWidget ? addWidget : editWidget}
       validateOnBlur
       validateOnChange
-      initialValues={widgetFormInitialData as Widget}
       validationSchema={schema}
-      onSubmit={isAddingWidget ? addWidget : editWidget}
     >
       {({ dirty }) => (
         <Modal
-          open
           fullscreenMargins={{
-            left: isSidebarOpen ? 165 : 48,
+            left: isSidebarOpen
+              ? navigationMenuWidth.open
+              : navigationMenuWidth.closed,
             top: 90
           }}
-          size="fullscreen"
           onClose={() => askBeforeCloseModal(dirty)}
+          open
+          size="fullscreen"
         >
-          <Modal.Header>
-            <Title>{t(getTitle())}</Title>
-          </Modal.Header>
-          <>
-            <Modal.Body>
+          <Modal.Header variant="h6">{t(getTitle())}</Modal.Header>
+          <Modal.Body>
+            {isSmallDisplay ? (
+              <div className={classes.smallContainer}>
+                <WidgetSelection />
+                <Paper className={classes.preview}>
+                  <Preview />
+                </Paper>
+                <div className={classes.smallWidgetProperties}>
+                  <WidgetProperties />
+                </div>
+                <WidgetData />
+              </div>
+            ) : (
               <div className={classes.container}>
                 <div className={classes.widgetProperties}>
                   <WidgetSelection />
@@ -105,21 +118,22 @@ const AddWidgetModal = (): JSX.Element | null => {
                     </div>
                   </div>
                 </div>
-                <div>
+                <div className="grid grid-rows-[360px_1fr]">
                   <Paper className={classes.preview}>
                     <Preview />
                   </Paper>
                   <WidgetData />
+                  <WidgetMessage />
                 </div>
               </div>
-            </Modal.Body>
-            <Actions closeModal={askBeforeCloseModal} />
-            <UnsavedChanges
-              closeDialog={() => setAskingBeforeCloseModal(false)}
-              discard={discardChanges}
-              opened={askingBeforeCloseModal}
-            />
-          </>
+            )}
+          </Modal.Body>
+          <Actions closeModal={askBeforeCloseModal} />
+          <UnsavedChanges
+            closeDialog={() => setAskingBeforeCloseModal(false)}
+            discard={discardChanges}
+            opened={askingBeforeCloseModal}
+          />
         </Modal>
       )}
     </Formik>

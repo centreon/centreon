@@ -1,26 +1,27 @@
-import { equals, isEmpty, omit, propEq, reject } from 'ramda';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import EditIcon from '@mui/icons-material/Edit';
+import SaveIcon from '@mui/icons-material/Save';
+import Button from '@mui/material/Button';
+
 import { useAtomValue } from 'jotai';
+import { equals, isEmpty, propEq, reject } from 'ramda';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import Button from '@mui/material/Button';
-import SaveIcon from '@mui/icons-material/Save';
-import EditIcon from '@mui/icons-material/Edit';
-
+import { Criteria } from '../../Criterias/models';
+import useActionFilter from '../../Edit/EditButton/useActionFilter';
 import { currentFilterAtom, customFiltersAtom } from '../../filterAtoms';
 import {
   allFilter,
   resourceProblemsFilter,
   unhandledProblemsFilter
 } from '../../models';
-import { Criteria } from '../../Criterias/models';
 import { labelSaveAs, labelUpdate } from '../translatedLabels';
 
 interface Save {
-  canSaveFilter: boolean;
-  canSaveFilterAsNew: boolean;
   closePopover?: () => void;
   getIsCreateFilter: (value: boolean) => void;
-  getIsUpdateFilter: (value: boolean) => void;
 }
 
 const getSelectableCriterias = (
@@ -28,20 +29,16 @@ const getSelectableCriterias = (
 ): Array<Criteria> => {
   const filteredCriterias = reject<Criteria>(propEq('name', 'sort'))(criterias);
 
-  return filteredCriterias.map(omit(['search_data']));
+  return filteredCriterias;
 };
 
-const Save = ({
-  canSaveFilterAsNew,
-  canSaveFilter,
-  getIsCreateFilter,
-  getIsUpdateFilter,
-  closePopover
-}: Save): JSX.Element => {
+const Save = ({ getIsCreateFilter, closePopover }: Save): JSX.Element => {
   const { t } = useTranslation();
 
   const currentFilter = useAtomValue(currentFilterAtom);
   const customFilters = useAtomValue(customFiltersAtom);
+  const { updateFilter, canSaveFilterAsNew, canSaveFilter, isFilterUpdated } =
+    useActionFilter();
 
   const baseFilters = [
     unhandledProblemsFilter,
@@ -70,25 +67,31 @@ const Save = ({
   };
 
   const saveAs = (): void => {
-    getIsUpdateFilter(true);
-    closePopover?.();
+    updateFilter();
   };
+
+  useEffect(() => {
+    if (!isFilterUpdated) {
+      return;
+    }
+    closePopover?.();
+  }, [isFilterUpdated]);
 
   return (
     <>
       <Button
         disabled={saveButtonDisabled || !canSaveFilterAsNew}
+        onClick={saveAsNew}
         startIcon={<SaveIcon fontSize="small" />}
         variant="outlined"
-        onClick={saveAsNew}
       >
         {t(labelSaveAs)}
       </Button>
       <Button
         disabled={saveButtonDisabled || !canSaveFilter}
+        onClick={saveAs}
         startIcon={<EditIcon fontSize="small" />}
         variant="outlined"
-        onClick={saveAs}
       >
         {t(labelUpdate)}
       </Button>

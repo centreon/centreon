@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,6 +38,15 @@ class CfgNagios
      */
     public static function getConfiguration(string $name, int $serverID): array
     {
+        $configName = strtolower(str_replace(' ', '-', $name));
+
+        // Flap detection and host_down_disable_service_checks default to enabled on Cloud only.
+        $enabledOnCloud = filter_var(
+            $_ENV['IS_CLOUD_PLATFORM'] ?? false,
+            FILTER_VALIDATE_BOOL,
+            FILTER_NULL_ON_FAILURE
+        ) === true ? '1' : '0';
+
         return [
             'nagios_name' => $name,
             'use_timezone' => null,
@@ -81,7 +90,7 @@ class CfgNagios
             'auto_reschedule_checks' => '0',
             'auto_rescheduling_interval' => '30',
             'auto_rescheduling_window' => '180',
-            'enable_flap_detection' => '0',
+            'enable_flap_detection' => $enabledOnCloud,
             'low_service_flap_threshold' => '25.0',
             'high_service_flap_threshold' => '50.0',
             'low_host_flap_threshold' => '25.0',
@@ -111,6 +120,7 @@ class CfgNagios
             'nagios_server_id' => $serverID,
             'enable_predictive_host_dependency_checks' => '1',
             'enable_predictive_service_dependency_checks' => '1',
+            'host_down_disable_service_checks' => $enabledOnCloud,
             'cached_host_check_horizon' => '15',
             'cached_service_check_horizon' => '15',
             'enable_environment_macros' => '0',
@@ -123,6 +133,7 @@ class CfgNagios
             'cfg_file' => 'centengine.cfg',
             'log_pid' => '1',
             'logger_version' => 'log_v2_enabled',
+            'broker_module_cfg_file' => "/etc/centreon-broker/{$configName}-module.json",
         ];
     }
 }

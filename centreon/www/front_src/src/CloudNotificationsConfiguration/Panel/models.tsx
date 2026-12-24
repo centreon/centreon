@@ -2,7 +2,12 @@
 
 import { SvgIconComponent } from '@mui/icons-material';
 
-import { ResourcesTypeEnum, ChannelsEnum, TimeperiodType } from '../models';
+import { ChannelsEnum, ResourcesTypeEnum, TimeperiodType } from '../models';
+
+export interface NamedEntity {
+  id: number;
+  name: string;
+}
 
 export enum PanelMode {
   Create = 'create',
@@ -23,6 +28,7 @@ export enum EventsType {
   Ok = 'Recovery',
   Unknown = 'Unknown',
   Unreachable = 'Unreachable',
+  // biome-ignore lint/suspicious/noDuplicateEnumValues: Up and Ok are both recoveries
   Up = 'Recovery',
   Warning = 'Warning'
 }
@@ -36,7 +42,7 @@ export interface MessageType {
 
 export interface UserType {
   id: number;
-  name: string;
+  alias: string;
 }
 
 export interface ResourceIdsType {
@@ -56,7 +62,7 @@ export interface ResourceType {
 }
 
 export interface NotificationType {
-  contactgroups: Array<UserType>;
+  contactgroups: Array<NamedEntity>;
   id: number;
   isActivated: boolean;
   messages: Array<MessageType>;

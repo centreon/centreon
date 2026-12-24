@@ -10,7 +10,6 @@ const useStyles = makeStyles()((theme) => ({
     display: 'flex',
     flexDirection: 'column',
     gap: theme.spacing(4),
-
     h2: {
       color: theme.palette.text.primary,
       font: 'normal normal 600 34px/36px Roboto',
@@ -18,8 +17,13 @@ const useStyles = makeStyles()((theme) => ({
     },
     height: '100%',
     justifyContent: 'center',
+    marginTop: theme.spacing(3),
     minHeight: '30vh',
     width: '100%'
+  },
+  description: {
+    maxWidth: '65%',
+    textAlign: 'center'
   }
 }));
 

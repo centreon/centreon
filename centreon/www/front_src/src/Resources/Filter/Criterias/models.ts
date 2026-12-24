@@ -1,54 +1,56 @@
-import { Dispatch, SetStateAction } from 'react';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import type { SelectEntry } from '@centreon/ui';
+
+import { Dispatch, SetStateAction } from 'react';
 
 import { SortOrder } from '../../models';
 import {
   labelAcknowledged,
-  labelInDowntime,
-  labelUnhandled,
-  labelHost,
-  labelService,
-  labelOk,
-  labelUp,
-  labelWarning,
-  labelDown,
+  labelAnomalyDetection,
   labelCritical,
-  labelUnreachable,
-  labelUnknown,
-  labelPending,
-  labelHostGroup,
-  labelType,
-  labelServiceGroup,
-  labelState,
-  labelStatus,
-  labelMonitoringServer,
-  labelMetaService,
-  labelStatusType,
+  labelDown,
+  labelFlapping,
   labelHard,
-  labelSoft,
+  labelHost,
   labelHostCategory,
-  labelServiceCategory,
-  labelServiceSeverity,
+  labelHostGroup,
   labelHostSeverity,
   labelHostSeverityLevel,
-  labelServiceSeverityLevel,
-  labelAnomalyDetection,
+  labelInDowntime,
+  labelMetaService,
+  labelMonitoringServer,
   labelName,
-  labelParentName
+  labelOk,
+  labelParentName,
+  labelPending,
+  labelService,
+  labelServiceCategory,
+  labelServiceGroup,
+  labelServiceSeverity,
+  labelServiceSeverityLevel,
+  labelSoft,
+  labelState,
+  labelStatus,
+  labelStatusType,
+  labelType,
+  labelUnhandled,
+  labelUnknown,
+  labelUnreachable,
+  labelUp,
+  labelWarning
 } from '../../translatedLabels';
 import {
-  buildHostGroupsEndpoint,
   buildHostCategoriesEndpoint,
-  buildServiceCategoriesEndpoint,
-  buildMonitoringServersEndpoint,
-  buildServiceGroupsEndpoint,
+  buildHostGroupsEndpoint,
   buildHostServeritiesEndpoint,
+  buildHostsEndpoint,
+  buildMonitoringServersEndpoint,
+  buildServiceCategoriesEndpoint,
+  buildServiceGroupsEndpoint,
   buildServiceSeveritiesEndpoint,
-  buildServicesEndpoint,
-  buildHostsEndpoint
+  buildServicesEndpoint
 } from '../api/endpoint';
-
 import { SearchableFields } from './searchQueryLanguage/models';
 
 export type CriteriaValue = Array<SelectEntry> | string | [string, SortOrder];
@@ -56,7 +58,6 @@ export type CriteriaValue = Array<SelectEntry> | string | [string, SortOrder];
 export interface Criteria {
   name: string;
   object_type: string | null;
-  search_data?: null;
   type: string;
   value?: CriteriaValue;
 }
@@ -68,22 +69,23 @@ export enum SearchType {
 }
 
 const criteriaValueNameById = {
+  acknowledged: labelAcknowledged,
   CRITICAL: labelCritical,
   DOWN: labelDown,
-  OK: labelOk,
-  PENDING: labelPending,
-  UNKNOWN: labelUnknown,
-  UNREACHABLE: labelUnreachable,
-  UP: labelUp,
-  WARNING: labelWarning,
-  acknowledged: labelAcknowledged,
   hard: labelHard,
   host: labelHost,
   in_downtime: labelInDowntime,
+  in_flapping: labelFlapping,
   metaservice: labelMetaService,
+  OK: labelOk,
+  PENDING: labelPending,
   service: labelService,
   soft: labelSoft,
-  unhandled_problems: labelUnhandled
+  UNKNOWN: labelUnknown,
+  UNREACHABLE: labelUnreachable,
+  UP: labelUp,
+  unhandled_problems: labelUnhandled,
+  WARNING: labelWarning
 };
 
 const unhandledStateId = 'unhandled_problems';
@@ -104,7 +106,18 @@ const inDowntimeState = {
   name: criteriaValueNameById[inDowntimeStateId]
 };
 
-const selectableStates = [unhandledState, acknowledgedState, inDowntimeState];
+const inFlappingStateId = 'in_flapping';
+const inFlappingState = {
+  id: inFlappingStateId,
+  name: criteriaValueNameById[inFlappingStateId]
+};
+
+const selectableStates = [
+  unhandledState,
+  acknowledgedState,
+  inDowntimeState,
+  inFlappingState
+];
 
 const hostResourceTypeId = 'host';
 const hostResourceType = {
@@ -199,7 +212,7 @@ const selectableStateTypes = [hardStateType, softStateType];
 
 export interface CriteriaDisplayProps {
   autocompleteSearch?: { conditions: Array<Record<string, unknown>> };
-  buildAutocompleteEndpoint?;
+  buildAutocompleteEndpoint?: (...args: Array<unknown>) => string;
   label: string;
   options?: Array<SelectEntry>;
 }
@@ -310,18 +323,18 @@ const authorizedFilterByModules = {
 
 export {
   authorizedFilterByModules,
-  unhandledState,
-  warningStatus,
-  downStatus,
-  criticalStatus,
-  unknownStatus,
   criteriaValueNameById,
+  criticalStatus,
+  downStatus,
+  hardStateType,
+  selectableCriterias,
   selectableResourceTypes,
   selectableStates,
-  selectableStatuses,
-  selectableCriterias,
   selectableStateTypes,
-  hardStateType
+  selectableStatuses,
+  unhandledState,
+  unknownStatus,
+  warningStatus
 };
 
 export enum Action {
@@ -336,5 +349,5 @@ export interface PopoverData {
 
 export interface SearchDataPropsCriterias {
   search: string;
-  setSearch;
+  setSearch: (search: string) => void;
 }

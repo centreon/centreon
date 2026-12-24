@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,13 +29,13 @@ class NotifiableService
      * @param int $id
      * @param string $name
      * @param string|null $alias
-     * @param array<NotificationServiceEvent> $events
+     * @param array<ServiceEvent> $events
      */
     public function __construct(
         private readonly int $id,
         private readonly string $name,
         private readonly ?string $alias,
-        private readonly array $events
+        private readonly array $events,
     ) {
     }
 
@@ -64,7 +64,7 @@ class NotifiableService
     }
 
     /**
-     * @return array<NotificationServiceEvent>
+     * @return array<ServiceEvent>
      */
     public function getEvents(): array
     {

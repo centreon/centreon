@@ -1,30 +1,29 @@
-import { useCallback, useEffect, useState } from 'react';
+import EditIcon from '@mui/icons-material/Edit';
+import { Box, IconButton, Link, Paper, Popper } from '@mui/material';
 
+import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { mergeRegister } from '@lexical/utils';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
   $getSelection,
   $isRangeSelection,
   $isTextNode,
-  LexicalEditor
+  type LexicalEditor
 } from 'lexical';
-import { mergeRegister } from '@lexical/utils';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
-import { useTranslation } from 'react-i18next';
 import { dec, equals, gt, isNil, replace } from 'ramda';
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { Popper, IconButton, Paper, Link, Box } from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
-
-import { getSelectedNode } from '../utils/getSelectedNode';
-import { getDOMRangeRect } from '../utils/getDOMRangeRect';
-import { editLinkModeAtom, isInsertingLinkAtom, linkValueAtom } from '../atoms';
 import InputField from '../../InputField/Text';
+import { editLinkModeAtom, isInsertingLinkAtom, linkValueAtom } from '../atoms';
 import {
+  labelEditLink,
   labelInputLink,
-  labelSavedLink,
-  labelEditLink
+  labelSavedLink
 } from '../translatedLabels';
+import { getDOMRangeRect } from '../utils/getDOMRangeRect';
+import { getSelectedNode } from '../utils/getSelectedNode';
 
 interface FloatingLinkEditorPluginProps {
   editable: boolean;
@@ -59,13 +58,13 @@ const FloatingLinkEditor = ({
   const [editedUrl, setEditedUrl] = useState('');
 
   const [editMode, setEditMode] = useAtom(editLinkModeAtom);
-  const [linkUrl, setLinkUrl] = useAtom(linkValueAtom);
+  const [linkUrl, _setLinkUrl] = useAtom(linkValueAtom);
 
   const rangeRect = getDOMRangeRect(nativeSelection, rootElement);
 
   const acceptOrCancelNewLinkValue = useCallback(
-    (event): void => {
-      const { value } = event.target;
+    (event: React.KeyboardEvent<HTMLInputElement>): void => {
+      const { value } = event.target as HTMLInputElement;
 
       event.preventDefault();
 
@@ -83,29 +82,32 @@ const FloatingLinkEditor = ({
         setEditMode(false);
       }
     },
-    [setEditMode, setLinkUrl]
+    [setEditMode, editor.dispatchCommand, openLinkInNewTab]
   );
 
   const enterInEditMode = useCallback(() => {
     setEditedUrl(linkUrl);
     setEditMode(true);
-  }, [linkUrl]);
+  }, [linkUrl, setEditMode]);
 
-  const changeValue = useCallback((event): void => {
-    const { value } = event.target;
+  const changeValue = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>): void => {
+      const { value } = event.target;
 
-    const matched = value.match(/https?:\/\//g);
+      const matched = value.match(/https?:\/\//g);
 
-    if (gt(matched.length, 1)) {
-      setEditedUrl(
-        replace(matched.join(''), matched[dec(matched.length)], value)
-      );
+      if (matched && gt(matched.length, 1)) {
+        setEditedUrl(
+          replace(matched.join(''), matched[dec(matched.length)], value)
+        );
 
-      return;
-    }
+        return;
+      }
 
-    setEditedUrl(value);
-  }, []);
+      setEditedUrl(value);
+    },
+    []
+  );
 
   useEffect(() => {
     const isPositioned =
@@ -120,7 +122,9 @@ const FloatingLinkEditor = ({
     const nodeHeight = rangeRect.height;
 
     setTooltipPosition({ x: nodeX, y: nodeY + nodeHeight });
-  }, [rangeRect?.x, rangeRect?.y]);
+    // The coordinates, not `rangeRect`: it is a new object on every render, so
+    // depending on it re-ran this effect, whose state update re-rendered endlessly.
+  }, [rangeRect?.x, rangeRect?.y, rangeRect?.height, nativeSelection]);
 
   if (isNil(rangeRect)) {
     return null;
@@ -134,8 +138,8 @@ const FloatingLinkEditor = ({
 
   return (
     <Popper
-      open
       anchorEl={rootElement}
+      open
       placement="top-start"
       sx={{ zIndex: 'tooltip' }}
     >
@@ -151,8 +155,6 @@ const FloatingLinkEditor = ({
             autoFocus
             dataTestId="InputLinkField"
             label={t(labelInputLink)}
-            size="small"
-            value={editedUrl}
             onBlur={(event): void => {
               const { value } = event.target;
 
@@ -165,6 +167,8 @@ const FloatingLinkEditor = ({
             }}
             onChange={changeValue}
             onKeyUp={acceptOrCancelNewLinkValue}
+            size="small"
+            value={editedUrl}
           />
         ) : (
           <Box component="span" sx={{ margin: '10px' }}>
@@ -179,9 +183,9 @@ const FloatingLinkEditor = ({
             </Link>
             <IconButton
               aria-label={labelEditLink}
+              onClick={enterInEditMode}
               size="small"
               sx={{ marginLeft: '5px' }}
-              onClick={enterInEditMode}
             >
               <EditIcon fontSize="small" />
             </IconButton>
@@ -243,7 +247,7 @@ const useFloatingTextFormatToolbar = ({
         setIsText(false);
       }
     });
-  }, [editor, editLinkMode]);
+  }, [editor, editLinkMode, setLinkUrl]);
 
   useEffect(() => {
     document.addEventListener('selectionchange', updatePopup);

@@ -1,19 +1,19 @@
+import { Column, ColumnType } from '@centreon/ui';
+
 import { useTranslation } from 'react-i18next';
 
-import { ColumnType, Column } from '@centreon/ui';
-
+import { ResourcesType } from '../models';
 import {
-  labelName,
-  labelChannels,
-  labelUsers,
-  labelResources,
-  labelPeriod,
   labelActions,
-  labelStatus
+  labelChannels,
+  labelName,
+  labelPeriod,
+  labelResources,
+  labelStatus,
+  labelUsers
 } from '../translatedLabels';
-
-import { FormatChannels, formatResourcesForListing } from './utils';
 import { Actions, Activate } from './Actions';
+import { FormatChannels, formatResourcesForListing } from './utils';
 
 const useListingColumns = (): Array<Column> => {
   const { t } = useTranslation();
@@ -21,11 +21,11 @@ const useListingColumns = (): Array<Column> => {
   return [
     {
       disablePadding: false,
-      getFormattedString: ({ name }): string => name,
+      getFormattedString: ({ name }): string => name as string,
       id: 'name',
       label: t(labelName),
-      sortField: 'name',
       sortable: true,
+      sortField: 'name',
       type: ColumnType.string
     },
     {
@@ -33,23 +33,24 @@ const useListingColumns = (): Array<Column> => {
       getFormattedString: ({ userCount }): string => `${userCount} users`,
       id: 'userCount',
       label: t(labelUsers),
-      sortField: 'users',
       sortable: true,
+      sortField: 'users',
       type: ColumnType.string
     },
     {
       disablePadding: false,
       getFormattedString: ({ resources }): string =>
-        formatResourcesForListing(resources),
+        formatResourcesForListing(resources as Array<ResourcesType>),
       id: 'resources',
       label: t(labelResources),
-      sortField: 'resources',
       sortable: true,
+      sortField: 'resources',
       type: ColumnType.string
     },
     {
       disablePadding: false,
-      getFormattedString: ({ timeperiod }): string => timeperiod?.name,
+      getFormattedString: ({ timeperiod }): string =>
+        (timeperiod as { name: string } | undefined)?.name ?? '',
       id: 'timeperiod',
       label: t(labelPeriod),
       type: ColumnType.string
@@ -75,8 +76,8 @@ const useListingColumns = (): Array<Column> => {
       disablePadding: false,
       id: 'isActivated',
       label: t(labelStatus),
-      sortField: 'is_activated',
       sortable: true,
+      sortField: 'is_activated',
       type: ColumnType.component
     }
   ];

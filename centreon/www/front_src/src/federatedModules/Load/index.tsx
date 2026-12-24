@@ -1,13 +1,11 @@
-import { lazy, ReactNode, Suspense, useMemo } from 'react';
-
-import { importRemote } from '@module-federation/utilities';
-import { equals, isEmpty, isNil } from 'ramda';
-
 import { MenuSkeleton, PageSkeleton } from '@centreon/ui';
 
-import { StyleMenuSkeleton } from '../models';
-import { store } from '../../Main/Provider';
+import { importRemote } from '@module-federation/utilities';
+import { isEmpty, isNil } from 'ramda';
+import { lazy, ReactNode, Suspense, useMemo } from 'react';
 
+import { store } from '../../Main/Provider';
+import { StyleMenuSkeleton } from '../models';
 import ErrorBoundary from './ErrorBoundary';
 import FederatedComponentFallback from './FederatedComponentFallback';
 import FederatedPageFallback from './FederatedPageFallback';
@@ -41,16 +39,13 @@ export const Remote = ({
   const Component = useMemo(
     () =>
       lazy(() =>
-        equals(window.Cypress?.testingType, 'component') &&
-        process.env.NODE_ENV !== 'production'
-          ? import(`www/widgets/src/${moduleFederationName}`)
-          : importRemote({
-              bustRemoteEntryCache: false,
-              module: component,
-              remoteEntryFileName: remoteEntry,
-              scope: moduleFederationName,
-              url: remoteUrl ?? `./${prefix}/${moduleName}/static`
-            })
+        importRemote({
+          bustRemoteEntryCache: false,
+          module: component,
+          remoteEntryFileName: remoteEntry,
+          scope: moduleFederationName,
+          url: remoteUrl ?? `./${prefix}/${moduleName}/static`
+        })
       ),
     [component, moduleName, remoteEntry, moduleFederationName, remoteUrl]
   );
@@ -97,11 +92,11 @@ export const Remote = ({
         fallback={isFederatedComponent ? <MenuSkeleton /> : <PageSkeleton />}
       >
         {children ? (
-          <Component {...props} store={store}>
+          <Component store={store} {...props}>
             {children}
           </Component>
         ) : (
-          <Component {...props} store={store} />
+          <Component store={store} {...props} />
         )}
       </Suspense>
     </ErrorBoundary>

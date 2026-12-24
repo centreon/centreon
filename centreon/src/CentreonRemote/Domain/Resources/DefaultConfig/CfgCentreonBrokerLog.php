@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,6 +52,14 @@ class CfgCentreonBrokerLog
             $loggerIds['tls'] => $loggerLevelIds['error'],
             $loggerIds['lua'] => $loggerLevelIds['error'],
             $loggerIds['bam'] => $loggerLevelIds['error'],
+            $loggerIds['neb'] => $loggerLevelIds['error'],
+            $loggerIds['rrd'] => $loggerLevelIds['error'],
+            $loggerIds['grpc'] => $loggerLevelIds['error'],
+            $loggerIds['influxdb'] => $loggerLevelIds['error'],
+            $loggerIds['graphite'] => $loggerLevelIds['error'],
+            $loggerIds['victoria_metrics'] => $loggerLevelIds['error'],
+            $loggerIds['stats'] => $loggerLevelIds['error'],
+            $loggerIds['event_script'] => $loggerLevelIds['error'],
         ];
 
         foreach ($loggerConfigurations as $loggerId => $loggerLevel) {

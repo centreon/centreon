@@ -1,11 +1,13 @@
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
+import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
+import { PAGES } from 'fixtures/shared/constants/pages';
 import { last } from 'ramda';
 
 import dashboards from '../../../fixtures/dashboards/creation/dashboards.json';
 import textWidget from '../../../fixtures/dashboards/creation/widgets/textWidget.json';
 
 before(() => {
-  cy.startWebContainer();
+  cy.startContainers();
   cy.enableDashboardFeature();
   cy.executeCommandsViaClapi(
     'resources/clapi/config-ACL/dashboard-configuration-creator.json'
@@ -13,21 +15,21 @@ before(() => {
 });
 
 after(() => {
-  cy.stopWebContainer();
+  cy.stopContainers();
 });
 
 beforeEach(() => {
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/internal.php?object=centreon_topology&action=navigationList'
+    url: INTERCEPTORS.api.navigation_list
   }).as('getNavigationList');
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/latest/configuration/dashboards'
+    url: INTERCEPTORS.api.dashboard_configuration
   }).as('listAllDashboards');
   cy.intercept({
     method: 'POST',
-    url: '/centreon/api/latest/configuration/dashboards'
+    url: INTERCEPTORS.api.dashboard_configuration
   }).as('createDashboard');
   cy.loginByTypeOfUser({
     jsonName: 'user-dashboard-creator',
@@ -45,7 +47,7 @@ afterEach(() => {
 Given(
   'a user with dashboard edition rights on the dashboard listing page',
   () => {
-    cy.visit('/centreon/home/dashboards');
+    cy.visitDashboards();
   }
 );
 
@@ -121,7 +123,7 @@ Then('the newly created dashboard has the required only dashboard data', () => {
 Given(
   'a user with dashboard edition rights on the dashboard creation form',
   () => {
-    cy.visit('/centreon/home/dashboards');
+    cy.visit(PAGES.monitoring.dashboards);
     cy.getByLabel({ label: 'create', tag: 'button' }).click();
   }
 );
@@ -157,7 +159,7 @@ Then(
 Given(
   'a user with dashboard edition rights who is about to create a dashboard',
   () => {
-    cy.visit('/centreon/home/dashboards');
+    cy.visitDashboards();
     cy.getByLabel({ label: 'create', tag: 'button' }).click();
     cy.getByLabel({ label: 'Name', tag: 'input' }).type(
       `${dashboards.default.name} to be cancelled`
@@ -199,21 +201,25 @@ Given(
   () => {
     cy.insertDashboardWithWidget(
       dashboards.fromDashboardCreatorUser,
-      textWidget
+      textWidget,
+      'centreon-widget-generictext',
+      '/widgets/generictext'
     );
-    cy.visit('/centreon/home/dashboards');
+    cy.visitDashboards();
   }
 );
 
 When('the dashboard administrator user starts to edit the dashboard', () => {
-  cy.getByLabel({ label: 'view', tag: 'button' }).click();
+  cy.contains(dashboards.fromDashboardCreatorUser.name).click();
+  cy.waitForElementToBeVisible('[data-testid="edit_dashboard"]');
   cy.getByTestId({ testId: 'edit_dashboard' }).click();
   cy.location('search').should('include', 'edit=true');
   cy.get('button[type=button]').contains('Add a widget').should('exist');
 });
 
 Then("creates a new dashboard on the previous dashboard's edition page", () => {
-  cy.getByTestId({ testId: 'ArrowDropDownIcon' }).click();
+  cy.get('button[type=button]').contains('Add a widget').should('be.visible');
+  cy.getByTestId({ testId: 'quickaccess' }).click();
   cy.contains('Create a dashboard').click();
   cy.getByLabel({ label: 'Name', tag: 'input' }).type(dashboards.default.name);
   cy.getByLabel({ label: 'Description', tag: 'textarea' }).type(

@@ -1,13 +1,12 @@
 import path from 'path';
 
-import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
-import smvp from 'speed-measure-vite-plugin';
-import svgr from 'vite-plugin-svgr';
+import { defineConfig } from 'vite';
 import istanbul from 'vite-plugin-istanbul';
+import svgr from 'vite-plugin-svgr';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  base: '/',
   build: {
     lib: {
       entry: path.resolve(__dirname, 'src/index.ts'),
@@ -28,7 +27,8 @@ export default defineConfig({
     'process.env.DEBUG_PRINT_LIMIT': 10000
   },
   esbuild: {},
-  plugins: smvp([
+  plugins: [
+    tailwindcss(),
     svgr({
       svgrOptions: {
         icon: true,
@@ -51,11 +51,5 @@ export default defineConfig({
       include: 'src/*',
       requireEnv: false
     })
-  ]),
-  resolve: {
-    alias: {
-      '@centreon/ui/fonts': path.resolve(__dirname, '/fonts')
-    }
-  },
-  root: '.'
+  ]
 });

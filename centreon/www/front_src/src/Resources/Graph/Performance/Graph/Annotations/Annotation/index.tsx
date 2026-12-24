@@ -1,10 +1,11 @@
-import { useTranslation } from 'react-i18next';
+import { Paper, Tooltip, Typography } from '@mui/material';
+
+import { truncate } from '@centreon/ui';
+
 import { useSetAtom } from 'jotai';
+import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
-import { Tooltip, Paper, Typography } from '@mui/material';
-
-import truncate from '../../../../../truncate';
 import { TimelineEvent } from '../../../../../Details/tabs/Timeline/models';
 import { labelBy } from '../../../../../translatedLabels';
 import { annotationHoveredAtom } from '../../annotationsAtoms';
@@ -43,8 +44,9 @@ const Annotation = ({
 
   const setAnnotationHovered = useSetAtom(annotationHoveredAtom);
 
-  const content = `${truncate(event.content)} (${t(labelBy)} ${event.contact
-    ?.name})`;
+  const content = `${truncate({ content: event.content })} (${t(labelBy)} ${
+    event.contact?.name
+  })`;
 
   return (
     <g>
@@ -59,13 +61,13 @@ const Annotation = ({
       >
         <svg
           height={iconSize}
-          width={iconSize}
-          x={xIcon}
-          y={yMargin}
           onMouseEnter={(): void =>
             setAnnotationHovered(() => ({ event, resourceId }))
           }
           onMouseLeave={(): void => setAnnotationHovered(() => undefined)}
+          width={iconSize}
+          x={xIcon}
+          y={yMargin}
         >
           <rect fill="transparent" height={iconSize} width={iconSize} />
           {icon}
@@ -77,4 +79,4 @@ const Annotation = ({
 };
 
 export default Annotation;
-export { yMargin, iconSize };
+export { iconSize, yMargin };

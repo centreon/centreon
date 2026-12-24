@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2021 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,25 +18,26 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Application\Controller\Configuration;
 
+use Centreon\Application\Controller\AbstractController;
 use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Exception\EntityNotFoundException;
 use Centreon\Domain\Exception\TimeoutException;
 use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\MonitoringServer\Exception\MonitoringServerException;
-use FOS\RestBundle\View\View;
-use FOS\RestBundle\Context\Context;
+use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerServiceInterface;
 use Centreon\Domain\MonitoringServer\MonitoringServer;
-use Centreon\Application\Controller\AbstractController;
-use Centreon\Domain\MonitoringServer\UseCase\ReloadConfiguration;
+use Centreon\Domain\MonitoringServer\UseCase\GenerateAllConfigurations;
 use Centreon\Domain\MonitoringServer\UseCase\GenerateConfiguration;
 use Centreon\Domain\MonitoringServer\UseCase\ReloadAllConfigurations;
-use Centreon\Domain\MonitoringServer\UseCase\GenerateAllConfigurations;
+use Centreon\Domain\MonitoringServer\UseCase\ReloadConfiguration;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
-use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerServiceInterface;
+use FOS\RestBundle\Context\Context;
+use FOS\RestBundle\View\View;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -50,24 +51,23 @@ class MonitoringServerController extends AbstractController
     use LoggerTrait;
 
     /**
-     * @var MonitoringServerServiceInterface
-     */
-    private $monitoringServerService;
-
-    /**
      * @param MonitoringServerServiceInterface $monitoringServerService
+     * @param bool $isCloudPlatform
      */
-    public function __construct(MonitoringServerServiceInterface $monitoringServerService)
-    {
-        $this->monitoringServerService = $monitoringServerService;
+    public function __construct(
+        private readonly MonitoringServerServiceInterface $monitoringServerService,
+        private readonly bool $isCloudPlatform,
+    ) {
     }
 
     /**
      * Entry point to find a monitoring server
      *
      * @param RequestParametersInterface $requestParameters
-     * @return View
+     *
      * @throws \Exception
+     *
+     * @return View
      */
     public function findServers(RequestParametersInterface $requestParameters): View
     {
@@ -75,10 +75,30 @@ class MonitoringServerController extends AbstractController
         $context = (new Context())->setGroups([
             MonitoringServer::SERIALIZER_GROUP_MAIN,
         ]);
+
+        $servers = $this->monitoringServerService->findServers();
+
+        /**
+         * @var Contact $user
+         */
+        $user = $this->getUser();
+        if ($this->isCloudPlatform && ! $user->isAdmin()) {
+            $excludeCentral = $requestParameters->getExtraParameter('exclude_central');
+
+            if (in_array($excludeCentral, [true, 'true', 1], true)) {
+                $remoteServers = $this->monitoringServerService->findRemoteServersIps();
+                $servers = array_values(array_filter($servers, function ($server) use ($remoteServers) {
+                    return ! ($server->isLocalhost() && ! in_array($server->getAddress(), $remoteServers, true));
+                }));
+
+                $requestParameters->setTotal(count($servers));
+            }
+        }
+
         return $this->view(
             [
-                'result' => $this->monitoringServerService->findServers(),
-                'meta' => $requestParameters->toArray()
+                'result' => $servers,
+                'meta' => $requestParameters->toArray(),
             ]
         )->setContext($context);
     }
@@ -86,70 +106,74 @@ class MonitoringServerController extends AbstractController
     /**
      * @param GenerateConfiguration $generateConfiguration
      * @param int $monitoringServerId
-     * @return View
      * @throws EntityNotFoundException
      * @throws MonitoringServerException
+     * @return View
      */
     public function generateConfiguration(GenerateConfiguration $generateConfiguration, int $monitoringServerId): View
     {
         $this->denyAccessUnlessGrantedForApiConfiguration();
         $this->execute(
-            function () use ($generateConfiguration, $monitoringServerId) {
+            function () use ($generateConfiguration, $monitoringServerId): void {
                 $generateConfiguration->execute($monitoringServerId);
             }
         );
+
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
     /**
      * @param GenerateAllConfigurations $generateAllConfigurations
-     * @return View
      * @throws EntityNotFoundException
      * @throws MonitoringServerException
+     * @return View
      */
     public function generateAllConfigurations(GenerateAllConfigurations $generateAllConfigurations): View
     {
         $this->denyAccessUnlessGrantedForApiConfiguration();
         $this->execute(
-            function () use ($generateAllConfigurations) {
+            function () use ($generateAllConfigurations): void {
                 $generateAllConfigurations->execute();
             }
         );
+
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
     /**
      * @param ReloadConfiguration $reloadConfiguration
      * @param int $monitoringServerId
-     * @return View
      * @throws EntityNotFoundException
      * @throws MonitoringServerException
+     * @return View
      */
     public function reloadConfiguration(ReloadConfiguration $reloadConfiguration, int $monitoringServerId): View
     {
         $this->denyAccessUnlessGrantedForApiConfiguration();
         $this->execute(
-            function () use ($reloadConfiguration, $monitoringServerId) {
+            function () use ($reloadConfiguration, $monitoringServerId): void {
                 $reloadConfiguration->execute($monitoringServerId);
             }
         );
+
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
     /**
      * @param ReloadAllConfigurations $reloadAllConfigurations
-     * @return View
      * @throws EntityNotFoundException
      * @throws MonitoringServerException
+     * @return View
      */
     public function reloadAllConfigurations(ReloadAllConfigurations $reloadAllConfigurations): View
     {
         $this->denyAccessUnlessGrantedForApiConfiguration();
         $this->execute(
-            function () use ($reloadAllConfigurations) {
+            function () use ($reloadAllConfigurations): void {
                 $reloadAllConfigurations->execute();
             }
         );
+
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
@@ -159,22 +183,23 @@ class MonitoringServerController extends AbstractController
      * @param GenerateConfiguration $generateConfiguration
      * @param ReloadConfiguration $reloadConfiguration
      * @param int $monitoringServerId
-     * @return View
      * @throws EntityNotFoundException
      * @throws MonitoringServerException
+     * @return View
      */
     public function generateAndReloadConfiguration(
         GenerateConfiguration $generateConfiguration,
         ReloadConfiguration $reloadConfiguration,
-        int $monitoringServerId
+        int $monitoringServerId,
     ): View {
         $this->denyAccessUnlessGrantedForApiConfiguration();
         $this->execute(
-            function () use ($generateConfiguration, $reloadConfiguration, $monitoringServerId) {
+            function () use ($generateConfiguration, $reloadConfiguration, $monitoringServerId): void {
                 $generateConfiguration->execute($monitoringServerId);
                 $reloadConfiguration->execute($monitoringServerId);
             }
         );
+
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
@@ -183,21 +208,22 @@ class MonitoringServerController extends AbstractController
      *
      * @param GenerateAllConfigurations $generateAllConfigurations
      * @param ReloadAllConfigurations $reloadAllConfigurations
-     * @return View
      * @throws EntityNotFoundException
      * @throws MonitoringServerException
+     * @return View
      */
     public function generateAndReloadAllConfigurations(
         GenerateAllConfigurations $generateAllConfigurations,
-        ReloadAllConfigurations $reloadAllConfigurations
+        ReloadAllConfigurations $reloadAllConfigurations,
     ): View {
         $this->denyAccessUnlessGrantedForApiConfiguration();
         $this->execute(
-            function () use ($generateAllConfigurations, $reloadAllConfigurations) {
+            function () use ($generateAllConfigurations, $reloadAllConfigurations): void {
                 $generateAllConfigurations->execute();
                 $reloadAllConfigurations->execute();
             }
         );
+
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }
 
@@ -216,20 +242,24 @@ class MonitoringServerController extends AbstractController
             if (! $user->isAdmin() && ! $user->hasRole(Contact::ROLE_GENERATE_CONFIGURATION)) {
                 throw new AccessDeniedException('Insufficient rights (required: ROLE_GENERATE_CONFIGURATION)');
             }
+
             $callable();
         } catch (TimeoutException $ex) {
             $this->error($ex->getMessage());
+
             throw new MonitoringServerException(
                 'The operation timed out - please use the legacy export menu to workaround this problem'
             );
-        } catch (EntityNotFoundException | AccessDeniedException $ex) {
+        } catch (EntityNotFoundException|AccessDeniedException $ex) {
             $this->error($ex->getMessage());
+
             throw $ex;
         } catch (\Exception $ex) {
             $this->error($ex->getMessage());
+
             throw new MonitoringServerException(
-                'There was an consistency error in the exported files  - please use the legacy export menu to '
-                . 'troubleshoot'
+                'There was an consistency error in the exported files - please use the legacy export menu to troubleshoot',
+                previous: $ex,
             );
         }
     }

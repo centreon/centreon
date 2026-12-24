@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,9 +36,9 @@ final class ServiceTemplateDto
 
     public string|null $comment = null;
 
-    public int|null $acknowledgementTimeout;
+    public int|null $acknowledgementTimeout = null;
 
-    public string|null $actionUrl;
+    public string|null $actionUrl = null;
 
     public bool $isContactAdditiveInheritance = false;
 

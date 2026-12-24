@@ -1,14 +1,12 @@
-import { useMemo } from 'react';
-
-import { useFormikContext } from 'formik';
-import { useTranslation } from 'react-i18next';
-import { equals, isNil } from 'ramda';
-
 import { RichTextEditor } from '@centreon/ui';
 
-import { Widget, WidgetPropertyProps } from '../../models';
-import { editProperties } from '../../../hooks/useCanEditDashboard';
+import { useFormikContext } from 'formik';
+import { equals, isNil } from 'ramda';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { useCanEditProperties } from '../../../hooks/useCanEditDashboard';
+import { Widget, WidgetPropertyProps } from '../../models';
 import { getProperty } from './utils';
 
 const WidgetRichTextEditor = ({
@@ -21,7 +19,7 @@ const WidgetRichTextEditor = ({
   const { errors, values, setFieldValue, setFieldTouched } =
     useFormikContext<Widget>();
 
-  const { canEditField } = editProperties.useCanEditProperties();
+  const { canEditField } = useCanEditProperties();
 
   const isGenericTextWidget = equals(
     values.moduleName,
@@ -38,11 +36,6 @@ const WidgetRichTextEditor = ({
     [getProperty({ obj: errors, propertyName })]
   );
 
-  const openLinksInNewTab = useMemo<boolean | undefined>(
-    () => getProperty({ obj: values, propertyName: 'openLinksInNewTab' }),
-    [getProperty({ obj: values, propertyName: 'openLinksInNewTab' })]
-  );
-
   const change = (newEditiorState: unknown): void => {
     setFieldTouched(`options.${propertyName}`, true, false);
     setFieldValue(`options.${propertyName}`, JSON.stringify(newEditiorState));
@@ -50,14 +43,14 @@ const WidgetRichTextEditor = ({
 
   return (
     <RichTextEditor
-      editable
       disabled={!canEditField || disabledCondition?.(values)}
       displayBlockButtons={isGenericTextWidget}
+      editable
       editorState={value || undefined}
       error={error}
       getEditorState={change}
       initialEditorState={value || undefined}
-      openLinkInNewTab={openLinksInNewTab}
+      openLinkInNewTab
       placeholder={t(label) as string}
       resetEditorToInitialStateCondition={() => isNil(value)}
     />

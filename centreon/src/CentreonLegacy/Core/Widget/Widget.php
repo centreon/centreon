@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,13 +27,13 @@ use Psr\Container\ContainerInterface;
 
 class Widget
 {
-    /** @var \CentreonLegacy\Core\Widget\Information */
+    /** @var Information */
     protected $informationObj;
 
     /** @var string */
     protected $widgetName;
 
-    /** @var \CentreonLegacy\Core\Utils\Utils */
+    /** @var Utils */
     protected $utils;
 
     /** @var array */
@@ -45,16 +45,16 @@ class Widget
     /**
      * Construct.
      *
-     * @param \Psr\Container\ContainerInterface $services
-     * @param \CentreonLegacy\Core\Widget\Information $informationObj
+     * @param ContainerInterface $services
+     * @param Information $informationObj
      * @param string $widgetName
-     * @param \CentreonLegacy\Core\Utils\Utils $utils
+     * @param Utils $utils
      */
     public function __construct(
         ContainerInterface $services,
         ?Information $informationObj = null,
         $widgetName = '',
-        ?Utils $utils = null
+        ?Utils $utils = null,
     ) {
         $this->services = $services;
         $this->informationObj = $informationObj ?? $services->get(ServiceProvider::CENTREON_LEGACY_WIDGET_INFORMATION);

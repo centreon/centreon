@@ -1,20 +1,18 @@
-import { useEffect } from 'react';
-
-import { equals, isNil, not, propOr } from 'ramda';
 import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { equals, isNil, not, propOr } from 'ramda';
+import { useEffect } from 'react';
 
-import {
-  getTimePeriodById,
-  TimePeriodId
-} from '../../../Details/tabs/Graph/models';
 import {
   defaultSelectedCustomTimePeriodAtom,
   defaultSelectedTimePeriodIdAtom,
   detailsAtom
 } from '../../../Details/detailsAtoms';
-
+import {
+  getTimePeriodById,
+  TimePeriodId
+} from '../../../Details/tabs/Graph/models';
 import {
   customTimePeriodAtom,
   getNewCustomTimePeriod,

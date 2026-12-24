@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -20,21 +21,29 @@
 
 namespace ConfigGenerateRemote;
 
-use \PDO;
 use ConfigGenerateRemote\Abstracts\AbstractObject;
+use Exception;
+use PDO;
+use Pimple\Container;
 
+/**
+ * Class
+ *
+ * @class Trap
+ * @package ConfigGenerateRemote
+ */
 class Trap extends AbstractObject
 {
-    private $useCache = 1;
-    private $doneCache = 0;
-
-    private $trapCache = [];
-    private $serviceLinkedCache = [];
-
+    /** @var string */
     protected $table = 'traps';
+
+    /** @var string */
     protected $generateFilename = 'traps.infile';
+
+    /** @var null */
     protected $stmtService = null;
 
+    /** @var string[] */
     protected $attributesWrite = [
         'traps_id',
         'traps_name',
@@ -60,85 +69,43 @@ class Trap extends AbstractObject
         'traps_downtime',
         'traps_output_transform',
         'traps_customcode',
-        'traps_comments'
+        'traps_comments',
     ];
 
+    /** @var int */
+    private $useCache = 1;
+
+    /** @var int */
+    private $doneCache = 0;
+
+    /** @var array */
+    private $trapCache = [];
+
+    /** @var array */
+    private $serviceLinkedCache = [];
+
     /**
-     * Constructor
+     * Trap constructor
      *
-     * @param \Pimple\Container $dependencyInjector
+     * @param Container $dependencyInjector
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         parent::__construct($dependencyInjector);
         $this->buildCache();
     }
 
     /**
-     * Build cache of traps
-     *
-     * @return void
-     */
-    private function cacheTrap()
-    {
-        $stmt = $this->backendInstance->db->prepare(
-            "SELECT * FROM traps
-            LEFT JOIN traps_vendor ON traps_vendor.id = traps.manufacturer_id"
-        );
-
-        $stmt->execute();
-        $values = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($values as &$value) {
-            $this->trapCache[$value['traps_id']] = &$value;
-        }
-    }
-
-    /**
-     * Build cache of relations between service and trap
-     *
-     * @return void
-     */
-    private function cacheTrapLinked()
-    {
-        $stmt = $this->backendInstance->db->prepare(
-            "SELECT traps_id, service_id
-            FROM traps_service_relation"
-        );
-
-        $stmt->execute();
-        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $value) {
-            if (!isset($this->serviceLinkedCache[$value['service_id']])) {
-                $this->serviceLinkedCache[$value['service_id']] = [];
-            }
-            $this->serviceLinkedCache[$value['service_id']][] = $value['traps_id'];
-        }
-    }
-
-    /**
-     * Build cache
-     *
-     * @return void|int
-     */
-    private function buildCache()
-    {
-        if ($this->doneCache == 1) {
-            return 0;
-        }
-
-        $this->cacheTrap();
-        $this->cacheTrapLinked();
-        $this->doneCache = 1;
-    }
-
-    /**
      * Generate trap and relations
      *
-     * @param integer $serviceId
+     * @param int $serviceId
      * @param array $serviceLinkedCache
      * @param array $object
+     *
+     * @throws Exception
      * @return void
      */
-    public function generateObject(int $serviceId, array $serviceLinkedCache, array &$object)
+    public function generateObject(int $serviceId, array $serviceLinkedCache, array &$object): void
     {
         foreach ($serviceLinkedCache as $trapId) {
             Relations\TrapsServiceRelation::getInstance($this->dependencyInjector)->addRelation($trapId, $serviceId);
@@ -162,7 +129,9 @@ class Trap extends AbstractObject
     /**
      * Get service linked traps
      *
-     * @param integer $serviceId
+     * @param int $serviceId
+     *
+     * @throws Exception
      * @return null|array
      */
     public function getTrapsByServiceId(int $serviceId)
@@ -170,19 +139,21 @@ class Trap extends AbstractObject
         // Get from the cache
         if (isset($this->serviceLinkedCache[$serviceId])) {
             $this->generateObject($serviceId, $this->serviceLinkedCache[$serviceId], $this->trapCache);
+
             return $this->serviceLinkedCache[$serviceId];
-        } elseif ($this->useCache == 1) {
+        }
+        if ($this->useCache == 1) {
             return null;
         }
 
         // We get unitary
         if (is_null($this->stmtService)) {
             $this->stmtService = $this->backendInstance->db->prepare(
-                "SELECT traps.*, traps_service_relation.service_id
+                'SELECT traps.*, traps_service_relation.service_id
                 FROM traps_service_relation, traps
                 LEFT JOIN traps_vendor ON traps_vendor.id = traps.manufacturer_id
                 WHERE traps_service_relation.service_id = :service_id
-                AND traps_service_relation.traps_id = traps.traps_id"
+                AND traps_service_relation.traps_id = traps.traps_id'
             );
         }
 
@@ -196,6 +167,63 @@ class Trap extends AbstractObject
         }
 
         $this->generateObject($serviceId, $serviceLinkedCache, $trapCache);
+
         return $serviceLinkedCache;
+    }
+
+    /**
+     * Build cache of traps
+     *
+     * @return void
+     */
+    private function cacheTrap(): void
+    {
+        $stmt = $this->backendInstance->db->prepare(
+            'SELECT * FROM traps
+            LEFT JOIN traps_vendor ON traps_vendor.id = traps.manufacturer_id'
+        );
+
+        $stmt->execute();
+        $values = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($values as &$value) {
+            $this->trapCache[$value['traps_id']] = &$value;
+        }
+    }
+
+    /**
+     * Build cache of relations between service and trap
+     *
+     * @return void
+     */
+    private function cacheTrapLinked(): void
+    {
+        $stmt = $this->backendInstance->db->prepare(
+            'SELECT traps_id, service_id
+            FROM traps_service_relation'
+        );
+
+        $stmt->execute();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $value) {
+            if (! isset($this->serviceLinkedCache[$value['service_id']])) {
+                $this->serviceLinkedCache[$value['service_id']] = [];
+            }
+            $this->serviceLinkedCache[$value['service_id']][] = $value['traps_id'];
+        }
+    }
+
+    /**
+     * Build cache
+     *
+     * @return void|int
+     */
+    private function buildCache()
+    {
+        if ($this->doneCache == 1) {
+            return 0;
+        }
+
+        $this->cacheTrap();
+        $this->cacheTrapLinked();
+        $this->doneCache = 1;
     }
 }

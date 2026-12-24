@@ -1,10 +1,9 @@
-import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { createCommand, LexicalCommand } from 'lexical';
-
 import MacrosIcon from '@mui/icons-material/TerminalOutlined';
 
-import { Menu } from '../../../components';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { createCommand, type LexicalCommand } from 'lexical';
 
+import { Menu } from '../../../components';
 import { useStyles } from './ToolbarPlugin.styles';
 
 const LowPriority = 1;
@@ -28,14 +27,14 @@ const MacrosButton = ({ disabled }: Props): JSX.Element => {
 
   const [editor] = useLexicalComposerContext();
 
-  const INSERT_MACROS_COMMAND: LexicalCommand<string> = createCommand();
+  const insertMacrosCommand: LexicalCommand<string> = createCommand();
 
-  const onClick = (macro): void => {
-    editor.dispatchCommand(INSERT_MACROS_COMMAND, macro);
+  const onClick = (macro: string): void => {
+    editor.dispatchCommand(insertMacrosCommand, macro);
   };
 
   editor.registerCommand(
-    INSERT_MACROS_COMMAND,
+    insertMacrosCommand,
     (payload: string) => {
       if (!editor) {
         return false;

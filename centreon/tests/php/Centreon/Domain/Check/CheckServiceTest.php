@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,42 +21,50 @@
 
 namespace Tests\Centreon\Domain\Check;
 
-use Centreon\Domain\Contact\Contact;
-use Centreon\Domain\Monitoring\Host;
-use Centreon\Domain\Monitoring\Service;
-use Centreon\Domain\Check\CheckService;
 use Centreon\Domain\Check\Check;
-use Centreon\Domain\Monitoring\Resource;
-use Centreon\Domain\Monitoring\Interfaces\MonitoringRepositoryInterface;
-use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use Centreon\Domain\Check\CheckService;
+use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Engine\Interfaces\EngineServiceInterface;
 use Centreon\Domain\Entity\EntityValidator;
-use Symfony\Component\Validator\ConstraintViolationList;
-use Symfony\Component\Validator\ConstraintViolation;
-use JMS\Serializer\Exception\ValidationFailedException;
 use Centreon\Domain\Exception\EntityNotFoundException;
+use Centreon\Domain\Monitoring\Host;
+use Centreon\Domain\Monitoring\Interfaces\MonitoringRepositoryInterface;
+use Centreon\Domain\Monitoring\Resource;
+use Centreon\Domain\Monitoring\Service;
+use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use JMS\Serializer\Exception\ValidationFailedException;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 class CheckServiceTest extends TestCase
 {
     protected $adminContact;
+
     protected $aclContact;
 
     protected $host;
+
     protected $service;
 
     protected $check;
+
     protected $hostCheck;
+
     protected $serviceCheck;
 
     protected $hostResource;
+
     protected $serviceResource;
 
     protected $monitoringRepository;
+
     protected $engineService;
+
     protected $entityValidator;
 
     protected $violationList;
+
     protected $accessGroupRepository;
 
     protected function setUp(): void
@@ -114,7 +122,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkHost with not well formated check
      */
-    public function testCheckHostNotValidatedCheck()
+    public function testCheckHostNotValidatedCheck(): void
     {
         $this->entityValidator->expects($this->once())
             ->method('validate')
@@ -137,7 +145,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkHost with not found host
      */
-    public function testCheckHostNotFoundHost()
+    public function testCheckHostNotFoundHost(): void
     {
         $this->entityValidator->expects($this->once())
             ->method('validate')
@@ -164,7 +172,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkHost which succeed
      */
-    public function testCheckHostSucceed()
+    public function testCheckHostSucceed(): void
     {
         $this->entityValidator->expects($this->once())
             ->method('validate')
@@ -191,7 +199,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkService with not well formated check
      */
-    public function testCheckServiceNotValidatedCheck()
+    public function testCheckServiceNotValidatedCheck(): void
     {
         $this->entityValidator->expects($this->once())
             ->method('validate')
@@ -214,7 +222,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkService with not found host
      */
-    public function testCheckServiceNotFoundHost()
+    public function testCheckServiceNotFoundHost(): void
     {
         $this->entityValidator->expects($this->once())
             ->method('validate')
@@ -241,7 +249,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkService with not found host
      */
-    public function testCheckServiceNotFoundService()
+    public function testCheckServiceNotFoundService(): void
     {
         $this->entityValidator->expects($this->once())
             ->method('validate')
@@ -272,7 +280,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkService which succeed
      */
-    public function testCheckServiceSucceed()
+    public function testCheckServiceSucceed(): void
     {
         $this->entityValidator->expects($this->once())
             ->method('validate')
@@ -303,7 +311,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkResource with host not found
      */
-    public function testCheckResourceHostNotFound()
+    public function testCheckResourceHostNotFound(): void
     {
         $this->monitoringRepository->expects($this->once())
             ->method('findOneHost')
@@ -326,7 +334,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkResource with service not found
      */
-    public function testCheckResourceServiceNotFound()
+    public function testCheckResourceServiceNotFound(): void
     {
         $this->monitoringRepository->expects($this->once())
             ->method('findOneHost')
@@ -353,7 +361,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkResource on host which succeed
      */
-    public function testCheckResourceHostSucceed()
+    public function testCheckResourceHostSucceed(): void
     {
         $this->monitoringRepository->expects($this->once())
             ->method('findOneHost')
@@ -376,7 +384,7 @@ class CheckServiceTest extends TestCase
     /**
      * test checkResource on service which succeed
      */
-    public function testCheckResourceServiceSucceed()
+    public function testCheckResourceServiceSucceed(): void
     {
         $this->monitoringRepository->expects($this->once())
             ->method('findOneHost')

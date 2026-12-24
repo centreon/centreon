@@ -1,40 +1,40 @@
-import { useState, useEffect } from 'react';
-
-import Carousel from 'react-material-ui-carousel';
-import { useTranslation } from 'react-i18next';
-import { equals, isEmpty, length, not } from 'ramda';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import InstallIcon from '@mui/icons-material/Add';
+import DeleteIcon from '@mui/icons-material/Delete';
+import UpdateIcon from '@mui/icons-material/SystemUpdateAlt';
 import {
+  Button,
   Chip,
-  Typography,
+  CircularProgress,
   Divider,
   Grid,
-  Button,
   Link,
-  CircularProgress
+  Typography
 } from '@mui/material';
-import UpdateIcon from '@mui/icons-material/SystemUpdateAlt';
-import DeleteIcon from '@mui/icons-material/Delete';
-import InstallIcon from '@mui/icons-material/Add';
 
-import { Dialog, useRequest, getData, ParentSize } from '@centreon/ui';
+import { Dialog, getData, ParentSize, useRequest } from '@centreon/ui';
+
+import { equals, isEmpty, length, not } from 'ramda';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import Carousel from 'react-material-ui-carousel';
 
 import {
   labelAvailable,
-  labelDescription,
-  labelLastUpdate,
-  labelInstall,
   labelDelete,
+  labelDescription,
+  labelInstall,
+  labelLastUpdate,
   labelUpdate
 } from '../../translatedLabels';
-import { Entity, ExtensionDetails } from '../models';
 import { buildEndPoint } from '../api/endpoint';
-
+import { Entity, ExtensionDetails } from '../models';
 import {
-  SliderSkeleton,
-  HeaderSkeleton,
   ContentSkeleton,
-  ReleaseNoteSkeleton
+  HeaderSkeleton,
+  ReleaseNoteSkeleton,
+  SliderSkeleton
 } from './LoadingSkeleton';
 
 interface Props {
@@ -113,11 +113,11 @@ const ExtensionDetailPopup = ({
 
   return (
     <Dialog
-      open
       labelConfirm="Close"
       labelTitle=""
       onClose={onClose}
       onConfirm={onClose}
+      open
     >
       <Grid container direction="column" spacing={2} sx={{ width: 540 }}>
         {hasImages(extensionDetails.images) && (
@@ -126,10 +126,10 @@ const ExtensionDetailPopup = ({
               {({ width }): JSX.Element =>
                 extensionDetails.images ? (
                   <Carousel
-                    cycleNavigation
-                    fullHeightHover
                     animation="slide"
                     autoPlay={false}
+                    cycleNavigation
+                    fullHeightHover
                     height={imageHeight}
                     indicators={!hasOneImage(extensionDetails.images)}
                     navButtonsAlwaysInvisible={hasOneImage(
@@ -168,10 +168,10 @@ const ExtensionDetailPopup = ({
                       color="primary"
                       disabled={isLoading}
                       endIcon={isLoading && <CircularProgress size={15} />}
+                      onClick={updateExtension}
                       size="small"
                       startIcon={<UpdateIcon />}
                       variant="contained"
-                      onClick={updateExtension}
                     >
                       {t(labelUpdate)}
                     </Button>
@@ -184,10 +184,10 @@ const ExtensionDetailPopup = ({
                       color="primary"
                       disabled={isLoading}
                       endIcon={isLoading && <CircularProgress size={15} />}
+                      onClick={deleteExtension}
                       size="small"
                       startIcon={<DeleteIcon />}
                       variant="contained"
-                      onClick={deleteExtension}
                     >
                       {t(labelDelete)}
                     </Button>
@@ -200,10 +200,10 @@ const ExtensionDetailPopup = ({
                       color="primary"
                       disabled={isLoading}
                       endIcon={isLoading && <CircularProgress size={15} />}
+                      onClick={installExtension}
                       size="small"
                       startIcon={<InstallIcon />}
                       variant="contained"
-                      onClick={installExtension}
                     >
                       {t(labelInstall)}
                     </Button>

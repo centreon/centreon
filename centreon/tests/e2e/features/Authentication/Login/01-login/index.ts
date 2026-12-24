@@ -1,16 +1,14 @@
-import { When, Then, Given } from '@badeball/cypress-cucumber-preprocessor';
+import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
+import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 
-import { loginAsAdminViaApiV2 } from '../../../../commons';
-import { initializeConfigACLAndGetLoginPage } from '../common';
+import { initializeConfigAclAndGetLoginPage } from '../common';
 
 before(() => {
-  cy.startWebContainer()
+  cy.startContainers()
     .then(() => {
-      return initializeConfigACLAndGetLoginPage();
+      return initializeConfigAclAndGetLoginPage();
     })
-    .intercept(
-      '/centreon/api/internal.php?object=centreon_topcounter&action=user'
-    )
+    .intercept(`${INTERCEPTORS.api.centreon_topcounter}&action=user`)
     .as('userTopCounterEndpoint');
 });
 
@@ -29,7 +27,7 @@ Then('I am redirected to the default page', () => {
 });
 
 Given('I am logged in', () => {
-  loginAsAdminViaApiV2();
+  cy.loginAsAdminViaApiV2();
   cy.visit('/').url().should('include', '/monitoring/resources');
 });
 
@@ -45,5 +43,5 @@ Then('I am logged out and redirected to the login page', () => {
 });
 
 after(() => {
-  cy.stopWebContainer();
+  cy.stopContainers();
 });

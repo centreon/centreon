@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,18 +25,18 @@ namespace Core\Domain\Configuration\User\Model;
 
 class User extends NewUser
 {
-    public const MIN_ALIAS_LENGTH = 1,
-                 MAX_ALIAS_LENGTH = 255,
-                 MIN_NAME_LENGTH = 1,
-                 MAX_NAME_LENGTH = 255,
-                 MIN_EMAIL_LENGTH = 1,
-                 MAX_EMAIL_LENGTH = 255,
-                 MIN_THEME_LENGTH = 1,
-                 MAX_THEME_LENGTH = 100,
-                 THEME_LIGHT = 'light',
-                 THEME_DARK = 'dark',
-                 USER_INTERFACE_DENSITY_EXTENDED = 'extended',
-                 USER_INTERFACE_DENSITY_COMPACT = 'compact';
+    public const MIN_ALIAS_LENGTH = 1;
+    public const MAX_ALIAS_LENGTH = 255;
+    public const MIN_NAME_LENGTH = 1;
+    public const MAX_NAME_LENGTH = 255;
+    public const MIN_EMAIL_LENGTH = 1;
+    public const MAX_EMAIL_LENGTH = 255;
+    public const MIN_THEME_LENGTH = 1;
+    public const MAX_THEME_LENGTH = 100;
+    public const THEME_LIGHT = 'light';
+    public const THEME_DARK = 'dark';
+    public const USER_INTERFACE_DENSITY_EXTENDED = 'extended';
+    public const USER_INTERFACE_DENSITY_COMPACT = 'compact';
 
     /**
      * @param int $id
@@ -58,7 +58,7 @@ class User extends NewUser
         protected bool $isAdmin,
         protected string $theme,
         protected string $userInterfaceDensity,
-        protected bool $canReachFrontend
+        protected bool $canReachFrontend,
     ) {
         parent::__construct($alias, $name, $email);
         $this->setTheme($theme);

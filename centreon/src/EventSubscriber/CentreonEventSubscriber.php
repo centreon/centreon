@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,25 +29,27 @@ use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Entity\EntityCreator;
 use Centreon\Domain\Entity\EntityValidator;
 use Centreon\Domain\Exception\EntityNotFoundException;
-use Centreon\Domain\RequestParameters\{
-    Interfaces\RequestParametersInterface, RequestParameters, RequestParametersException
-};
+use Centreon\Domain\RequestParameters\{Interfaces\RequestParametersInterface,
+    RequestParameters,
+    RequestParametersException};
 use Centreon\Domain\VersionHelper;
-use JMS\Serializer\Exception\ValidationFailedException;
-use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\ContainerInterface;
+use Core\Common\Domain\Exception\RepositoryException;
+use Core\Common\Infrastructure\ExceptionLogger\ExceptionLogger;
+use Psr\Log\LogLevel;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Event\{
-    ExceptionEvent, RequestEvent, ResponseEvent
-};
+use Symfony\Component\HttpKernel\Event\{ExceptionEvent, RequestEvent, ResponseEvent};
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\KernelEvents;
-use Symfony\Component\Security\Core\{
-    Exception\AccessDeniedException, Security, User\UserInterface
-};
+use Symfony\Component\Security\Core\{Exception\AccessDeniedException};
+use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 /**
  * We defined an event subscriber on the kernel event request to create a
@@ -60,12 +62,6 @@ use Symfony\Component\Security\Core\{
 class CentreonEventSubscriber implements EventSubscriberInterface
 {
     /**
-     * If no version has been defined in the configuration,
-     * this version will be used by default.
-     */
-    public const DEFAULT_API_VERSION = '21.10';
-
-    /**
      * If no API header name has been defined in the configuration,
      * this name will be used by default.
      */
@@ -73,19 +69,23 @@ class CentreonEventSubscriber implements EventSubscriberInterface
 
     /**
      * @param RequestParametersInterface $requestParameters
-     * @param ContainerInterface $container
      * @param Security $security
      * @param ApiPlatform $apiPlatform
      * @param ContactInterface $contact
-     * @param LoggerInterface $logger
+     * @param ExceptionLogger $exceptionLogger
+     * @param string $apiVersionLatest
+     * @param string $apiHeaderName
+     * @param string $translationPath
      */
     public function __construct(
-        private RequestParametersInterface $requestParameters,
-        private ContainerInterface $container,
-        private Security $security,
-        private ApiPlatform $apiPlatform,
-        private ContactInterface $contact,
-        private LoggerInterface $logger
+        readonly private RequestParametersInterface $requestParameters,
+        readonly private Security $security,
+        readonly private ApiPlatform $apiPlatform,
+        readonly private ContactInterface $contact,
+        readonly private ExceptionLogger $exceptionLogger,
+        readonly private string $apiVersionLatest,
+        readonly private string $apiHeaderName,
+        readonly private string $translationPath,
     ) {
     }
 
@@ -116,20 +116,11 @@ class CentreonEventSubscriber implements EventSubscriberInterface
      *
      * @param ResponseEvent $event
      *
-     * @throws \Symfony\Component\DependencyInjection\Exception\InvalidArgumentException
+     * @throws InvalidArgumentException
      */
     public function addApiVersion(ResponseEvent $event): void
     {
-        $defaultApiVersion = self::DEFAULT_API_VERSION;
-        $defaultApiHeaderName = self::DEFAULT_API_HEADER_NAME;
-
-        if ($this->container->hasParameter('api.version.latest')) {
-            $defaultApiVersion = $this->container->getParameter('api.version.latest');
-        }
-        if ($this->container->hasParameter('api.header')) {
-            $defaultApiHeaderName = $this->container->getParameter('api.header');
-        }
-        $event->getResponse()->headers->add([$defaultApiHeaderName => $defaultApiVersion]);
+        $event->getResponse()->headers->add([$this->apiHeaderName => $this->apiVersionLatest]);
     }
 
     /**
@@ -137,6 +128,7 @@ class CentreonEventSubscriber implements EventSubscriberInterface
      *
      * @param RequestEvent $request
      *
+     * @throws BadRequestHttpException when the "limit" or "page" parameter is not a valid integer
      * @throws \Exception
      */
     public function initRequestParameters(RequestEvent $request): void
@@ -147,8 +139,14 @@ class CentreonEventSubscriber implements EventSubscriberInterface
             $query[RequestParameters::NAME_FOR_LIMIT] ?? RequestParameters::DEFAULT_LIMIT,
             FILTER_VALIDATE_INT
         );
-        if (false === $limit) {
-            throw RequestParametersException::integer(RequestParameters::NAME_FOR_LIMIT);
+        if ($limit === false) {
+            $exception = RequestParametersException::integer(RequestParameters::NAME_FOR_LIMIT);
+
+            throw new BadRequestHttpException(
+                $exception->getMessage(),
+                previous: $exception,
+                code: Response::HTTP_BAD_REQUEST,
+            );
         }
         $this->requestParameters->setLimit($limit);
 
@@ -156,8 +154,14 @@ class CentreonEventSubscriber implements EventSubscriberInterface
             $query[RequestParameters::NAME_FOR_PAGE] ?? RequestParameters::DEFAULT_PAGE,
             FILTER_VALIDATE_INT
         );
-        if (false === $page) {
-            throw RequestParametersException::integer(RequestParameters::NAME_FOR_PAGE);
+        if ($page === false) {
+            $exception = RequestParametersException::integer(RequestParameters::NAME_FOR_PAGE);
+
+            throw new BadRequestHttpException(
+                $exception->getMessage(),
+                previous: $exception,
+                code: Response::HTTP_BAD_REQUEST,
+            );
         }
         $this->requestParameters->setPage($page);
 
@@ -231,24 +235,23 @@ class CentreonEventSubscriber implements EventSubscriberInterface
      *
      * @param RequestEvent $event
      *
-     * @throws \Symfony\Component\DependencyInjection\Exception\InvalidArgumentException
+     * @throws InvalidArgumentException
      */
     public function defineApiVersionInAttributes(RequestEvent $event): void
     {
-        if ($this->container->hasParameter('api.version.latest')) {
-            $latestVersion = $this->container->getParameter('api.version.latest');
-        } else {
-            $latestVersion = self::DEFAULT_API_VERSION;
-        }
-        $event->getRequest()->attributes->set('version.latest', $latestVersion);
+        $event->getRequest()->attributes->set('version.latest', $this->apiVersionLatest);
         $event->getRequest()->attributes->set('version.is_latest', false);
 
         $event->getRequest()->attributes->set('version.is_beta', false);
         $event->getRequest()->attributes->set('version.not_beta', true);
 
         $uri = $event->getRequest()->getRequestUri();
-        if (preg_match('/\/api\/([^\/]+)/', $uri, $matches)) {
-            $requestApiVersion = $matches[1];
+        if (preg_match('/\/api(?:\/([^\/]+))?/', $uri, $matches)) {
+            $requestApiVersion = $matches[1] ?? '';
+            if (preg_match('/^(?:' . VersionHelper::API_VERSION_PATTERN . ')$/', $requestApiVersion) !== 1) {
+                $requestApiVersion = 'latest';
+            }
+
             if ($requestApiVersion[0] === 'v') {
                 $requestApiVersion = mb_substr($requestApiVersion, 1);
                 $requestApiVersion = VersionHelper::regularizeDepthVersion(
@@ -259,10 +262,10 @@ class CentreonEventSubscriber implements EventSubscriberInterface
 
             if (
                 $requestApiVersion === 'latest'
-                || VersionHelper::compare($requestApiVersion, $latestVersion, VersionHelper::EQUAL)
+                || VersionHelper::compare($requestApiVersion, $this->apiVersionLatest, VersionHelper::EQUAL)
             ) {
                 $event->getRequest()->attributes->set('version.is_latest', true);
-                $requestApiVersion = $latestVersion;
+                $requestApiVersion = $this->apiVersionLatest;
             }
             if ($requestApiVersion === 'beta') {
                 $event->getRequest()->attributes->set('version.is_beta', true);
@@ -307,12 +310,13 @@ class CentreonEventSubscriber implements EventSubscriberInterface
             }
         }
 
-        /*
+        /**
          * If Yes and exception code !== 403 (Forbidden access),
          * we create a custom error message.
          * If we don't do that, an HTML error will appear.
          */
         if ($errorIsBeforeController) {
+            $message = $event->getThrowable()->getMessage();
             if ($event->getThrowable()->getCode() >= Response::HTTP_INTERNAL_SERVER_ERROR) {
                 $errorCode = $event->getThrowable()->getCode();
                 $statusCode = Response::HTTP_INTERNAL_SERVER_ERROR;
@@ -325,20 +329,41 @@ class CentreonEventSubscriber implements EventSubscriberInterface
             ) {
                 $errorCode = Response::HTTP_NOT_FOUND;
                 $statusCode = Response::HTTP_NOT_FOUND;
+            } elseif ($event->getThrowable()->getPrevious() instanceof ValidationFailedException) {
+                $message = '';
+                foreach ($event->getThrowable()->getPrevious()->getViolations() as $violation) {
+                    $message .= $violation->getPropertyPath() . ': ' . $violation->getMessage() . "\n";
+                }
+                if ($event->getThrowable() instanceof HttpException) {
+                    $errorCode = $event->getThrowable()->getStatusCode();
+                    $statusCode = $event->getThrowable()->getStatusCode();
+                } else {
+                    $statusCode = Response::HTTP_INTERNAL_SERVER_ERROR;
+                    $errorCode = $statusCode;
+                }
+            } elseif ($event->getThrowable() instanceof HttpException) {
+                $errorCode = $event->getThrowable()->getStatusCode();
+                $statusCode = $event->getThrowable()->getStatusCode();
+                if (
+                    $statusCode === Response::HTTP_UNPROCESSABLE_ENTITY
+                    && empty($event->getThrowable()->getMessage())
+                ) {
+                    $message = 'The data sent does not comply with the defined validation constraints';
+                }
             } else {
-                $errorCode = $event->getThrowable()->getCode();
-                $statusCode = $event->getThrowable()->getCode()
-                    ?: Response::HTTP_INTERNAL_SERVER_ERROR;
+                $statusCode = ($event->getThrowable()->getCode() >= 100 && $event->getThrowable()->getCode() < 600)
+                    ? (int) $event->getThrowable()->getCode()
+                    : Response::HTTP_INTERNAL_SERVER_ERROR;
+                $errorCode = $statusCode;
             }
-            $this->logException($event->getThrowable());
             // Manage exception outside controllers
             $event->setResponse(
                 new Response(
                     json_encode([
                         'code' => $errorCode,
-                        'message' => $event->getThrowable()->getMessage(),
+                        'message' => $message,
                     ]),
-                    $statusCode
+                    (int) $statusCode
                 )
             );
         } else {
@@ -346,7 +371,7 @@ class CentreonEventSubscriber implements EventSubscriberInterface
                 ? $event->getThrowable()->getCode()
                 : Response::HTTP_INTERNAL_SERVER_ERROR;
             $httpCode = ($event->getThrowable()->getCode() >= 100 && $event->getThrowable()->getCode() < 600)
-                ? $event->getThrowable()->getCode()
+                ? (int) $event->getThrowable()->getCode()
                 : Response::HTTP_INTERNAL_SERVER_ERROR;
 
             if ($event->getThrowable() instanceof EntityNotFoundException) {
@@ -355,7 +380,7 @@ class CentreonEventSubscriber implements EventSubscriberInterface
                     'message' => $event->getThrowable()->getMessage(),
                 ]);
                 $httpCode = Response::HTTP_NOT_FOUND;
-            } elseif ($event->getThrowable() instanceof ValidationFailedException) {
+            } elseif ($event->getThrowable() instanceof \JMS\Serializer\Exception\ValidationFailedException) {
                 $errorMessage = json_encode([
                     'code' => $errorCode,
                     'message' => EntityValidator::formatErrors(
@@ -363,14 +388,21 @@ class CentreonEventSubscriber implements EventSubscriberInterface
                         true
                     ),
                 ]);
-            } elseif ($event->getThrowable() instanceof \PDOException) {
+            } elseif (
+                $event->getThrowable() instanceof \PDOException
+                || $event->getThrowable() instanceof RepositoryException
+            ) {
                 $errorMessage = json_encode([
                     'code' => $errorCode,
                     'message' => 'An error has occurred in a repository',
                 ]);
             } elseif ($event->getThrowable() instanceof AccessDeniedException) {
-                $errorMessage = null;
-            } elseif (get_class($event->getThrowable()) === \Exception::class) {
+                $errorCode = $event->getThrowable()->getCode();
+                $errorMessage = json_encode([
+                    'code' => $errorCode,
+                    'message' => $event->getThrowable()->getMessage(),
+                ]);
+            } elseif ($event->getThrowable()::class === \Exception::class) {
                 $errorMessage = json_encode([
                     'code' => $errorCode,
                     'message' => 'Internal error',
@@ -381,29 +413,53 @@ class CentreonEventSubscriber implements EventSubscriberInterface
                     'message' => $event->getThrowable()->getMessage(),
                 ]);
             }
-            $this->logException($event->getThrowable());
             $event->setResponse(
-                new Response($errorMessage, $httpCode)
+                new Response($errorMessage, (int) $httpCode)
             );
         }
+        $this->logException($event->getThrowable());
     }
 
     /**
      * Set contact if he is logged in.
+     * @param RequestEvent $event
      */
-    public function initUser(): void
+    public function initUser(RequestEvent $event): void
     {
-        if ($user = $this->security->getUser()) {
-            /**
-             * @var Contact $user
-             */
-            EntityCreator::setContact($user);
-            /**
-             * @var ContactInterface $user
-             */
-            $this->initLanguage($user);
-            $this->initGlobalContact($user);
+        /** @var ?Contact $user */
+        $user = $this->security->getUser();
+        if ($user === null) {
+            return;
         }
+
+        $request = $event->getRequest();
+        if ($user->getLang() === 'browser') {
+            $locale = $this->guessLocale($request);
+            $user->setLocale($locale);
+        }
+
+        EntityCreator::setContact($user);
+
+        $this->initLanguage($user);
+        $this->initGlobalContact($user);
+    }
+
+    /**
+     * Guess the locale to use according to the provided Accept-Language header (sent by browser or http client)
+     *
+     * @todo improve this by moving the logic in a dedicated service
+     * @todo improve the array of supported locales by INJECTING them instead
+     * @param Request $request
+     */
+    private function guessLocale(Request $request): string
+    {
+        $preferredLanguage = $request->getPreferredLanguage(['fr-FR', 'en-US', 'es-ES', 'pr-BR', 'pt-PT', 'de-DE']);
+
+        // Reformating is necessary as the standard format uses "-" and we decided to store "_"
+        $locale = $preferredLanguage ? str_replace('-', '_', $preferredLanguage) : 'en_US';
+
+        // Also Safari has its own format "fr-fr" instead of "fr-FR" hence the strtoupper
+        return substr($locale, 0, -2) . strtoupper(substr($locale, -2));
     }
 
     /**
@@ -414,10 +470,15 @@ class CentreonEventSubscriber implements EventSubscriberInterface
     private function logException(\Throwable $exception): void
     {
         if (! $exception instanceof HttpExceptionInterface || $exception->getCode() >= 500) {
-            $this->logger->critical($exception->getMessage(), ['context' => $exception]);
+            $level = LogLevel::CRITICAL;
         } else {
-            $this->logger->error($exception->getMessage(), ['context' => $exception]);
+            $level = LogLevel::ERROR;
         }
+        $this->exceptionLogger->log(
+            throwable: $exception,
+            context: ['internal_error' => $exception],
+            level: $level
+        );
     }
 
     /**
@@ -427,26 +488,13 @@ class CentreonEventSubscriber implements EventSubscriberInterface
      */
     private function initLanguage(ContactInterface $user): void
     {
-        $locale = $user->getLocale() ?? $this->getBrowserLocale();
-        $lang = $locale . '.' . Contact::DEFAULT_CHARSET;
+        $lang = $user->getLocale() . '.' . Contact::DEFAULT_CHARSET;
 
         putenv('LANG=' . $lang);
         setlocale(LC_ALL, $lang);
-        bindtextdomain('messages', $this->container->getParameter('translation_path'));
+        bindtextdomain('messages', $this->translationPath);
         bind_textdomain_codeset('messages', Contact::DEFAULT_CHARSET);
         textdomain('messages');
-    }
-
-    /**
-     * Get browser locale if set in http header.
-     *
-     * @return string The browser locale
-     */
-    private function getBrowserLocale(): string
-    {
-        return isset($_SERVER['HTTP_ACCEPT_LANGUAGE'])
-            ? (string) \Locale::acceptFromHttp($_SERVER['HTTP_ACCEPT_LANGUAGE'])
-            : Contact::DEFAULT_LOCALE;
     }
 
     /**
@@ -480,7 +528,8 @@ class CentreonEventSubscriber implements EventSubscriberInterface
             ->setTimezoneId($user->getTimezoneId())
             ->setDefaultPage($user->getDefaultPage())
             ->setUseDeprecatedPages($user->isUsingDeprecatedPages())
-            ->setTheme($user->getTheme())
+            ->setUseDeprecatedCustomViews($user->isUsingDeprecatedCustomViews())
+            ->setTheme($user->getTheme() ?? 'light')
             ->setUserInterfaceDensity($user->getUserInterfaceDensity());
     }
 }

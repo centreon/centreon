@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -88,22 +88,22 @@ class GraphTemplate
         return $this->name;
     }
 
-    public function getVerticalAxisLabel():  string
+    public function getVerticalAxisLabel(): string
     {
         return $this->verticalAxisLabel;
     }
 
-    public function getWidth():  int
+    public function getWidth(): int
     {
         return $this->width;
     }
 
-    public function getHeight():  int
+    public function getHeight(): int
     {
         return $this->height;
     }
 
-    public function getBase():  int
+    public function getBase(): int
     {
         return $this->base;
     }
@@ -113,22 +113,22 @@ class GraphTemplate
         return $this->gridLowerLimit;
     }
 
-    public function getGridUpperLimit():  ?float
+    public function getGridUpperLimit(): ?float
     {
         return $this->gridUpperLimit;
     }
 
-    public function isUpperLimitSizedToMax():  bool
+    public function isUpperLimitSizedToMax(): bool
     {
         return $this->isUpperLimitSizedToMax;
     }
 
-    public function isGraphScaled():  bool
+    public function isGraphScaled(): bool
     {
         return $this->isGraphScaled;
     }
 
-    public function isDefaultCentreonTemplate():  bool
+    public function isDefaultCentreonTemplate(): bool
     {
         return $this->isDefaultCentreonTemplate;
     }

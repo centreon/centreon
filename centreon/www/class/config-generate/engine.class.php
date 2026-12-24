@@ -1,43 +1,47 @@
 <?php
+
 /*
- * Copyright 2005-2019 Centreon
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
+use Symfony\Component\DependencyInjection\Exception\ServiceCircularReferenceException;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
+
+/**
+ * Class
+ *
+ * @class Engine
+ */
 class Engine extends AbstractObject
 {
+    /** @var array */
+    public $cfg_file;
+
+    /** @var array|null */
     protected $engine = null;
-    protected $generate_filename = null; # it's in 'cfg_nagios' table
-    protected $object_name = null;
+
+    /** @var string|null */
+    protected $generate_filename = null; // it's in 'cfg_nagios' table
+
+    /** @var string */
+    protected string $object_name;
+
+    /** @var string */
     protected $attributes_select = '
         nagios_id,
         use_timezone,
@@ -116,12 +120,16 @@ class Engine extends AbstractObject
         use_true_regexp_matching,
         enable_predictive_host_dependency_checks,
         enable_predictive_service_dependency_checks,
+        host_down_disable_service_checks,
         enable_environment_macros,
         enable_macros_filter,
         macros_filter,
-        logger_version
+        logger_version,
+        broker_module_cfg_file
     ';
-    protected $attributes_write = array(
+
+    /** @var string[] */
+    protected $attributes_write = [
         'use_timezone',
         'resource_file',
         'log_file',
@@ -171,6 +179,7 @@ class Engine extends AbstractObject
         'macros_filter',
         'enable_macros_filter',
         'grpc_port',
+        'rpc_listen_address',
         'log_v2_enabled',
         'log_legacy_enabled',
         'log_v2_logger',
@@ -187,8 +196,12 @@ class Engine extends AbstractObject
         'log_level_macros',
         'log_level_process',
         'log_level_runtime',
-    );
-    protected $attributes_default = array(
+        'log_level_otl',
+        'broker_module_cfg_file',
+    ];
+
+    /** @var string[] */
+    protected $attributes_default = [
         'instance_heartbeat_interval',
         'enable_notifications',
         'execute_service_checks',
@@ -217,33 +230,84 @@ class Engine extends AbstractObject
         'use_true_regexp_matching',
         'enable_predictive_host_dependency_checks',
         'enable_predictive_service_dependency_checks',
+        'host_down_disable_service_checks',
         'enable_environment_macros',
-    );
-    protected $attributes_array = array(
+    ];
+
+    /** @var string[] */
+    protected $attributes_array = [
         'cfg_file',
         'broker_module',
         'interval_length',
-    );
-    protected $stmt_engine = null;
-    protected $stmt_broker = null;
-    protected $stmt_interval_length = null;
-    protected $add_cfg_files = array();
+    ];
 
-    private function buildCfgFile($poller_id)
+    /** @var CentreonDBStatement|null */
+    protected $stmt_engine = null;
+
+    /** @var CentreonDBStatement|null */
+    protected $stmt_broker = null;
+
+    /** @var CentreonDBStatement|null */
+    protected $stmt_interval_length = null;
+
+    /** @var array */
+    protected $add_cfg_files = [];
+
+    /**
+     * @param $poller
+     *
+     * @throws LogicException
+     * @throws PDOException
+     * @throws ServiceCircularReferenceException
+     * @throws ServiceNotFoundException
+     * @return void
+     */
+    public function generateFromPoller($poller): void
+    {
+        Connector::getInstance($this->dependencyInjector)->generateObjects($poller['centreonconnector_path']);
+        Resource::getInstance($this->dependencyInjector)->generateFromPollerId($poller['id']);
+
+        $this->generate($poller['id']);
+    }
+
+    /**
+     * @param $cfg_path
+     *
+     * @return void
+     */
+    public function addCfgPath($cfg_path): void
+    {
+        $this->add_cfg_files[] = $cfg_path;
+    }
+
+    /**
+     * @return void
+     */
+    public function reset(): void
+    {
+        $this->add_cfg_files = [];
+    }
+
+    /**
+     * @param $poller_id
+     *
+     * @return void
+     */
+    private function buildCfgFile($poller_id): void
     {
         $this->engine['cfg_dir'] = preg_replace('/\/$/', '', $this->engine['cfg_dir']);
-        $this->cfg_file = array(
-            'target' => array(
-                'cfg_file' => array(),
+        $this->cfg_file = [
+            'target' => [
+                'cfg_file' => [],
                 'path' => $this->engine['cfg_dir'],
-                'resource_file' => $this->engine['cfg_dir'] . '/resource.cfg'
-            ),
-            'debug' => array(
-                'cfg_file' => array(),
+                'resource_file' => $this->engine['cfg_dir'] . '/resource.cfg',
+            ],
+            'debug' => [
+                'cfg_file' => [],
                 'path' => $this->backend_instance->getEngineGeneratePath() . '/' . $poller_id,
-                'resource_file' => $this->backend_instance->getEngineGeneratePath() . '/' . $poller_id . '/resource.cfg'
-            )
-        );
+                'resource_file' => $this->backend_instance->getEngineGeneratePath() . '/' . $poller_id . '/resource.cfg',
+            ],
+        ];
 
         foreach ($this->cfg_file as &$value) {
             $value['cfg_file'][] = $value['path'] . '/hostTemplates.cfg';
@@ -272,26 +336,49 @@ class Engine extends AbstractObject
         }
     }
 
-    private function getBrokerModules()
+    /**
+     * @throws PDOException
+     * @return void
+     */
+    private function getBrokerModules(): void
     {
+        $pollerId = $this->engine['nagios_id'];
         if (is_null($this->stmt_broker)) {
             $this->stmt_broker = $this->backend_instance->db->prepare(
-                "SELECT broker_module FROM cfg_nagios_broker_module " .
-                "WHERE cfg_nagios_id = :id " .
-                "ORDER BY bk_mod_id ASC"
+                'SELECT broker_module FROM cfg_nagios_broker_module '
+                . 'WHERE cfg_nagios_id = :id '
+                . 'ORDER BY bk_mod_id ASC'
             );
         }
-        $this->stmt_broker->bindParam(':id', $this->engine['nagios_id'], PDO::PARAM_INT);
+        $this->stmt_broker->bindParam(':id', $pollerId, PDO::PARAM_INT);
         $this->stmt_broker->execute();
         $this->engine['broker_module'] = $this->stmt_broker->fetchAll(PDO::FETCH_COLUMN);
+
+        $pollerStmt = $this->backend_instance->db_cs->prepare('SELECT `version` FROM instances WHERE instance_id = :id ');
+        $pollerStmt->bindParam(':id', $pollerId, PDO::PARAM_INT);
+        $pollerStmt->execute();
+        $pollerVersion = $pollerStmt->fetchColumn();
+
+        if ($pollerVersion === false) {
+            // Unknown version, both broker_module and broker_module_cfg_file configurations are needed
+            $this->engine['broker_module'][] = '/usr/lib64/nagios/cbmod.so ' . $this->engine['broker_module_cfg_file'];
+        } elseif (version_compare($pollerVersion, '25.05.0', '<')) {
+            // Version is less than 25.05.0, add the legacy broker module and remove the cfg file reference
+            $this->engine['broker_module'][] = '/usr/lib64/nagios/cbmod.so ' . $this->engine['broker_module_cfg_file'];
+            unset($this->engine['broker_module_cfg_file']);
+        }
     }
 
-    private function getIntervalLength()
+    /**
+     * @throws PDOException
+     * @return void
+     */
+    private function getIntervalLength(): void
     {
         if (is_null($this->stmt_interval_length)) {
             $this->stmt_interval_length = $this->backend_instance->db->prepare(
-                "SELECT `value` FROM options " .
-                "WHERE `key` = 'interval_length'"
+                'SELECT `value` FROM options '
+                . "WHERE `key` = 'interval_length'"
             );
         }
         $this->stmt_interval_length->execute();
@@ -300,6 +387,9 @@ class Engine extends AbstractObject
 
     /**
      *  If log V2 enabled, set logger V2 configuration and unset logger legacy elements
+     *
+     * @throws PDOException
+     * @return void
      */
     private function setLoggerCfg(): void
     {
@@ -310,7 +400,8 @@ class Engine extends AbstractObject
             $stmt = $this->backend_instance->db->prepare(
                 'SELECT log_v2_logger, log_level_functions, log_level_config, log_level_events, log_level_checks,
                     log_level_notifications, log_level_eventbroker, log_level_external_command, log_level_commands,
-                    log_level_downtimes, log_level_comments, log_level_macros, log_level_process, log_level_runtime
+                    log_level_downtimes, log_level_comments, log_level_macros, log_level_process, log_level_runtime,
+                    log_level_otl
                 FROM cfg_nagios_logger
                 WHERE cfg_nagios_id = :id'
             );
@@ -324,25 +415,52 @@ class Engine extends AbstractObject
     }
 
     /**
-     * This method indicates if engine notifications needs to be disabled.
-     * conditions: "notification" feature flag AND isCloudPlatform must be true
-     *
-     * @return bool
+     * @throws LogicException
+     * @throws ServiceCircularReferenceException
+     * @throws ServiceNotFoundException
+     * @return void
      */
-    private function shouldEngineNotificationsBeDisabled(): bool
+    private function setEngineNotificationState(): void
     {
-        $kernel = \App\Kernel::createForWeb();
-        $featureFlags = $kernel->getContainer()->get(Core\Common\Infrastructure\FeatureFlags::class);
-
-        return ($featureFlags->isEnabled('notification') === true && $featureFlags->isCloudPlatform() === true);
+        $featureFlags = $this->kernel->getContainer()->get(Core\Common\Infrastructure\FeatureFlags::class);
+        $this->engine['enable_notifications']
+            = $featureFlags->isEnabled('notification') === false
+            && $this->engine['enable_notifications'] === '1'
+                ? '1'
+                : '0';
     }
 
-    private function generate($poller_id)
+    /**
+     * @param int $poller_id
+     *
+     * @return string 'vm'|'docker'
+     */
+    private function getPollerType(int $poller_id): string
+    {
+        $stmt = $this->backend_instance->db->prepare(
+            'SELECT poller_type FROM nagios_server WHERE id = :poller_id'
+        );
+        $stmt->bindParam(':poller_id', $poller_id, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchColumn() ?: 'vm';
+    }
+
+    /**
+     * @param $poller_id
+     *
+     * @throws LogicException
+     * @throws PDOException
+     * @throws ServiceCircularReferenceException
+     * @throws ServiceNotFoundException
+     * @return void
+     */
+    private function generate($poller_id): void
     {
         if (is_null($this->stmt_engine)) {
             $this->stmt_engine = $this->backend_instance->db->prepare(
-                "SELECT $this->attributes_select FROM cfg_nagios " .
-                "WHERE nagios_server_id = :poller_id AND nagios_activate = '1'"
+                "SELECT {$this->attributes_select} FROM cfg_nagios "
+                . "WHERE nagios_server_id = :poller_id AND nagios_activate = '1'"
             );
         }
         $this->stmt_engine->bindParam(':poller_id', $poller_id, PDO::PARAM_INT);
@@ -351,7 +469,7 @@ class Engine extends AbstractObject
         $result = $this->stmt_engine->fetchAll(PDO::FETCH_ASSOC);
 
         $this->engine = array_pop($result);
-        $this->engine['enable_notifications'] = $this->shouldEngineNotificationsBeDisabled() ? '0' : '1'; 
+        $this->setEngineNotificationState();
 
         if (is_null($this->engine)) {
             throw new Exception(
@@ -363,13 +481,12 @@ class Engine extends AbstractObject
         $this->setLoggerCfg();
         $this->getBrokerModules();
         $this->getIntervalLength();
-
         $object = $this->engine;
 
         $timezoneInstance = Timezone::getInstance($this->dependencyInjector);
         $timezone = $timezoneInstance->getTimezoneFromId($object['use_timezone'], true);
         $object['use_timezone'] = null;
-        if (!is_null($timezone)) {
+        if (! is_null($timezone)) {
             $object['use_timezone'] = ':' . $timezone;
         }
 
@@ -379,7 +496,9 @@ class Engine extends AbstractObject
         $object['global_service_event_handler']
             = $command_instance->generateFromCommandId($object['global_service_event_handler_id']);
 
-        $object['grpc_port'] = 50000 + $poller_id;
+        $pollerType = $this->getPollerType($poller_id);
+        $object['grpc_port'] = 50155;
+        $object['rpc_listen_address'] = $pollerType === 'docker' ? '0.0.0.0' : '127.0.0.1';
         $this->generate_filename = 'centengine.DEBUG';
         $object['cfg_file'] = $this->cfg_file['debug']['cfg_file'];
         $object['resource_file'] = $this->cfg_file['debug']['resource_file'];
@@ -392,23 +511,5 @@ class Engine extends AbstractObject
         $object['resource_file'] = $this->cfg_file['target']['resource_file'];
         $this->generateFile($object);
         $this->close_file();
-    }
-
-    public function generateFromPoller($poller)
-    {
-        Connector::getInstance($this->dependencyInjector)->generateObjects($poller['centreonconnector_path']);
-        Resource::getInstance($this->dependencyInjector)->generateFromPollerId($poller['id']);
-
-        $this->generate($poller['id']);
-    }
-
-    public function addCfgPath($cfg_path)
-    {
-        $this->add_cfg_files[] = $cfg_path;
-    }
-
-    public function reset()
-    {
-        $this->add_cfg_files = array();
     }
 }

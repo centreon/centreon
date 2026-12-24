@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2021 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,6 +18,7 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Infrastructure\Contact;
@@ -26,6 +27,7 @@ use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Contact\Interfaces\ContactRepositoryInterface;
 use Centreon\Domain\Menu\Model\Page;
 use Centreon\Infrastructure\DatabaseConnection;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 
 /**
  * Database repository for the contacts.
@@ -34,9 +36,11 @@ use Centreon\Infrastructure\DatabaseConnection;
  */
 final class ContactRepositoryRDB implements ContactRepositoryInterface
 {
-    /**
-     * @var DatabaseConnection
-     */
+    use SqlMultipleBindTrait;
+    private const MENU_ACCESS_NO_ACCESS = 0;
+    private const MENU_ACCESS_READ_WRITE_ACCESS = 1;
+
+    /** @var DatabaseConnection */
     private $db;
 
     /**
@@ -181,7 +185,6 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
         return $contact;
     }
 
-
     /**
      * @inheritDoc
      *
@@ -192,23 +195,26 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
     {
         $statement = $this->db->prepare(
             $this->translateDbName(
-                "SELECT contact.*, cp.password AS contact_passwd, t.topology_url,
-                t.topology_url_opt, t.is_react, t.topology_id, tz.timezone_name, t.topology_page as default_page
-                FROM `:db`.contact
-                LEFT JOIN `:db`.contact as template
-                    ON contact.contact_template_id = template.contact_id
-                LEFT JOIN `:db`.contact_password cp
-                    ON cp.contact_id = contact.contact_id
-                LEFT JOIN `:db`.timezone tz
-                    ON tz.timezone_id = contact.contact_location
-                LEFT JOIN `:db`.topology t
-                    ON t.topology_page = COALESCE(contact.default_page, template.default_page)
-                INNER JOIN `:db`.security_authentication_tokens sat
-                    ON sat.user_id = contact.contact_id
-                INNER JOIN `:db`.security_token st
-                    ON st.id = sat.provider_token_id
-                WHERE (sat.token = :token OR st.token = :token)
-                ORDER BY cp.creation_date DESC LIMIT 1"
+                <<<'SQL'
+                    SELECT contact.*, cp.password AS contact_passwd, t.topology_url,
+                    t.topology_url_opt, t.is_react, t.topology_id, tz.timezone_name, t.topology_page as default_page
+                    FROM `:db`.contact
+                    LEFT JOIN `:db`.contact as template
+                        ON contact.contact_template_id = template.contact_id
+                    LEFT JOIN `:db`.contact_password cp
+                        ON cp.contact_id = contact.contact_id
+                    LEFT JOIN `:db`.timezone tz
+                        ON tz.timezone_id = contact.contact_location
+                    LEFT JOIN `:db`.topology t
+                        ON t.topology_page = COALESCE(contact.default_page, template.default_page)
+                    INNER JOIN `:db`.security_authentication_tokens sat
+                        ON sat.user_id = contact.contact_id
+                    INNER JOIN `:db`.security_token st
+                        ON st.id = sat.provider_token_id
+                    WHERE (sat.token = :token OR st.token = :token)
+                        AND sat.is_revoked = 0
+                    ORDER BY cp.creation_date DESC LIMIT 1
+                    SQL
             )
         );
         $statement->bindValue(':token', $token, \PDO::PARAM_STR);
@@ -223,28 +229,20 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
     }
 
     /**
-     * @inheritDoc
+     * Replace all instances of :dbstg and :db by the real db names.
+     * The table names of the database are defined in the services.yaml
+     * configuration file.
+     *
+     * @param string $request Request to translate
+     * @return string Request translated
      */
-    public function exist(array $userIds): array
+    protected function translateDbName(string $request): string
     {
-        $bind = [];
-        foreach($userIds as $key => $userId) {
-            $bind[":user_$key"] = $userId;
-        }
-        if ($bind === []) {
-            return [];
-        }
-        $request = $this->translateDbName(
-           'SELECT contact_id FROM `:db`.contact
-            WHERE contact_id IN ( ' . implode(', ', array_keys($bind)) . ')'
+        return str_replace(
+            [':dbstg', ':db'],
+            [$this->db->getConnectionConfig()->getDatabaseNameRealTime(), $this->db->getConnectionConfig()->getDatabaseNameConfiguration()],
+            $request
         );
-        $statement = $this->db->prepare($request);
-        foreach ($bind as $key => $value) {
-            $statement->bindValue($key, $value, \PDO::PARAM_INT);
-        }
-        $statement->execute();
-
-        return $statement->fetchAll(\PDO::FETCH_COLUMN, 0);
     }
 
     /**
@@ -255,8 +253,8 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
      */
     private function addTopologyRules(Contact $contact): void
     {
-        $toplogySubquery =
-            $contact->isAdmin()
+        $topologySubquery
+            = $contact->isAdmin()
             ? 'SELECT topology.topology_id, 1 AS access_right
                 FROM `:db`.topology'
             : 'SELECT topology.topology_id, acltr.access_right
@@ -276,11 +274,11 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
                     ON topology.topology_id = acltr.topology_topology_id
                 WHERE contact.contact_id = :contact_id';
 
-        $request =
-            'SELECT topology.topology_name, topology.topology_page,
+        $request
+            = 'SELECT topology.topology_name, topology.topology_page,
                     topology.topology_parent, access.access_right
             FROM `:db`.topology
-            LEFT JOIN (' . $toplogySubquery . ') AS access
+            LEFT JOIN (' . $topologySubquery . ') AS access
             ON access.topology_id = topology.topology_id
             WHERE topology.topology_page IS NOT NULL
             ORDER BY topology.topology_page';
@@ -296,12 +294,27 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
         $topologies = [];
         $rightsCounter = 0;
         while ($row = $prepare->fetch(\PDO::FETCH_ASSOC)) {
-            $topologies[$row['topology_page']] = [
-                'name' => $row['topology_name'],
-                'right' => (int) $row['access_right']
-            ];
-            if ($row['access_right'] !== null) {
-                $rightsCounter++;
+            $topologyAccess = (int) $row['access_right'];
+            $topologyPage = $row['topology_page'];
+            $topologyName = $row['topology_name'];
+
+            // No point in adding topology if no access.
+            if ($topologyAccess > self::MENU_ACCESS_NO_ACCESS) {
+                // If topology_page already registered only update the rights when needed (ie: giving more access though menu access)
+                if (isset($topologies[$topologyPage])) {
+                    if (
+                        $topologyAccess === self::MENU_ACCESS_READ_WRITE_ACCESS
+                        && $topologies[$topologyPage]['right'] !== self::MENU_ACCESS_READ_WRITE_ACCESS
+                    ) {
+                        $topologies[$topologyPage]['right'] = self::MENU_ACCESS_READ_WRITE_ACCESS;
+                    }
+                } else {
+                    $topologies[$topologyPage] = [
+                        'name' => $topologyName,
+                        'right' => $topologyAccess,
+                    ];
+                    $rightsCounter++; // increment when a new topology is added
+                }
             }
         }
 
@@ -309,32 +322,32 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
         if ($rightsCounter > 0) {
             foreach ($topologies as $topologyPage => $details) {
                 $originalTopologyPage = $topologyPage;
-                if ($details['right'] === 0) {
-                    continue;
-                }
                 $ruleName = null;
                 $lvl2Name = null;
                 $lvl3Name = null;
                 $lvl4Name = null;
-                if (strlen((string) $topologyPage) === 7) {
+                if (mb_strlen((string) $topologyPage) === 7) {
                     $lvl4Name = $topologies[$topologyPage]['name'];
-                    $topologyPage = (int) substr((string) $topologyPage, 0, 5);
+                    $topologyPage = (int) mb_substr((string) $topologyPage, 0, 5);
 
                     // To avoid create entry for the parent menu
                     $nameOfTopologiesRules[$topologyPage] = null;
                 }
-                if (strlen((string) $topologyPage) === 5) {
+                if (mb_strlen((string) $topologyPage) === 5) {
                     if ($lvl4Name === null && array_key_exists($topologyPage, $nameOfTopologiesRules)) {
                         continue;
                     }
-                    $lvl3Name = $topologies[$topologyPage]['name'];
-                    $topologyPage = (int) substr((string) $topologyPage, 0, 3);
+                    $lvl3Name = $topologies[$topologyPage]['name'] ?? null;
+                    $topologyPage = (int) mb_substr((string) $topologyPage, 0, 3);
                 }
-                if (strlen((string) $topologyPage) === 3) {
-                    $lvl2Name = $topologies[$topologyPage]['name'];
-                    $topologyPage = (int) substr((string) $topologyPage, 0, 1);
+                if (mb_strlen((string) $topologyPage) === 3) {
+                    $lvl2Name = $topologies[$topologyPage]['name'] ?? null;
+                    $topologyPage = (int) mb_substr((string) $topologyPage, 0, 1);
                 }
-                if (strlen((string) $topologyPage) === 1) {
+                if (mb_strlen((string) $topologyPage) === 1) {
+                    if (! isset($topologies[$topologyPage])) {
+                        continue;
+                    }
                     $ruleName = 'ROLE_' . $topologies[$topologyPage]['name'];
                 }
                 if ($lvl2Name !== null) {
@@ -354,7 +367,7 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
             foreach ($nameOfTopologiesRules as $page => $name) {
                 if ($name !== null) {
                     $name = preg_replace(['/\s/', '/\W/'], ['_', ''], $name);
-                    $name = strtoupper($name);
+                    $name = mb_strtoupper($name);
                     $contact->addTopologyRule($name);
                 }
             }
@@ -368,8 +381,8 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
      */
     private function addActionRules(Contact $contact): void
     {
-        $request =
-            'SELECT DISTINCT rules.acl_action_name
+        $request
+            = 'SELECT DISTINCT rules.acl_action_name
             FROM `:db`.contact contact
             LEFT JOIN `:db`.contactgroup_contact_relation cgcr
                 ON cgcr.contact_contact_id = contact.contact_id
@@ -443,15 +456,17 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
      * Create a contact based on the data.
      *
      * @param mixed[] $contact Array of values representing the contact information
+     *
+     * @throws \Exception
      * @return Contact Returns a new instance of contact
      */
     private function createContact(array $contact): Contact
     {
-        $contactTimezoneName = !empty($contact['timezone_name'])
+        $contactTimezoneName = ! empty($contact['timezone_name'])
             ? $contact['timezone_name']
             : $this->getDefaultTimezone();
 
-        $contactLocale = !empty($contact['contact_lang'])
+        $contactLocale = ! empty($contact['contact_lang'])
             ? $this->parseLocaleFromContactLang($contact['contact_lang'])
             : null;
 
@@ -463,7 +478,7 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
                 (int) $contact['default_page'],
                 (bool) $contact['is_react']
             );
-            if (!empty($contact['topology_url_opt'])) {
+            if (! empty($contact['topology_url_opt'])) {
                 $page->setUrlOptions($contact['topology_url_opt']);
             }
         }
@@ -486,6 +501,7 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
             ->setLocale($contactLocale)
             ->setDefaultPage($page)
             ->setUseDeprecatedPages($contact['show_deprecated_pages'] === '1')
+            ->setUseDeprecatedCustomViews($contact['show_deprecated_custom_views'] === '1')
             ->setTheme($contact['contact_theme'])
             ->setUserInterfaceDensity($contact['user_interface_density']);
 
@@ -564,24 +580,43 @@ final class ContactRepositoryRDB implements ContactRepositoryInterface
                 break;
             case 'manage_tokens':
                 $contact->addRole(Contact::ROLE_MANAGE_TOKENS);
+                // no break
+            case 'create_edit_poller_cfg':
+                $contact->addRole(Contact::ROLE_CREATE_EDIT_POLLER_CFG);
+                break;
+            case 'delete_poller_cfg':
+                $contact->addRole(Contact::ROLE_DELETE_POLLER_CFG);
+                break;
+            case 'top_counter':
+                $contact->addRole(Contact::ROLE_DISPLAY_TOP_COUNTER);
+                break;
+            case 'poller_stats':
+                $contact->addRole(Contact::ROLE_DISPLAY_TOP_COUNTER_POLLERS_STATISTICS);
+                break;
+            case 'see_check_commands':
+                $contact->addRole(Contact::ROLE_SEE_CHECK_COMMANDS);
+                break;
+            case 'manage_check_commands':
+                $contact->addRole(Contact::ROLE_MANAGE_CHECK_COMMANDS);
+                break;
+            case 'see_notification_commands':
+                $contact->addRole(Contact::ROLE_SEE_NOTIFICATION_COMMANDS);
+                break;
+            case 'manage_notification_commands':
+                $contact->addRole(Contact::ROLE_MANAGE_NOTIFICATION_COMMANDS);
+                break;
+            case 'see_discovery_commands':
+                $contact->addRole(Contact::ROLE_SEE_DISCOVERY_COMMANDS);
+                break;
+            case 'manage_discovery_commands':
+                $contact->addRole(Contact::ROLE_MANAGE_DISCOVERY_COMMANDS);
+                break;
+            case 'see_miscellaneous_commands':
+                $contact->addRole(Contact::ROLE_SEE_MISCELLANEOUS_COMMANDS);
+                break;
+            case 'manage_miscellaneous_commands':
+                $contact->addRole(Contact::ROLE_MANAGE_MISCELLANEOUS_COMMANDS);
                 break;
         }
-    }
-
-    /**
-     * Replace all instances of :dbstg and :db by the real db names.
-     * The table names of the database are defined in the services.yaml
-     * configuration file.
-     *
-     * @param string $request Request to translate
-     * @return string Request translated
-     */
-    protected function translateDbName(string $request): string
-    {
-        return str_replace(
-            array(':dbstg', ':db'),
-            array($this->db->getStorageDbName(), $this->db->getCentreonDbName()),
-            $request
-        );
     }
 }

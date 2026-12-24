@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,7 +42,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * {@inheritDoc}
      */
-    public function add(NewNotification $notification): int
+    public function addNewNotification(NewNotification $notification): int
     {
         $this->debug('Add notification configuration', ['notification' => $notification]);
 
@@ -65,7 +65,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * @inheritDoc
      */
-    public function addMessages(int $notificationId, array $messages): void
+    public function addMessagesToNotification(int $notificationId, array $messages): void
     {
         $this->debug('Add notification messages', ['notification_id' => $notificationId, 'messages' => $messages]);
 
@@ -75,13 +75,15 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
 
         $queryBinding = [];
         $bindedValues = [];
-        foreach ($messages as $key => $message) {
+        $key = 0;
+        foreach ($messages as $message) {
             $queryBinding[] = "(:notificationId, :channel_{$key}, :subject_{$key}, :message_{$key},"
                 . " :formatted_message_{$key})";
             $bindedValues[":channel_{$key}"] = $message->getChannel()->value;
             $bindedValues[":subject_{$key}"] = $message->getSubject();
             $bindedValues[":message_{$key}"] = $message->getRawMessage();
             $bindedValues[":formatted_message_{$key}"] = $message->getFormattedMessage();
+            $key++;
         }
 
         $request = $this->translateDbName(
@@ -102,7 +104,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * @inheritDoc
      */
-    public function addUsers(int $notificationId, array $userIds): void
+    public function addUsersToNotification(int $notificationId, array $userIds): void
     {
         $this->debug('Add users to notification', ['notification_id' => $notificationId, 'users' => $userIds]);
 
@@ -112,9 +114,11 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
 
         $queryBinding = [];
         $bindedValues = [];
-        foreach ($userIds as $key => $user) {
+        $key = 0;
+        foreach ($userIds as $user) {
             $queryBinding[] = "(:notificationId, :userId_{$key})";
             $bindedValues[":userId_{$key}"] = $user;
+            $key++;
         }
 
         $request = $this->translateDbName(
@@ -135,7 +139,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * @inheritDoc
      */
-    public function addContactGroups(int $notificationId, array $contactGroupIds): void
+    public function addContactGroupsToNotification(int $notificationId, array $contactGroupIds): void
     {
 
         if ($contactGroupIds === []) {
@@ -144,9 +148,11 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
 
         $queryBinding = [];
         $bindedValues = [];
-        foreach ($contactGroupIds as $key => $contactgroupId) {
+        $key = 0;
+        foreach ($contactGroupIds as $contactgroupId) {
             $queryBinding[] = "(:notificationId, :contactgroupId_{$key})";
             $bindedValues[":contactgroupId_{$key}"] = $contactgroupId;
+            $key++;
         }
 
         $request = $this->translateDbName(
@@ -167,7 +173,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * @inheritDoc
      */
-    public function update(Notification $notification): void
+    public function updateNotification(Notification $notification): void
     {
         $statement = $this->db->prepare($this->translateDbName(
             <<<'SQL'
@@ -192,7 +198,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * @inheritDoc
      */
-    public function deleteMessages(int $notificationId): void
+    public function deleteNotificationMessages(int $notificationId): void
     {
         $statement = $this->db->prepare($this->translateDbName(
             <<<'SQL'
@@ -207,7 +213,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * @inheritDoc
      */
-    public function deleteUsers(int $notificationId): void
+    public function deleteUsersFromNotification(int $notificationId): void
     {
         $statement = $this->db->prepare($this->translateDbName(
             <<<'SQL'
@@ -222,7 +228,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * @inheritDoc
      */
-    public function deleteContactGroups(int $notificationId): void
+    public function deleteContactGroupsFromNotification(int $notificationId): void
     {
         $statement = $this->db->prepare($this->translateDbName(
             <<<'SQL'
@@ -239,7 +245,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
      */
     public function deleteContactGroupsByNotificationAndContactGroupIds(
         int $notificationId,
-        array $contactGroupsIds
+        array $contactGroupsIds,
     ): void {
         if ($contactGroupsIds === []) {
             return;
@@ -268,7 +274,7 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
     /**
      * @inheritDoc
      */
-    public function delete(int $notificationId): int
+    public function deleteNotification(int $notificationId): int
     {
         $request = <<<'SQL'
             DELETE FROM `:db`.`notification`
@@ -279,5 +285,34 @@ class DbWriteNotificationRepository extends AbstractRepositoryRDB implements Wri
         $statement->execute();
 
         return $statement->rowCount();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function deleteDependencies(array $lastDependencyIds): void
+    {
+
+        if ($lastDependencyIds === []) {
+            return;
+        }
+
+        $bindValues = [];
+        foreach ($lastDependencyIds as $lastDependencyId) {
+            $bindValues[':lastDependencyId_' . $lastDependencyId] = $lastDependencyId;
+        }
+        $dependeciesAsString = implode(', ', array_keys($bindValues));
+
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<SQL
+                    DELETE FROM `:db`.dependency
+                    WHERE dep_id IN ({$dependeciesAsString})
+                SQL
+        ));
+
+        foreach ($bindValues as $token => $lastDependencyId) {
+            $statement->bindValue($token, $lastDependencyId, \PDO::PARAM_INT);
+        }
+        $statement->execute();
     }
 }

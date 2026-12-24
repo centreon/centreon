@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ namespace Core\HostTemplate\Application\Exception;
 class HostTemplateException extends \Exception
 {
     public const CODE_CONFLICT = 1;
+    public const CODE_INVALID_ARGUMENT = 2;
 
     /**
      * @return self
@@ -179,5 +180,20 @@ class HostTemplateException extends \Exception
     {
         return new self(_('Circular inheritance not allowed'), self::CODE_CONFLICT);
     }
-}
 
+    /**
+     * @param int[] $templateIds
+     *
+     * @return self
+     */
+    public static function templatesNotLicensed(array $templateIds): self
+    {
+        return new self(
+            sprintf(
+                _("The license does not allow the host templates with ID(s) '%s': they come from or inherit from licensed Monitoring Connectors, and the license is invalid or its host limit is reached"),
+                implode(',', $templateIds)
+            ),
+            self::CODE_INVALID_ARGUMENT
+        );
+    }
+}

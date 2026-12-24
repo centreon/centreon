@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,42 +26,44 @@ namespace Core\ResourceAccess\Application\UseCase\AddRule;
 use Assert\AssertionFailedException;
 use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
-use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\Repository\Interfaces\DataStorageEngineInterface;
 use Core\Application\Common\UseCase\ConflictResponse;
 use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\InvalidArgumentResponse;
+use Core\Common\Domain\Exception\RepositoryException;
 use Core\ResourceAccess\Application\Exception\RuleException;
-use Core\ResourceAccess\Application\Repository\ReadRuleRepositoryInterface;
-use Core\ResourceAccess\Application\Repository\WriteRuleRepositoryInterface;
-use Core\ResourceAccess\Domain\Model\DatasetFilter;
-use Core\ResourceAccess\Domain\Model\DatasetFilterType;
-use Core\ResourceAccess\Domain\Model\DatasetFilterTypeConverter;
+use Core\ResourceAccess\Application\Repository\ReadResourceAccessRepositoryInterface;
+use Core\ResourceAccess\Application\Repository\WriteResourceAccessRepositoryInterface;
+use Core\ResourceAccess\Domain\Model\DatasetFilter\DatasetFilter;
+use Core\ResourceAccess\Domain\Model\DatasetFilter\DatasetFilterValidator;
 use Core\ResourceAccess\Domain\Model\NewRule;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 
-final class AddRule
+final readonly class AddRule
 {
-    use LoggerTrait;
     public const AUTHORIZED_ACL_GROUPS = ['customer_admin_acl'];
 
     /**
-     * @param ReadRuleRepositoryInterface $readRepository
-     * @param WriteRuleRepositoryInterface $writeRepository
+     * @param ReadResourceAccessRepositoryInterface $readRepository
+     * @param WriteResourceAccessRepositoryInterface $writeRepository
      * @param ContactInterface $user
      * @param DataStorageEngineInterface $dataStorageEngine
      * @param AddRuleValidation $validator
      * @param ReadAccessGroupRepositoryInterface $accessGroupRepository
+     * @param DatasetFilterValidator $datasetValidator
+     * @param bool $isCloudPlatform
      */
     public function __construct(
-        private readonly ReadRuleRepositoryInterface $readRepository,
-        private readonly WriteRuleRepositoryInterface $writeRepository,
-        private readonly ContactInterface $user,
-        private readonly DataStorageEngineInterface $dataStorageEngine,
-        private readonly AddRuleValidation $validator,
-        private readonly ReadAccessGroupRepositoryInterface $accessGroupRepository
+        private ReadResourceAccessRepositoryInterface $readRepository,
+        private WriteResourceAccessRepositoryInterface $writeRepository,
+        private ContactInterface $user,
+        private DataStorageEngineInterface $dataStorageEngine,
+        private AddRuleValidation $validator,
+        private ReadAccessGroupRepositoryInterface $accessGroupRepository,
+        private DatasetFilterValidator $datasetValidator,
+        private bool $isCloudPlatform,
     ) {
     }
 
@@ -71,21 +73,15 @@ final class AddRule
      */
     public function __invoke(
         AddRuleRequest $request,
-        AddRulePresenterInterface $presenter
-    ): void
-    {
+        AddRulePresenterInterface $presenter,
+    ): void {
         try {
-            // check if current user is authorized to perform the action.
-            // Only users linked to AUTHORIZED_ACL_GROUPS and having access in RW to the page are authorized
             if (! $this->isAuthorized()) {
-                $this->error(
-                    "User doesn't have sufficient rights to create a resource access rule",
-                    [
-                        'user_id' => $this->user->getId(),
-                    ]
-                );
                 $presenter->presentResponse(
-                    new ForbiddenResponse(RuleException::notAllowed()->getMessage())
+                    new ForbiddenResponse(
+                        message: RuleException::notAllowed()->getMessage(),
+                        context: ['user_id' => $this->user->getId(), 'request' => $request]
+                    )
                 );
 
                 return;
@@ -99,8 +95,32 @@ final class AddRule
                  * Validate that ids provided for contact and contactgroups are valid (exist).
                  */
                 $this->validator->assertIsValidName($request->name);
-                $this->validator->assertContactIdsAreValid($request->contactIds);
-                $this->validator->assertContactGroupIdsAreValid($request->contactGroupIds);
+
+                // At least one ID must be provided for contact or contactgroup
+                $this->validator->assertContactsAndContactGroupsAreNotEmpty(
+                    $request->contactIds,
+                    $request->contactGroupIds,
+                    $request->applyToAllContacts,
+                    $request->applyToAllContactGroups
+                );
+
+                /**
+                 * Contact and ContactGroup IDs need validation only if IDs are provided and that all property is not
+                 * set to true.
+                 */
+                if (
+                    ! $request->applyToAllContacts
+                    && $request->contactIds !== []
+                ) {
+                    $this->validator->assertContactIdsAreValid($request->contactIds);
+                }
+
+                if (
+                    ! $request->applyToAllContactGroups
+                    && $request->contactGroupIds !== []
+                ) {
+                    $this->validator->assertContactGroupIdsAreValid($request->contactGroupIds);
+                }
 
                 $datasetFilters = $this->validateAndCreateDatasetFiltersFromRequest($request);
 
@@ -113,70 +133,67 @@ final class AddRule
                 $this->linkContactGroups($ruleId, $rule);
                 $this->linkResources($ruleId, $rule);
 
-                $this->info('New resource access rule created', ['id' => $ruleId]);
                 $this->dataStorageEngine->commitTransaction();
             } catch (\Throwable $exception) {
-                $this->error("Rollback of 'Add Resource Access Rule' transaction");
                 $this->dataStorageEngine->rollbackTransaction();
 
                 throw $exception;
             }
             $presenter->presentResponse($this->createResponse($ruleId));
         } catch (AssertionFailedException|\ValueError $exception) {
-            $presenter->presentResponse(new InvalidArgumentResponse($exception));
-            $this->error($exception->getMessage(), ['trace' => $exception->getTraceAsString()]);
+            $presenter->presentResponse(
+                new InvalidArgumentResponse(
+                    message: $exception->getMessage(),
+                    context: ['exception' => $exception, 'request' => $request]
+                )
+            );
         } catch (RuleException $exception) {
             $presenter->presentResponse(
                 match ($exception->getCode()) {
-                    RuleException::CODE_CONFLICT => new ConflictResponse($exception),
-                    default => new ErrorResponse($exception),
+                    RuleException::CODE_CONFLICT => new ConflictResponse(
+                        message: $exception->getMessage(),
+                        context: ['exception' => $exception, 'request' => $request]
+                    ),
+                    default => new ErrorResponse(
+                        message: $exception->getMessage(),
+                        context: ['request' => $request],
+                        exception: $exception
+                    ),
                 }
             );
-            $this->error($exception->getMessage(), ['trace' => $exception->getTraceAsString()]);
         } catch (\Throwable $exception) {
             $presenter->presentResponse(
-                new ErrorResponse(RuleException::addRule())
+                new ErrorResponse(
+                    message: RuleException::addRule(),
+                    context: ['request' => $request],
+                    exception: $exception,
+                )
             );
-            $this->error((string) $exception);
         }
     }
 
+    /**
+     * Check if current user is authorized to perform the action.
+     * Only users linked to AUTHORIZED_ACL_GROUPS acl_group and having access in Read/Write rights on the page
+     * are authorized to add a Resource Access Rule.
+     *
+     * @throws RepositoryException
+     * @return bool
+     */
     private function isAuthorized(): bool
     {
+        if ($this->user->isAdmin()) {
+            return true;
+        }
+
         $userAccessGroupNames = array_map(
             static fn (AccessGroup $accessGroup): string => $accessGroup->getName(),
             $this->accessGroupRepository->findByContact($this->user)
         );
 
         return ! (empty(array_intersect($userAccessGroupNames, self::AUTHORIZED_ACL_GROUPS)))
-            || $this->user->hasTopologyRole(Contact::ROLE_ADMINISTRATION_ACL_RESOURCE_ACCESS_MANAGEMENT_RW);
-    }
-
-    /**
-     * @param DatasetFilter $filter
-     *
-     * @return DatasetFilter
-     */
-    private function findLastLevelOfFilter(DatasetFilter $filter): DatasetFilter
-    {
-        $applicableFilter = null;
-        // recursive method to find the last 'stage' of filter (descending filter)
-        $findApplicableFilter = function (DatasetFilter $filter) use (&$findApplicableFilter, &$applicableFilter): DatasetFilter {
-            // initialize the $applicableFilter which is initially NULL
-            if ($applicableFilter === null) {
-                $applicableFilter = $filter;
-                $findApplicableFilter($applicableFilter);
-            }
-            // if there is a level then keep digging
-            elseif ($filter->getDatasetFilter() !== null) {
-                $applicableFilter = $filter->getDatasetFilter();
-                $findApplicableFilter($applicableFilter);
-            }
-
-            return $applicableFilter;
-        };
-
-        return $findApplicableFilter($filter);
+            && $this->user->hasTopologyRole(Contact::ROLE_ADMINISTRATION_ACL_RESOURCE_ACCESS_MANAGEMENT_RW)
+            && $this->isCloudPlatform;
     }
 
     /**
@@ -188,56 +205,45 @@ final class AddRule
     {
         $parentFilterId = null;
 
-        $saveDatasetFiltersHierarchy = function (int $ruleId, int $datasetId, DatasetFilter $filter) use (&$parentFilterId, &$saveDatasetFiltersHierarchy): void {
-            // First iteration we save the root filter
-            $parentFilterId = $this->writeRepository->addDatasetFilter($ruleId, $datasetId, $filter, $parentFilterId);
+        $saveDatasetFiltersHierarchy
+            = function (int $ruleId, int $datasetId, DatasetFilter $filter) use (&$parentFilterId, &$saveDatasetFiltersHierarchy): void {
+                // First iteration we save the root filter
+                $parentFilterId = $this->writeRepository->addDatasetFilter(
+                    $ruleId,
+                    $datasetId,
+                    $filter,
+                    $parentFilterId
+                );
 
-            // if there is a next level then save next level until final level reached
-            if ($filter->getDatasetFilter() !== null) {
-                $saveDatasetFiltersHierarchy($ruleId, $datasetId, $filter->getDatasetFilter());
-            }
-        };
+                // if there is a next level then save next level until final level reached
+                if ($filter->getDatasetFilter() !== null) {
+                    $saveDatasetFiltersHierarchy($ruleId, $datasetId, $filter->getDatasetFilter());
+                }
+            };
 
         $saveDatasetFiltersHierarchy($ruleId, $datasetId, $filter);
     }
 
     /**
-     * @param int $datasetId
-     * @param DatasetFilterType $type
-     * @param int[] $resourceIds
-     *
-     * @throws \InvalidArgumentException
+     * @param int $ruleId
+     * @param string $datasetName
+     * @param DatasetFilter $datasetFilter
      */
-    private function addDatasetRelations(int $datasetId, DatasetFilterType $type, array $resourceIds): void
+    private function createFullAccessDatasetFilter(int $ruleId, string $datasetName, DatasetFilter $datasetFilter): void
     {
-        match ($type) {
-            DatasetFilterType::Host => $this->writeRepository->linkHostsToDataset($datasetId, $resourceIds),
-            DatasetFilterType::Hostgroup => $this->writeRepository->linkHostgroupsToDataset(
-                $datasetId,
-                $resourceIds
-            ),
-            DatasetFilterType::HostCategory => $this->writeRepository->linkHostCategoriesToDataset(
-                $datasetId,
-                $resourceIds
-            ),
-            DatasetFilterType::Servicegroup => $this->writeRepository->linkServicegroupsToDataset(
-                $datasetId,
-                $resourceIds
-            ),
-            DatasetFilterType::ServiceCategory => $this->writeRepository->linkServiceCategoriesToDataset(
-                $datasetId,
-                $resourceIds
-            ),
-            DatasetFilterType::MetaService => $this->writeRepository->linkMetaServicesToDataset(
-                $datasetId,
-                $resourceIds
-            ),
-            // @todo DatasetFilterType::Services => $this->writeRepository->linkServicesToDataset(
-            //     $datasetId,
-            //     $resourceIds
-            // ),
-            default => throw new \InvalidArgumentException('Unsupported dataset filter type provided')
-        };
+        $datasetId = $this->writeRepository->addDataset(
+            name: $datasetName,
+            accessAllHosts: true,
+            accessAllHostGroups: true,
+            accessAllServiceGroups: true,
+            accessAllImageFolders: true
+        );
+
+        // And link it to the rule
+        $this->writeRepository->linkDatasetToRule($ruleId, $datasetId);
+
+        // dedicated table used in order to keep filters hierarchy for GET matters
+        $this->saveDatasetFiltersHierarchy($ruleId, $datasetId, $datasetFilter);
     }
 
     /**
@@ -251,29 +257,108 @@ final class AddRule
         $index = 0;
 
         foreach ($rule->getDatasetFilters() as $datasetFilter) {
-            // The last level of filtering is the one that needs to be saved.
-            $applicableFilter = $this->findLastLevelOfFilter($datasetFilter);
-
             // create formatted name for dataset
             $datasetName = 'dataset_for_rule_' . $ruleId . '_' . $index;
 
-            // Create new dataset in the database ...
-            $datasetId = $this->writeRepository->addDataset($datasetName);
+            if ($datasetFilter->getType() === DatasetFilterValidator::ALL_RESOURCES_FILTER) {
+                $this->createFullAccessDatasetFilter(
+                    ruleId: $ruleId,
+                    datasetName: $datasetName,
+                    datasetFilter: $datasetFilter
+                );
+            } else {
+                // create dataset
+                $datasetId = $this->writeRepository->addDataset(
+                    name: $datasetName,
+                    accessAllHosts: false,
+                    accessAllHostGroups: false,
+                    accessAllServiceGroups: false,
+                    accessAllImageFolders: false
+                );
 
-            // And link it to the rule
-            $this->writeRepository->linkDatasetToRule($ruleId, $datasetId);
+                // And link it to the rule
+                $this->writeRepository->linkDatasetToRule(ruleId: $ruleId, datasetId: $datasetId);
 
-            // dedicated table used in order to keep filters hierarchy for GET matters
-            $this->saveDatasetFiltersHierarchy($ruleId, $datasetId, $datasetFilter);
+                // dedicated table used in order to keep filters hierarchy for GET matters
+                $this->saveDatasetFiltersHierarchy(ruleId: $ruleId, datasetId: $datasetId, filter: $datasetFilter);
 
-            $this->addDatasetRelations(
-                $datasetId,
-                DatasetFilterTypeConverter::fromString($applicableFilter->getType()),
-                $applicableFilter->getResourceIds()
-            );
+                // Extract from the DatasetFilter the final filter level and its parent.
+                [
+                    'parent' => $parentApplicableFilter,
+                    'last' => $applicableFilter,
+                ] = DatasetFilter::findApplicableFilters($datasetFilter);
+
+                /* Specific behaviour when the last level of filtering is of type
+                 * *Category|*Group and that the parent of this filter is also of the same type.
+                 * Then we need to save both types as those are on the same hierarchy level.
+                 *
+                 * Important also to mention a specific behaviour
+                 * When the type matches hostgroup / servicegroup or host and that no
+                 * resource IDs were provided it means 'all_type'. The specific behaviour describe
+                 * above also applies.
+                 */
+                if ($parentApplicableFilter !== null) {
+                    if ($this->shouldBothFiltersBeSaved($parentApplicableFilter, $applicableFilter)) {
+                        if ($this->shouldUpdateDatasetAccesses($parentApplicableFilter)) {
+                            $this->writeRepository->updateDatasetAccess(
+                                ruleId: $ruleId,
+                                datasetId: $datasetId,
+                                resourceType: $parentApplicableFilter->getType(),
+                                fullAccess: true
+                            );
+                        } else {
+                            $this->writeRepository->linkResourcesToDataset(
+                                ruleId: $ruleId,
+                                datasetId: $datasetId,
+                                resourceType: $parentApplicableFilter->getType(),
+                                resourceIds: $parentApplicableFilter->getResourceIds()
+                            );
+                        }
+                    }
+                }
+
+                if ($this->shouldUpdateDatasetAccesses($applicableFilter)) {
+                    $this->writeRepository->updateDatasetAccess(
+                        ruleId: $ruleId,
+                        datasetId: $datasetId,
+                        resourceType: $applicableFilter->getType(),
+                        fullAccess: true
+                    );
+                } else {
+                    $this->writeRepository->linkResourcesToDataset(
+                        ruleId: $ruleId,
+                        datasetId: $datasetId,
+                        resourceType: $applicableFilter->getType(),
+                        resourceIds: $applicableFilter->getResourceIds()
+                    );
+                }
+            }
 
             $index++;
         }
+    }
+
+    /**
+     * @param DatasetFilter $datasetFilter
+     *
+     * @return bool
+     */
+    private function shouldUpdateDatasetAccesses(DatasetFilter $datasetFilter): bool
+    {
+        return $datasetFilter->getResourceIds() === []
+            && $this->datasetValidator->canResourceIdsBeEmpty($datasetFilter->getType());
+    }
+
+    /**
+     * @param DatasetFilter $parent
+     * @param DatasetFilter $child
+     *
+     * @return bool
+     */
+    private function shouldBothFiltersBeSaved(DatasetFilter $parent, DatasetFilter $child): bool
+    {
+        return DatasetFilter::isGroupOrCategoryFilter($child)
+            && DatasetFilter::isGroupOrCategoryFilter($parent);
     }
 
     /**
@@ -283,8 +368,6 @@ final class AddRule
      */
     private function addRule(NewRule $rule): int
     {
-        $this->info('Adding new rule');
-
         return $this->writeRepository->add($rule);
     }
 
@@ -294,11 +377,6 @@ final class AddRule
      */
     private function linkContacts(int $ruleId, NewRule $rule): void
     {
-        $this->info(
-            'AddRule: Linking contacts to the resource access rule',
-            ['ruleId' => $ruleId, 'contact_ids' => $rule->getLinkedContactIds()]
-        );
-
         $this->writeRepository->linkContactsToRule($ruleId, $rule->getLinkedContactIds());
     }
 
@@ -308,11 +386,6 @@ final class AddRule
      */
     private function linkContactGroups(int $ruleId, NewRule $rule): void
     {
-        $this->info(
-            'AddRule: Linking contact groups to the resource access rule',
-            ['ruleId' => $ruleId, 'contact_group_ids' => $rule->getLinkedContactGroupIds()]
-        );
-
         $this->writeRepository->linkContactGroupsToRule($ruleId, $rule->getLinkedContactGroupIds());
     }
 
@@ -324,6 +397,8 @@ final class AddRule
      *
      * @throws RuleException
      * @throws \InvalidArgumentException
+     * @throws RepositoryException
+     * @throws AssertionFailedException
      *
      * @return DatasetFilter[]
      */
@@ -333,46 +408,56 @@ final class AddRule
 
         $validateAndBuildDatasetFilter = function (
             array $data,
-            ?DatasetFilter $parentDatasetFilter
+            ?DatasetFilter $parentDatasetFilter,
         ) use (&$validateAndBuildDatasetFilter, &$datasetFilter): void {
-            // In any case we want to make sure that resources provided are valid
-            // Then at DatasetFilter creation the hierarchy is validated
-            $this->validator->assertIdsAreValid($data['type'], $data['resources']);
+            /**
+             * In any case we want to make sure that
+             *     - resources provided are valid (exist) if not in case of all, all_servicegroups, all_hostgroups, all_hosts
+             *     identified by the fact that $data['resources'] is empty for those types
+             *     - the datasetfilter type provided is valid (validated by entity)
+             *     - that the dataset filter hierarchy is valid (validated by entity).
+             */
+            if ($data['resources'] !== []) {
+                $this->validator->assertIdsAreValid($data['type'], $data['resources']);
+            }
 
             // first iteration we want to create the root filter
             if ($datasetFilter === null) {
                 $datasetFilter = new DatasetFilter(
                     type: $data['type'],
-                    resourceIds: $data['resources']
+                    resourceIds: $data['resources'],
+                    validator: $this->datasetValidator
                 );
                 if ($data['dataset_filter'] !== null) {
                     $validateAndBuildDatasetFilter($data['dataset_filter'], null);
                 }
-            } else {
+            } elseif ($parentDatasetFilter === null) {
                 // we want to create the first children
-                if ($parentDatasetFilter === null) {
-                    $filter = new DatasetFilter(type: $data['type'], resourceIds: $data['resources']);
-                    $datasetFilter->setDatasetFilter($filter);
-                    if ($data['dataset_filter'] !== null) {
-                        $validateAndBuildDatasetFilter($data['dataset_filter'], $datasetFilter->getDatasetFilter());
-                    }
-                } else {
-                    // create any children available and assign it to the parent
-                    $childrenDatasetFilter = new DatasetFilter(
-                        type: $data['type'],
-                        resourceIds: $data['resources']
-                    );
+                $filter = new DatasetFilter(
+                    type: $data['type'],
+                    resourceIds: $data['resources'],
+                    validator: $this->datasetValidator
+                );
+                $datasetFilter->setDatasetFilter($filter);
+                if ($data['dataset_filter'] !== null) {
+                    $validateAndBuildDatasetFilter($data['dataset_filter'], $datasetFilter->getDatasetFilter());
+                }
+            } else {
+                $childrenDatasetFilter = new DatasetFilter(
+                    type: $data['type'],
+                    resourceIds: $data['resources'],
+                    validator: $this->datasetValidator
+                );
 
-                    $parentDatasetFilter->setDatasetFilter($childrenDatasetFilter);
+                $parentDatasetFilter->setDatasetFilter($childrenDatasetFilter);
 
-                    if ($data['dataset_filter'] !== null) {
-                        $validateAndBuildDatasetFilter($data['dataset_filter'], $childrenDatasetFilter);
-                    }
+                if ($data['dataset_filter'] !== null) {
+                    $validateAndBuildDatasetFilter($data['dataset_filter'], $childrenDatasetFilter);
                 }
             }
         };
 
-        foreach ($request->datasetFilters as $dataset)  {
+        foreach ($request->datasetFilters as $dataset) {
             $datasetFilter = null;
             $validateAndBuildDatasetFilter($dataset, $datasetFilter);
 
@@ -387,6 +472,7 @@ final class AddRule
      * @param AddRuleRequest $request
      * @param DatasetFilter[] $datasets
      *
+     * @throws AssertionFailedException
      * @return NewRule
      */
     private function createRuleFromRequest(AddRuleRequest $request, array $datasets): NewRule
@@ -394,7 +480,9 @@ final class AddRule
         return new NewRule(
             name: $request->name,
             description: $request->description,
+            applyToAllContacts: $request->applyToAllContacts,
             linkedContactIds: $request->contactIds,
+            applyToAllContactGroups: $request->applyToAllContactGroups,
             linkedContactGroupIds: $request->contactGroupIds,
             datasetFilters: $datasets,
             isEnabled: $request->isEnabled
@@ -417,8 +505,7 @@ final class AddRule
         }
 
         // convert recursively DatasetFilter entities to array
-        $datasetFilterToArray = function (DatasetFilter $datasetFilter) use (&$datasetFilterToArray): array
-        {
+        $datasetFilterToArray = function (DatasetFilter $datasetFilter) use (&$datasetFilterToArray): array {
             $data['type'] = $datasetFilter->getType();
             $data['resources'] = $datasetFilter->getResourceIds();
             $data['dataset_filter'] = null;
@@ -437,6 +524,8 @@ final class AddRule
         $response->isEnabled = $rule->isEnabled();
         $response->contactIds = $rule->getLinkedContactIds();
         $response->contactGroupIds = $rule->getLinkedContactGroupIds();
+        $response->applyToAllContacts = $rule->doesApplyToAllContacts();
+        $response->applyToAllContactGroups = $rule->doesApplyToAllContactGroups();
 
         foreach ($rule->getDatasetFilters() as $datasetFilter) {
             $response->datasetFilters[] = $datasetFilterToArray($datasetFilter);

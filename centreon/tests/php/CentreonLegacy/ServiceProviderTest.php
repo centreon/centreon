@@ -1,26 +1,29 @@
 <?php
-/**
- * Copyright 2019 Centreon
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
  */
 
 namespace CentreonLegacy;
 
-use PHPUnit\Framework\TestCase;
 use Centreon\Test\Mock;
+use PHPUnit\Framework\TestCase;
 use Pimple\Container;
-use CentreonLegacy\ServiceProvider;
 
 /**
  * @group CentreonLegacy
@@ -28,8 +31,8 @@ use CentreonLegacy\ServiceProvider;
  */
 class ServiceProviderTest extends TestCase
 {
-
     protected $container;
+
     protected $provider;
 
     protected function setUp(): void
@@ -39,8 +42,8 @@ class ServiceProviderTest extends TestCase
         $centreon_path = '_PATH_';
 
         $this->provider = new ServiceProvider();
-        $this->container = new Container;
-        $this->container['configuration_db'] = new Mock\CentreonDB;
+        $this->container = new Container();
+        $this->container['configuration_db'] = new Mock\CentreonDB();
 
         $this->provider->register($this->container);
     }
@@ -51,7 +54,7 @@ class ServiceProviderTest extends TestCase
      * @covers \CentreonLegacy\ServiceProvider::registerModule
      * @covers \CentreonLegacy\ServiceProvider::registerWidget
      */
-    public function testCheckServicesByList()
+    public function testCheckServicesByList(): void
     {
         $checkList = [
             ServiceProvider::CONFIGURATION => Core\Configuration\Configuration::class,
@@ -61,6 +64,11 @@ class ServiceProviderTest extends TestCase
             ServiceProvider::CENTREON_LEGACY_MODULE_LICENSE => Core\Module\License::class,
             ServiceProvider::CENTREON_LEGACY_LICENSE => Core\Module\License::class, // alias
             ServiceProvider::CENTREON_LEGACY_WIDGET_INFORMATION => Core\Widget\Information::class,
+            ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER => Core\Migration\MigrationLauncher::class,
+            ServiceProvider::CENTREON_LEGACY_CACHE_CLEARER => Core\Cache\CacheClearer::class,
+            ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS => Core\Module\ModuleUpgradeProgressRepository::class,
+            ServiceProvider::CENTREON_LEGACY_PENDING_CACHE_CLEAR => Core\Cache\PendingCacheClearRepository::class,
+            ServiceProvider::CENTREON_LEGACY_LOCK_FACTORY => \Symfony\Component\Lock\LockFactory::class,
         ];
 
         // check list of services
@@ -74,9 +82,59 @@ class ServiceProviderTest extends TestCase
     }
 
     /**
+     * A module object only reaches the services its locator lists: a missing one fails at install or upgrade time.
+     */
+    public function testModuleObjectsReachTheServicesTheyUse(): void
+    {
+        // Registered by the Centreon service provider.
+        $this->container['filesystem'] = $this->createMock(\Symfony\Component\Filesystem\Filesystem::class);
+        $this->container['finder'] = $this->createMock(\Symfony\Component\Finder\Finder::class);
+        $this->container[ServiceProvider::CENTREON_LEGACY_UTILS] = $this->createMock(Core\Utils\Utils::class);
+        $this->container[ServiceProvider::CENTREON_LEGACY_MODULE_INFORMATION] = $this->createMock(Core\Module\Information::class);
+
+        $checkList = [
+            ServiceProvider::CENTREON_LEGACY_MODULE_INSTALLER => [
+                ['mod-name'],
+                ['filesystem', 'configuration_db', ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER, ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS],
+            ],
+            ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADER => [
+                ['mod-name', 1],
+                [
+                    'finder',
+                    'filesystem',
+                    'configuration_db',
+                    ServiceProvider::CENTREON_LEGACY_MIGRATION_LAUNCHER,
+                    ServiceProvider::CENTREON_LEGACY_CACHE_CLEARER,
+                    ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS,
+                ],
+            ],
+            ServiceProvider::CENTREON_LEGACY_MODULE_REMOVER => [
+                ['mod-name', 1],
+                ['filesystem', 'configuration_db', ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADE_PROGRESS],
+            ],
+        ];
+
+        foreach ($checkList as $serviceName => [$arguments, $usedServices]) {
+            $module = $this->container[$serviceName](...$arguments);
+            $services = (new \ReflectionProperty(Core\Module\Module::class, 'services'))->getValue($module);
+
+            foreach ($usedServices as $usedService) {
+                $this->assertTrue($services->has($usedService), \sprintf('%s cannot reach %s', $serviceName, $usedService));
+            }
+        }
+
+        // Shared: suspending the clears of a batch must reach every module of it.
+        $upgrader = $this->container[ServiceProvider::CENTREON_LEGACY_MODULE_UPGRADER]('mod-name', 1);
+        $this->assertSame(
+            $this->container[ServiceProvider::CENTREON_LEGACY_CACHE_CLEARER],
+            (new \ReflectionProperty(Core\Module\Module::class, 'services'))->getValue($upgrader)->get(ServiceProvider::CENTREON_LEGACY_CACHE_CLEARER),
+        );
+    }
+
+    /**
      * Check CentreonRestHttp service
      */
-    public function testRegisterRestHttp()
+    public function testRegisterRestHttp(): void
     {
         $this->assertTrue($this->container->offsetExists(ServiceProvider::CENTREON_REST_HTTP));
         $service = $this->container->offsetGet(ServiceProvider::CENTREON_REST_HTTP);
@@ -88,7 +146,7 @@ class ServiceProviderTest extends TestCase
      * @covers \CentreonLegacy\ServiceProvider::registerModule
      * @covers \CentreonLegacy\ServiceProvider::registerWidget
      */
-    public function testCheckServicesByModuleList()
+    public function testCheckServicesByModuleList(): void
     {
         // mock some of services
         $this->container[ServiceProvider::CENTREON_LEGACY_UTILS] = $this->createMock(Core\Utils\Utils::class);
@@ -155,7 +213,7 @@ class ServiceProviderTest extends TestCase
     /**
      * @covers \CentreonLegacy\ServiceProvider::order
      */
-    public function testOrder()
+    public function testOrder(): void
     {
         $this->assertEquals(0, $this->provider::order());
     }

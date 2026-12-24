@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,8 +27,8 @@ use Centreon\Domain\Common\Assertion\Assertion;
 
 class NewExtraTimePeriod
 {
-    public const MIN_DAY_RANGE_LENGTH = 1,
-                 MAX_DAY_RANGE_LENGTH = 2048;
+    public const MIN_DAY_RANGE_LENGTH = 1;
+    public const MAX_DAY_RANGE_LENGTH = 2048;
 
     /**
      * @param string $dayRange

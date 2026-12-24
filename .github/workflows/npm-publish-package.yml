@@ -1,0 +1,119 @@
+name: npm-publish-package
+
+on:
+  workflow_call:
+    inputs:
+      package_directory:
+        required: true
+        type: string
+
+jobs:
+  get-environment:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/get-environment.yml
+    with:
+      version_file: .version.centreon-web
+
+  publish-package:
+    if: |
+      needs.get-environment.outputs.skip_workflow == 'false' &&
+      github.event.pull_request.head.repo.fork != true
+    needs: [get-environment]
+
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write  # Required for npm OIDC trusted publishing
+
+    env:
+      PACKAGE_DIRECTORY: ${{ inputs.package_directory }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get current package information
+        id: get-package-info
+        run: |
+          echo "current_package_version=`cat package.json | jq -r '.version'`" >> $GITHUB_OUTPUT
+          echo "package_name=`cat package.json | jq -r '.name'`" >> $GITHUB_OUTPUT
+        shell: bash
+        working-directory: ${{ env.PACKAGE_DIRECTORY }}
+
+      - name: Get next package version
+        id: get-next-package-version
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CURRENT_VERSION: ${{ steps.get-package-info.outputs.current_package_version }}
+          PACKAGE_NAME: ${{ steps.get-package-info.outputs.package_name }}
+          PACKAGE_DIRECTORY: ${{ inputs.package_directory }}
+          TAG: ${{ github.ref_name == 'develop' && 'latest' || github.head_ref || github.ref_name }}
+          STABILITY: ${{ needs.get-environment.outputs.stability }}
+          MAJOR_VERSION: ${{ needs.get-environment.outputs.major_version }}
+        with:
+          script: |
+            const getPackageInformations = async () => {
+              const response = await fetch(`https://registry.npmjs.org/${process.env.PACKAGE_NAME}`);
+              return await response.json();
+            }
+
+            try {
+              // a semver prerelease only accepts alphanumerics, dots and hyphens, and npm strips the leading zeros of numeric identifiers
+              const tag = process.env.TAG
+                .replace(/[^0-9A-Za-z.-]+/g, '-')
+                .replace(/(^|\.)0+(?=\d+(\.|$))/g, '$1');
+              core.setOutput("tag", tag);
+
+              const package = await getPackageInformations();
+              const existingPackageVersion = package['dist-tags'][tag];
+
+              if (existingPackageVersion) {
+                core.info(`Existing package version for tag ${tag}: ${existingPackageVersion}`);
+              }
+
+              let minorVersion = 0;
+              if (process.env.STABILITY === 'unstable') {
+                const semverMajorVersion = process.env.MAJOR_VERSION.replace('.0', '.');
+                while (`${semverMajorVersion}.${minorVersion}` in package.versions) {
+                  minorVersion++;
+                }
+                core.setOutput("package_version", `${semverMajorVersion}.${minorVersion}`);
+              } else {
+                while (`${process.env.CURRENT_VERSION}-${tag}.${minorVersion}` in package.versions) {
+                  minorVersion++;
+                }
+                core.setOutput("package_version", `${process.env.CURRENT_VERSION}-${tag}.${minorVersion}`);
+              }
+            } catch (error) {
+              core.setFailed(error.message);
+            }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Write NPM package version
+        env:
+          PACKAGE_VERSION: ${{ steps.get-next-package-version.outputs.package_version }}
+        run: npm version "$PACKAGE_VERSION" --no-commit-hooks --no-git-tag-version --no-workspaces-update
+        working-directory: ${{ env.PACKAGE_DIRECTORY }}
+
+      - name: Publish npm package ${{ steps.get-package-info.outputs.package_name }}@${{ steps.get-next-package-version.outputs.package_version }} (${{ steps.get-next-package-version.outputs.tag }})
+        env:
+          TAG: ${{ steps.get-next-package-version.outputs.tag }}
+        run: npm publish --access=public --tag="$TAG"
+        working-directory: ${{ env.PACKAGE_DIRECTORY }}
+
+  set-skip-label:
+    permissions:
+      contents: read
+      pull-requests: write
+    needs: [get-environment, publish-package]
+    if: |
+      needs.get-environment.outputs.skip_workflow == 'false' &&
+      ! cancelled() &&
+      ! contains(needs.*.result, 'failure') &&
+      ! contains(needs.*.result, 'cancelled')
+    uses: ./.github/workflows/set-pull-request-skip-label.yml

@@ -1,14 +1,13 @@
 <?php
 
 /*
- * Copyright 2005-2021 CENTREON
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -22,99 +21,118 @@
 
 namespace CentreonClapi;
 
-require_once "centreonObject.class.php";
-require_once "centreonUtils.class.php";
-require_once "centreonTimePeriod.class.php";
-require_once "Centreon/Object/Contact/Contact.php";
-require_once "Centreon/Object/Command/Command.php";
-require_once "Centreon/Object/Relation/Contact/Command/Host.php";
-require_once "Centreon/Object/Relation/Contact/Command/Service.php";
-require_once "centreonLDAP.class.php";
+use Centreon_Object_Contact;
+use Exception;
+use PDOException;
+use Pimple\Container;
+
+require_once 'centreonObject.class.php';
+require_once 'centreonUtils.class.php';
+require_once 'centreonTimePeriod.class.php';
+require_once 'Centreon/Object/Contact/Contact.php';
+require_once 'Centreon/Object/Command/Command.php';
+require_once 'Centreon/Object/Relation/Contact/Command/Host.php';
+require_once 'Centreon/Object/Relation/Contact/Command/Service.php';
+require_once 'centreonLDAP.class.php';
 
 /**
- * Class representating relation between a contact and his LDAP configuration
+ * Class
+ *
+ * @class CentreonLDAPContactRelation
+ * @package CentreonClapi
+ * @description Class representating relation between a contact and his LDAP configuration
  */
 class CentreonLDAPContactRelation extends CentreonObject
 {
     private const ORDER_NAME = 0;
-    private const LDAP_PARAMETER_NAME = "ar_name";
+    private const LDAP_PARAMETER_NAME = 'ar_name';
 
-    /**
-     * @var int
-     */
-    protected $register;
+    /** @var string[] */
     public static $aDepends = [
         'CONTACT',
-        'LDAP'
+        'LDAP',
     ];
 
+    /** @var CentreonLdap */
+    public $ldap;
+
+    /** @var Centreon_Object_Contact */
+    public $contact;
+
+    /** @var int */
+    protected $register = 1;
+
     /**
-     * Constructor
-     * @param \Pimple\Container $dependencyInjector
-     * @return void
+     * CentreonLDAPContactRelation constructor
+     *
+     * @param Container $dependencyInjector
+     *
+     * @throws PDOException
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         parent::__construct($dependencyInjector);
         $this->ldap = new CentreonLdap($dependencyInjector);
-        $this->contact = new \Centreon_Object_Contact($dependencyInjector);
-        $this->action = "LDAPCONTACT";
-        $this->register = 1;
+        $this->contact = new Centreon_Object_Contact($dependencyInjector);
+        $this->action = 'LDAPCONTACT';
         $this->activateField = 'contact_activate';
     }
 
     /**
-    * @param string $parameters
-    * @throws CentreonClapiException
-    */
+     * @param string $parameters
+     * @throws CentreonClapiException
+     */
     public function initUpdateParameters(string $parameters): void
     {
         $params = explode($this->delim, $parameters);
         if (count($params) < self::NB_UPDATE_PARAMS) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        $params[self::ORDER_NAME] = str_replace(" ", "_", $params[self::ORDER_NAME]);
+        $params[self::ORDER_NAME] = str_replace(' ', '_', $params[self::ORDER_NAME]);
     }
 
     /**
      * Export data
      *
-     * @param string|null $filterName
+     * @param null $filterName
+     *
+     * @throws Exception
      * @return bool
      */
     public function export($filterName = null): bool
     {
-        if (!$this->canBeExported($filterName)) {
+        if (! $this->canBeExported($filterName)) {
             return false;
         }
 
         $labelField = $this->contact->getUniqueLabelField();
-        $filters = ["contact_register" => $this->register];
-        if (!is_null($filterName)) {
+        $filters = ['contact_register' => $this->register];
+        if (! is_null($filterName)) {
             $filters[$labelField] = $filterName;
         }
         $contacts = $this->contact->getList(
-            "*",
+            '*',
             -1,
             0,
             $labelField,
             'ASC',
             $filters,
-            "AND"
+            'AND'
         );
         foreach ($contacts as $contact) {
             foreach ($contact as $parameter => $value) {
-                if (!empty($value) && !in_array($parameter, $this->exportExcludedParams) && $parameter === "ar_id") {
+                if (! empty($value) && ! in_array($parameter, $this->exportExcludedParams) && $parameter === 'ar_id') {
                     $value = $this->ldap->getObjectName($value);
                     $value = CentreonUtils::convertLineBreak($value);
                     echo $this->action . $this->delim
-                    . "setparam" . $this->delim
+                    . 'setparam' . $this->delim
                     . $contact[$this->contact->getUniqueLabelField()] . $this->delim
                     . self::LDAP_PARAMETER_NAME . $this->delim
                     . $value . "\n";
                 }
             }
         }
+
         return true;
     }
 }

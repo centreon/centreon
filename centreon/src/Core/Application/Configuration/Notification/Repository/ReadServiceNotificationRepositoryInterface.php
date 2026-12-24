@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace Core\Application\Configuration\Notification\Repository;
 
 use Core\Domain\Configuration\Notification\Model\NotifiedContact;
 use Core\Domain\Configuration\Notification\Model\NotifiedContactGroup;
+use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 
 interface ReadServiceNotificationRepositoryInterface
 {
@@ -39,8 +40,26 @@ interface ReadServiceNotificationRepositoryInterface
     /**
      * @param int $hostId
      * @param int $serviceId
+     * @param AccessGroup[] $accessGroups
+     *
+     * @return NotifiedContact[]
+     */
+    public function findNotifiedContactsByIdAndAccessGroups(int $hostId, int $serviceId, array $accessGroups): array;
+
+    /**
+     * @param int $hostId
+     * @param int $serviceId
      *
      * @return NotifiedContactGroup[]
      */
     public function findNotifiedContactGroupsById(int $hostId, int $serviceId): array;
+
+    /**
+     * @param int $hostId
+     * @param int $serviceId
+     * @param AccessGroup[] $accessGroups
+     *
+     * @return NotifiedContactGroup[]
+     */
+    public function findNotifiedContactGroupsByIdAndAccessGroups(int $hostId, int $serviceId, array $accessGroups): array;
 }

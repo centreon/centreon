@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,14 +34,14 @@ interface AuthenticationRepositoryInterface
      * @param int $providerConfigurationId Provider configuration id
      * @param int $contactId Contact id
      * @param ProviderToken $providerToken Provider token
-     * @param ProviderToken $providerRefreshToken Provider refresh token
+     * @param ProviderToken|null $providerRefreshToken Provider refresh token
      */
     public function addAuthenticationTokens(
         string $sessionToken,
         int $providerConfigurationId,
         int $contactId,
         ProviderToken $providerToken,
-        ?ProviderToken $providerRefreshToken
+        ?ProviderToken $providerRefreshToken,
     ): void;
 
     /**
@@ -61,11 +61,16 @@ interface AuthenticationRepositoryInterface
     public function updateAuthenticationTokens(AuthenticationTokens $authenticationTokens): void;
 
     /**
+     * @param ProviderToken $providerToken
+     */
+    public function updateProviderToken(ProviderToken $providerToken): void;
+
+    /**
      * Updates the provider token.
      *
      * @param NewProviderToken $providerToken
      */
-    public function updateProviderToken(NewProviderToken $providerToken): void;
+    public function updateProviderTokenExpirationDate(NewProviderToken $providerToken): void;
 
     /**
      * Delete a security token.

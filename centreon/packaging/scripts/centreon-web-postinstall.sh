@@ -2,23 +2,28 @@
 
 manageUsersAndGroups() {
   echo "Managing users and groups for apache ..."
+
+  # centreon-engine, centreon-broker and centreon-gorgone are no longer guaranteed to be
+  # installed alongside centreon-web (it is now a standalone package), so only add apache
+  # to the groups that actually exist. usermod -a -G fails atomically if any listed group
+  # is missing, which would otherwise leave apache out of the (always present) centreon
+  # group too.
+  local optional_groups=""
+  for grp in centreon-engine centreon-broker centreon-gorgone; do
+    getent group "$grp" >/dev/null 2>&1 && optional_groups="${optional_groups}${grp},"
+  done
+
   if [ "$1" = "rpm" ]; then
-    usermod apache -a -G nagios,centreon-engine,centreon-broker,centreon-gorgone,centreon
-    usermod nagios -a -G apache
-    usermod centreon-gorgone -a -G apache
+    usermod apache -a -G "${optional_groups}centreon"
+    getent passwd centreon-gorgone >/dev/null 2>&1 && usermod centreon-gorgone -a -G apache
+    getent passwd centreon-broker >/dev/null 2>&1 && usermod centreon-broker -a -G apache
     usermod centreon -a -G apache
   else
-    usermod www-data -a -G centreon-engine,centreon-broker,centreon-gorgone,centreon
-    usermod centreon-gorgone -a -G www-data
+    usermod www-data -a -G "${optional_groups}centreon"
+    getent passwd centreon-gorgone >/dev/null 2>&1 && usermod centreon-gorgone -a -G www-data
+    getent passwd centreon-broker >/dev/null 2>&1 && usermod centreon-broker -a -G www-data
     usermod centreon -a -G www-data
   fi
-}
-
-fixInstallDirectoryRights() {
-  # https://github.com/goreleaser/nfpm/issues/738
-  echo "Forcing rights of centreon install directory ..."
-  chown -R centreon:centreon /usr/share/centreon/www/install
-  chmod -R 0775 /usr/share/centreon/www/install
 }
 
 updateConfigurationFiles() {
@@ -26,29 +31,71 @@ updateConfigurationFiles() {
   export HOUR=$(awk 'BEGIN{srand(); print int(rand()*24)}')
   sed -i -E "s/0\s0(.*)centreon\-send\-stats\.php(.*)/$MIN $HOUR\1centreon-send-stats.php\2/" /etc/cron.d/centreon
 
-  # Create HASH secret for Symfony application
-  echo "Updating APP_SECRET in centreon environment file ..."
-  REPLY=($(dd if=/dev/urandom bs=32 count=1 status=none | /usr/bin/php -r "echo bin2hex(fread(STDIN, 32));")); sed -i "s/%APP_SECRET%/$REPLY/g" /usr/share/centreon/.env*
+  if grep -REq "%APP_SECRET%" /usr/share/centreon/.env*; then
+    # Create HASH secret for Symfony application
+    echo "Updating APP_SECRET in centreon environment files ..."
+    REPLY=($(dd if=/dev/urandom bs=32 count=1 status=none | /usr/bin/php -r "echo bin2hex(fread(STDIN, 32));")); sed -i "s/%APP_SECRET%/$REPLY/g" /usr/share/centreon/.env*
+  fi
 
   echo "Updating centreon perl configuration files to central mode ..."
   sed -i -e "s/\$instance_mode = \"poller\";/\$instance_mode = \"central\";/g" /etc/centreon/conf.pm
   sed -i -e 's/mode => 1/mode => 0/g' /etc/centreon/centreontrapd.pm
 }
 
-setTimezone() {
-  PHP_TIMEZONE=$(php -r '
-    $timezoneName = timezone_name_from_abbr(trim(shell_exec("date \"+%Z\"")));
-    if (date_default_timezone_set($timezoneName) === false) {
-      $timezoneName = "UTC";
-    }
-    echo $timezoneName;
-  ' 2>/dev/null || echo "UTC")
-
-  echo "Setting php timezone to ${PHP_TIMEZONE} ..."
+setPhpTimezone() {
   if [ "$1" = "rpm" ]; then
-    sed -i "s#^date.timezone = .*#date.timezone = ${PHP_TIMEZONE}#" /etc/php.d/50-centreon.ini
+    PHP_CONFIG_DIR="/etc/php.d"
+    PHP_CONFIG_FILE="20-timezone.ini"
   else
-    sed -i "s#^date.timezone = .*#date.timezone = ${PHP_TIMEZONE}#" /etc/php/8.1/mods-available/centreon.ini
+    PHP_CONFIG_DIR="/etc/php/@PHP_MIN_VERSION@/mods-available"
+    PHP_CONFIG_FILE="timezone.ini"
+  fi
+
+  if grep -REq "^date.timezone" $PHP_CONFIG_DIR; then
+    echo "Php timezone already set, skipping automatic configuration..."
+  else
+    PHP_TIMEZONE=$(php -r '
+      function getMachineTimezone() {
+        foreach (["cat /etc/timezone 2> /dev/null", "date \"+%Z\""] as $shellCommand) {
+          $timezoneName = trim(shell_exec($shellCommand));
+          if (!empty($timezoneName)) {
+            if (date_default_timezone_set($timezoneName) === false) {
+              $timezoneName = timezone_name_from_abbr($timezoneName);
+            }
+
+            if (!empty($timezoneName) && date_default_timezone_set($timezoneName) !== false) {
+              return $timezoneName;
+            }
+          }
+        }
+
+        return "UTC";
+      }
+
+      echo getMachineTimezone();
+    ' 2>/dev/null || echo "UTC")
+
+    echo "Setting php timezone to ${PHP_TIMEZONE} ..."
+    echo "date.timezone = ${PHP_TIMEZONE}" >> $PHP_CONFIG_DIR/$PHP_CONFIG_FILE
+    if [ "$1" = "deb" ]; then
+      phpenmod -v @PHP_MIN_VERSION@ timezone
+    fi
+  fi
+}
+
+migratePhpTimezone() {
+  if [ "$1" = "deb" ]; then
+    OLD_PHP_CONFIG_DIR="/etc/php/8.1/mods-available"
+    PHP_CONFIG_DIR="/etc/php/@PHP_MIN_VERSION@/mods-available"
+    PHP_CONFIG_FILE="timezone.ini"
+
+    if ! grep -REq "^date.timezone" $PHP_CONFIG_DIR && test -d $OLD_PHP_CONFIG_DIR && PHP_TIMEZONE=$(grep -RE "^date.timezone\s*=\s*.+" $OLD_PHP_CONFIG_DIR 2>/dev/null | head -n 1 | cut -d "=" -f2 | tr -d '[:space:]'); then
+      if [ -n "${PHP_TIMEZONE}" ]; then
+        echo "Setting php timezone to ${PHP_TIMEZONE} ..."
+        echo "date.timezone = ${PHP_TIMEZONE}" >> $PHP_CONFIG_DIR/$PHP_CONFIG_FILE
+        phpenmod -v @PHP_MIN_VERSION@ timezone
+      fi
+    fi
   fi
 }
 
@@ -75,30 +122,121 @@ manageLocales() {
   fi
 }
 
+fixPhpFpmDefaultPoolAclUsers() {
+  # AlmaLinux 10 (and minimal installs): php-fpm's default www.conf lists nginx in
+  # listen.acl_users, but nginx may not be installed. Remove it to prevent FPM init failure.
+  if [ "$1" = "rpm" ] && [ -f /etc/php-fpm.d/www.conf ] && ! id -u nginx &>/dev/null 2>&1; then
+    sed -i -E \
+      -e 's/^(listen\.acl_users\s*=\s*.+),\s*nginx\s*$/\1/' \
+      -e 's/^(listen\.acl_users\s*=\s*)nginx\s*,\s*/\1/' \
+      /etc/php-fpm.d/www.conf
+  fi
+}
+
 manageApacheAndPhpFpm() {
   echo "Managing apache and php fpm configuration and services ..."
   if [ "$1" = "rpm" ]; then
+    fixPhpFpmDefaultPoolAclUsers "$1"
+    systemctl daemon-reload ||:
     systemctl restart php-fpm || :
     systemctl restart httpd || :
   else
-    update-alternatives --set php /usr/bin/php8.1 > /dev/null 2>&1 || :
-    a2enmod headers proxy_fcgi setenvif proxy rewrite alias proxy proxy_fcgi > /dev/null 2>&1 || :
-    a2enconf php8.1-fpm > /dev/null 2>&1 || :
+    update-alternatives --set php /usr/bin/php@PHP_MIN_VERSION@ > /dev/null 2>&1 || :
+    a2enmod headers proxy proxy_fcgi proxy_wstunnel setenvif rewrite alias > /dev/null 2>&1 || :
+    a2enconf php@PHP_MIN_VERSION@-fpm > /dev/null 2>&1 || :
     a2dissite 000-default > /dev/null 2>&1 || :
     a2ensite centreon > /dev/null 2>&1 || :
-    systemctl restart php8.1-fpm || :
+    systemctl daemon-reload ||:
+    systemctl restart php@PHP_MIN_VERSION@-fpm || :
     systemctl restart apache2 || :
   fi
 }
 
 rebuildSymfonyCache() {
-  echo "Rebuilding Centreon application cache ..."
-  rm -rf /var/cache/centreon/symfony
+  if [ "$1" = "deb" ]; then
+    echo "Rebuilding Centreon application cache ..."
+    rm -rf /var/cache/centreon/symfony
+    su - www-data -s /bin/bash -c "/usr/share/centreon/bin/console cache:clear -q" || :
+    rm -rf /var/cache/centreon/symfony.new
+    su - www-data -s /bin/bash -c "/usr/share/centreon/bin/console.new cache:clear -q" || :
+  fi
+}
 
+fixSymfonyCacheRights() {
+  # MON-69138
+  SYMFONY_CACHE_DIR="/var/cache/centreon/symfony"
+  if [ -d "$SYMFONY_CACHE_DIR" ]; then
+    if [ "$1" = "rpm" ]; then
+      chown -R apache:apache "$SYMFONY_CACHE_DIR"
+    else
+      chown -R www-data:www-data "$SYMFONY_CACHE_DIR"
+    fi
+    chmod 755 "$SYMFONY_CACHE_DIR"
+  fi
+}
+
+fixCentreonCronPermissions() {
+  # MON-146883
+  # Override permissions for cron scripts
+  chmod 0755 /usr/share/centreon/cron/outdated-token-removal.php
+  chown -R centreon:centreon /usr/share/centreon/cron/outdated-token-removal.php
+
+  # Update log files permissions which have been potentially created by centreon user
+  LOG_FILES=(
+    "/var/log/centreon/centreon-tokens.log"
+  )
+  for LOG_FILE in "${LOG_FILES[@]}"; do
+    if [ -f "$LOG_FILE" ]; then
+      if [ "$1" = "rpm" ]; then
+        chown apache:apache "$LOG_FILE"
+      else
+        chown www-data:www-data "$LOG_FILE"
+      fi
+    fi
+  done
+}
+
+archiveLegacyPhpFpmLog() {
+  # php-fpm now writes to /var/log/centreon/prod.web.log. On deb the previous
+  # error log lives at a php-version-dependent path that logrotate does not
+  # cover, so it would linger and keep growing. Archive it as ".old" rather
+  # than deleting it, and let the administrator know.
+  if [ "$1" = "deb" ]; then
+    for old_log in /var/log/php*-fpm-centreon-error.log; do
+      if [ -f "$old_log" ]; then
+        mv "$old_log" "${old_log}.old"
+        echo "NOTICE: php-fpm now writes to /var/log/centreon/prod.web.log. Previous log archived as ${old_log}.old (not covered by logrotate; remove it manually once no longer needed)."
+      fi
+    done
+  fi
+}
+
+fixWebLogPermissions() {
+  # prod.web.log must be group-writable: console commands run by the web server
+  # group (e.g. centreon-broker) append to it. The application creates its log
+  # files that way itself, so other log files need nothing here. prod.web.log
+  # is the exception, because it is also PHP-FPM's error_log and PHP-FPM
+  # creates it 0644 whatever the settings: create it first.
+  # Fixing an existing file is only needed for existing configurations, where
+  # older versions created it 0644. Remove that part once upgrades from those
+  # versions are no longer supported.
+  WEB_LOG_FILE="/var/log/centreon/prod.web.log"
+  WEB_USER="www-data"
   if [ "$1" = "rpm" ]; then
-    su - apache -s /bin/bash -c "/usr/share/centreon/bin/console cache:clear"
-  else
-    su - www-data -s /bin/bash -c "/usr/share/centreon/bin/console cache:clear"
+    WEB_USER="apache"
+  fi
+  if [ -L "$WEB_LOG_FILE" ]; then
+    return 0
+  fi
+  if [ ! -e "$WEB_LOG_FILE" ]; then
+    # Normally created by the package (same attributes as in centreon-poller).
+    if [ ! -d "/var/log/centreon" ]; then
+      install -d -o centreon -g centreon -m 0774 /var/log/centreon
+    fi
+    install -o "$WEB_USER" -g "$WEB_USER" -m 0664 /dev/null "$WEB_LOG_FILE"
+  elif [ -f "$WEB_LOG_FILE" ]; then
+    chgrp "$WEB_USER" "$WEB_LOG_FILE"
+    chmod 0664 "$WEB_LOG_FILE"
   fi
 }
 
@@ -119,20 +257,27 @@ fi
 case "$action" in
   "1" | "install")
     manageUsersAndGroups $package_type
-    fixInstallDirectoryRights
     updateConfigurationFiles
     updateGorgoneConfiguration
     manageLocales $package_type
+    setPhpTimezone $package_type
     manageApacheAndPhpFpm $package_type
+    fixSymfonyCacheRights $package_type
+    fixCentreonCronPermissions $package_type
+    fixWebLogPermissions $package_type
     ;;
   "2" | "upgrade")
     manageUsersAndGroups $package_type
-    fixInstallDirectoryRights
     updateConfigurationFiles
     updateGorgoneConfiguration
     manageLocales $package_type
+    migratePhpTimezone $package_type
     manageApacheAndPhpFpm $package_type
+    fixSymfonyCacheRights $package_type
     rebuildSymfonyCache $package_type
+    fixCentreonCronPermissions $package_type
+    archiveLegacyPhpFpmLog $package_type
+    fixWebLogPermissions $package_type
     ;;
   *)
     # $1 == version being installed

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -135,7 +135,7 @@ it('should throw an exception when host severity level is too low', function ():
         ->getMessage()
 );
 
-it('should throw an exception when host severity name is set empty', function () {
+it('should throw an exception when host severity name is set empty', function (): void {
     $hostSeverity = new HostSeverity(
         1,
         $this->severityName,
@@ -150,7 +150,7 @@ it('should throw an exception when host severity name is set empty', function ()
         ->getMessage()
 );
 
-it('should throw an exception when host severity name is set too long', function () {
+it('should throw an exception when host severity name is set too long', function (): void {
     $hostSeverity = new HostSeverity(
         1,
         $this->severityName,
@@ -169,7 +169,7 @@ it('should throw an exception when host severity name is set too long', function
     )->getMessage()
 );
 
-it('should throw an exception when host severity alias is set empty', function () {
+it('should throw an exception when host severity alias is set empty', function (): void {
     $hostSeverity = new HostSeverity(
         1,
         $this->severityName,
@@ -184,7 +184,7 @@ it('should throw an exception when host severity alias is set empty', function (
         ->getMessage()
 );
 
-it('should throw an exception when host severity alias is set too long', function () {
+it('should throw an exception when host severity alias is set too long', function (): void {
     $hostSeverity = new HostSeverity(
         1,
         $this->severityName,
@@ -203,7 +203,7 @@ it('should throw an exception when host severity alias is set too long', functio
     )->getMessage()
 );
 
-it('should throw an exception when host severity level is set too high', function () {
+it('should throw an exception when host severity level is set too high', function (): void {
     $hostSeverity = new HostSeverity(
         1,
         $this->severityName,
@@ -218,7 +218,7 @@ it('should throw an exception when host severity level is set too high', functio
         ->getMessage()
 );
 
-it('should throw an exception when host severity level is set too low', function () {
+it('should throw an exception when host severity level is set too low', function (): void {
     $hostSeverity = new HostSeverity(
         1,
         $this->severityName,

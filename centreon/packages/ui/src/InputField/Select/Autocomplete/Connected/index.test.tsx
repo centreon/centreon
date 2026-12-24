@@ -1,17 +1,21 @@
 import {
-  render,
-  fireEvent,
-  waitFor,
-  RenderResult,
   act,
-  resetMocks,
+  fireEvent,
+  getFetchCall,
   mockResponse,
-  getFetchCall
+  type RenderResult,
+  render,
+  resetMocks,
+  waitFor
 } from '../../../../../test/testRenderer';
-import buildListingEndpoint from '../../../../api/buildListingEndpoint';
-import { ConditionsSearchParameter } from '../../../../api/buildListingEndpoint/models';
-import TestQueryProvider from '../../../../api/TestQueryProvider';
+import fetchMock from 'jest-fetch-mock';
 
+import buildListingEndpoint from '../../../../api/buildListingEndpoint';
+import type {
+  BuildListingEndpointParameters,
+  ConditionsSearchParameter
+} from '../../../../api/buildListingEndpoint/models';
+import TestQueryProvider from '../../../../api/TestQueryProvider';
 import SingleConnectedAutocompleteField from './Single';
 
 const label = 'Connected Autocomplete';
@@ -31,13 +35,17 @@ const optionsData = {
 
 const baseEndpoint = 'endpoint';
 
-const getEndpoint = (parameters): string => {
+const getEndpoint = (
+  parameters: BuildListingEndpointParameters['parameters']
+): string => {
   return buildListingEndpoint({ baseEndpoint, parameters });
 };
 
 interface Props {
   searchConditions?: Array<ConditionsSearchParameter>;
 }
+
+const mockParams = { headers: { 'Content-Type': 'application/json' } };
 
 const renderSingleConnectedAutocompleteField = (
   { searchConditions }: Props = { searchConditions: undefined }
@@ -58,7 +66,7 @@ const renderSingleConnectedAutocompleteField = (
 describe(SingleConnectedAutocompleteField, () => {
   beforeEach(() => {
     resetMocks();
-    mockResponse({ data: optionsData });
+    mockResponse({ data: optionsData, options: mockParams });
   });
 
   it('populates options with the first page result from the endpoint request', async () => {
@@ -95,8 +103,8 @@ describe(SingleConnectedAutocompleteField, () => {
     });
 
     await waitFor(() => {
-      expect(getFetchCall(2)).toEqual(
-        `${baseEndpoint}?page=1&search=%7B%22%24and%22%3A%5B%7B%22%24or%22%3A%5B%7B%22host.name%22%3A%7B%22%24lk%22%3A%22%25My%20Option%202%25%22%7D%7D%5D%7D%5D%7D`
+      expect(decodeURIComponent(getFetchCall(2) as string)).toEqual(
+        'endpoint?page=1&search={"$and":[{"$and":[{"host.name":{"$lk":"%My Option 2%"}}]}]}'
       );
     });
   });
@@ -120,5 +128,40 @@ describe(SingleConnectedAutocompleteField, () => {
         `${baseEndpoint}?page=1&search=%7B%22%24and%22%3A%5B%7B%22%24or%22%3A%5B%7B%22parent_name%22%3A%7B%22%24eq%22%3A%22Centreon-Server%22%7D%7D%5D%7D%5D%7D`
       );
     });
+  });
+
+  it('leaves no request rejected unhandled when it is closed while its options load', async () => {
+    const unhandledRejections: Array<unknown> = [];
+    const onUnhandledRejection = (reason: unknown): void => {
+      unhandledRejections.push(reason);
+    };
+
+    process.on('unhandledRejection', onUnhandledRejection);
+
+    try {
+      // Options that never arrive: the request is still running at unmount,
+      // which cancels it.
+      fetchMock.mockResponse(() => new Promise(() => undefined));
+
+      const { getByLabelText, unmount } =
+        renderSingleConnectedAutocompleteField();
+
+      fireEvent.click(getByLabelText('Open'));
+
+      await waitFor(() => {
+        expect(getFetchCall(0)).toEqual(`${baseEndpoint}?page=1`);
+      });
+
+      unmount();
+
+      // Unhandled rejections are reported once the microtask queue drains.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+
+      expect(unhandledRejections).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection);
+    }
   });
 });

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,7 @@ namespace CentreonUser\Domain\Entity;
 
 use Centreon\Infrastructure\CentreonLegacyDB\Mapping;
 use PDO;
-use Symfony\Component\Serializer\Annotation as Serializer;
+use Symfony\Component\Serializer\Attribute as Serializer;
 
 /**
  * Timeperiod entity.
@@ -36,25 +36,16 @@ class Timeperiod implements Mapping\MetadataInterface
     public const TABLE = 'timeperiod';
     public const ENTITY_IDENTIFICATOR_COLUMN = 'tp_id';
 
-    /**
-     * @Serializer\Groups({Timeperiod::SERIALIZER_GROUP_LIST})
-     *
-     * @var int an identification of entity
-     */
+    /** @var int an identification of entity */
+    #[Serializer\Groups([Timeperiod::SERIALIZER_GROUP_LIST])]
     private $id;
 
-    /**
-     * @Serializer\Groups({Timeperiod::SERIALIZER_GROUP_LIST})
-     *
-     * @var string
-     */
+    /** @var string */
+    #[Serializer\Groups([Timeperiod::SERIALIZER_GROUP_LIST])]
     private $name;
 
-    /**
-     * @Serializer\Groups({Timeperiod::SERIALIZER_GROUP_LIST})
-     *
-     * @var string
-     */
+    /** @var string */
+    #[Serializer\Groups([Timeperiod::SERIALIZER_GROUP_LIST])]
     private $alias;
 
     /**

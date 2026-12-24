@@ -1,8 +1,4 @@
-import { renderHook } from '@testing-library/react-hooks/dom';
-import { useAtomValue } from 'jotai';
-
 import { Method, TestQueryProvider } from '@centreon/ui';
-import { userAtom } from '@centreon/ui-context';
 
 import useListing from '../Listing/useListing';
 import useLoadResources from '../Listing/useLoadResources';
@@ -17,28 +13,27 @@ import {
   labelServiceGroup,
   labelUnhandledAlerts
 } from '../translatedLabels';
-
+import Filter from '.';
 import { defaultSortField, defaultSortOrder } from './Criterias/default';
 import { filterKey } from './filterAtoms';
 import useFilter from './useFilter';
 
-import Filter from '.';
-
 const resourcesByHostType = {
-  acknowledged: false,
-  active_checks: true,
   alias: 'SensorProbe-Datacenter-04',
   chart_url: null,
   duration: '5m 23s',
   fqdn: 'SensorProbe-Datacenter-04',
+  has_active_checks_enabled: true,
+  has_passive_checks_enabled: false,
   host_id: 143,
   icon: {
     name: 'climate_64',
     url: '/centreon/img/media/Hardware/climate_64.png'
   },
   id: 143,
-  in_downtime: false,
   information: 'OK - SensorProbe-Datacenter-04: rta 0.873ms, lost 0%',
+  is_acknowledged: false,
+  is_in_downtime: false,
   last_check: '2m 26s',
   last_status_change: '2023-10-11T17:05:57+02:00',
   links: {
@@ -70,7 +65,6 @@ const resourcesByHostType = {
   name: 'SensorProbe-Datacenter-04',
   notification_enabled: false,
   parent: null,
-  passive_checks: false,
   performance_data: null,
   service_id: null,
   severity: null,
@@ -91,34 +85,52 @@ const emptyListData = {
 };
 
 const linuxServersHostGroup = {
+  formattedName: 'Linux-servers',
   id: 0,
   name: 'Linux-servers'
 };
 
 const webAccessServiceGroup = {
+  formattedName: 'Web-access',
   id: 0,
   name: 'Web-access'
 };
+
+const parameters = [
+  { name: 'search', object_type: null, type: 'text', value: '' },
+  { name: 'sort', value: [defaultSortField, defaultSortOrder] }
+];
 
 const filter = {
   criterias: [
     {
       name: 'resource_types',
-      value: [{ id: 'host', name: labelHost }]
+      object_type: null,
+      type: 'multi_select',
+      value: [{ formattedName: labelHost, id: 'host', name: labelHost }]
     },
     {
       name: 'states',
+      object_type: null,
+      type: 'multi_select',
       value: [{ id: 'acknowledged', name: labelAcknowledged }]
     },
-    { name: 'statuses', value: [{ id: 'OK', name: labelOk }] },
+    {
+      name: 'statuses',
+      object_type: null,
+      type: 'multi_select',
+      value: [{ id: 'OK', name: labelOk }]
+    },
     {
       name: 'host_groups',
       object_type: 'host_groups',
+      type: 'multi_select',
       value: [linuxServersHostGroup]
     },
     {
       name: 'service_groups',
       object_type: 'service_groups',
+      type: 'multi_select',
       value: [webAccessServiceGroup]
     },
     { name: 'search', value: 'Search me' },
@@ -126,6 +138,166 @@ const filter = {
   ],
   id: 0,
   name: 'My filter'
+};
+
+const expectedFilter = {
+  criterias: [
+    {
+      name: 'resource_types',
+      object_type: null,
+      type: 'multi_select',
+      value: [
+        {
+          id: 'host',
+          name: 'Host'
+        }
+      ]
+    },
+    {
+      name: 'states',
+      object_type: null,
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'statuses',
+      object_type: null,
+      type: 'multi_select',
+      value: [
+        {
+          id: 'UP',
+          name: 'Up'
+        },
+        {
+          id: 'DOWN',
+          name: 'Down'
+        }
+      ]
+    },
+    {
+      name: 'status_types',
+      object_type: null,
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'host_groups',
+      object_type: 'host_groups',
+      type: 'multi_select',
+      value: [
+        {
+          formattedName: 'HG',
+          id: 0,
+          name: 'HG'
+        }
+      ]
+    },
+    {
+      name: 'service_groups',
+      object_type: 'service_groups',
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'monitoring_servers',
+      object_type: 'monitoring_servers',
+      type: 'multi_select',
+      value: [
+        {
+          formattedName: 'Poller\\stest',
+          id: 0,
+          name: 'Poller test'
+        }
+      ]
+    },
+    {
+      name: 'host_categories',
+      object_type: 'host_categories',
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'service_categories',
+      object_type: 'service_categories',
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'host_severities',
+      object_type: 'host_severities',
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'host_severity_levels',
+      object_type: 'host_severity_levels',
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'service_severities',
+      object_type: 'service_severities',
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'service_severity_levels',
+      object_type: 'service_severity_levels',
+      type: 'multi_select',
+      value: []
+    },
+    {
+      name: 'parent_names',
+      object_type: 'parent_names',
+      type: 'multi_select',
+      value: [
+        {
+          formattedName: 'Server',
+          id: 0,
+          name: 'Server'
+        }
+      ]
+    },
+    {
+      name: 'names',
+      object_type: 'names',
+      type: 'multi_select',
+      value: [
+        {
+          formattedName: 'Service',
+          id: 0,
+          name: 'Service'
+        }
+      ]
+    },
+    ...parameters
+  ],
+  id: 0,
+  name: 'My filter'
+};
+
+const initializeResourcesByHost = () => {
+  const endpointByHostType = getListingEndpoint({
+    limit: 10,
+    resourceTypes: ['host'],
+    sort: {},
+    states: [],
+    statuses: [],
+    statusTypes: []
+  });
+  cy.interceptAPIRequest({
+    alias: 'getResourcesByHostType',
+    method: Method.GET,
+    path: endpointByHostType,
+    query: {
+      name: 'types',
+      value: '["host"]'
+    },
+    response: {
+      meta: { limit: 10, page: 1, search: {}, sort_by: {}, total: 1 },
+      result: [resourcesByHostType]
+    }
+  });
 };
 
 const FilterWithLoading = (): JSX.Element => {
@@ -147,37 +319,8 @@ const FilterWithProvider = (): JSX.Element => (
   </TestQueryProvider>
 );
 
-before(() => {
-  const userData = renderHook(() => useAtomValue(userAtom));
-
-  userData.result.current.timezone = 'Europe/Paris';
-  userData.result.current.locale = 'en_US';
-});
-
 describe('Filter storage', () => {
   beforeEach(() => {
-    const endpointByHostType = getListingEndpoint({
-      limit: 10,
-      resourceTypes: ['host'],
-      sort: {},
-      states: [],
-      statusTypes: [],
-      statuses: []
-    });
-    cy.interceptAPIRequest({
-      alias: 'getResourcesByHostType',
-      method: Method.GET,
-      path: endpointByHostType,
-      query: {
-        name: 'types',
-        value: '["host"]'
-      },
-      response: {
-        meta: { limit: 10, page: 1, search: {}, sort_by: {}, total: 1 },
-        result: [resourcesByHostType]
-      }
-    });
-
     cy.interceptAPIRequest({
       alias: 'filterRequest',
       method: Method.GET,
@@ -205,6 +348,24 @@ describe('Filter storage', () => {
       }
     });
 
+    cy.interceptAPIRequest({
+      alias: 'pollers',
+      method: Method.GET,
+      path: '**/monitoring/servers?*',
+      response: emptyListData
+    });
+
+    cy.interceptAPIRequest({
+      alias: 'resources',
+      method: Method.GET,
+      path: '**/resources*',
+      response: emptyListData
+    });
+
+    cy.window().then((win) =>
+      win.history.pushState({}, '', win.location.pathname)
+    );
+
     cy.mount({
       Component: <FilterWithProvider />
     });
@@ -218,22 +379,25 @@ describe('Filter storage', () => {
 
     cy.findByPlaceholderText(labelSearch).clear();
     cy.findByPlaceholderText(labelSearch).type(
-      'type:host parent_name:Server name:Service host_group:HG status:up,down'
+      'type:host parent_name:Server name:Service host_group:HG monitoring_server:Poller\\stest status:up,down'
     );
 
     cy.getAllLocalStorage().should('deep.equal', {
+      // biome-ignore lint/plugin: Cypress component test origin
       'http://localhost:9092': {
-        MSW_COOKIE_STORE: '[]',
-        'centreon-resource-status-23.10-filter':
-          '{"criterias":[{"name":"resource_types","object_type":null,"type":"multi_select","value":[{"id":"host","name":"Host"}]},{"name":"states","object_type":null,"type":"multi_select","value":[]},{"name":"statuses","object_type":null,"type":"multi_select","value":[{"id":"UP","name":"Up"},{"id":"DOWN","name":"Down"}]},{"name":"status_types","object_type":null,"type":"multi_select","value":[]},{"name":"host_groups","object_type":"host_groups","type":"multi_select","value":[{"id":0,"name":"HG"}]},{"name":"service_groups","object_type":"service_groups","type":"multi_select","value":[]},{"name":"monitoring_servers","object_type":"monitoring_servers","type":"multi_select","value":[]},{"name":"host_categories","object_type":"host_categories","type":"multi_select","value":[]},{"name":"service_categories","object_type":"service_categories","type":"multi_select","value":[]},{"name":"host_severities","object_type":"host_severities","type":"multi_select","value":[]},{"name":"host_severity_levels","object_type":"host_severity_levels","type":"multi_select","value":[]},{"name":"service_severities","object_type":"service_severities","type":"multi_select","value":[]},{"name":"service_severity_levels","object_type":"service_severity_levels","type":"multi_select","value":[]},{"name":"parent_names","object_type":"parent_names","type":"multi_select","value":[{"id":0,"name":"Server"}]},{"name":"names","object_type":"names","type":"multi_select","value":[{"id":0,"name":"Service"}]},{"name":"search","object_type":null,"type":"text","value":""},{"name":"sort","value":["status_severity_code","desc"]}],"id":0,"name":"My filter"}'
+        'centreon-resource-status-23.10-filter': JSON.stringify(expectedFilter),
+        MSW_COOKIE_STORE: '[]'
       }
     });
 
     cy.makeSnapshot();
+
+    cy.findByPlaceholderText(labelSearch).clear();
   });
 
   it('populates filter with values from localStorage if available', () => {
     cy.waitForRequest('@filterRequest');
+    initializeResourcesByHost();
 
     cy.findByLabelText(labelUnhandledAlerts).should('not.exist');
 
@@ -246,8 +410,8 @@ describe('Filter storage', () => {
 
     cy.findByLabelText(labelSearchOptions).click();
 
-    cy.findByLabelText(labelHost).click();
-    cy.waitForRequest('@getResourcesByHostType');
+    cy.findByTestId(labelHost.toLowerCase()).click();
+
     const hostName = cy.findByText(resourcesByHostType.name);
     hostName.should('exist');
 

@@ -1,48 +1,36 @@
 <?php
+
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
-require_once dirname(__FILE__) . "/webService.class.php";
+use CentreonClapi\CentreonAPI;
+use CentreonClapi\CentreonClapiException;
+use CentreonClapi\CentreonObject;
+use Pimple\Container;
+
+require_once __DIR__ . '/../../include/common/csvFunctions.php';
+require_once __DIR__ . '/webService.class.php';
 
 define('_CLAPI_LIB_', _CENTREON_PATH_ . '/lib');
 define('_CLAPI_CLASS_', _CENTREON_PATH_ . '/www/class/centreon-clapi');
 
-set_include_path(implode(PATH_SEPARATOR, array(
-    _CENTREON_PATH_ . '/lib',
-    _CENTREON_PATH_ . '/www/class/centreon-clapi',
-    get_include_path()
-)));
+set_include_path(implode(PATH_SEPARATOR, [_CENTREON_PATH_ . '/lib', _CENTREON_PATH_ . '/www/class/centreon-clapi', get_include_path()]));
 
 require_once _CENTREON_PATH_ . '/www/class/centreon-clapi/centreonAPI.class.php';
 
@@ -51,15 +39,15 @@ require_once _CENTREON_PATH_ . '/www/class/centreon-clapi/centreonAPI.class.php'
  */
 class CentreonClapi extends CentreonWebService implements CentreonWebServiceDiInterface
 {
-    /**
-     * @var \Pimple\Container
-     */
+    /** @var Container */
     private $dependencyInjector;
 
     /**
-     * {@inheritdoc}
+     * @param Container $dependencyInjector
+     *
+     * @return void
      */
-    public function finalConstruct(\Pimple\Container $dependencyInjector)
+    public function finalConstruct(Container $dependencyInjector): void
     {
         $this->dependencyInjector = $dependencyInjector;
     }
@@ -67,13 +55,13 @@ class CentreonClapi extends CentreonWebService implements CentreonWebServiceDiIn
     /**
      * Post
      *
-     * @global \Centreon $centreon
+     * @global Centreon $centreon
      * @global array $conf_centreon
+     * @throws RestBadRequestException
+     * @throws RestNotFoundException
+     * @throws RestConflictException
+     * @throws RestInternalServerErrorException
      * @return array
-     * @throws \RestBadRequestException
-     * @throws \RestNotFoundException
-     * @throws \RestConflictException
-     * @throws \RestInternalServerErrorException
      */
     public function postAction()
     {
@@ -99,14 +87,14 @@ class CentreonClapi extends CentreonWebService implements CentreonWebServiceDiIn
 
         CentreonClapi\CentreonUtils::setUserName($username);
 
-        if (false === isset($this->arguments['action'])) {
-            throw new RestBadRequestException("Bad parameters");
+        if (isset($this->arguments['action']) === false) {
+            throw new RestBadRequestException('Bad parameters');
         }
 
-        /* Prepare options table */
+        // Prepare options table
         $action = $this->arguments['action'];
 
-        $options = array();
+        $options = [];
         if (isset($this->arguments['object'])) {
             $options['o'] = $this->arguments['object'];
         }
@@ -119,9 +107,9 @@ class CentreonClapi extends CentreonWebService implements CentreonWebServiceDiIn
             }
         }
 
-        /* Load and execute clapi option */
+        // Load and execute clapi option
         try {
-            $clapi = new \CentreonClapi\CentreonAPI(
+            $clapi = new CentreonAPI(
                 $username,
                 '',
                 $action,
@@ -133,35 +121,36 @@ class CentreonClapi extends CentreonWebService implements CentreonWebServiceDiIn
             $retCode = $clapi->launchAction(false);
             $contents = ob_get_contents();
             ob_end_clean();
-        } catch (\CentreonClapi\CentreonClapiException $e) {
+        } catch (CentreonClapiException $e) {
             $message = $e->getMessage();
-            if (strpos($message, \CentreonClapi\CentreonObject::UNKNOWN_METHOD) === 0) {
+            if (str_starts_with($message, CentreonObject::UNKNOWN_METHOD)) {
                 throw new RestNotFoundException($message);
             }
-            if (strpos($message, \CentreonClapi\CentreonObject::MISSINGPARAMETER) === 0) {
+            if (str_starts_with($message, CentreonObject::MISSINGPARAMETER)) {
                 throw new RestBadRequestException($message);
             }
-            if (strpos($message, \CentreonClapi\CentreonObject::MISSINGNAMEPARAMETER) === 0) {
+            if (str_starts_with($message, CentreonObject::MISSINGNAMEPARAMETER)) {
                 throw new RestBadRequestException($message);
             }
-            if (strpos($message, \CentreonClapi\CentreonObject::OBJECTALREADYEXISTS) === 0) {
+            if (str_starts_with($message, CentreonObject::OBJECTALREADYEXISTS)) {
                 throw new RestConflictException($message);
             }
-            if (strpos($message, \CentreonClapi\CentreonObject::OBJECT_NOT_FOUND) === 0) {
+            if (str_starts_with($message, CentreonObject::OBJECT_NOT_FOUND)) {
                 throw new RestNotFoundException($message);
             }
-            if (strpos($message, \CentreonClapi\CentreonObject::NAMEALREADYINUSE) === 0) {
+            if (str_starts_with($message, CentreonObject::NAMEALREADYINUSE)) {
                 throw new RestConflictException($message);
             }
-            if (strpos($message, \CentreonClapi\CentreonObject::UNKNOWNPARAMETER) === 0) {
+            if (str_starts_with($message, CentreonObject::UNKNOWNPARAMETER)) {
                 throw new RestBadRequestException($message);
             }
-            if (strpos($message, \CentreonClapi\CentreonObject::OBJECTALREADYLINKED) === 0) {
+            if (str_starts_with($message, CentreonObject::OBJECTALREADYLINKED)) {
                 throw new RestConflictException($message);
             }
-            if (strpos($message, \CentreonClapi\CentreonObject::OBJECTNOTLINKED) === 0) {
+            if (str_starts_with($message, CentreonObject::OBJECTNOTLINKED)) {
                 throw new RestBadRequestException($message);
             }
+
             throw new RestInternalServerErrorException($message);
         }
         if ($retCode != 0) {
@@ -169,51 +158,31 @@ class CentreonClapi extends CentreonWebService implements CentreonWebServiceDiIn
             if (preg_match('/^Object ([\w\d ]+) not found in Centreon API.$/', $contents)) {
                 throw new RestBadRequestException($contents);
             }
+
             throw new RestInternalServerErrorException($contents);
         }
 
+        if (preg_match("/^.*;.*(?:\n|$)/", $contents)) {
+            $result = csvToArray($contents, true);
+            if ($result === false) {
+                throw new RestInternalServerErrorException($contents);
+            }
 
-        $return = array();
-        $tmpLines = explode("\n", $contents);
-        $lines = array();
-
-        /* Get object attribute name */
-        $headers = explode(';', $tmpLines[0]);
-
-        /* Remove empty lines and Return end line */
-        for ($i = 1; $i < count($tmpLines); $i++) {
-            if (trim($tmpLines[$i]) !== '' && strpos($tmpLines[$i], 'Return code end :') !== 0) {
-                $lines[] = $tmpLines[$i];
+            $lastRecord = end($result);
+            if ($lastRecord && str_starts_with($lastRecord[0] ?? '', 'Return code end :')) {
+                array_pop($result);
+            }
+        } else {
+            $result = [];
+            foreach (explode("\n", $contents) as &$line) {
+                if (trim($line) !== '' && ! str_starts_with($line, 'Return code end :')) {
+                    $result[] = $line;
+                }
             }
         }
 
-        $return['result'] = array();
-        for ($i = 0; $i < count($lines); $i++) {
-            if (strpos($lines[$i], ';') !== false) {
-                $tmpLine = explode(';', $lines[$i]);
-
-                if (count($tmpLine) > count($headers)) {
-                    /* Handle ; in variable (more values than headers) */
-                    $tmpLine[count($headers) - 1] = implode(';', array_slice($tmpLine, count($headers) - 1));
-                    $tmpLine = array_slice($tmpLine, 0, count($headers));
-                }
-
-                foreach ($tmpLine as &$line) {
-                    if (strpos($line, "|") !== false) {
-                        $line = explode("|", $line);
-                    }
-                }
-                $return['result'][] = array_combine($headers, $tmpLine);
-            } elseif (strpos($lines[$i], "\t") !== false) {
-                $return['result'][] = array_combine($headers, explode("\t", $lines[$i]));
-            } else {
-                $return['result'][] = $lines[$i];
-            }
-        }
-
-        if (is_array($return['result'])) {
-            array_walk($return['result'], [$this, 'clearCarriageReturns']);
-        }
+        $return = [];
+        $return['result'] = $result;
 
         return $return;
     }
@@ -222,28 +191,24 @@ class CentreonClapi extends CentreonWebService implements CentreonWebServiceDiIn
      * Authorize to access to the action
      *
      * @param string $action The action name
-     * @param \CentreonUser $user The current user
-     * @param boolean $isInternal If the api is call in internal
-     * @return boolean If the user has access to the action
+     * @param CentreonUser $user The current user
+     * @param bool $isInternal If the api is call in internal
+     * @return bool If the user has access to the action
      */
     public function authorize($action, $user, $isInternal = false)
     {
-        if (
-            parent::authorize($action, $user, $isInternal)
-            || ($user && $user->is_admin())
-        ) {
-            return true;
-        }
-
-        return false;
+        return (bool) ($user && $user->admin);
     }
 
     /**
      * Removes carriage returns from $item if string
-     * @param $item variable to check
+     *
+     * @param $item
+     *
+     * @return void
      */
-    private function clearCarriageReturns(&$item)
+    private function clearCarriageReturns(&$item): void
     {
-        $item = (is_string($item)) ? str_replace(array("\n", "\t", "\r", "<br/>"), '', $item) : $item;
+        $item = (is_string($item)) ? str_replace(["\n", "\t", "\r", '<br/>'], '', $item) : $item;
     }
 }

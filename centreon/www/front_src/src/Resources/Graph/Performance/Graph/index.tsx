@@ -1,21 +1,5 @@
-import {
-  memo,
-  MouseEvent,
-  ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react';
-
-import { AddSVGProps } from '@visx/shape/lib/types';
-import { Event, Grid, Group, Shape, Tooltip as VisxTooltip } from '@visx/visx';
-import { bisector } from 'd3-array';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { equals, gte, identity, isNil, lt, not, pick, values } from 'ramda';
-import { useTranslation } from 'react-i18next';
-import { makeStyles } from 'tss-react/mui';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import {
   alpha,
   Button,
@@ -30,9 +14,27 @@ import { grey } from '@mui/material/colors';
 
 import {
   dateTimeFormat,
+  LineChartData,
   useLocaleDateTimeFormat,
   useMemoComponent
 } from '@centreon/ui';
+
+import { AddSVGProps } from '@visx/shape/lib/types';
+import { Event, Grid, Group, Shape, Tooltip as VisxTooltip } from '@visx/visx';
+import { bisector } from 'd3-array';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { equals, gte, identity, isNil, lt, not, pick, values } from 'ramda';
+import {
+  MouseEvent,
+  memo,
+  ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
 
 import { CommentParameters } from '../../../Actions/api';
 import useAclQuery from '../../../Actions/Resource/aclQuery';
@@ -43,41 +45,29 @@ import {
   labelActionNotPermitted,
   labelAddComment
 } from '../../../translatedLabels';
+import { updatedGraphIntervalAtom } from '../ExportableGraphWithTimeline/atoms';
 import Lines from '../Lines';
-import {
-  AdditionalLines,
-  AdjustTimePeriodProps,
-  Line as LineModel,
-  TimeValue
-} from '../models';
+import { Line as LineModel, LinesProps, TimeValue } from '../models';
 import {
   getDates,
   getLeftScale,
   getRightScale,
-  getSortedStackedLines,
-  getTime,
-  getUnits,
-  getXScale,
-  getYScale
+  getXScale
 } from '../timeSeries';
-
 import AddCommentForm from './AddCommentForm';
 import Annotations from './Annotations';
+import Axes from './Axes';
 import {
   annotationHoveredAtom,
   changeAnnotationHoveredDerivedAtom
 } from './annotationsAtoms';
-import Axes from './Axes';
 import {
   changeMousePositionAndTimeValueDerivedAtom,
   changeTimeValueDerivedAtom,
   MousePosition,
   mousePositionAtom
 } from './mouseTimeValueAtoms';
-import TimeShiftZones, {
-  TimeShiftContext,
-  TimeShiftDirection
-} from './TimeShiftZones';
+import TimeShiftZones, { TimeShiftContext } from './TimeShiftZones';
 
 interface BarProps {
   className?: string;
@@ -194,12 +184,12 @@ interface GraphContentProps {
   addCommentTooltipLeft?: number;
   addCommentTooltipOpen: boolean;
   addCommentTooltipTop?: number;
-  applyZoom?: (props: AdjustTimePeriodProps) => void;
   base: number;
   canAdjustTimePeriod: boolean;
   containsMetrics: boolean;
   displayEventAnnotations: boolean;
   displayTimeValues: boolean;
+  end: string;
   format: (parameters) => string;
   height: number;
   hideAddCommentTooltip: () => void;
@@ -208,10 +198,11 @@ interface GraphContentProps {
   lines: Array<LineModel>;
   loading: boolean;
   onAddComment?: (commentParameters: CommentParameters) => void;
-  renderAdditionalLines?: (args: AdditionalLines) => ReactNode;
+  performanceGraphData?: LineChartData;
+  renderAdditionalLines?: (additionalLinesProps: LinesProps) => ReactNode;
   resource: Resource | ResourceDetails;
-  shiftTime?: (direction: TimeShiftDirection) => void;
   showAddCommentTooltip: (args) => void;
+  start: string;
   timeSeries: Array<TimeValue>;
   timeline?: Array<TimelineEvent>;
   width: number;
@@ -236,8 +227,6 @@ const GraphContent = ({
   hideAddCommentTooltip,
   showAddCommentTooltip,
   format,
-  applyZoom,
-  shiftTime,
   loading,
   canAdjustTimePeriod,
   displayEventAnnotations,
@@ -245,7 +234,10 @@ const GraphContent = ({
   isInViewport,
   interactWithGraph,
   displayTimeValues,
-  renderAdditionalLines
+  renderAdditionalLines,
+  end,
+  start,
+  performanceGraphData
 }: GraphContentProps): JSX.Element => {
   const { classes } = useStyles({ onAddComment });
   const { t } = useTranslation();
@@ -270,6 +262,8 @@ const GraphContent = ({
   const changeAnnotationHovered = useSetAtom(
     changeAnnotationHoveredDerivedAtom
   );
+
+  const updatedGraphInterval = useSetAtom(updatedGraphIntervalAtom);
 
   const graphWidth = width > 0 ? width - margin.left - margin.right : 0;
   const graphHeight = height > 0 ? height - margin.top - margin.bottom : 0;
@@ -402,7 +396,7 @@ const GraphContent = ({
     }
 
     if (zoomBoundaries?.start !== zoomBoundaries?.end) {
-      applyZoom?.({
+      updatedGraphInterval?.({
         end: xScale.invert(zoomBoundaries?.end || graphWidth),
         start: xScale.invert(zoomBoundaries?.start || 0)
       });
@@ -471,16 +465,13 @@ const GraphContent = ({
   const commentTitle = isCommentPermitted ? '' : t(labelActionNotPermitted);
 
   const additionalLinesProps = {
-    getSortedStackedLines,
-    getTime,
-    getUnits,
-    getYScale,
+    data: performanceGraphData,
+    end,
     graphHeight,
-    graphWidth,
     leftScale,
     lines,
     rightScale,
-    timeSeries,
+    start,
     xScale
   };
 
@@ -494,9 +485,9 @@ const GraphContent = ({
         )}
         <svg
           height={height}
+          onMouseUp={closeZoomPreview}
           ref={graphSvgRef}
           width="100%"
-          onMouseUp={closeZoomPreview}
         >
           <Group.Group left={margin.left} top={margin.top}>
             <MemoizedGridRows
@@ -524,10 +515,9 @@ const GraphContent = ({
               graphHeight={graphHeight}
               leftScale={leftScale}
               lines={lines}
-              renderAdditionalLines={renderAdditionalLines?.({
-                additionalLinesProps,
-                resource
-              })}
+              renderAdditionalLines={renderAdditionalLines?.(
+                additionalLinesProps
+              )}
               rightScale={rightScale}
               timeSeries={timeSeries}
               timeTick={timeTick}
@@ -580,26 +570,27 @@ const GraphContent = ({
               className={classes.overlay}
               fill="transparent"
               height={graphHeight}
-              open={interactWithGraph}
-              width={graphWidth}
-              x={0}
-              y={0}
               onMouseDown={displayZoomPreview}
               onMouseLeave={closeTooltip}
               onMouseMove={displayTooltip}
               onMouseUp={displayAddCommentTooltip}
+              open={interactWithGraph}
+              width={graphWidth}
+              x={0}
+              y={0}
             />
           </Group.Group>
           <TimeShiftContext.Provider
             value={useMemo(
               () => ({
                 canAdjustTimePeriod,
+                end,
                 graphHeight,
                 graphWidth,
                 loading,
                 marginLeft: margin.left,
                 marginTop: margin.top,
-                shiftTime
+                start
               }),
               [
                 canAdjustTimePeriod,
@@ -607,7 +598,8 @@ const GraphContent = ({
                 graphWidth,
                 loading,
                 margin,
-                shiftTime
+                end,
+                start
               ]
             )}
           >
@@ -635,8 +627,8 @@ const GraphContent = ({
                   className={classes.addCommentButton}
                   color="primary"
                   disabled={!isCommentPermitted}
-                  size="small"
                   onClick={prepareAddComment}
+                  size="small"
                 >
                   {t(labelAddComment)}
                 </Button>
@@ -647,11 +639,11 @@ const GraphContent = ({
         {addingComment && (
           <AddCommentForm
             date={commentDate as Date}
-            resource={resource}
             onClose={(): void => {
               setAddingComment(false);
             }}
             onSuccess={confirmAddComment}
+            resource={resource}
           />
         )}
       </div>

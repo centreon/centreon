@@ -1,4 +1,7 @@
-export * from './Form.models';
+export {
+  AccessRights,
+  AccessRights as AccessRightsV2
+} from './AccessRights/AccessRights';
 export * from './Dashboard';
-export * from './AccessRights';
-export { default as AccessRightsV2 } from './AccessRightsV2/AccessRights';
+export * from './Form.models';
+export { FormActions, type FormActionsProps } from './FormActions';

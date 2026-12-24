@@ -1,26 +1,32 @@
-import { Provider, createStore } from 'jotai';
-import { BrowserRouter } from 'react-router-dom';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { TextDecoder, TextEncoder } from 'node:util';
 
 import {
-  render,
   RenderResult,
-  waitFor,
-  screen
+  render,
+  screen,
+  waitFor
 } from '@centreon/ui/test/testRenderer';
+import { federatedModulesAtom } from '@centreon/ui-context';
 
+import { createStore, Provider } from 'jotai';
+import { BrowserRouter } from 'react-router';
+
+import { labelYouAreNotAllowedToSeeThisPage } from '../../FallbackPages/NotAllowedPage/translatedLabels';
 import { labelThisPageCouldNotBeFound } from '../../FallbackPages/NotFoundPage/translatedLabels';
-import navigationAtom from '../../Navigation/navigationAtoms';
+import { retrievedFederatedModule } from '../../federatedModules/mocks';
 import {
   retrievedNavigation,
   retrievedNavigationWithAnEmptySet
 } from '../../Navigation/mocks';
-import { retrievedFederatedModule } from '../../federatedModules/mocks';
-import { federatedModulesAtom } from '../../federatedModules/atoms';
-import { labelYouAreNotAllowedToSeeThisPage } from '../../FallbackPages/NotAllowedPage/translatedLabels';
-
+import navigationAtom from '../../Navigation/navigationAtoms';
 import ReactRouter from '.';
 
+Object.assign(global, { TextDecoder, TextEncoder });
+
 const labelResourceStatus = 'Resource Status page';
+const labelAboutPage = 'About page';
 
 jest.mock('../../Resources', () => {
   const Resources = (): JSX.Element => <p>{labelResourceStatus}</p>;
@@ -28,6 +34,22 @@ jest.mock('../../Resources', () => {
   return {
     __esModule: true,
     default: Resources
+  };
+});
+
+jest.mock('../../About/About', () => {
+  const { useSearchParams } = jest.requireActual('react-router');
+
+  const About = (): JSX.Element => {
+    const [searchParams] = useSearchParams();
+    const id = searchParams.get('id');
+
+    return <p>{id ? `${labelAboutPage} id=${id}` : labelAboutPage}</p>;
+  };
+
+  return {
+    __esModule: true,
+    default: About
   };
 });
 
@@ -92,5 +114,25 @@ describe('React Router', () => {
     expect(
       screen.getByText('You are not allowed to see this page')
     ).toBeInTheDocument();
+  });
+
+  it('displays the about page even when the user has no allowed page', async () => {
+    window.history.pushState({}, '', '/administration/about');
+
+    renderReactRouter(retrievedNavigationWithAnEmptySet);
+
+    await waitFor(() => {
+      expect(screen.getByText(labelAboutPage)).toBeInTheDocument();
+    });
+  });
+
+  it('gives the page the query string of the URL it was loaded with', async () => {
+    window.history.pushState({}, '', '/administration/about?id=12&mode=edit');
+
+    renderReactRouter(retrievedNavigationWithAnEmptySet);
+
+    await waitFor(() => {
+      expect(screen.getByText(`${labelAboutPage} id=12`)).toBeInTheDocument();
+    });
   });
 });

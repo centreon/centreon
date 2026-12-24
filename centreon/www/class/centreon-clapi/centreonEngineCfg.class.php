@@ -1,33 +1,19 @@
 <?php
+
 /*
- * Copyright 2005-2015 CENTREON
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give CENTREON
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of CENTREON choice, provided that
- * CENTREON also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
@@ -35,40 +21,59 @@
 
 namespace CentreonClapi;
 
-require_once "centreonObject.class.php";
-require_once "centreonInstance.class.php";
-require_once "Centreon/Object/Engine/Engine.php";
-require_once "Centreon/Object/Engine/Engine_Broker_Module.php";
-require_once "Centreon/Object/Command/Command.php";
+use Centreon_Object_Command;
+use Centreon_Object_Engine;
+use Centreon_Object_Engine_Broker_Module;
+use Exception;
+use PDO;
+use PDOException;
+use Pimple\Container;
+
+require_once 'centreonObject.class.php';
+require_once 'centreonInstance.class.php';
+require_once 'Centreon/Object/Engine/Engine.php';
+require_once 'Centreon/Object/Engine/Engine_Broker_Module.php';
+require_once 'Centreon/Object/Command/Command.php';
 
 /**
+ * Class
  *
- * @author sylvestre
+ * @class CentreonEngineCfg
+ * @package CentreonClapi
  */
 class CentreonEngineCfg extends CentreonObject
 {
     public const ORDER_UNIQUENAME = 0;
     public const ORDER_INSTANCE = 1;
     public const ORDER_COMMENT = 2;
+
+    /** @var string[] */
+    public static $aDepends = ['INSTANCE'];
+
+    /** @var Centreon_Object_Command */
+    public $commandObj;
+
+    /** @var Centreon_Object_Engine_Broker_Module */
+    public $brokerModuleObj;
+
+    /** @var CentreonInstance */
     protected $instanceObj;
 
-    public static $aDepends = array(
-        'INSTANCE'
-    );
-
     /**
-     * Constructor
+     * CentreonEngineCfg constructor
      *
-     * @return void
+     * @param Container $dependencyInjector
+     *
+     * @throws PDOException
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         parent::__construct($dependencyInjector);
         $this->instanceObj = new CentreonInstance($dependencyInjector);
-        $this->commandObj = new \Centreon_Object_Command($dependencyInjector);
-        $this->object = new \Centreon_Object_Engine($dependencyInjector);
-        $this->brokerModuleObj = new \Centreon_Object_Engine_Broker_Module($dependencyInjector);
-        $this->params = array(
+        $this->commandObj = new Centreon_Object_Command($dependencyInjector);
+        $this->object = new Centreon_Object_Engine($dependencyInjector);
+        $this->brokerModuleObj = new Centreon_Object_Engine_Broker_Module($dependencyInjector);
+        $this->params = [
             'log_file' => '/var/log/centreon-engine/centengine.log',
             'cfg_dir' => '/etc/centreon-engine/',
             'enable_notifications' => '0',
@@ -124,53 +129,33 @@ class CentreonEngineCfg extends CentreonObject
             'event_broker_options' => '-1',
             'enable_predictive_host_dependency_checks' => '2',
             'enable_predictive_service_dependency_checks' => '2',
+            'host_down_disable_service_checks' => '0',
             'enable_environment_macros' => '2',
             'debug_level' => '0',
             'debug_level_opt' => '0',
             'debug_verbosity' => '2',
             'cached_host_check_horizon' => '60',
             'logger_version' => 'log_v2_enabled',
-        );
+        ];
         $this->nbOfCompulsoryParams = 3;
-        $this->activateField = "nagios_activate";
+        $this->activateField = 'nagios_activate';
         $this->action = 'ENGINECFG';
-        $this->insertParams = array($this->object->getUniqueLabelField(), 'nagios_server_id', 'nagios_comment');
-        $this->exportExcludedParams = array_merge($this->insertParams, array($this->object->getPrimaryKey()));
-    }
-
-    /**
-     * Set Broker Module
-     *
-     * @param int $objectId
-     * @param string $brokerModule
-     * @return void
-     * @todo we should implement this object in the centreon api so that we don't have to write our own query
-     */
-    protected function setBrokerModule($objectId, $brokerModule)
-    {
-        $query = "DELETE FROM cfg_nagios_broker_module WHERE cfg_nagios_id = ?";
-        $this->db->query($query, array($objectId));
-        $brokerModuleArray = explode("|", $brokerModule);
-        foreach ($brokerModuleArray as $bkModule) {
-            $this->db->query(
-                "INSERT INTO cfg_nagios_broker_module (cfg_nagios_id, broker_module) VALUES (?, ?)",
-                array($objectId, $bkModule)
-            );
-        }
+        $this->insertParams = [$this->object->getUniqueLabelField(), 'nagios_server_id', 'nagios_comment'];
+        $this->exportExcludedParams = array_merge($this->insertParams, [$this->object->getPrimaryKey()]);
     }
 
     /**
      * @param $parameters
-     * @return mixed|void
      * @throws CentreonClapiException
+     * @return void
      */
-    public function initInsertParameters($parameters)
+    public function initInsertParameters($parameters): void
     {
         $params = explode($this->delim, $parameters);
         if (count($params) < $this->nbOfCompulsoryParams) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        $addParams = array();
+        $addParams = [];
         $addParams[$this->object->getUniqueLabelField()] = $params[self::ORDER_UNIQUENAME];
         $addParams['nagios_server_id'] = $this->instanceObj->getInstanceId($params[self::ORDER_INSTANCE]);
         $addParams['nagios_comment'] = $params[self::ORDER_COMMENT];
@@ -180,8 +165,10 @@ class CentreonEngineCfg extends CentreonObject
 
     /**
      * @param $parameters
-     * @return array
+     *
      * @throws CentreonClapiException
+     * @throws PDOException
+     * @return array
      */
     public function initUpdateParameters($parameters)
     {
@@ -192,10 +179,7 @@ class CentreonEngineCfg extends CentreonObject
 
         $objectId = $this->getObjectId($params[self::ORDER_UNIQUENAME]);
         if ($objectId != 0) {
-            $commandColumns = array(
-                'global_host_event_handler',
-                'global_service_event_handler',
-            );
+            $commandColumns = ['global_host_event_handler', 'global_service_event_handler'];
             $loggerColumns = [
                 'log_v2_logger',
                 'log_level_functions',
@@ -213,20 +197,20 @@ class CentreonEngineCfg extends CentreonObject
                 'log_level_runtime',
             ];
             $canUpdateParams = true;
-            if ($params[1] == "instance" || $params[1] == "nagios_server_id") {
-                $params[1] = "nagios_server_id";
+            if ($params[1] == 'instance' || $params[1] == 'nagios_server_id') {
+                $params[1] = 'nagios_server_id';
                 $params[2] = $this->instanceObj->getInstanceId($params[2]);
-            } elseif ($params[1] == "broker_module") {
+            } elseif ($params[1] == 'broker_module') {
                 $this->setBrokerModule($objectId, $params[2]);
                 $canUpdateParams = false;
             } elseif (preg_match('/(' . implode('|', $commandColumns) . ')/', $params[1], $matches)) {
                 if ($params[2]) {
-                    $commandObj = new \Centreon_Object_Command($this->dependencyInjector);
+                    $commandObj = new Centreon_Object_Command($this->dependencyInjector);
                     $res = $commandObj->getIdByParameter($commandObj->getUniqueLabelField(), $params[2]);
                     if (count($res)) {
                         $params[2] = $res[0];
                     } else {
-                        throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[2]);
+                        throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[2]);
                     }
                 } else {
                     $params[2] = null;
@@ -239,41 +223,40 @@ class CentreonEngineCfg extends CentreonObject
             }
             if ($canUpdateParams) {
                 $p = strtolower($params[1]);
-                if ($params[2] == "") {
-                    if (isset($this->params[$p]) && $this->params[$p] == 2) {
-                        $params[2] = $this->params[$p];
-                    } else {
-                        $params[2] = null;
-                    }
+                if ($params[2] == '') {
+                    $params[2] = isset($this->params[$p]) && $this->params[$p] == 2 ? $this->params[$p] : null;
                 }
-                $updateParams = array($params[1] => $params[2]);
+                $updateParams = [$params[1] => $params[2]];
                 $updateParams['objectId'] = $objectId;
+
                 return $updateParams;
             }
         } else {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[self::ORDER_UNIQUENAME]);
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[self::ORDER_UNIQUENAME]);
         }
     }
 
     /**
      * @param null $parameters
      * @param array $filters
+     *
+     * @throws Exception
      */
-    public function show($parameters = null, $filters = array())
+    public function show($parameters = null, $filters = []): void
     {
-        $filters = array();
+        $filters = [];
         if (isset($parameters)) {
-            $filters = array($this->object->getUniqueLabelField() => "%" . $parameters . "%");
+            $filters = [$this->object->getUniqueLabelField() => '%' . $parameters . '%'];
         }
-        $params = array("nagios_id", "nagios_name", "nagios_server_id", "nagios_comment");
-        $paramString = str_replace("_", " ", implode($this->delim, $params));
-        $paramString = str_replace("nagios server id", "instance", $paramString);
+        $params = ['nagios_id', 'nagios_name', 'nagios_server_id', 'nagios_comment'];
+        $paramString = str_replace('_', ' ', implode($this->delim, $params));
+        $paramString = str_replace('nagios server id', 'instance', $paramString);
         echo $paramString . "\n";
         $elements = $this->object->getList($params, -1, 0, null, null, $filters);
         foreach ($elements as $tab) {
-            $str = "";
+            $str = '';
             foreach ($tab as $key => $value) {
-                if ($key == "nagios_server_id") {
+                if ($key == 'nagios_server_id') {
                     $value = $this->instanceObj->getInstanceName($value);
                 }
                 $str .= $value . $this->delim;
@@ -287,17 +270,19 @@ class CentreonEngineCfg extends CentreonObject
      * Export
      *
      * @param null $filterName
+     *
+     * @throws Exception
      * @return bool|void
      */
     public function export($filterName = null)
     {
-        if (!$this->canBeExported($filterName)) {
+        if (! $this->canBeExported($filterName)) {
             return false;
         }
 
         $labelField = $this->object->getUniqueLabelField();
-        $filters = array();
-        if (!is_null($filterName)) {
+        $filters = [];
+        if (! is_null($filterName)) {
             $filters[$labelField] = $filterName;
         }
 
@@ -308,14 +293,14 @@ class CentreonEngineCfg extends CentreonObject
             $labelField,
             'ASC',
             $filters,
-            "AND"
+            'AND'
         );
 
         foreach ($elements as $element) {
             $element = array_merge($element, $this->getLoggerV2Cfg($element['nagios_id']));
 
-            /* ADD action */
-            $addStr = $this->action . $this->delim . "ADD";
+            // ADD action
+            $addStr = $this->action . $this->delim . 'ADD';
             foreach ($this->insertParams as $param) {
                 if ($param == 'nagios_server_id') {
                     $element[$param] = $this->instanceObj->getInstanceName($element[$param]);
@@ -325,9 +310,9 @@ class CentreonEngineCfg extends CentreonObject
             $addStr .= "\n";
             echo $addStr;
 
-            /* SETPARAM action */
+            // SETPARAM action
             foreach ($element as $parameter => $value) {
-                if (!in_array($parameter, $this->exportExcludedParams) && !is_null($value) && $value != "") {
+                if (! in_array($parameter, $this->exportExcludedParams) && ! is_null($value) && $value != '') {
                     if (
                         $parameter === 'global_host_event_handler'
                         || $parameter === 'global_service_event_handler'
@@ -336,30 +321,30 @@ class CentreonEngineCfg extends CentreonObject
                         $value = $tmp[$this->commandObj->getUniqueLabelField()];
                     }
 
-                    $value = str_replace("\n", "<br/>", $value);
+                    $value = str_replace("\n", '<br/>', $value);
                     $value = CentreonUtils::convertLineBreak($value);
                     echo $this->action . $this->delim
-                        . "setparam" . $this->delim
+                        . 'setparam' . $this->delim
                         . $element[$this->object->getUniqueLabelField()] . $this->delim
                         . $parameter . $this->delim
                         . $value . "\n";
                 }
             }
             $modules = $this->brokerModuleObj->getList(
-                "broker_module",
+                'broker_module',
                 -1,
                 0,
                 null,
-                "ASC",
-                array('cfg_nagios_id' => $element[$this->object->getPrimaryKey()]),
-                "AND"
+                'ASC',
+                ['cfg_nagios_id' => $element[$this->object->getPrimaryKey()]],
+                'AND'
             );
-            $moduleList = array();
+            $moduleList = [];
             foreach ($modules as $module) {
                 array_push($moduleList, $module['broker_module']);
             }
             echo $this->action . $this->delim
-                . "setparam" . $this->delim
+                . 'setparam' . $this->delim
                 . $element[$this->object->getUniqueLabelField()] . $this->delim
                 . 'broker_module' . $this->delim
                 . implode('|', $moduleList) . "\n";
@@ -368,9 +353,11 @@ class CentreonEngineCfg extends CentreonObject
 
     /**
      * @param $parameters
+     *
      * @throws CentreonClapiException
+     * @throws PDOException
      */
-    public function addbrokermodule($parameters)
+    public function addbrokermodule($parameters): void
     {
         $params = explode($this->delim, $parameters);
         if (count($params) < 2) {
@@ -379,44 +366,17 @@ class CentreonEngineCfg extends CentreonObject
         if (($objectId = $this->getObjectId($params[self::ORDER_UNIQUENAME])) != 0) {
             $this->addBkModule($objectId, $params[1]);
         } else {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[self::ORDER_UNIQUENAME]);
-        }
-    }
-
-    /**
-     * Set Broker Module
-     *
-     * @param int $objectId
-     * @param string $brokerModule
-     * @return void
-     * @todo we should implement this object in the centreon api so that we don't have to write our own query
-     */
-    protected function addBkModule($objectId, $brokerModule)
-    {
-        $brokerModuleArray = explode("|", $brokerModule);
-        foreach ($brokerModuleArray as $bkModule) {
-            $res = $this->db->query(
-                'SELECT COUNT(*) as nbBroker FROM cfg_nagios_broker_module ' .
-                'WHERE cfg_nagios_id = ? AND broker_module = ?',
-                array($objectId, $bkModule)
-            );
-            $row = $res->fetch();
-            if ($row['nbBroker'] > 0) {
-                throw new CentreonClapiException(self::OBJECTALREADYEXISTS . ":" . $bkModule);
-            } else {
-                $this->db->query(
-                    "INSERT INTO cfg_nagios_broker_module (cfg_nagios_id, broker_module) VALUES (?, ?)",
-                    array($objectId, $bkModule)
-                );
-            }
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[self::ORDER_UNIQUENAME]);
         }
     }
 
     /**
      * @param $parameters
+     *
      * @throws CentreonClapiException
+     * @throws PDOException
      */
-    public function delbrokermodule($parameters)
+    public function delbrokermodule($parameters): void
     {
         $params = explode($this->delim, $parameters);
         if (count($params) < 2) {
@@ -425,7 +385,42 @@ class CentreonEngineCfg extends CentreonObject
         if (($objectId = $this->getObjectId($params[self::ORDER_UNIQUENAME])) != 0) {
             $this->delBkModule($objectId, $params[1]);
         } else {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[self::ORDER_UNIQUENAME]);
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[self::ORDER_UNIQUENAME]);
+        }
+    }
+
+    /**
+     * This method is automatically called in CentreonObject
+     *
+     * @param int $nagiosId
+     *
+     * @throws PDOException
+     */
+    public function insertRelations(int $nagiosId): void
+    {
+        $this->createLoggerV2Cfg($nagiosId);
+    }
+
+    /**
+     * Set Broker Module
+     *
+     * @param int $objectId
+     * @param string $brokerModule
+     *
+     * @throws PDOException
+     * @return void
+     * @todo we should implement this object in the centreon api so that we don't have to write our own query
+     */
+    protected function setBrokerModule($objectId, $brokerModule)
+    {
+        $query = 'DELETE FROM cfg_nagios_broker_module WHERE cfg_nagios_id = ?';
+        $this->db->query($query, [$objectId]);
+        $brokerModuleArray = explode('|', $brokerModule);
+        foreach ($brokerModuleArray as $bkModule) {
+            $this->db->query(
+                'INSERT INTO cfg_nagios_broker_module (cfg_nagios_id, broker_module) VALUES (?, ?)',
+                [$objectId, $bkModule]
+            );
         }
     }
 
@@ -434,45 +429,72 @@ class CentreonEngineCfg extends CentreonObject
      *
      * @param int $objectId
      * @param string $brokerModule
+     *
+     * @throws CentreonClapiException
+     * @throws PDOException
+     * @return void
+     * @todo we should implement this object in the centreon api so that we don't have to write our own query
+     */
+    protected function addBkModule($objectId, $brokerModule)
+    {
+        $brokerModuleArray = explode('|', $brokerModule);
+        foreach ($brokerModuleArray as $bkModule) {
+            $res = $this->db->query(
+                'SELECT COUNT(*) as nbBroker FROM cfg_nagios_broker_module '
+                . 'WHERE cfg_nagios_id = ? AND broker_module = ?',
+                [$objectId, $bkModule]
+            );
+            $row = $res->fetch();
+            if ($row['nbBroker'] > 0) {
+                throw new CentreonClapiException(self::OBJECTALREADYEXISTS . ':' . $bkModule);
+            }
+            $this->db->query(
+                'INSERT INTO cfg_nagios_broker_module (cfg_nagios_id, broker_module) VALUES (?, ?)',
+                [$objectId, $bkModule]
+            );
+
+        }
+    }
+
+    /**
+     * Set Broker Module
+     *
+     * @param int $objectId
+     * @param string $brokerModule
+     *
+     * @throws CentreonClapiException
+     * @throws PDOException
      * @return void
      * @todo we should implement this object in the centreon api so that we don't have to write our own query
      */
     protected function delBkModule($objectId, $brokerModule)
     {
-        $brokerModuleArray = explode("|", $brokerModule);
+        $brokerModuleArray = explode('|', $brokerModule);
 
         foreach ($brokerModuleArray as $bkModule) {
-            $tab = $this->brokerModuleObj->getIdByParameter('broker_module', array($bkModule));
+            $tab = $this->brokerModuleObj->getIdByParameter('broker_module', [$bkModule]);
 
             if (count($tab)) {
                 $this->db->query(
-                    "DELETE FROM cfg_nagios_broker_module WHERE cfg_nagios_id = ? and broker_module = ?",
-                    array($objectId, $bkModule)
+                    'DELETE FROM cfg_nagios_broker_module WHERE cfg_nagios_id = ? and broker_module = ?',
+                    [$objectId, $bkModule]
                 );
             } else {
-                throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $bkModule);
+                throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $bkModule);
             }
         }
     }
 
     /**
-     * This method is automatically called in CentreonObject
+     * @param int $nagiosId
      *
-     * @param int $nagiosId
-     */
-    public function insertRelations(int $nagiosId): void
-    {
-        $this->createLoggerV2Cfg($nagiosId);
-    }
-
-    /**
-     * @param int $nagiosId
+     * @throws PDOException
      * @return bool
      */
     private function doesLoggerV2CfgExist(int $nagiosId): bool
     {
         $statement = $this->db->prepare('SELECT id FROM cfg_nagios_logger WHERE cfg_nagios_id = :cfgNagiosId');
-        $statement->bindValue(':cfgNagiosId', $nagiosId, \PDO::PARAM_INT);
+        $statement->bindValue(':cfgNagiosId', $nagiosId, PDO::PARAM_INT);
         $statement->execute();
 
         return $statement->fetch() !== false;
@@ -482,29 +504,33 @@ class CentreonEngineCfg extends CentreonObject
      * Create logger V2 config if it doesn't already exist
      *
      * @param int $nagiosId
+     *
+     * @throws PDOException
      */
     private function createLoggerV2Cfg(int $nagiosId): void
     {
         if (! $this->doesLoggerV2CfgExist($nagiosId)) {
             $statement = $this->db->prepare('INSERT INTO cfg_nagios_logger (cfg_nagios_id) VALUES (:cfgNagiosId)');
-            $statement->bindValue(':cfgNagiosId', $nagiosId, \PDO::PARAM_INT);
+            $statement->bindValue(':cfgNagiosId', $nagiosId, PDO::PARAM_INT);
             $statement->execute();
         }
     }
 
     /**
      * @param int $nagiosId
-     * @return array<mixed>
+     *
+     * @throws PDOException
+     * @return array
      */
     private function getLoggerV2Cfg(int $nagiosId): array
     {
         $statement = $this->db->prepare('SELECT * FROM cfg_nagios_logger WHERE cfg_nagios_id = :cfgNagiosId');
-        $statement->bindValue(':cfgNagiosId', $nagiosId, \PDO::PARAM_INT);
+        $statement->bindValue(':cfgNagiosId', $nagiosId, PDO::PARAM_INT);
         $statement->execute();
 
         if ($result = $statement->fetch()) {
-            unset($result['cfg_nagios_id']);
-            unset($result['id']);
+            unset($result['cfg_nagios_id'], $result['id']);
+
         }
 
         return empty($result) ? [] : $result;
@@ -515,19 +541,21 @@ class CentreonEngineCfg extends CentreonObject
      *
      * @param int $nagiosId
      * @param string[] $params
+     *
      * @throws CentreonClapiException if config isn't found in cfg_nagios_logger table
+     * @throws PDOException
      */
     private function updateLoggerV2Param(int $nagiosId, array $params): void
     {
         if (! $this->doesLoggerV2CfgExist($nagiosId)) {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[self::ORDER_UNIQUENAME]);
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[self::ORDER_UNIQUENAME]);
         }
 
         $statement = $this->db->prepare(
             "UPDATE cfg_nagios_logger SET `{$params[1]}` = :paramValue WHERE cfg_nagios_id = :cfgNagiosId"
         );
-        $statement->bindValue(':paramValue', $params[2], \PDO::PARAM_STR);
-        $statement->bindValue(':cfgNagiosId', $nagiosId, \PDO::PARAM_INT);
+        $statement->bindValue(':paramValue', $params[2], PDO::PARAM_STR);
+        $statement->bindValue(':cfgNagiosId', $nagiosId, PDO::PARAM_INT);
         $statement->execute();
     }
 }

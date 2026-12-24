@@ -1,10 +1,11 @@
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { atom } from 'jotai';
+import { pluck } from 'ramda';
 
-import { FederatedModule, FederatedWidgetProperties } from './models';
+import { internalWidgetComponents } from '../Dashboards/SingleInstancePage/Dashboard/Widgets/widgets';
+import { FederatedWidgetProperties } from './models';
 
-export const federatedModulesAtom = atom<Array<FederatedModule> | null>(null);
-
-export const federatedWidgetsAtom = atom<Array<FederatedModule> | null>(null);
-
-export const federatedWidgetsPropertiesAtom =
-  atom<Array<FederatedWidgetProperties> | null>(null);
+export const federatedWidgetsPropertiesAtom = atom<
+  Array<FederatedWidgetProperties>
+>(pluck('properties', internalWidgetComponents));

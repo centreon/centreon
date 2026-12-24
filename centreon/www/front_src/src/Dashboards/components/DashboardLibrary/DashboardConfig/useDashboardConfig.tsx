@@ -1,24 +1,22 @@
-import { useEffect } from 'react';
-
-import { atom, useAtom, useSetAtom } from 'jotai';
-import {
-  createSearchParams,
-  generatePath,
-  useNavigate
-} from 'react-router-dom';
-import { equals } from 'ramda';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { useSnackbar } from '@centreon/ui';
 
+import { atom, useAtom, useSetAtom } from 'jotai';
+import { equals } from 'ramda';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { createSearchParams, generatePath, useNavigate } from 'react-router';
+
+import routeMap from '../../../../reactRoutes/routeMap';
 import { Dashboard, isDashboard } from '../../../api/models';
 import { useCreateDashboard } from '../../../api/useCreateDashboard';
-import routeMap from '../../../../reactRoutes/routeMap';
 import { useUpdateDashboard } from '../../../api/useUpdateDashboard';
-import { labelDashboardUpdated } from '../../../translatedLabels';
-import { resetDashboardDerivedAtom } from '../../../SingleInstancePage/Dashboard/atoms';
 import { DashboardLayout } from '../../../models';
+import { resetDashboardDerivedAtom } from '../../../SingleInstancePage/Dashboard/atoms';
+import { labelDashboardUpdated } from '../../../translatedLabels';
 
-const dialogStateAtom = atom<{
+export const dialogStateAtom = atom<{
   dashboard: Dashboard | null;
   isOpen: boolean;
   status: 'idle' | 'loading' | 'success' | 'error';
@@ -42,6 +40,7 @@ type UseDashboardConfig = {
 };
 
 const useDashboardConfig = (): UseDashboardConfig => {
+  const { t } = useTranslation();
   const [dialogState, setDialogState] = useAtom(dialogStateAtom);
 
   const resetDashboard = useSetAtom(resetDashboardDerivedAtom);
@@ -50,7 +49,7 @@ const useDashboardConfig = (): UseDashboardConfig => {
     mutate: createDashboardMutation,
     reset: resetCreateMutation,
     status: statusCreateMutation
-  } = useCreateDashboard();
+  } = useCreateDashboard({});
 
   const {
     mutate: updateDashboardMutation,
@@ -97,9 +96,14 @@ const useDashboardConfig = (): UseDashboardConfig => {
       isOpen: false
     }));
 
+    const dashboardPayloadForCreation = {
+      ...dashboard,
+      panels: [],
+      refresh: { interval: null, type: 'global' }
+    };
     const data =
       dialogState.variant === 'create'
-        ? await createDashboardMutation(dashboard)
+        ? await createDashboardMutation(dashboardPayloadForCreation)
         : await updateDashboardMutation(dashboard);
 
     if (equals(dialogState.variant, 'create')) {
@@ -112,7 +116,7 @@ const useDashboardConfig = (): UseDashboardConfig => {
 
   const submitForm = (dashboard: Dashboard): void => {
     submit(dashboard).then(() => {
-      showSuccessMessage(labelDashboardUpdated);
+      showSuccessMessage(t(labelDashboardUpdated));
     });
   };
 

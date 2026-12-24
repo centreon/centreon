@@ -1,0 +1,9 @@
+type: object
+
+properties:
+  id:
+    type:
+      - integer
+      - 'null'
+    description: "Dashboard panel ID"
+    example: 1

@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -25,7 +26,7 @@ use PHPUnit\Framework\TestCase;
 
 class VersionHelperTest extends TestCase
 {
-    public function testCompareWithPoint()
+    public function testCompareWithPoint(): void
     {
         $this->assertFalse(VersionHelper::compare('1', '2', VersionHelper::EQUAL));
         $this->assertTrue(VersionHelper::compare('1', '1.0', VersionHelper::EQUAL));
@@ -38,7 +39,7 @@ class VersionHelperTest extends TestCase
         $this->assertTrue(VersionHelper::compare('1.1.0', '1.1', VersionHelper::EQUAL));
     }
 
-    public function testRegularizeDepthVersionWithPoint()
+    public function testRegularizeDepthVersionWithPoint(): void
     {
         $this->assertEquals('1.0.0', VersionHelper::regularizeDepthVersion('1', 2));
         $this->assertEquals('2.1.0', VersionHelper::regularizeDepthVersion('2.1', 2));
@@ -47,7 +48,7 @@ class VersionHelperTest extends TestCase
         $this->assertEquals('9.8', VersionHelper::regularizeDepthVersion('9.8.6', 1));
     }
 
-    public function testCompareWithComma()
+    public function testCompareWithComma(): void
     {
         $this->assertFalse(VersionHelper::compare('1', '2', VersionHelper::EQUAL));
         $this->assertTrue(VersionHelper::compare('1', '1,0', VersionHelper::EQUAL));
@@ -60,7 +61,7 @@ class VersionHelperTest extends TestCase
         $this->assertTrue(VersionHelper::compare('1,1,0', '1,1', VersionHelper::EQUAL));
     }
 
-    public function testRegularizeDepthVersionWithComma()
+    public function testRegularizeDepthVersionWithComma(): void
     {
         $this->assertEquals('1,0,0', VersionHelper::regularizeDepthVersion('1', 2, ','));
         $this->assertEquals('2,1,0', VersionHelper::regularizeDepthVersion('2,1', 2, ','));

@@ -1,4 +1,4 @@
-import { sortBy, prop, compose, toLower, uniqBy, pick } from 'ramda';
+import { compose, equals, pick, prop, sortBy, toLower, uniqBy } from 'ramda';
 
 import { ResourceType } from '../../models';
 import {
@@ -6,62 +6,44 @@ import {
   CriteriaDisplayProps,
   CriteriaNames
 } from '../Criterias/models';
-
 import {
-  BasicCriteriaResourceType,
-  CallbackCheck,
-  CategoryFilter,
-  ExtendedCriteriaResourceType,
+  CategoryHostStatus,
+  CategoryServiceStatus,
   FieldInformationFromSearchInput,
   FindData,
   HandleDataByCategoryFilter,
   MergeArraysByField,
   ParametersFieldInformation,
   ParametersRemoveDuplicate,
-  SectionType,
-  categoryHostStatus,
-  categoryServiceStatus
+  SectionType
 } from './model';
 
 const statusBySectionType = (
   sectionType: SectionType | ResourceType
 ): Array<string> => {
   return sectionType === ResourceType.service
-    ? Object.keys(categoryServiceStatus)
-    : Object.keys(categoryHostStatus);
+    ? Object.keys(CategoryServiceStatus)
+    : Object.keys(CategoryHostStatus);
 };
-
-const resourceTypesBySection = (categoryFilter): Array<string> => {
-  return categoryFilter === CategoryFilter.BasicFilter
-    ? Object.values(BasicCriteriaResourceType)
-    : Object.values(ExtendedCriteriaResourceType);
-};
-
-const callBackCheck = ({ id, dataToCheck }: CallbackCheck): boolean =>
-  dataToCheck.some((status) => status === id);
 
 export const handleDataByCategoryFilter = ({
   data,
   fieldToUpdate,
   filter
 }: HandleDataByCategoryFilter): Array<Criteria & CriteriaDisplayProps> => {
-  const target =
-    filter in CategoryFilter
-      ? CriteriaNames.resourceTypes
-      : CriteriaNames.statuses;
+  const target = CriteriaNames.statuses;
 
-  const dataToCheck =
-    filter in CategoryFilter
-      ? resourceTypesBySection(filter)
-      : statusBySectionType(filter as SectionType);
+  const dataToCheck = statusBySectionType(filter as SectionType);
 
   return data.map((item) => {
     if (item.name !== target) {
       return item;
     }
 
-    const filteredData = item[fieldToUpdate]?.filter((currentItem) =>
-      callBackCheck({ dataToCheck, id: currentItem.id })
+    const filteredData = (
+      item as unknown as Record<string, Array<{ id: string }>>
+    )[fieldToUpdate]?.filter(({ id }: { id: string }) =>
+      dataToCheck.some(equals(id))
     );
 
     return { ...item, [fieldToUpdate]: filteredData };
@@ -86,8 +68,14 @@ export const findData = ({
   filterName,
   data,
   findBy = 'name'
-}: FindData): (Criteria & CriteriaDisplayProps) | undefined =>
-  data?.find((item) => item[findBy] === filterName);
+}: FindData): Array<Criteria & CriteriaDisplayProps> => {
+  const element = data?.find(
+    (item) =>
+      (item as unknown as Record<string, unknown>)[findBy] === filterName
+  );
+
+  return element ? [element] : [];
+};
 
 export const findFieldInformationFromSearchInput = ({
   search,
@@ -106,12 +94,16 @@ export const replaceValueFromSearchInput = ({
   search,
   targetField,
   newContent
+}: {
+  newContent: string;
+  search: string;
+  targetField: string;
 }): string => {
   const array = search.split(' ');
 
-  const targetByIndex = array.findIndex((item) => item === targetField);
+  const targetByIndex = array.indexOf(targetField);
 
-  const result = array.map((item, index) => {
+  const result = array.map((item: string, index: number) => {
     return index === targetByIndex ? newContent : item;
   });
 

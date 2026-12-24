@@ -1,14 +1,24 @@
 import { ListingPage } from '@centreon/ui';
 
+import { ReactElement } from 'react';
+
+import { DeleteConfirmationDialog } from './Actions/Delete';
+import { DuplicationForm } from './Actions/Duplicate';
+import AddEditResourceAccessRuleModal from './AddEditResourceAccessRule/AddEditResourceAccessRuleModal';
 import { ResourceAccessRulesListing } from './Listing';
 import PageHeader from './PageHeader';
 
-const ResourceAccessManagementPage = (): JSX.Element => {
+const ResourceAccessManagementPage = (): ReactElement => {
   return (
-    <ListingPage
-      filter={<PageHeader />}
-      listing={<ResourceAccessRulesListing />}
-    />
+    <>
+      <ListingPage
+        filter={<PageHeader />}
+        listing={<ResourceAccessRulesListing />}
+      />
+      <AddEditResourceAccessRuleModal />
+      <DeleteConfirmationDialog />
+      <DuplicationForm />
+    </>
   );
 };
 

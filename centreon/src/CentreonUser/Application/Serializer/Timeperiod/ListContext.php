@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,14 +25,6 @@ use Centreon\Application\Serializer\SerializerContextInterface;
 use CentreonUser\Domain\Entity\Timeperiod;
 
 /**
- * @OA\Schema(
- *   schema="TimeperiodEntity",
- *
- *       @OA\Property(property="id", type="integer"),
- *       @OA\Property(property="name", type="string"),
- *       @OA\Property(property="alias", type="string")
- * )
- *
  * Serialize Timeperiod entity for list
  */
 class ListContext implements SerializerContextInterface

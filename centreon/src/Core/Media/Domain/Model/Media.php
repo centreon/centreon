@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,14 +19,16 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Domain\Model;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\Common\Assertion\Assertion;
+use Core\Common\Domain\Comparable;
+use Core\Common\Domain\Identifiable;
 
-class Media
+class Media implements Comparable, Identifiable
 {
     /**
      * @param int $id
@@ -42,7 +44,7 @@ class Media
         private string $filename,
         private string $directory,
         private ?string $comment,
-        readonly private ?string $data
+        private ?string $data,
     ) {
         Assertion::positiveInt($this->id, 'Media::id');
         $this->filename = trim($this->filename);
@@ -92,5 +94,22 @@ class Media
     public function hash(): ?string
     {
         return $this->data !== null ? md5($this->data) : null;
+    }
+
+    public function isEqual(object $object): bool
+    {
+        return $object instanceof self && $object->getEqualityHash() === $this->getEqualityHash();
+    }
+
+    public function getEqualityHash(): string
+    {
+        return md5($this->getRelativePath());
+    }
+
+    public function setData(?string $data): self
+    {
+        $this->data = $data;
+
+        return $this;
     }
 }

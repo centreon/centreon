@@ -1,9 +1,7 @@
-import * as React from 'react';
+import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
+import { IconButton as MuiIconButton, SvgIcon } from '@mui/material';
 
 import { useTranslation } from 'react-i18next';
-
-import { SvgIcon, IconButton as MuiIconButton } from '@mui/material';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 
 import { labelDragHandle } from '../../translatedLabels';
 

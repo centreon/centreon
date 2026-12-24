@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Common\Infrastructure\Repository;
 
@@ -136,6 +136,16 @@ class FileDataStoreEngine implements DataStorageEngineInterface
         }
 
         return file_put_contents($absolutePathName, $data, $flags);
+    }
+
+    /**
+     * @param string $filePath
+     *
+     * @throws \Exception
+     */
+    public function deleteFromFileSystem(string $filePath): void
+    {
+        $this->deleteFile($this->absoluteMediaPath . DIRECTORY_SEPARATOR . $filePath);
     }
 
     public function getLastError(): string
@@ -266,7 +276,7 @@ class FileDataStoreEngine implements DataStorageEngineInterface
         /** @var iterable<\SplFileInfo> $files */
         $files = new \RecursiveIteratorIterator($dirIterator, \RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($files as $file) {
-            if ($file->isDir()){
+            if ($file->isDir()) {
                 $this->deleteDirectory($file->getRealPath());
             } else {
                 $this->deleteFile($file->getRealPath());

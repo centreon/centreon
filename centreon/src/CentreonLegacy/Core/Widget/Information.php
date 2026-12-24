@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,10 +27,10 @@ use Psr\Container\ContainerInterface;
 
 class Information
 {
-    /** @var \Psr\Container\ContainerInterface */
+    /** @var ContainerInterface */
     protected $services;
-    
-    /** @var \CentreonLegacy\Core\Utils\Utils */
+
+    /** @var Utils */
     protected $utils;
 
     /** @var array */
@@ -41,12 +41,12 @@ class Information
 
     /** @var bool */
     protected $hasWidgetsForInstallation = false;
-    
+
     /**
      * Construct.
      *
-     * @param \Psr\Container\ContainerInterface $services
-     * @param \CentreonLegacy\Core\Utils\Utils $utils
+     * @param ContainerInterface $services
+     * @param Utils $utils
      */
     public function __construct(ContainerInterface $services, ?Utils $utils = null)
     {
@@ -72,9 +72,23 @@ class Information
 
         $conf = $this->utils->xmlIntoArray($widgetPath . '/configs.xml');
 
+        if (
+            $conf['title'] === null
+            || $conf['description'] === null
+            || $conf['url'] === null
+            || $conf['author'] === null
+        ) {
+            throw new \Exception('Configuration file of widget "' . $widgetDirectory
+                . '" is invalid: missing at least one required attribute (title/description/url/author)');
+        }
+
         $conf['directory'] = $widgetDirectory;
         $conf['autoRefresh'] ??= 0;
         $conf['version'] ??= null;
+        $conf['email'] ??= null;
+        $conf['website'] ??= null;
+        $conf['keywords'] ??= null;
+        $conf['thumbnail'] ??= null;
 
         return $conf;
     }
@@ -300,7 +314,7 @@ class Information
 
     public function getUpgradeableList()
     {
-        $list = empty($this->cachedWidgetsList) ? $this->getList() : $this->cachedWidgetsList;
+        $list = $this->cachedWidgetsList === [] ? $this->getList() : $this->cachedWidgetsList;
 
         return array_filter($list, function ($widget) {
             return $widget['upgradeable'];
@@ -314,7 +328,7 @@ class Information
 
     public function getInstallableList()
     {
-        $list = empty($this->cachedWidgetsList) ? $this->getList() : $this->cachedWidgetsList;
+        $list = $this->cachedWidgetsList === [] ? $this->getList() : $this->cachedWidgetsList;
 
         return array_filter($list, function ($widget) {
             return ! $widget['is_installed'];

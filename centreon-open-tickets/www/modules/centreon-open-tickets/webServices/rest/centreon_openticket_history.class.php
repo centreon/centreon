@@ -1,38 +1,40 @@
 <?php
+
 /*
- * Copyright 2016-2019 Centreon (http://www.centreon.com/)
- *
- * Centreon is a full-fledged industry-strength solution that meets
- * the needs in IT infrastructure and application monitoring for
- * service performance.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *    http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,*
+ * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
  */
 
-require_once _CENTREON_PATH_ . "/www/class/centreonDB.class.php";
-require_once _CENTREON_PATH_ . "/www/api/class/webService.class.php";
+require_once _CENTREON_PATH_ . '/www/class/centreonDB.class.php';
+require_once _CENTREON_PATH_ . '/www/api/class/webService.class.php';
 
 class CentreonOpenticketHistory extends CentreonWebService
 {
-    /**
-     *
-     * @var type
-     */
+    /** @var Centreon */
+    public $centreon;
+
+    /** @var CentreonDB */
+    public $pearDBMonitoring;
+
+    /** @var CentreonDB|null */
     protected $pearDB;
 
     /**
-     *
-     * @global type $centreon
+     * @global Centreon $centreon
      */
     public function __construct()
     {
@@ -42,6 +44,21 @@ class CentreonOpenticketHistory extends CentreonWebService
         $this->pearDBMonitoring = new CentreonDB('centstorage');
 
         parent::__construct();
+    }
+
+    /**
+     * @param string $action
+     * @param CentreonUser $user
+     * @param bool $isInternal
+     *
+     * @return bool
+     */
+    public function authorize($action, $user, $isInternal = false)
+    {
+        return (bool) (
+            parent::authorize($action, $user, false)
+            || ($user && $user->access->page(60421) !== CentreonACL::ACL_ACCESS_NONE)
+        );
     }
 
     public function postSaveHistory()
@@ -57,112 +74,112 @@ class CentreonOpenticketHistory extends CentreonWebService
          *   ]
          * }
          */
-        $result = array('code' => 0, 'message' => 'history saved');
+        $result = ['code' => 0, 'message' => 'history saved'];
 
-        if (!isset($this->arguments['ticket_id'])
-            || !isset($this->arguments['user'])
-            || !isset($this->arguments['subject'])
-            || !is_array($this->arguments['links'])
+        if (! isset($this->arguments['ticket_id'])
+            || ! isset($this->arguments['user'])
+            || ! isset($this->arguments['subject'])
+            || ! is_array($this->arguments['links'])
         ) {
-            $result = array('code' => 1, 'message' => 'parameters missing');
-            return $result;
+            return ['code' => 1, 'message' => 'parameters missing'];
         }
         $timestamp = time();
         if (isset($this->arguments['timestamp'])) {
             $timestamp = $this->arguments['timestamp'];
         }
 
-        $links_ok = array();
-        $stmt_host = $this->pearDBMonitoring->prepare('SELECT host_id FROM hosts WHERE name = ?');
+        $allowedLinkKeys = ['hostname', 'service_description', 'host_state', 'service_state', 'host_id', 'service_id'];
+        foreach ($this->arguments['links'] as $link) {
+            if (is_array($link) && array_diff(array_keys($link), $allowedLinkKeys) !== []) {
+                return ['code' => 1, 'message' => 'links parameters missing or wrong'];
+            }
+        }
+
+        $hostAclCondition = '';
+        $serviceAclCondition = '';
+        $accessGroupIds = [];
+        if (! $this->centreon->user->admin) {
+            $accessGroupIds = array_keys($this->centreon->user->access->getAccessGroups());
+            if ($accessGroupIds === []) {
+                return ['code' => 1, 'message' => 'links parameters missing or wrong'];
+            }
+            $groupPlaceholders = implode(', ', array_fill(0, count($accessGroupIds), '?'));
+            $hostAclCondition = ' AND EXISTS (SELECT 1 FROM centreon_acl acl WHERE acl.host_id = hosts.host_id'
+                . " AND acl.group_id IN ({$groupPlaceholders}))";
+            $serviceAclCondition = ' AND EXISTS (SELECT 1 FROM centreon_acl acl WHERE acl.host_id = hosts.host_id'
+                . " AND acl.service_id = services.service_id AND acl.group_id IN ({$groupPlaceholders}))";
+        }
+
+        $links_ok = [];
+        $stmt_host = $this->pearDBMonitoring->prepare('SELECT host_id FROM hosts WHERE name = ?' . $hostAclCondition);
         $stmt_service = $this->pearDBMonitoring->prepare(
             'SELECT hosts.host_id, services.service_id
             FROM hosts, services
             WHERE hosts.name = ?
             AND hosts.host_id = services.host_id
-            AND services.description = ?'
+            AND services.description = ?' . $serviceAclCondition
         );
         foreach ($this->arguments['links'] as $link) {
-            if (isset($link['hostname']) && isset($link['service_description'])) {
+            if (isset($link['hostname'], $link['service_description'])) {
                 $res = $this->pearDBMonitoring->execute(
                     $stmt_service,
-                    array($link['hostname'], $link['service_description'])
+                    [$link['hostname'], $link['service_description'], ...$accessGroupIds]
                 );
-                if ($row = $res->fetch()) {
+                if ($row = $stmt_service->fetch()) {
                     $links_ok[] = array_merge(
                         $link,
-                        array('service_id' => $row['service_id'], 'host_id' => $row['host_id'])
+                        ['service_id' => $row['service_id'], 'host_id' => $row['host_id']]
                     );
                 }
             } elseif (isset($link['hostname'])) {
-                $res = $this->pearDBMonitoring->execute($stmt_host, array($link['hostname']));
-                if ($row = $res->fetch()) {
-                    $links_ok[] = array_merge($link, array('host_id' => $row['host_id']));
+                $res = $this->pearDBMonitoring->execute($stmt_host, [$link['hostname'], ...$accessGroupIds]);
+                if ($row = $stmt_host->fetch()) {
+                    $links_ok[] = array_merge($link, ['host_id' => $row['host_id'], 'service_id' => null]);
                 }
             }
         }
 
         if (count($links_ok) == 0) {
-            $result = array('code' => 1, 'message' => 'links parameters missing or wrong');
-            return $result;
+            return ['code' => 1, 'message' => 'links parameters missing or wrong'];
         }
 
-        /* Insert data */
         $this->pearDBMonitoring->beginTransaction();
-        $res = $this->pearDBMonitoring->query(
-            "INSERT INTO mod_open_tickets (`timestamp`, `user`, `ticket_value`) VALUES (" .
-                $this->pearDBMonitoring->quote($timestamp) . ", " .
-                $this->pearDBMonitoring->quote($this->arguments['user']) . ", " .
-                $this->pearDBMonitoring->quote($this->arguments['ticket_id']) .
-            ")"
+        $stmt_ticket = $this->pearDBMonitoring->prepare(
+            'INSERT INTO mod_open_tickets (`timestamp`, `user`, `ticket_value`) VALUES (?, ?, ?)'
         );
-        if (true === PEAR::isError($res)) {
-            $result = array('code' => 1, 'message' => 'cannot insert in database');
-            return $result;
-        }
-
-        /* Get Autoincrement */
-        $res = $this->pearDBMonitoring->query("SELECT LAST_INSERT_ID() AS last_id");
-        if (true === PEAR::isError($res) || !($row = $res->fetch())) {
-            $result = array('code' => 1, 'message' => 'database issue');
-            return $result;
-        }
-        $auto_ticket = $row['last_id'];
-
-        /* Insert data */
-        $res = $this->pearDBMonitoring->query(
-            "INSERT INTO mod_open_tickets_data (`ticket_id`, `subject`) VALUES (" .
-                $this->pearDBMonitoring->quote($auto_ticket) . ", " .
-                $this->pearDBMonitoring->quote($this->arguments['subject']) .
-            ")"
+        $this->pearDBMonitoring->execute(
+            $stmt_ticket,
+            [$timestamp, $this->arguments['user'], $this->arguments['ticket_id']]
         );
-        if (true === PEAR::isError($res)) {
-            $result = array('code' => 1, 'message' => 'cannot insert in database');
-            return $result;
-        }
+        $auto_ticket = $this->pearDBMonitoring->lastInsertId();
 
-        /* Insert data */
+        $stmt_data = $this->pearDBMonitoring->prepare(
+            'INSERT INTO mod_open_tickets_data (`ticket_id`, `subject`) VALUES (?, ?)'
+        );
+        $this->pearDBMonitoring->execute($stmt_data, [$auto_ticket, $this->arguments['subject']]);
+
+        $stmt_link = $this->pearDBMonitoring->prepare(
+            'INSERT INTO mod_open_tickets_link
+            (`ticket_id`, `host_id`, `service_id`, `host_state`, `service_state`, `hostname`, `service_description`)
+            VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
         foreach ($links_ok as $link_ok) {
-            $names = '';
-            $values = '';
-            $append = '';
-            foreach ($link_ok as $key => $value) {
-                $names .= $append . $key;
-                $values .= $append . $this->pearDBMonitoring->quote($value);
-                $append = ', ';
-            }
-            $res = $this->pearDBMonitoring->query(
-                "INSERT INTO mod_open_tickets_link (`ticket_id`, $names) VALUES (" .
-                    $this->pearDBMonitoring->quote($auto_ticket) . ", " .
-                    $values .
-                ")"
+            $this->pearDBMonitoring->execute(
+                $stmt_link,
+                [
+                    $auto_ticket,
+                    $link_ok['host_id'],
+                    $link_ok['service_id'] ?? null,
+                    $link_ok['host_state'] ?? null,
+                    $link_ok['service_state'] ?? null,
+                    $link_ok['hostname'],
+                    $link_ok['service_description'] ?? null,
+                ]
             );
-            if (true === PEAR::isError($res)) {
-                $result = array('code' => 1, 'message' => 'cannot insert in database');
-                return $result;
-            }
         }
 
         $this->pearDBMonitoring->commit();
+
         return $result;
     }
 }

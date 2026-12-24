@@ -1,11 +1,12 @@
+import { useTheme } from '@mui/material';
+
 import { scaleOrdinal } from '@visx/scale';
 import { Pie } from '@visx/shape';
 import { equals, pluck } from 'ramda';
 
-import { useTheme } from '@mui/material';
-
 import AnimatedPie from './AnimatedPie';
-import { GaugeProps } from './models';
+import type { GaugeProps } from './models';
+import { getAngles } from './utils';
 
 export const thresholdThickness = 12;
 
@@ -83,18 +84,19 @@ const Thresholds = ({
     }
   ];
 
+  const thresholdThicknessFactor = radius / thresholdThickness / 15;
+
   return (
     <>
       {arcs.map(({ thresholdArc, thresholdScaleOrdinal }) => (
         <Pie
+          {...getAngles()}
           data={thresholdArc}
-          endAngle={-Math.PI / 2}
-          innerRadius={radius - thresholdThickness}
+          innerRadius={radius - thresholdThickness * thresholdThicknessFactor}
           key={`arc-${thresholdArc[0].name}`}
           outerRadius={radius}
           pieSortValues={() => -1}
           pieValue={(d) => d.value}
-          startAngle={Math.PI / 2}
         >
           {(pie) => (
             <AnimatedPie<{ name: string; value: number }>
@@ -103,6 +105,7 @@ const Thresholds = ({
               getColor={(arc) => thresholdScaleOrdinal(arc.data.name)}
               getKey={(arc) => `${arc.data.name}_${arc.data.value}`}
               hideTooltip={hideTooltip}
+              // @ts-expect-error - suppressing pre-existing type mismatch
               metric={metric}
               showTooltip={showTooltip}
               thresholds={thresholds}

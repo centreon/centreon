@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,7 +44,8 @@ class RemoteConnectionConfigurationService extends ServerConnectionConfiguration
         $brokerInfoConfiguration = CfgCentreonBrokerInfo::getConfiguration(
             $this->name,
             $this->dbUser,
-            $this->dbPassword
+            $this->dbPassword,
+            $this->dbHost,
         );
 
         $this->brokerID = (int) $this->insertWithAdapter('cfg_centreonbroker', $brokerConfiguration['broker']);
@@ -70,8 +71,11 @@ class RemoteConnectionConfigurationService extends ServerConnectionConfiguration
             )
         );
 
+        $brokerInfoConfiguration['central-broker'] = $this->saveCredentialInVault($brokerInfoConfiguration['central-broker']);
         $this->insertBrokerInfo($this->brokerID, $brokerInfoConfiguration['central-broker']);
+        $brokerInfoConfiguration['central-module'] = $this->saveCredentialInVault($brokerInfoConfiguration['central-module']);
         $this->insertBrokerInfo($moduleID, $brokerInfoConfiguration['central-module']);
+        $brokerInfoConfiguration['central-rrd'] = $this->saveCredentialInVault($brokerInfoConfiguration['central-rrd']);
         $this->insertBrokerInfo($rrdID, $brokerInfoConfiguration['central-rrd']);
     }
 

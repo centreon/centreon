@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,7 +43,7 @@ class DownloadPresenter implements PresenterFormatterInterface
         $headers['Content-Type'] = 'application/force-download';
         $headers['Content-Disposition'] = 'attachment; filename="' . $filename . '"';
 
-        return $this->formatter->format($data->performanceMetrics, $headers);
+        return $this->formatter->format($data->performanceMetrics ?? [], $headers);
     }
 
     /**
@@ -53,7 +53,7 @@ class DownloadPresenter implements PresenterFormatterInterface
      */
     private function generateDownloadFileExtension(): string
     {
-        return match (get_class($this->formatter)) {
+        return match ($this->formatter::class) {
             CsvFormatter::class => self::CSV_FILE_EXTENSION,
             JsonFormatter::class => self::JSON_FILE_EXTENSION,
             default => '',

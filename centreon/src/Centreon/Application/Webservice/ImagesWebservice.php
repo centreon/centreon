@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,22 +21,19 @@
 
 namespace Centreon\Application\Webservice;
 
-use Centreon\Infrastructure\Webservice;
 use Centreon\Application\DataRepresenter\Response;
 use Centreon\Application\Serializer;
 use Centreon\Domain\Repository\ImagesRepository;
+use Centreon\Infrastructure\Webservice;
 use Centreon\ServiceProvider;
 
-/**
- * @OA\Tag(name="centreon_images", description="Web Service for Images")
- */
 class ImagesWebservice extends Webservice\WebServiceAbstract implements
     Webservice\WebserviceAutorizeRestApiInterface
 {
     use Webservice\DependenciesTrait;
 
     /**
-     * {@inheritdoc}
+     * {@inheritDoc}
      */
     public static function getName(): string
     {
@@ -44,7 +41,7 @@ class ImagesWebservice extends Webservice\WebServiceAbstract implements
     }
 
     /**
-     * {@inheritdoc}
+     * {@inheritDoc}
      */
     public static function dependencies(): array
     {
@@ -54,86 +51,6 @@ class ImagesWebservice extends Webservice\WebServiceAbstract implements
     }
 
     /**
-     * @OA\Get(
-     *   path="/internal.php?object=centreon_images&action=list",
-     *   description="Get images list",
-     *   tags={"centreon_images"},
-     *   security={{"Session": {}}},
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="object",
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"centreon_images"},
-     *          default="centreon_images"
-     *       ),
-     *       description="the name of the API object class",
-     *       required=true
-     *   ),
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="action",
-     *       @OA\Schema(
-     *          type="string",
-     *          enum={"list"},
-     *          default="list"
-     *       ),
-     *       description="the name of the action in the API class",
-     *       required=true
-     *   ),
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="name",
-     *       @OA\Schema(
-     *          type="string"
-     *       ),
-     *       description="filter the list by name",
-     *       required=false
-     *   ),
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="id",
-     *       @OA\Schema(
-     *          type="string"
-     *       ),
-     *       description="filter the list by id",
-     *       required=false
-     *   ),
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="offset",
-     *       @OA\Schema(
-     *          type="integer"
-     *       ),
-     *       description="offset",
-     *       required=false
-     *   ),
-     *   @OA\Parameter(
-     *       in="query",
-     *       name="limit",
-     *       @OA\Schema(
-     *          type="integer"
-     *       ),
-     *       description="limit",
-     *       required=false
-     *   ),
-     *   @OA\Response(
-     *       response="200",
-     *       description="OK",
-     *       @OA\JsonContent(
-     *          @OA\Property(
-     *              property="entities",
-     *              type="array",
-     *              @OA\Items(ref="#/components/schemas/ImageEntity")
-     *          ),
-     *          @OA\Property(
-     *              property="pagination",
-     *              ref="#/components/schemas/Pagination"
-     *          )
-     *      )
-     *   )
-     * )
-     *
      * Get images list
      *
      * @throws \RestBadRequestException
@@ -141,9 +58,7 @@ class ImagesWebservice extends Webservice\WebServiceAbstract implements
      */
     public function getList(): Response
     {
-        /*
-         * process request
-         */
+        // process request
         $request = $this->query();
 
         $limit = isset($request['limit']) ? (int) $request['limit'] : null;

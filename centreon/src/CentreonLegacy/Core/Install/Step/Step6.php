@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,13 +38,13 @@ class Step6 extends AbstractStep
         return $template->fetch('content.tpl');
     }
 
-    public function setDatabaseConfiguration($parameters)
+    public function setDatabaseConfiguration($parameters): void
     {
         $configurationFile = __DIR__ . '/../../../../../www/install/tmp/database.json';
         file_put_contents($configurationFile, json_encode($parameters));
     }
 
-    public function setVersion($version)
+    public function setVersion($version): void
     {
         $configurationFile = __DIR__ . '/../../../../../www/install/tmp/version.json';
         file_put_contents($configurationFile, json_encode($version));

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Infrastructure\Repository;
 
@@ -36,11 +36,24 @@ class FileProxyReadMediaRepository implements ReadMediaRepositoryInterface
      * @throws \Exception
      */
     public function __construct(
-        readonly private DbReadMediaRepository $dbReadMediaRepository,
+        private readonly DbReadMediaRepository $dbReadMediaRepository,
         private string $absoluteMediaPath,
     ) {
-         $this->absoluteMediaPath = realpath($absoluteMediaPath)
-            ?: throw new \Exception(sprintf('Path invalid \'%s\'', $absoluteMediaPath));
+        $this->absoluteMediaPath = realpath($absoluteMediaPath)
+           ?: throw new \Exception(sprintf('Path invalid \'%s\'', $absoluteMediaPath));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findById(int $mediaId): ?Media
+    {
+        return $this->dbReadMediaRepository->findById($mediaId);
+    }
+
+    public function findByIds(array $mediaIds): array
+    {
+        return $this->dbReadMediaRepository->findByIds($mediaIds);
     }
 
     /**
@@ -54,65 +67,53 @@ class FileProxyReadMediaRepository implements ReadMediaRepositoryInterface
     /**
      * @inheritDoc
      */
-    public function findAll(): \Iterator&\Countable
+    public function findAll(): \Traversable&\Countable
     {
-        return new class ($this->absoluteMediaPath, $this->dbReadMediaRepository->findAll())
-            implements \Iterator, \Countable
-        {
+        return new class ($this->absoluteMediaPath, $this->dbReadMediaRepository->findAll()) implements \IteratorAggregate, \Countable {
             /**
              * @param string $absoluteMediaPath
-             * @param \Iterator<int, Media>&\Countable $medias
+             * @param \Traversable<int, Media>&\Countable $medias
              */
             public function __construct(
                 readonly private string $absoluteMediaPath,
-                readonly private \Iterator&\Countable $medias
+                readonly private \Traversable&\Countable $medias,
             ) {
             }
 
-            public function current(): Media
+            public function getIterator(): \Traversable
             {
-                /** @var Media $media */
-                $media = $this->medias->current();
-                $absoluteMediaPath = $this->absoluteMediaPath . DIRECTORY_SEPARATOR . $media->getRelativePath();
-                if (file_exists($absoluteMediaPath)) {
-                    return new Media(
-                        $media->getId(),
-                        $media->getFilename(),
-                        $media->getDirectory(),
-                        $media->getComment(),
-                        file_get_contents($absoluteMediaPath)
-                            ?: throw new \Exception('Cannot get content of file ' . $media->getRelativePath())
-                    );
+                foreach ($this->medias as $media) {
+                    $absoluteMediaPath = $this->absoluteMediaPath . DIRECTORY_SEPARATOR . $media->getRelativePath();
+                    if (file_exists($absoluteMediaPath)) {
+                        yield new Media(
+                            $media->getId(),
+                            $media->getFilename(),
+                            $media->getDirectory(),
+                            $media->getComment(),
+                            file_get_contents($absoluteMediaPath)
+                                ?: throw new \Exception(
+                                    'Cannot get content of file ' . $media->getRelativePath()
+                                )
+                        );
+                    } else {
+                        yield $media;
+                    }
                 }
-
-                return $media;
-            }
-
-            public function next(): void
-            {
-                $this->medias->next();
-            }
-
-            public function key(): int
-            {
-                return $this->medias->key();
-            }
-
-            public function valid(): bool
-            {
-                return $this->medias->valid();
-            }
-
-            public function rewind(): void
-            {
-                $this->medias->rewind();
             }
 
             public function count(): int
             {
-                return $this->medias->count();
+                return count($this->medias);
             }
         };
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByRequestParametersAndAccessGroups(RequestParametersInterface $requestParameters, array $accessGroups): \Traversable
+    {
+        return $this->createTraversable($this->dbReadMediaRepository->findByRequestParametersAndAccessGroups($requestParameters, $accessGroups));
     }
 
     /**
@@ -124,21 +125,28 @@ class FileProxyReadMediaRepository implements ReadMediaRepositoryInterface
     }
 
     /**
+     * @inheritDoc
+     */
+    public function existsByAccessGroups(int $mediaId, array $accessGroups): bool
+    {
+        return $this->dbReadMediaRepository->existsByAccessGroups($mediaId, $accessGroups);
+    }
+
+    /**
      * @param \Traversable<int, Media> $medias
      *
      * @return \Traversable<int, Media>
      */
     private function createTraversable(\Traversable $medias): \Traversable
     {
-        return new class ($this->absoluteMediaPath, $medias) implements \IteratorAggregate
-        {
+        return new class ($this->absoluteMediaPath, $medias) implements \IteratorAggregate {
             /**
              * @param string $absoluteMediaPath
              * @param \Traversable<int, Media> $medias
              */
             public function __construct(
                 readonly private string $absoluteMediaPath,
-                readonly private \Traversable $medias
+                readonly private \Traversable $medias,
             ) {
             }
 

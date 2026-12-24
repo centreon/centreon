@@ -1,14 +1,13 @@
-import { Meta, StoryObj } from '@storybook/react';
-
 import {
   Edit as EditIcon,
   Settings as SettingsIcon,
   StarOutline as StarOutlineIcon
 } from '@mui/icons-material';
 
+import type { Meta, StoryObj } from '@storybook/react';
+
 import { Button, IconButton } from '../../Button';
 import { Menu } from '../../Menu';
-
 import { PageHeader } from './index';
 
 type PageHeaderComponent = typeof PageHeader & typeof PageHeader.Title;
@@ -48,6 +47,15 @@ export const WithDescription: Story = {
     description:
       'Eu aliquip quis in minim laboris occaecat quis nostrud occaecat. Cupidatat consectetur non Lorem eiusmod ut cupidatat dolor enim cillum ex enim irure velit. ',
     title: 'Nulla ex dolore tempor magna ex'
+  },
+  render: Default.render
+};
+
+export const WithInlineDescription: Story = {
+  args: {
+    description: 'Configure the hosts monitored by your platform',
+    descriptionPosition: 'inline',
+    title: 'Hosts'
   },
   render: Default.render
 };

@@ -1,9 +1,8 @@
-import * as React from 'react';
-
-import { makeStyles } from 'tss-react/mui';
-
-import { Theme } from '@mui/material';
 import AbcIcon from '@mui/icons-material/Abc';
+import type { Theme } from '@mui/material';
+
+import { useState } from 'react';
+import { makeStyles } from 'tss-react/mui';
 
 import TextField from '.';
 
@@ -54,7 +53,7 @@ export const defaultValue = (): JSX.Element => (
 );
 
 export const transparent = (): JSX.Element => (
-  <TextField transparent placeholder="Transparent" />
+  <TextField placeholder="Transparent" transparent />
 );
 
 const CustomTextField = (): JSX.Element => {
@@ -79,7 +78,7 @@ export const autoSizeCustomPadding = (): JSX.Element => (
 );
 
 const ControlledTextFieldWithAutoSize = (): JSX.Element => {
-  const [value, setValue] = React.useState('');
+  const [value, setValue] = useState('');
 
   const change = (event): void => {
     setValue(event.target.value);
@@ -89,9 +88,9 @@ const ControlledTextFieldWithAutoSize = (): JSX.Element => {
     <TextField
       autoSize
       autoSizeDefaultWidth={60}
+      onChange={change}
       placeholder="Auto size"
       value={value}
-      onChange={change}
     />
   );
 };
@@ -103,9 +102,15 @@ export const AutoSizeControlled = (): JSX.Element => (
 export const autoSizeWithEndAdornment = (): JSX.Element => (
   <TextField
     autoSize
-    EndAdornment={AbcIcon}
     autoSizeCustomPadding={10}
     autoSizeDefaultWidth={60}
     placeholder="Auto size"
+    textFieldSlotsAndSlotProps={{
+      slotProps: {
+        input: {
+          endAdornment: <AbcIcon />
+        }
+      }
+    }}
   />
 );

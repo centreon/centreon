@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,9 +42,9 @@ class CentreonRemoteServer implements CentreonClapiServiceInterface
         $this->di = $di;
     }
 
-    public static function getName() : string
+    public static function getName(): string
     {
-        return (new \ReflectionClass(__CLASS__))->getShortName();
+        return (new \ReflectionClass(self::class))->getShortName();
     }
 
     /**
@@ -69,7 +69,8 @@ class CentreonRemoteServer implements CentreonClapiServiceInterface
             'remoteHttpPort' => null,
             'remoteNoCheckCertificate' => false,
         ];
-        $urlString = $noProxy = '';
+        $urlString = '';
+        $noProxy = '';
 
         // Check CLAPI
         $options = explode(';', $parametersString);
@@ -164,7 +165,7 @@ class CentreonRemoteServer implements CentreonClapiServiceInterface
         $this->getDi()[\Centreon\ServiceProvider::CENTREON_DB_MANAGER]
             ->getRepository(InformationsRepository::class)
             ->toggleRemote('no');
-        echo 'Done'. "\n";
+        echo 'Done' . "\n";
 
         echo "Restore 'central' instance type...    ";
         system(

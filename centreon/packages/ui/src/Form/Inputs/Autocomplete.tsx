@@ -1,41 +1,48 @@
-import { useCallback, useMemo, useState } from 'react';
-
-import { FormikValues, useFormikContext } from 'formik';
-import { equals, isNil, map, not, path, prop, type } from 'ramda';
-import { useTranslation } from 'react-i18next';
-
 import { FormHelperText, Stack } from '@mui/material';
 
+import { type FormikValues, useFormikContext } from 'formik';
+import { equals, isNil, map, not, path, prop, type } from 'ramda';
+import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import type { SelectEntry } from '../../InputField/Select';
 import SingleAutocompleteField from '../../InputField/Select/Autocomplete';
-import { labelPressEnterToAccept } from '../translatedLabels';
 import MultiAutocompleteField from '../../InputField/Select/Autocomplete/Multi';
 import { useMemoComponent } from '../../utils';
-import { SelectEntry } from '../../InputField/Select';
+import { labelPressEnterToAccept } from '../translatedLabels';
+import { type InputPropsWithoutGroup, InputType } from './models';
 
-import { InputPropsWithoutGroup, InputType } from './models';
+interface NormalizeNewValuesProps {
+  isCreatable?: boolean;
+  isMultiple: boolean;
+  newValues: SelectEntry | Array<SelectEntry | string> | null;
+}
 
 const normalizeNewValues = ({
   newValues,
   isMultiple,
   isCreatable
-}): SelectEntry | Array<string | SelectEntry> => {
+}: NormalizeNewValuesProps): SelectEntry | Array<string | SelectEntry> => {
   const isSingle = not(isMultiple);
   if (isSingle) {
-    return newValues;
+    return newValues as SelectEntry;
   }
 
-  return map((newValue: SelectEntry | string) => {
-    const isManualValue = equals(type(newValue), 'String');
-    if (isCreatable && isManualValue) {
+  return map(
+    (newValue: SelectEntry | string) => {
+      const isManualValue = equals(type(newValue), 'String');
+      if (isCreatable && isManualValue) {
+        return newValue;
+      }
+
+      if (isCreatable) {
+        return prop('name', newValue as SelectEntry);
+      }
+
       return newValue;
-    }
-
-    if (isCreatable) {
-      return prop('name', newValue as SelectEntry);
-    }
-
-    return newValue;
-  }, newValues);
+    },
+    newValues as Array<SelectEntry | string>
+  );
 };
 
 const Autocomplete = ({
@@ -53,11 +60,22 @@ const Autocomplete = ({
 
   const [inputText, setInputText] = useState('');
 
-  const { values, setFieldValue, errors } = useFormikContext<FormikValues>();
+  const {
+    values,
+    setFieldValue,
+    setFieldTouched,
+    errors,
+    touched,
+    setValues,
+    setTouched
+  } = useFormikContext<FormikValues>();
 
   const isMultiple = equals(inputType, InputType.MultiAutocomplete);
 
-  const changeValues = (_, newValues): void => {
+  const changeValues = (
+    _: React.SyntheticEvent,
+    newValues: SelectEntry | Array<SelectEntry | string> | null
+  ): void => {
     const normalizedNewValues = normalizeNewValues({
       isCreatable,
       isMultiple,
@@ -67,11 +85,20 @@ const Autocomplete = ({
     setInputText('');
 
     if (change) {
-      change({ setFieldValue, value: normalizedNewValues });
+      setFieldTouched(fieldName, true, false);
+      change({
+        setFieldTouched,
+        setFieldValue,
+        setTouched,
+        setValues,
+        value: normalizedNewValues,
+        values
+      });
 
       return;
     }
 
+    setFieldTouched(fieldName, true, false);
     setFieldValue(fieldName, normalizedNewValues);
   };
 
@@ -83,6 +110,10 @@ const Autocomplete = ({
   );
 
   const getError = useCallback((): Array<string> | undefined => {
+    if (!path([...fieldName.split('.')], touched)) {
+      return undefined;
+    }
+
     const error = path([...fieldName.split('.')], errors) as
       | Array<string>
       | string
@@ -97,7 +128,7 @@ const Autocomplete = ({
             return undefined;
           }
 
-          return `${selectedValues?.[index]}: ${errorText}`;
+          return `${(selectedValues as Array<SelectEntry> | undefined)?.[index]}: ${errorText}`;
         }
       );
 
@@ -111,10 +142,11 @@ const Autocomplete = ({
     const filteredError = formattedError?.filter(Boolean);
 
     return (filteredError as Array<string>) || undefined;
-  }, [errors, fieldName, isMultiple, selectedValues]);
+  }, [errors, fieldName, isMultiple, selectedValues, touched]);
 
   const textChange = useCallback(
-    (event): void => setInputText(event.target.value),
+    (event: React.ChangeEvent<HTMLInputElement>): void =>
+      setInputText(event.target.value),
     []
   );
 
@@ -124,9 +156,7 @@ const Autocomplete = ({
     | undefined => {
     if (isMultiple && isCreatable) {
       return equals(type(selectedValues), 'Array')
-        ? (
-            selectedValues as Array<SelectEntry> | Array<string> | undefined
-          )?.map((value) => ({
+        ? (selectedValues as Array<string> | undefined)?.map((value) => ({
             id: value,
             name: value
           }))
@@ -153,6 +183,9 @@ const Autocomplete = ({
     Component: (
       <div>
         <AutocompleteField
+          // Only when asked: an explicit `undefined` would also override the
+          // field's own default and make every select clearable.
+          {...(autocomplete?.clearable && { disableClearable: false })}
           disabled={disabled}
           freeSolo={isCreatable}
           inputValue={inputText}
@@ -160,13 +193,16 @@ const Autocomplete = ({
             equals(option, selectedValue)
           }
           label={`${t(label)}${additionalLabel}`}
+          onChange={changeValues as never}
+          onTextChange={textChange}
           open={isCreatable ? false : undefined}
           options={autocomplete?.options || []}
           popupIcon={isCreatable ? null : undefined}
           required={isRequired}
+          style={{
+            width: (autocomplete?.fullWidth ?? true) ? 'auto' : '180px'
+          }}
           value={getValues() ?? null}
-          onChange={changeValues}
-          onTextChange={textChange}
         />
         {inputErrors && (
           <Stack>
@@ -180,6 +216,7 @@ const Autocomplete = ({
       </div>
     ),
     memoProps: [
+      values,
       getValues(),
       inputErrors,
       additionalLabel,
@@ -187,6 +224,7 @@ const Autocomplete = ({
       additionalMemoProps,
       isMultiple,
       autocomplete?.options,
+      autocomplete?.clearable,
       isCreatable
     ]
   });

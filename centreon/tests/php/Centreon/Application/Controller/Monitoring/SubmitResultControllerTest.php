@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,35 +21,43 @@
 
 namespace Tests\Centreon\Application\Controller\Monitoring;
 
+use Centreon\Application\Controller\Monitoring\SubmitResultController;
+use Centreon\Domain\Contact\Contact;
+use Centreon\Domain\Monitoring\Resource;
+use Centreon\Domain\Monitoring\SubmitResult\SubmitResult;
+use Centreon\Domain\Monitoring\SubmitResult\SubmitResultService;
 use FOS\RestBundle\View\View;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Centreon\Domain\Contact\Contact;
 use Psr\Container\ContainerInterface;
-use Centreon\Domain\Monitoring\Resource;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Centreon\Domain\Monitoring\SubmitResult\SubmitResult;
-use Centreon\Domain\Monitoring\SubmitResult\SubmitResultService;
-use Centreon\Domain\Monitoring\SubmitResult\SubmitResultException;
-use Centreon\Application\Controller\Monitoring\SubmitResultController;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
-use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 class SubmitResultControllerTest extends TestCase
 {
     private const DECODING_ERROR_MESSAGE = 'Error when decoding your sent data';
 
     private Contact $adminContact;
+
     private Resource $hostResource;
+
     private Resource $serviceResource;
+
     private string $correctJsonSubmitResult;
+
     private string $wrongJsonSubmitResult;
+
     private string $hostSubmitResultJson;
+
     private string $serviceSubmitResultJson;
+
     private SubmitResultService&MockObject $submitResultService;
+
     private ContainerInterface $container;
+
     private Request&MockObject $request;
 
     protected function setUp(): void
@@ -70,7 +78,7 @@ class SubmitResultControllerTest extends TestCase
                     'parent' => null,
                     'status' => 2,
                     'output' => 'Host went down',
-                    'performance_data' => 'ping: 0'
+                    'performance_data' => 'ping: 0',
                 ],
                 [
                     'type' => 'service',
@@ -80,7 +88,7 @@ class SubmitResultControllerTest extends TestCase
                     ],
                     'status' => 2,
                     'output' => 'Service went critical',
-                    'performance_data' => 'proc: 0'
+                    'performance_data' => 'proc: 0',
                 ],
             ],
         ];
@@ -88,13 +96,13 @@ class SubmitResultControllerTest extends TestCase
         $hostSubmitResultJson = [
             'status' => 2,
             'output' => 'Host went down',
-            'performance_data' => 'ping: 0'
+            'performance_data' => 'ping: 0',
         ];
 
         $serviceSubmitResultJson = [
             'status' => 2,
             'output' => 'Service went critical',
-            'performance_data' => 'proc: 0'
+            'performance_data' => 'proc: 0',
         ];
 
         $this->hostResource = (new Resource())
@@ -134,11 +142,6 @@ class SubmitResultControllerTest extends TestCase
             ->willReturn(true);
         $this->container->expects($this->any())
             ->method('get')
-            ->withConsecutive(
-                [$this->equalTo('security.authorization_checker')],
-                [$this->equalTo('security.token_storage')],
-                [$this->equalTo('parameter_bag')]
-            )
             ->willReturnOnConsecutiveCalls(
                 $authorizationChecker,
                 $tokenStorage,
@@ -156,7 +159,7 @@ class SubmitResultControllerTest extends TestCase
     /**
      * Testing wrongly formatted JSON POST data for submitResultResources
      */
-    public function testSubmitResultResourcesBadJsonFormat()
+    public function testSubmitResultResourcesBadJsonFormat(): void
     {
         $submitResultController = new SubmitResultController($this->submitResultService);
         $submitResultController->setContainer($this->container);
@@ -172,7 +175,7 @@ class SubmitResultControllerTest extends TestCase
     /**
      * Testing with wrong property added to the POST JSON for submitResultResources
      */
-    public function testSubmitResultResourcesBadJsonProperties()
+    public function testSubmitResultResourcesBadJsonProperties(): void
     {
         $submitResultController = new SubmitResultController($this->submitResultService);
         $submitResultController->setContainer($this->container);
@@ -187,7 +190,7 @@ class SubmitResultControllerTest extends TestCase
     /**
      * Testing with a correct JSON POST data and successful submit for submitResultResources
      */
-    public function testSubmitResultResourcesSuccess()
+    public function testSubmitResultResourcesSuccess(): void
     {
         $this->submitResultService->expects($this->any())
             ->method('filterByContact')
@@ -207,7 +210,7 @@ class SubmitResultControllerTest extends TestCase
     /**
      * Tesring with wrongly formatted JSON POST data for submitResultHost
      */
-    public function testSubmitResultHostBadJsonFormat()
+    public function testSubmitResultHostBadJsonFormat(): void
     {
         $submitResultController = new SubmitResultController($this->submitResultService);
         $submitResultController->setContainer($this->container);
@@ -219,10 +222,11 @@ class SubmitResultControllerTest extends TestCase
         $this->expectExceptionMessage(self::DECODING_ERROR_MESSAGE);
         $submitResultController->submitResultHost($this->request, $this->hostResource->getId());
     }
+
     /**
      * Testing with wrong property added to the POST JSON for submitResultHost
      */
-    public function testSubmitResultHostBadJsonProperties()
+    public function testSubmitResultHostBadJsonProperties(): void
     {
         $submitResultController = new SubmitResultController($this->submitResultService);
         $submitResultController->setContainer($this->container);
@@ -231,17 +235,18 @@ class SubmitResultControllerTest extends TestCase
             ->method('getContent')
             ->willReturn($this->wrongJsonSubmitResult);
         $this->expectException(\InvalidArgumentException::class);
-        //$this->expectExceptionMessage('[status] The property status is required');
+        // $this->expectExceptionMessage('[status] The property status is required');
         $submitResultController->submitResultHost($this->request, $this->hostResource->getId());
     }
+
     /**
      * Testing with a correct JSON POST data and successful submit for submitResultHost
      */
-    public function testSubmitResultHostSuccess()
+    public function testSubmitResultHostSuccess(): void
     {
         $this->submitResultService->expects($this->any())
-        ->method('filterByContact')
-        ->willReturn($this->submitResultService);
+            ->method('filterByContact')
+            ->willReturn($this->submitResultService);
 
         $submitResultController = new SubmitResultController($this->submitResultService);
         $submitResultController->setContainer($this->container);
@@ -257,7 +262,7 @@ class SubmitResultControllerTest extends TestCase
     /**
      * Tesring with wrongly formatted JSON POST data for submitResultService
      */
-    public function testSubmitResultServiceBadJsonFormat()
+    public function testSubmitResultServiceBadJsonFormat(): void
     {
         $submitResultController = new SubmitResultController($this->submitResultService);
         $submitResultController->setContainer($this->container);
@@ -273,10 +278,11 @@ class SubmitResultControllerTest extends TestCase
             $this->serviceResource->getId()
         );
     }
+
     /**
      * Testing with wrong property added to the POST JSON for submitResultService
      */
-    public function testSubmitResultServiceBadJsonProperties()
+    public function testSubmitResultServiceBadJsonProperties(): void
     {
         $submitResultController = new SubmitResultController($this->submitResultService);
         $submitResultController->setContainer($this->container);
@@ -292,10 +298,11 @@ class SubmitResultControllerTest extends TestCase
             $this->serviceResource->getId()
         );
     }
+
     /**
      * Testing with a correct JSON POST data and successful submit for submitResultService
      */
-    public function testSubmitResultServiceSuccess()
+    public function testSubmitResultServiceSuccess(): void
     {
         $this->submitResultService->expects($this->any())
             ->method('filterByContact')
@@ -315,5 +322,102 @@ class SubmitResultControllerTest extends TestCase
         );
 
         $this->assertEquals($view, View::create(null, Response::HTTP_NO_CONTENT));
+    }
+
+    /**
+     * Testing that the optional output and performance_data properties can be omitted for submitResultResources
+     */
+    public function testSubmitResultResourcesWithoutOptionalProperties(): void
+    {
+        $this->submitResultService->expects($this->any())
+            ->method('filterByContact')
+            ->willReturn($this->submitResultService);
+        $this->submitResultService->expects($this->once())
+            ->method('submitHostResult')
+            ->with($this->callback($this->hasNoOutputNorPerformanceData(...)));
+        $this->submitResultService->expects($this->once())
+            ->method('submitServiceResult')
+            ->with($this->callback($this->hasNoOutputNorPerformanceData(...)));
+
+        $submitResultController = new SubmitResultController($this->submitResultService);
+        $submitResultController->setContainer($this->container);
+
+        $this->request->expects($this->any())
+            ->method('getContent')
+            ->willReturn(json_encode([
+                'resources' => [
+                    [
+                        'type' => 'host',
+                        'id' => 1,
+                        'parent' => null,
+                        'status' => 2,
+                    ],
+                    [
+                        'type' => 'service',
+                        'id' => 1,
+                        'parent' => ['id' => 1],
+                        'status' => 2,
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR));
+        $view = $submitResultController->submitResultResources($this->request);
+
+        $this->assertEquals($view, View::create(null, Response::HTTP_NO_CONTENT));
+    }
+
+    /**
+     * Testing that the optional output and performance_data properties can be omitted for submitResultHost
+     */
+    public function testSubmitResultHostWithoutOptionalProperties(): void
+    {
+        $this->submitResultService->expects($this->any())
+            ->method('filterByContact')
+            ->willReturn($this->submitResultService);
+        $this->submitResultService->expects($this->once())
+            ->method('submitHostResult')
+            ->with($this->callback($this->hasNoOutputNorPerformanceData(...)));
+
+        $submitResultController = new SubmitResultController($this->submitResultService);
+        $submitResultController->setContainer($this->container);
+
+        $this->request->expects($this->any())
+            ->method('getContent')
+            ->willReturn(json_encode(['status' => 2], JSON_THROW_ON_ERROR));
+        $view = $submitResultController->submitResultHost($this->request, $this->hostResource->getId());
+
+        $this->assertEquals($view, View::create(null, Response::HTTP_NO_CONTENT));
+    }
+
+    /**
+     * Testing that the optional output and performance_data properties can be omitted for submitResultService
+     */
+    public function testSubmitResultServiceWithoutOptionalProperties(): void
+    {
+        $this->submitResultService->expects($this->any())
+            ->method('filterByContact')
+            ->willReturn($this->submitResultService);
+        $this->submitResultService->expects($this->once())
+            ->method('submitServiceResult')
+            ->with($this->callback($this->hasNoOutputNorPerformanceData(...)));
+
+        $submitResultController = new SubmitResultController($this->submitResultService);
+        $submitResultController->setContainer($this->container);
+
+        $this->request->expects($this->any())
+            ->method('getContent')
+            ->willReturn(json_encode(['status' => 2], JSON_THROW_ON_ERROR));
+
+        $view = $submitResultController->submitResultService(
+            $this->request,
+            $this->serviceResource->getParent()->getId(),
+            $this->serviceResource->getId()
+        );
+
+        $this->assertEquals($view, View::create(null, Response::HTTP_NO_CONTENT));
+    }
+
+    private function hasNoOutputNorPerformanceData(SubmitResult $result): bool
+    {
+        return $result->getOutput() === null && $result->getPerformanceData() === null;
     }
 }

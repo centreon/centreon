@@ -1,7 +1,7 @@
-import { has } from 'ramda';
-import { useAtomValue } from 'jotai';
+import { platformVersionsAtom } from '@centreon/ui-context';
 
-import { platformVersionsAtom } from '../../Main/atoms/platformVersionsAtom';
+import { useAtomValue } from 'jotai';
+import { has } from 'ramda';
 
 const useIsBamModuleInstalled = (): boolean => {
   const platform = useAtomValue(platformVersionsAtom);

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,8 +21,10 @@
 
 namespace CentreonModule\Infrastructure\Service;
 
+use Adaptation\Log\LoggerUpgrade;
 use CentreonModule\Infrastructure\Entity\Module;
 use CentreonModule\Infrastructure\Source;
+use Composer\InstalledVersions;
 use Psr\Container\ContainerInterface;
 
 class CentreonModuleService
@@ -33,7 +35,7 @@ class CentreonModuleService
     /**
      * Construct.
      *
-     * @param \Psr\Container\ContainerInterface $services
+     * @param ContainerInterface $services
      */
     public function __construct(ContainerInterface $services)
     {
@@ -46,13 +48,13 @@ class CentreonModuleService
      * @param bool|null $updated
      * @param array<mixed>|null $typeList
      *
-     * @return array<string|int,\CentreonModule\Infrastructure\Entity\Module[]>
+     * @return array<string|int,Module[]>
      */
     public function getList(
         ?string $search = null,
         ?bool $installed = null,
         ?bool $updated = null,
-        ?array $typeList = null
+        ?array $typeList = null,
     ): array {
         $result = [];
 
@@ -60,7 +62,7 @@ class CentreonModuleService
             $sources = [];
 
             foreach ($this->sources as $type => $source) {
-                if (! in_array($type, $typeList)) {
+                if (! in_array($type, $typeList) && ! $installed) {
                     continue;
                 }
 
@@ -124,6 +126,111 @@ class CentreonModuleService
         return $this->sources[$type]->update($id);
     }
 
+    public static function isOutdated(Module $module): bool
+    {
+        return $module->isInstalled() && ! $module->isUpdated();
+    }
+
+    /**
+     * @return list<Module>
+     */
+    public function getOutdated(string $type): array
+    {
+        if (! array_key_exists($type, $this->sources)) {
+            return [];
+        }
+
+        return $this->sources[$type]->getList(null, true, false);
+    }
+
+    /**
+     * For a module possibly upgraded meanwhile, e.g. as a dependency of another.
+     *
+     * @return Module|null the updated module, null when it is no longer outdated or no longer found
+     */
+    public function updateIfOutdated(string $id, string $type): ?Module
+    {
+        $current = $this->getDetail($id, $type);
+        if ($current === null || ! self::isOutdated($current)) {
+            return null;
+        }
+
+        return $this->update($id, $type);
+    }
+
+    /**
+     * A failure does not stop the others: failures are reported once all were attempted.
+     *
+     * @throws UpdatesFailedException when some could not be updated
+     *
+     * @return list<Module> the updated modules or widgets
+     */
+    public function updateAll(string $type): array
+    {
+        $updated = [];
+        $failures = [];
+        $first = true;
+        foreach ($this->getOutdated($type) as $outdated) {
+            // Possibly upgraded as a dependency of one attempted before, even a failed one.
+            $recheck = ! $first;
+            $first = false;
+
+            try {
+                $entity = $recheck
+                    ? $this->updateIfOutdated($outdated->getId(), $type)
+                    : $this->update($outdated->getId(), $type);
+            } catch (\Throwable $exception) {
+                LoggerUpgrade::create()->error(
+                    InstalledVersions::getRootPackage()['pretty_version'],
+                    \sprintf('The update of the "%s" %s failed', $outdated->getId(), $type),
+                    $exception
+                );
+                $failures[$outdated->getId()] = $exception->getMessage();
+
+                continue;
+            }
+
+            if ($entity !== null) {
+                $updated[] = $entity;
+            }
+        }
+
+        if ($failures !== []) {
+            throw new UpdatesFailedException($failures);
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Every installed internal widget, outdated or not: a failure does not stop the others.
+     *
+     * @return list<string> the failures, as "<widget>: <reason>"
+     */
+    public function updateInternalWidgets(): array
+    {
+        $failures = [];
+        $widgets = $this->getList(null, true, null, [Source\WidgetSource::TYPE])[Source\WidgetSource::TYPE] ?? [];
+        foreach ($widgets as $widget) {
+            if (! $widget->isInternal()) {
+                continue;
+            }
+
+            try {
+                $this->update($widget->getId(), Source\WidgetSource::TYPE);
+            } catch (\Throwable $exception) {
+                LoggerUpgrade::create()->error(
+                    InstalledVersions::getRootPackage()['pretty_version'],
+                    sprintf('The update of the "%s" widget failed', $widget->getId()),
+                    $exception
+                );
+                $failures[] = sprintf('%s: %s', $widget->getId(), $exception->getMessage());
+            }
+        }
+
+        return $failures;
+    }
+
     /**
      * @param string $id
      * @param string $type
@@ -161,9 +268,9 @@ class CentreonModuleService
      * - To install (then by name)
      * - Installed (then by name)
      *
-     * @param \CentreonModule\Infrastructure\Entity\Module[] $list
+     * @param Module[] $list
      *
-     * @return \CentreonModule\Infrastructure\Entity\Module[]
+     * @return Module[]
      */
     protected function sortList(array $list): array
     {

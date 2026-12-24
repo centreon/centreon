@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,8 @@ use Core\Metric\Domain\Model\MetricInformation\MetricInformation;
 
 class PerformanceMetricsData
 {
+    public const DEFAULT_BASE = 1000;
+
     /**
      * @param int $base
      * @param MetricInformation[] $metricsInformation
@@ -35,7 +37,7 @@ class PerformanceMetricsData
     public function __construct(
         private readonly int $base,
         private readonly array $metricsInformation,
-        private readonly array $times
+        private readonly array $times,
     ) {
     }
 

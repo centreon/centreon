@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@ use Core\HostCategory\Application\Repository\ReadHostCategoryRepositoryInterface
 use Core\HostSeverity\Application\Repository\ReadHostSeverityRepositoryInterface;
 use Core\HostTemplate\Application\Exception\HostTemplateException;
 use Core\HostTemplate\Application\Repository\ReadHostTemplateRepositoryInterface;
+use Core\HostTemplate\Application\UnlicensedHostTemplatesFinder;
 use Core\HostTemplate\Domain\Model\HostTemplate;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Core\TimePeriod\Application\Repository\ReadTimePeriodRepositoryInterface;
@@ -64,6 +65,7 @@ class PartialUpdateHostTemplateValidation
         private readonly ReadHostCategoryRepositoryInterface $readHostCategoryRepository,
         private readonly InheritanceManager $inheritanceManager,
         private readonly ContactInterface $user,
+        private readonly UnlicensedHostTemplatesFinder $unlicensedHostTemplatesFinder,
         public array $accessGroups = [],
     ) {
     }
@@ -98,7 +100,7 @@ class PartialUpdateHostTemplateValidation
      */
     public function assertIsValidIcon(?int $iconId): void
     {
-        if ($iconId !== null && false === $this->readViewImgRepository->existsOne($iconId)) {
+        if ($iconId !== null && $this->readViewImgRepository->existsOne($iconId) === false) {
             $this->error('Icon does not exist', ['icon_id' => $iconId]);
 
             throw HostTemplateException::idDoesNotExist('iconId', $iconId);
@@ -115,7 +117,7 @@ class PartialUpdateHostTemplateValidation
      */
     public function assertIsValidTimePeriod(?int $timePeriodId, ?string $propertyName = null): void
     {
-        if ($timePeriodId !== null && false === $this->readTimePeriodRepository->exists($timePeriodId) ) {
+        if ($timePeriodId !== null && $this->readTimePeriodRepository->exists($timePeriodId) === false) {
             $this->error('Time period does not exist', ['time_period_id' => $timePeriodId]);
 
             throw HostTemplateException::idDoesNotExist($propertyName ?? 'timePeriodId', $timePeriodId);
@@ -131,10 +133,16 @@ class PartialUpdateHostTemplateValidation
      */
     public function assertIsValidSeverity(?int $severityId): void
     {
-        if ($severityId !== null && false === $this->readHostSeverityRepository->exists($severityId) ) {
-            $this->error('Host severity does not exist', ['severity_id' => $severityId]);
+        if ($severityId !== null) {
+            $exists = ($this->accessGroups === [])
+                ? $this->readHostSeverityRepository->exists($severityId)
+                : $this->readHostSeverityRepository->existsByAccessGroups($severityId, $this->accessGroups);
 
-            throw HostTemplateException::idDoesNotExist('severityId', $severityId);
+            if (! $exists) {
+                $this->error('Host severity does not exist', ['severity_id' => $severityId]);
+
+                throw HostTemplateException::idDoesNotExist('severityId', $severityId);
+            }
         }
     }
 
@@ -147,7 +155,7 @@ class PartialUpdateHostTemplateValidation
      */
     public function assertIsValidTimezone(?int $timezoneId): void
     {
-        if ($timezoneId !== null && false === $this->readTimezoneRepository->exists($timezoneId) ) {
+        if ($timezoneId !== null && $this->readTimezoneRepository->exists($timezoneId) === false) {
             $this->error('Timezone does not exist', ['timezone_id' => $timezoneId]);
 
             throw HostTemplateException::idDoesNotExist('timezoneId', $timezoneId);
@@ -166,20 +174,20 @@ class PartialUpdateHostTemplateValidation
     public function assertIsValidCommand(
         ?int $commandId,
         ?CommandType $commandType = null,
-        ?string $propertyName = null
+        ?string $propertyName = null,
     ): void {
         if ($commandId === null) {
             return;
         }
 
-        if ($commandType === null && false === $this->readCommandRepository->exists($commandId)) {
+        if ($commandType === null && $this->readCommandRepository->exists($commandId) === false) {
             $this->error('Command does not exist', ['command_id' => $commandId]);
 
             throw HostTemplateException::idDoesNotExist($propertyName ?? 'commandId', $commandId);
         }
         if (
             $commandType !== null
-            && false === $this->readCommandRepository->existsByIdAndCommandType($commandId, $commandType)
+            && $this->readCommandRepository->existsByIdAndCommandType($commandId, $commandType) === false
         ) {
             $this->error('Command does not exist', ['command_id' => $commandId, 'command_type' => $commandType]);
 
@@ -233,9 +241,27 @@ class PartialUpdateHostTemplateValidation
 
         if (
             in_array($hostTemplateId, $templateIds, true)
-            || false === $this->inheritanceManager->isValidInheritanceTree($hostTemplateId, $templateIds)
+            || $this->inheritanceManager->isValidInheritanceTree($hostTemplateId, $templateIds) === false
         ) {
             throw HostTemplateException::circularTemplateInheritance();
+        }
+    }
+
+    /**
+     * Assert the license allows the templates the host template is given: once the host limit is reached, the templates
+     * coming from the paid Monitoring Connectors can no longer be added.
+     *
+     * @param int[] $templateIds
+     * @param int[] $currentTemplateIds the templates the host template already has
+     *
+     * @throws HostTemplateException
+     * @throws \Throwable
+     */
+    public function assertAreLicensedTemplates(array $templateIds, array $currentTemplateIds = []): void
+    {
+        $unlicensedIds = $this->unlicensedHostTemplatesFinder->findAmongAdded($templateIds, $currentTemplateIds);
+        if ($unlicensedIds !== []) {
+            throw HostTemplateException::templatesNotLicensed($unlicensedIds);
         }
     }
 }

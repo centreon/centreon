@@ -1,95 +1,73 @@
 <?php
 
 /*
-* Copyright 2005-2021 Centreon
-* Centreon is developed by : Julien Mathis and Romain Le Merlus under
-* GPL Licence 2.0.
-*
-* This program is free software; you can redistribute it and/or modify it under
-* the terms of the GNU General Public License as published by the Free Software
-* Foundation ; either version 2 of the License.
-*
-* This program is distributed in the hope that it will be useful, but WITHOUT ANY
-* WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-* PARTICULAR PURPOSE. See the GNU General Public License for more details.
-*
-* You should have received a copy of the GNU General Public License along with
-* this program; if not, see <http://www.gnu.org/licenses>.
-*
-* Linking this program statically or dynamically with other modules is making a
-* combined work based on this program. Thus, the terms and conditions of the GNU
-* General Public License cover the whole combination.
-*
-* As a special exception, the copyright holders of this program give Centreon
-* permission to link this program with independent modules to produce an executable,
-* regardless of the license terms of these independent modules, and to copy and
-* distribute the resulting executable under terms of Centreon choice, provided that
-* Centreon also meet, for each linked independent module, the terms  and conditions
-* of the license of that module. An independent module is a module which is not
-* derived from this program. If you modify this program, you may extend this
-* exception to your version of the program, but you are not obliged to do so. If you
-* do not wish to do so, delete this exception statement from your version.
-*
-* For more information : contact@centreon.com
-*
-*/
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
 
-if (!isset($centreon)) {
+if (! isset($centreon)) {
     exit();
 }
 
-/*
- * Path to the configuration dir
- */
-$path = "./include/views/graphs/";
+// Path to the configuration dir
+$path = './include/views/graphs/';
 
-/*
- * Smarty template Init
- */
-$tpl = new Smarty();
-$tpl = initSmartyTpl($path, $tpl);
+// Smarty template initialization
+$tpl = SmartyBC::createSmartyTemplate($path);
 
-$chartId = \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['chartId'] ?? null);
+$chartId = HtmlAnalyzer::sanitizeAndRemoveTags($_GET['chartId'] ?? null);
 
 if (preg_match('/([0-9]+)_([0-9]+)/', $chartId, $matches)) {
-    $hostId = (int)$matches[1];
-    $serviceId = (int)$matches[2];
+    $hostId = (int) $matches[1];
+    $serviceId = (int) $matches[2];
 } else {
-    throw new \InvalidArgumentException('chartId must be a combination of integers');
+    throw new InvalidArgumentException('chartId must be a combination of integers');
 }
 
-$metrics = array();
+$metrics = [];
 
-/* Get list metrics */
-$query = 'SELECT m.metric_id, m.metric_name, i.host_name, i.service_description
+// Get list metrics
+// Meta services use host "_Module_Meta" and description "meta_<id>": show "Meta - <display_name>" instead
+$query = <<<'SQL'
+    SELECT m.metric_id, m.metric_name,
+        CASE
+            WHEN i.host_name = '_Module_Meta' THEN CONCAT('Meta - ', COALESCE(NULLIF(s.display_name, ''), i.service_description))
+            ELSE CONCAT(i.host_name, ' - ', i.service_description)
+        END AS fullname
     FROM metrics m
     INNER JOIN index_data i
-    ON i.id = m.index_id AND i.service_id = :serviceId
-    AND i.host_id = :hostId';
+        ON i.id = m.index_id AND i.service_id = :serviceId
+        AND i.host_id = :hostId
+    LEFT JOIN services s
+        ON s.host_id = i.host_id AND s.service_id = i.service_id
+    SQL;
 
 $stmt = $pearDBO->prepare($query);
-$stmt->bindValue(':serviceId', $serviceId, \PDO::PARAM_INT);
-$stmt->bindValue(':hostId', $hostId, \PDO::PARAM_INT);
+$stmt->bindValue(':serviceId', $serviceId, PDO::PARAM_INT);
+$stmt->bindValue(':hostId', $hostId, PDO::PARAM_INT);
 $stmt->execute();
 
-while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
-    $metrics[] = array(
-        'id' => $chartId . '_' . $row['metric_id'],
-        'title' => $row['host_name'] . ' - ' . $row['service_description'] . ' : ' . $row['metric_name']
-    );
+while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+    $metrics[] = ['id' => $chartId . '_' . $row['metric_id'], 'title' => $row['fullname'] . ' : ' . $row['metric_name']];
 }
 
-if (isset($_GET['start'])) {
-    $period_start = filter_var($_GET['start'], FILTER_VALIDATE_INT);
-} else {
-    $period_start = 'undefined';
-}
+$period_start = isset($_GET['start']) ? filter_var($_GET['start'], FILTER_VALIDATE_INT) : 'undefined';
 
-if (isset($_GET['end'])) {
-    $period_end = filter_var($_GET['end'], FILTER_VALIDATE_INT);
-} else {
-    $period_end = 'undefined';
-}
+$period_end = isset($_GET['end']) ? filter_var($_GET['end'], FILTER_VALIDATE_INT) : 'undefined';
 
 if ($period_start === false) {
     $period_start = 'undefined';
@@ -99,37 +77,35 @@ if ($period_end === false) {
     $period_end = 'undefined';
 }
 
-/*
- * Form begin
- */
+// Form begin
 $form = new HTML_QuickFormCustom('FormPeriod', 'get', '?p=' . $p);
 
 $periods = [
     '' => '',
-    '3h' => _('Last 3 Hours'),
-    '6h' => _('Last 6 Hours'),
-    '12h' => _('Last 12 Hours'),
-    '1d' => _('Last 24 Hours'),
-    '2d' => _('Last 2 Days'),
-    '3d' => _('Last 3 Days'),
-    '4d' => _('Last 4 Days'),
-    '5d' => _('Last 5 Days'),
-    '7d' => _('Last 7 Days'),
-    '14d' => _('Last 14 Days'),
-    '28d' => _('Last 28 Days'),
-    '30d' => _('Last 30 Days'),
-    '31d' => _('Last 31 Days'),
-    '2M' => _('Last 2 Months'),
-    '4M' => _('Last 4 Months'),
-    '6M' => _('Last 6 Months'),
-    '1y' => _('Last Year')
+    '3h' => _('Last 3 hours'),
+    '6h' => _('Last 6 hours'),
+    '12h' => _('Last 12 hours'),
+    '1d' => _('Last 24 hours'),
+    '2d' => _('Last 2 days'),
+    '3d' => _('Last 3 days'),
+    '4d' => _('Last 4 days'),
+    '5d' => _('Last 5 days'),
+    '7d' => _('Last 7 days'),
+    '14d' => _('Last 14 days'),
+    '28d' => _('Last 28 days'),
+    '30d' => _('Last 30 days'),
+    '31d' => _('Last 31 days'),
+    '2M' => _('Last 2 months'),
+    '4M' => _('Last 4 months'),
+    '6M' => _('Last 6 months'),
+    '1y' => _('Last year'),
 ];
 $sel = $form->addElement(
     'select',
     'period',
     _('Graph Period'),
     $periods,
-    [ 'onchange' => 'changeInterval()' ]
+    ['onchange' => 'changeInterval()']
 );
 $form->addElement(
     'text',
@@ -139,7 +115,7 @@ $form->addElement(
         'id' => 'StartDate',
         'class' => 'datepicker-iso',
         'size' => 10,
-        'onchange' => 'changePeriod()'
+        'onchange' => 'changePeriod()',
     ]
 );
 $form->addElement(
@@ -150,7 +126,7 @@ $form->addElement(
         'id' => 'StartTime',
         'class' => 'timepicker',
         'size' => 5,
-        'onchange' => 'changePeriod()'
+        'onchange' => 'changePeriod()',
     ]
 );
 $form->addElement(
@@ -161,7 +137,7 @@ $form->addElement(
         'id' => 'EndDate',
         'class' => 'datepicker-iso',
         'size' => 10,
-        'onchange' => 'changePeriod()'
+        'onchange' => 'changePeriod()',
     ]
 );
 $form->addElement(
@@ -172,18 +148,18 @@ $form->addElement(
         'id' => 'EndTime',
         'class' => 'timepicker',
         'size' => 5,
-        'onchange' => 'changePeriod()'
+        'onchange' => 'changePeriod()',
     ]
 );
 
-/* adding hidden fields to get the result of datepicker in an unlocalized format */
+// adding hidden fields to get the result of datepicker in an unlocalized format
 $form->addElement(
     'hidden',
     'alternativeDateStartDate',
     '',
     [
         'size' => 10,
-        'class' => 'alternativeDate'
+        'class' => 'alternativeDate',
     ]
 );
 $form->addElement(
@@ -192,13 +168,13 @@ $form->addElement(
     '',
     [
         'size' => 10,
-        'class' => 'alternativeDate'
+        'class' => 'alternativeDate',
     ]
 );
 
 if (
-    $period_start != 'undefined' &&
-    $period_end != 'undefined'
+    $period_start != 'undefined'
+    && $period_end != 'undefined'
 ) {
     $startDay = date('Y-m-d', $period_start);
     $startTime = date('H:i', $period_start);
@@ -209,13 +185,13 @@ if (
             'alternativeDateStartDate' => $startDay,
             'StartTime' => $startTime,
             'alternativeDateEndDate' => $endDay,
-            'EndTime' => $endTime
+            'EndTime' => $endTime,
         ]
     );
 } else {
     $form->setDefaults(
         [
-            'period' => '3h'
+            'period' => '3h',
         ]
     );
 }
@@ -225,7 +201,7 @@ $form->accept($renderer);
 
 $tpl->assign('form', $renderer->toArray());
 $tpl->assign('metrics', $metrics);
-$tpl->assign("timerDisabled", returnSvg("www/img/icons/timer.svg", "var(--icons-disabled-fill-color)", 14, 14));
-$tpl->assign("timerEnabled", returnSvg("www/img/icons/timer.svg", "var(--icons-fill-color)", 14, 14));
+$tpl->assign('timerDisabled', returnSvg('www/img/icons/timer.svg', 'var(--icons-disabled-fill-color)', 14, 14));
+$tpl->assign('timerEnabled', returnSvg('www/img/icons/timer.svg', 'var(--icons-fill-color)', 14, 14));
 
 $tpl->display('graph-split.html');

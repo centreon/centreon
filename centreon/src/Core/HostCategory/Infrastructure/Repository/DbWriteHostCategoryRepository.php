@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -141,9 +141,11 @@ class DbWriteHostCategoryRepository extends AbstractRepositoryRDB implements Wri
 
         $bindValues = [];
         $subQuery = [];
-        foreach ($categoryIds as $key => $categoryId) {
+        $key = 0;
+        foreach ($categoryIds as $categoryId) {
             $bindValues[":category_id_{$key}"] = $categoryId;
             $subQuery[] = "(:category_id_{$key}, :host_id)";
+            $key++;
         }
 
         $statement = $this->db->prepare($this->translateDbName(

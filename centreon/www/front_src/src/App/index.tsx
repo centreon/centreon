@@ -1,13 +1,15 @@
+import { useAtomValue } from 'jotai';
 import { lazy, Suspense } from 'react';
 import 'intl-pluralrules';
 
-import { not } from 'ramda';
+import { LoadingSkeleton, useFullscreenListener } from '@centreon/ui';
+
 import { makeStyles } from 'tss-react/mui';
 
-import { LoadingSkeleton } from '@centreon/ui';
-
+// Not the barrel: it would pull the lazy menu into this chunk.
+import { navigationMenuWidth } from '../components/NavigationMenu/constants';
 import PageLoader from '../components/PageLoader';
-
+import { isSidebarOpenAtom } from '../Navigation/navigationAtoms';
 import useApp from './useApp';
 
 const useStyles = makeStyles()({
@@ -51,25 +53,35 @@ const Navigation = lazy(() => import('../Navigation'));
 
 const App = (): JSX.Element => {
   const { classes } = useStyles();
-  const { hasMinArgument } = useApp();
+  useApp();
 
-  const min = hasMinArgument();
+  const isFullscreenActivated = useFullscreenListener();
+  const isSidebarOpen = useAtomValue(isSidebarOpenAtom);
 
   return (
     <Suspense fallback={<PageLoader />}>
       <div className={classes.wrapper}>
-        {not(min) && (
-          <Suspense fallback={<LoadingSkeleton height="100%" width={45} />}>
+        {!isFullscreenActivated && (
+          <Suspense
+            fallback={
+              <LoadingSkeleton
+                height="100%"
+                width={
+                  isSidebarOpen
+                    ? navigationMenuWidth.open
+                    : navigationMenuWidth.closed
+                }
+              />
+            }
+          >
             <Navigation />
           </Suspense>
         )}
         <div className={classes.content} id="content">
-          {not(min) && (
-            <Suspense fallback={<LoadingSkeleton height={56} width="100%" />}>
-              <Header />
-            </Suspense>
-          )}
-          <div className={classes.mainContent}>
+          <Suspense fallback={<LoadingSkeleton height={56} width="100%" />}>
+            <Header />
+          </Suspense>
+          <div className={classes.mainContent} id="maint-content">
             <MainRouter />
           </div>
         </div>

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,85 +24,27 @@ declare(strict_types=1);
 namespace Core\Tag\RealTime\Infrastructure\Repository\Tag;
 
 use Centreon\Domain\Log\LoggerTrait;
-use Centreon\Domain\RequestParameters\RequestParameters;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
-use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Core\Tag\RealTime\Application\Repository\ReadTagRepositoryInterface;
 
+/**
+ *  @phpstan-type _tag array{
+ *      id: int,
+ *      name: string,
+ *      type: int
+ * }
+ */
 class DbReadTagRepository extends AbstractRepositoryDRB implements ReadTagRepositoryInterface
 {
     use LoggerTrait;
 
-    /** @var SqlRequestParametersTranslator */
-    private SqlRequestParametersTranslator $sqlRequestTranslator;
-
     /**
      * @param DatabaseConnection $db
-     * @param SqlRequestParametersTranslator $sqlRequestTranslator
      */
-    public function __construct(DatabaseConnection $db, SqlRequestParametersTranslator $sqlRequestTranslator)
+    public function __construct(DatabaseConnection $db)
     {
         $this->db = $db;
-        $this->sqlRequestTranslator = $sqlRequestTranslator;
-        $this->sqlRequestTranslator
-            ->getRequestParameters()
-            ->setConcordanceStrictMode(RequestParameters::CONCORDANCE_MODE_STRICT);
-        $this->sqlRequestTranslator->setConcordanceArray([
-            'name' => 'tags.name',
-        ]);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function findAllByTypeId(int $typeId): array
-    {
-        $this->info('Fetching tags from database of type', ['type' => $typeId]);
-
-        $request = 'SELECT SQL_CALC_FOUND_ROWS 1 AS REALTIME, id, name, `type`
-            FROM `:dbstg`.tags';
-
-        // Handle search
-        $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
-        $request .= $searchRequest === null ? ' WHERE ' : $searchRequest . ' AND ';
-
-        $request .= ' type = :type AND EXISTS (
-            SELECT 1 FROM `:dbstg`.resources_tags AS rtags
-            WHERE rtags.tag_id = tags.tag_id
-        )';
-
-        // Handle sort
-        $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= $sortRequest !== null ? $sortRequest : ' ORDER BY name ASC';
-
-        // Handle pagination
-        $request .= $this->sqlRequestTranslator->translatePaginationToSql();
-
-        $statement = $this->db->prepare($this->translateDbName($request));
-
-        foreach ($this->sqlRequestTranslator->getSearchValues() as $key => $data) {
-            /** @var int */
-            $type = key($data);
-            $value = $data[$type];
-            $statement->bindValue($key, $value, $type);
-        }
-
-        $statement->bindValue(':type', $typeId, \PDO::PARAM_INT);
-        $statement->execute();
-
-        // Set total
-        $result = $this->db->query('SELECT FOUND_ROWS() AS REALTIME');
-        if ($result !== false && ($total = $result->fetchColumn()) !== false) {
-            $this->sqlRequestTranslator->getRequestParameters()->setTotal((int) $total);
-        }
-
-        $tags = [];
-        while ($record = $statement->fetch(\PDO::FETCH_ASSOC)) {
-            $tags[] = DbTagFactory::createFromRecord($record);
-        }
-
-        return $tags;
     }
 
     /**
@@ -135,6 +77,7 @@ class DbReadTagRepository extends AbstractRepositoryDRB implements ReadTagReposi
 
         $tags = [];
         while ($record = $statement->fetch(\PDO::FETCH_ASSOC)) {
+            /** @var _tag $record */
             $tags[] = DbTagFactory::createFromRecord($record);
         }
 

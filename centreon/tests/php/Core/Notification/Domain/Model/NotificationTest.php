@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,11 +25,11 @@ namespace Tests\Core\Notification\Domain\Model;
 
 use Centreon\Domain\Common\Assertion\AssertionException;
 use Core\Notification\Domain\Model\Notification;
-use Core\Notification\Domain\Model\ConfigurationTimePeriod;
+use Core\Notification\Domain\Model\TimePeriod;
 
 beforeEach(function (): void {
     $this->name = 'notification-name';
-    $this->timePeriod = new ConfigurationTimePeriod(1, '');
+    $this->timePeriod = new TimePeriod(1, '');
     $this->isActivated = false;
 });
 

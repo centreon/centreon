@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace Centreon\Application\Controller;
 
 use Centreon\Domain\Platform\Interfaces\PlatformServiceInterface;
 use Centreon\Domain\Platform\PlatformException;
+use Centreon\Domain\PlatformInformation\Exception\PlatformInformationException;
 use Centreon\Domain\PlatformInformation\Model\PlatformInformationDtoValidator;
 use Centreon\Domain\PlatformInformation\UseCase\V20\UpdatePartiallyPlatformInformation;
 use Centreon\Domain\VersionHelper;
@@ -79,7 +80,7 @@ class PlatformController extends AbstractController
      */
     public function updatePlatform(
         Request $request,
-        UpdatePartiallyPlatformInformation $updatePartiallyPlatformInformation
+        UpdatePartiallyPlatformInformation $updatePartiallyPlatformInformation,
     ): View {
         $this->denyAccessUnlessGrantedForApiConfiguration();
 
@@ -97,7 +98,16 @@ class PlatformController extends AbstractController
             throw new BadRequestHttpException(_('Error when decoding sent data'));
         }
 
-        $updatePartiallyPlatformInformation->execute($request);
+        try {
+            $updatePartiallyPlatformInformation->execute($request);
+        } catch (PlatformInformationException $ex) {
+            return match ($ex->getCode()) {
+                PlatformInformationException::CODE_FORBIDDEN => $this->view(null, Response::HTTP_FORBIDDEN),
+                default => $this->view(null, Response::HTTP_BAD_REQUEST),
+            };
+        } catch (\Throwable $th) {
+            $this->view(null, Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
 
         return $this->view(null, Response::HTTP_NO_CONTENT);
     }

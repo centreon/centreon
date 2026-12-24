@@ -1,6 +1,5 @@
+import { useAtom, useSetAtom } from 'jotai';
 import { SetStateAction } from 'react';
-
-import { useSetAtom, useAtom } from 'jotai';
 
 import { limitAtom, pageAtom } from './listingAtoms';
 

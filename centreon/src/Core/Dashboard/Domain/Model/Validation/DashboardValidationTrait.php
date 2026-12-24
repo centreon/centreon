@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -54,6 +54,7 @@ trait DashboardValidationTrait
     private function ensureValidDescription(string $description): void
     {
         $shortName = (new \ReflectionClass($this))->getShortName();
+        Assertion::minLength($description, Dashboard::MIN_DESCRIPTION_LENGTH, $shortName . '::description');
         Assertion::maxLength($description, Dashboard::MAX_DESCRIPTION_LENGTH, $shortName . '::description');
     }
 
@@ -77,7 +78,7 @@ trait DashboardValidationTrait
      */
     private function ensureNullablePositiveInt(?int $value, string $propertyName): void
     {
-        if (null !== $value) {
+        if ($value !== null) {
             $this->ensurePositiveInt($value, $propertyName);
         }
     }

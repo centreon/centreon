@@ -1,5 +1,7 @@
 import { Formik } from 'formik';
+import { createStore, Provider } from 'jotai';
 
+import { hasEditPermissionAtom, isEditingAtom } from '../../../../atoms';
 import {
   labelCriticalThreshold,
   labelShowThresholds,
@@ -7,8 +9,6 @@ import {
   labelWarningThreshold
 } from '../../../../translatedLabels';
 import { ServiceMetric } from '../../../models';
-import { editProperties } from '../../../../hooks/useCanEditDashboard';
-
 import Threshold from './Threshold';
 
 const emptyMetrics = [];
@@ -53,44 +53,63 @@ const selectedMetrics: Array<ServiceMetric> = [
     name: 'Server_Cpu'
   }
 ];
+const selectedMetricsOneUnit: Array<ServiceMetric> = [
+  {
+    id: 1,
+    metrics: [
+      {
+        criticalHighThreshold: 100,
+        criticalLowThreshold: 50,
+        id: 1,
+        name: 'rta',
+        unit: 'ms',
+        warningHighThreshold: 35,
+        warningLowThreshold: 10
+      }
+    ],
+    name: 'Server_Ping'
+  }
+];
 
-const initializeComponent = ({ metrics, enabled = false }): void => {
+const initializeComponent = ({
+  metrics,
+  enabled = false,
+  canEdit = true
+}): void => {
+  const store = createStore();
+
+  store.set(hasEditPermissionAtom, canEdit);
+  store.set(isEditingAtom, canEdit);
+
   cy.mount({
     Component: (
-      <Formik
-        initialValues={{
-          data: {
-            metrics
-          },
-          moduleName: 'widget',
-          options: {
-            threshold: {
-              criticalType: 'default',
-              customCritical: null,
-              customWarning: null,
-              enabled,
-              warningType: 'default'
+      <Provider store={store}>
+        <Formik
+          initialValues={{
+            data: {
+              metrics
+            },
+            moduleName: 'widget',
+            options: {
+              threshold: {
+                criticalType: 'default',
+                customCritical: null,
+                customWarning: null,
+                enabled,
+                warningType: 'default'
+              }
             }
-          }
-        }}
-        onSubmit={cy.stub()}
-      >
-        <Threshold label="" propertyName="threshold" />
-      </Formik>
+          }}
+          onSubmit={cy.stub()}
+        >
+          <Threshold label="" propertyName="threshold" />
+        </Formik>
+      </Provider>
     )
   });
 };
 
-const editMode = (edit): void => {
-  cy.stub(editProperties, 'useCanEditProperties').returns({
-    canEdit: true,
-    canEditField: edit
-  });
-};
-
 describe('Threshold', () => {
-  beforeEach(() => editMode(true));
-
   it('does not display any default threshold values when no metrics are passed', () => {
     initializeComponent({ enabled: true, metrics: emptyMetrics });
 
@@ -107,7 +126,7 @@ describe('Threshold', () => {
   });
 
   it('displays the first metrics threshold values as default when some Resource metrics are passed', () => {
-    initializeComponent({ enabled: true, metrics: selectedMetrics });
+    initializeComponent({ enabled: true, metrics: selectedMetricsOneUnit });
 
     cy.contains('Default (10 ms - 35 ms)').should('be.visible');
     cy.contains('Default (50 ms - 100 ms)').should('be.visible');
@@ -116,7 +135,7 @@ describe('Threshold', () => {
   });
 
   it('enables the threshold fields when the Show Thresholds checkbox is checked and the Custom option is selected', () => {
-    initializeComponent({ metrics: selectedMetrics });
+    initializeComponent({ metrics: selectedMetricsOneUnit });
 
     cy.findByLabelText(labelShowThresholds).click();
     cy.findAllByTestId('custom').eq(0).click();
@@ -139,14 +158,27 @@ describe('Threshold', () => {
 
     cy.makeSnapshot();
   });
+
+  it('does not display none when metrics are not defined', () => {
+    initializeComponent({ enabled: true, metrics: undefined });
+
+    cy.contains('Default').should('be.visible');
+    cy.contains('(none)').should('not.exist');
+
+    cy.makeSnapshot();
+  });
 });
 
 describe('Disabled threshold', () => {
-  beforeEach(() => editMode(false));
+  beforeEach(() => {
+    initializeComponent({
+      canEdit: false,
+      enabled: true,
+      metrics: selectedMetricsOneUnit
+    });
+  });
 
   it('displays fields as disabled', () => {
-    initializeComponent({ enabled: true, metrics: selectedMetrics });
-
     cy.findByLabelText(labelShowThresholds).should('be.disabled');
     cy.findAllByTestId('default').eq(0).children().eq(0).should('be.disabled');
     cy.findAllByTestId('default').eq(1).children().eq(0).should('be.disabled');

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,13 +27,16 @@ use Assert\AssertionFailedException;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
-use Centreon\Infrastructure\RequestParameters\RequestParametersTranslatorException;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Core\Common\Domain\TrimmedString;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Common\Infrastructure\RequestParameters\Normalizer\BoolToEnumNormalizer;
-use Core\Domain\Common\GeoCoords;
 use Core\Domain\Exception\InvalidGeoCoordException;
+use Core\Host\Infrastructure\Repository\HostRepositoryTrait;
+use Core\HostCategory\Infrastructure\Repository\HostCategoryRepositoryTrait;
+use Core\HostGroup\Infrastructure\Repository\HostGroupRepositoryTrait;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
+use Core\ServiceCategory\Infrastructure\Repository\ServiceCategoryRepositoryTrait;
 use Core\ServiceGroup\Application\Repository\ReadServiceGroupRepositoryInterface;
 use Core\ServiceGroup\Domain\Model\ServiceGroup;
 use Core\ServiceGroup\Domain\Model\ServiceGroupNamesById;
@@ -52,6 +55,16 @@ use Utility\SqlConcatenator;
  */
 class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements ReadServiceGroupRepositoryInterface
 {
+    use SqlMultipleBindTrait;
+    use HostRepositoryTrait;
+    use HostGroupRepositoryTrait;
+    use ServiceCategoryRepositoryTrait;
+    use HostCategoryRepositoryTrait;
+    use ServiceGroupRepositoryTrait;
+
+    /**
+     * @param DatabaseConnection $db
+     */
     public function __construct(DatabaseConnection $db)
     {
         $this->db = $db;
@@ -60,30 +73,245 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
     /**
      * @inheritDoc
      */
-    public function findAll(?RequestParametersInterface $requestParameters): array
+    public function findAll(?RequestParametersInterface $requestParameters): \Traversable&\Countable
     {
-        $concatenator = $this->getFindServiceGroupConcatenator();
+        $request = <<<'SQL'
+                SELECT
+                    sg.sg_id,
+                    sg.sg_name,
+                    sg.sg_alias,
+                    sg.geo_coords,
+                    sg.sg_comment,
+                    sg.sg_activate
+                FROM `:db`.servicegroup sg
+            SQL;
 
-        return $this->retrieveServiceGroups($concatenator, $requestParameters);
+        // Handle the request parameters if those are set
+        $sqlTranslator = $requestParameters ? new SqlRequestParametersTranslator($requestParameters) : null;
+
+        $sqlTranslator?->setConcordanceArray([
+            'id' => 'sg.sg_id',
+            'alias' => 'sg.sg_alias',
+            'name' => 'sg.sg_name',
+            'is_activated' => 'sg.sg_activate',
+            'host.id' => 'h.host_id',
+            'host.name' => 'h.host_name',
+            'hostgroup.id' => 'hg.hg_id',
+            'hostgroup.name' => 'hg.hg_name',
+            'hostcategory.id' => 'hc.hc_id',
+            'hostcategory.name' => 'hc.hc_name',
+            'servicecategory.id' => 'sc.sc_id',
+            'servicecategory.name' => 'sc.sc_name',
+        ]);
+
+        $sqlTranslator?->addNormalizer('is_activated', new BoolToEnumNormalizer());
+
+        // Update the SQL string builder with the RequestParameters through SqlRequestParametersTranslator
+        $searchRequest = $sqlTranslator?->translateSearchParameterToSql();
+
+        $searchJoins = '';
+        if ($searchRequest !== null) {
+            $searchJoins = <<<SQL
+                    LEFT JOIN `:db`.servicegroup_relation sgr
+                        ON sgr.servicegroup_sg_id = sg.sg_id
+                    LEFT JOIN `:db`.host h
+                        ON h.host_id = sgr.host_host_id
+                    LEFT JOIN `:db`.service s
+                        ON s.service_id = sgr.service_service_id
+                        OR s.service_template_model_stm_id = sgr.service_service_id
+                    LEFT JOIN `:db`.service_categories_relation scr
+                        ON scr.service_service_id = s.service_id
+                    LEFT JOIN `:db`.service_categories sc
+                        ON sc.sc_id = scr.sc_id
+                    LEFT JOIN `:db`.hostcategories_relation hcr
+                        ON hcr.host_host_id = sgr.host_host_id
+                    LEFT JOIN `:db`.hostcategories hc
+                        ON hc.hc_id = hcr.hostcategories_hc_id
+                    LEFT JOIN `:db`.hostgroup_relation hgr
+                        ON hgr.hostgroup_hg_id = sgr.hostgroup_hg_id
+                    LEFT JOIN `:db`.hostgroup hg
+                        ON hg.hg_id = hgr.hostgroup_hg_id
+                    {$searchRequest}
+                SQL;
+
+            $request .= $searchJoins;
+        }
+
+        // handle sort
+        $sortRequest = $sqlTranslator?->translateSortParameterToSql();
+
+        $request .= $sortRequest ?? ' ORDER BY sg.sg_name ASC';
+
+        // handle pagination
+        $request .= $sqlTranslator?->translatePaginationToSql();
+
+        // Prepare SQL + bind values
+        $statement = $this->db->prepare($this->translateDbName($request));
+        $sqlTranslator?->bindSearchValues($statement);
+
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        // Calculate the total number of rows
+        $countRequest = 'SELECT COUNT(DISTINCT sg.sg_id) FROM `:db`.servicegroup sg' . $searchJoins;
+        $countStatement = $this->db->prepare($this->translateDbName($countRequest));
+        $sqlTranslator?->bindSearchValues($countStatement);
+        $countStatement->execute();
+
+        $requestParameters?->setTotal((int) $countStatement->fetchColumn());
+
+        // Retrieve data
+        $serviceGroups = [];
+        foreach ($statement as $result) {
+            /** @var ServiceGroupResultSet $result */
+            $serviceGroups[] = ServiceGroupFactory::createFromDb($result);
+        }
+
+        return new \ArrayIterator($serviceGroups);
     }
 
     /**
      * @inheritDoc
      */
-    public function findAllByAccessGroups(?RequestParametersInterface $requestParameters, array $accessGroups): array
+    public function findAllByAccessGroupIds(?RequestParametersInterface $requestParameters, array $accessGroupIds): \Traversable&\Countable
     {
-        if ([] === $accessGroups) {
-            return [];
+        if ($accessGroupIds === []) {
+            return new \ArrayIterator([]);
         }
 
-        $accessGroupIds = $this->accessGroupsToIds($accessGroups);
-        if ($this->hasAccessToAllServiceGroups($accessGroupIds)) {
+        $sqlTranslator = $requestParameters ? new SqlRequestParametersTranslator($requestParameters) : null;
 
-            return $this->findAll($requestParameters);
+        [$bindValues, $bindQuery] = $this->createMultipleBindQuery($accessGroupIds, ':access_group_id_');
+
+        $request = <<<'SQL'
+                SELECT
+                    sg.sg_id,
+                    sg.sg_name,
+                    sg.sg_alias,
+                    sg.geo_coords,
+                    sg.sg_comment,
+                    sg.sg_activate
+                FROM `:db`.servicegroup sg
+            SQL;
+
+        $sqlTranslator?->setConcordanceArray([
+            'id' => 'sg.sg_id',
+            'alias' => 'sg.sg_alias',
+            'name' => 'sg.sg_name',
+            'is_activated' => 'sg.sg_activate',
+            'host.id' => 'h.host_id',
+            'host.name' => 'h.host_name',
+            'hostgroup.id' => 'hg.hg_id',
+            'hostgroup.name' => 'hg.hg_name',
+            'hostcategory.id' => 'hc.hc_id',
+            'hostcategory.name' => 'hc.hc_name',
+            'servicecategory.id' => 'sc.sc_id',
+            'servicecategory.name' => 'sc.sc_name',
+        ]);
+
+        $sqlTranslator?->addNormalizer('is_activated', new BoolToEnumNormalizer());
+
+        $searchRequest = $sqlTranslator?->translateSearchParameterToSql();
+
+        $searchJoins = '';
+        // Do not join tables if no search provided...
+        if ($searchRequest !== null) {
+            $hostAcl = $this->generateHostAclSubRequest($accessGroupIds);
+            $serviceCategoryAcl = $this->generateServiceCategoryAclSubRequest($accessGroupIds);
+            $hostGroupAcl = $this->generateHostGroupAclSubRequest($accessGroupIds);
+            $hostCategoryAcl = $this->generateHostCategoryAclSubRequest($accessGroupIds);
+
+            $hostAclCondition = $hostAcl !== '' ? "AND sgr.host_host_id IN ({$hostAcl})" : '';
+            $serviceCategoryCondition = $serviceCategoryAcl !== '' ? "AND scr.sc_id IN ({$serviceCategoryAcl})" : '';
+            $hostCategoryCondition = $hostCategoryAcl !== '' ? "AND hcr.hostcategories_hc_id IN ({$hostCategoryAcl})" : '';
+            $hostGroupCondition = $hostGroupAcl !== '' ? "AND hgr.hostgroup_hg_id IN ({$hostGroupAcl})" : '';
+
+            $searchJoins = <<<SQL
+                    LEFT JOIN `:db`.servicegroup_relation sgr
+                        ON sgr.servicegroup_sg_id = sg.sg_id
+                    LEFT JOIN `:db`.host h
+                        ON h.host_id = sgr.host_host_id
+                        {$hostAclCondition}
+                    LEFT JOIN `:db`.service_categories_relation scr
+                        ON scr.service_service_id = sgr.service_service_id
+                    LEFT JOIN `:db`.service_categories sc
+                        ON sc.sc_id = scr.sc_id
+                        {$serviceCategoryCondition}
+                    LEFT JOIN `:db`.hostcategories_relation hcr
+                        ON hcr.host_host_id = sgr.host_host_id
+                    LEFT JOIN `:db`.hostcategories hc
+                        ON hc.hc_id = hcr.hostcategories_hc_id
+                        {$hostCategoryCondition}
+                    LEFT JOIN `:db`.hostgroup_relation hgr
+                        ON hgr.hostgroup_hg_id = sgr.hostgroup_hg_id
+                    LEFT JOIN `:db`.hostgroup hg
+                        ON hg.hg_id = hgr.hostgroup_hg_id
+                        {$hostGroupCondition}
+                SQL;
+
+            $request .= $searchJoins;
         }
-        $concatenator = $this->getFindServiceGroupConcatenator($accessGroupIds);
 
-        return $this->retrieveServiceGroups($concatenator, $requestParameters);
+        $aclJoins = <<<'SQL'
+                INNER JOIN `:db`.acl_resources_sg_relations arsr
+                    ON sg.sg_id = arsr.sg_id
+                INNER JOIN `:db`.acl_resources res
+                    ON arsr.acl_res_id = res.acl_res_id
+                INNER JOIN `:db`.acl_res_group_relations argr
+                    ON res.acl_res_id = argr.acl_res_id
+                INNER JOIN `:db`.acl_groups ag
+                    ON argr.acl_group_id = ag.acl_group_id
+            SQL;
+
+        $request .= $aclJoins;
+
+        $aclWhereClause = $searchRequest ? $searchRequest . ' AND ' : ' WHERE ';
+
+        $aclWhereClause .= <<<SQL
+                ag.acl_group_id IN ({$bindQuery})
+            SQL;
+
+        $request .= $aclWhereClause;
+
+        // handle sort
+        $sortRequest = $sqlTranslator?->translateSortParameterToSql();
+
+        $request .= $sortRequest ?? ' ORDER BY sg.sg_name ASC';
+
+        // handle pagination
+        $request .= $sqlTranslator?->translatePaginationToSql();
+
+        // Prepare SQL + bind values
+        $statement = $this->db->prepare($this->translateDbName($request));
+        $sqlTranslator?->bindSearchValues($statement);
+
+        foreach ($bindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
+
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        // Calculate the total number of rows
+        $countRequest = 'SELECT COUNT(DISTINCT sg.sg_id) FROM `:db`.servicegroup sg'
+            . $searchJoins . $aclJoins . $aclWhereClause;
+        $countStatement = $this->db->prepare($this->translateDbName($countRequest));
+        $sqlTranslator?->bindSearchValues($countStatement);
+        foreach ($bindValues as $key => $value) {
+            $countStatement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
+        $countStatement->execute();
+
+        $requestParameters?->setTotal((int) $countStatement->fetchColumn());
+
+        // Retrieve data
+        $serviceGroups = [];
+        foreach ($statement as $result) {
+            /** @var ServiceGroupResultSet $result */
+            $serviceGroups[] = ServiceGroupFactory::createFromDb($result);
+        }
+
+        return new \ArrayIterator($serviceGroups);
     }
 
     /**
@@ -101,7 +329,7 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
      */
     public function findOneByAccessGroups(int $serviceGroupId, array $accessGroups): ?ServiceGroup
     {
-        if ([] === $accessGroups) {
+        if ($accessGroups === []) {
             return null;
         }
 
@@ -130,7 +358,7 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
      */
     public function existsOneByAccessGroups(int $serviceGroupId, array $accessGroups): bool
     {
-        if ([] === $accessGroups) {
+        if ($accessGroups === []) {
             return false;
         }
 
@@ -177,7 +405,7 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
      */
     public function existByAccessGroups(array $serviceGroupIds, array $accessGroups): array
     {
-        if ([] === $accessGroups) {
+        if ($accessGroups === []) {
             return [];
         }
 
@@ -206,7 +434,7 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
      */
     public function findByServiceAndAccessGroups(int $serviceId, array $accessGroups): array
     {
-        if ([] === $accessGroups) {
+        if ($accessGroups === []) {
             return [];
         }
 
@@ -226,9 +454,12 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
     public function findNames(array $serviceGroupIds): ServiceGroupNamesById
     {
         $concatenator = new SqlConcatenator();
+
+        $serviceGroupIds = array_unique($serviceGroupIds);
+
         $concatenator->defineSelect(
             <<<'SQL'
-                SELECT DISTINCT(sg.sg_id), sg.sg_name
+                SELECT sg.sg_id, sg.sg_name
                 FROM `:db`.servicegroup sg
                 WHERE sg.sg_id IN (:serviceGroupIds)
                 SQL
@@ -251,6 +482,46 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
         }
 
         return $groupNames;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByIds(int ...$serviceGroupIds): array
+    {
+        if ($serviceGroupIds === []) {
+            return [];
+        }
+
+        [$bindValues, $serviceGroupIdsQuery] = $this->createMultipleBindQuery($serviceGroupIds, ':id_');
+        $request = <<<SQL
+            SELECT
+                sg_id,
+                sg_name,
+                sg_alias,
+                geo_coords,
+                sg_comment,
+                sg_activate
+            FROM `:db`.`servicegroup`
+            WHERE sg_id IN ({$serviceGroupIdsQuery})
+            ORDER BY sg_id
+            SQL;
+
+        $statement = $this->db->prepare($this->translateDbName($request));
+        foreach ($bindValues as $bindKey => $serviceGroupId) {
+            $statement->bindValue($bindKey, $serviceGroupId, \PDO::PARAM_INT);
+        }
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        $serviceGroups = [];
+
+        /** @var ServiceGroupResultSet $result */
+        foreach ($statement as $result) {
+            $serviceGroups[] = ServiceGroupFactory::createFromDb($result);
+        }
+
+        return $serviceGroups;
     }
 
     /**
@@ -284,7 +555,7 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
                     SQL
             );
 
-        if ([] !== $accessGroupIds) {
+        if ($accessGroupIds !== []) {
             $concatenator
                 ->appendJoins(
                     <<<'SQL'
@@ -317,58 +588,9 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
     private function accessGroupsToIds(array $accessGroups): array
     {
         return array_map(
-            static fn(AccessGroup $accessGroup) => $accessGroup->getId(),
+            static fn (AccessGroup $accessGroup) => $accessGroup->getId(),
             $accessGroups
         );
-    }
-
-    /**
-     * @param SqlConcatenator $concatenator
-     * @param RequestParametersInterface|null $requestParameters
-     *
-     * @throws InvalidGeoCoordException
-     * @throws RequestParametersTranslatorException
-     * @throws \InvalidArgumentException
-     * @throws \PDOException
-     * @throws AssertionFailedException
-     *
-     * @return list<ServiceGroup>
-     */
-    private function retrieveServiceGroups(
-        SqlConcatenator $concatenator,
-        ?RequestParametersInterface $requestParameters
-    ): array {
-        // If we use RequestParameters
-        $sqlTranslator = $requestParameters ? new SqlRequestParametersTranslator($requestParameters) : null;
-        $sqlTranslator?->setConcordanceArray([
-            'id' => 'sg.sg_id',
-            'alias' => 'sg.sg_alias',
-            'name' => 'sg.sg_name',
-            'is_activated' => 'sg.sg_activate',
-        ]);
-        $sqlTranslator?->addNormalizer('is_activated', new BoolToEnumNormalizer());
-
-        // Update the SQL string builder with the RequestParameters through SqlRequestParametersTranslator
-        $sqlTranslator?->translateForConcatenator($concatenator);
-
-        // Prepare SQL + bind values
-        $statement = $this->db->prepare($this->translateDbName($concatenator->concatAll()));
-        $sqlTranslator?->bindSearchValues($statement);
-        $concatenator->bindValuesToStatement($statement);
-        $statement->setFetchMode(\PDO::FETCH_ASSOC);
-        $statement->execute();
-
-        // Calculate the number of rows for the pagination.
-        $sqlTranslator?->calculateNumberOfRows($this->db);
-
-        // Retrieve data
-        $serviceGroups = [];
-        foreach ($statement as $result) {
-            /** @var ServiceGroupResultSet $result */
-            $serviceGroups[] = $this->createServiceGroupFromArray($result);
-        }
-
-        return $serviceGroups;
     }
 
     /**
@@ -464,7 +686,7 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
         /** @var null|false|ServiceGroupResultSet $data */
         $data = $statement->fetch(\PDO::FETCH_ASSOC);
 
-        return $data ? $this->createServiceGroupFromArray($data) : null;
+        return $data ? ServiceGroupFactory::createFromDb($data) : null;
     }
 
     /**
@@ -519,78 +741,10 @@ class DbReadServiceGroupRepository extends AbstractRepositoryDRB implements Read
                     serviceId: $serviceId,
                     hostId: $result['host_host_id'],
                 ),
-                'serviceGroup' => $this->createServiceGroupFromArray($result),
+                'serviceGroup' => ServiceGroupFactory::createFromDb($result),
             ];
         }
 
         return $serviceGroups;
-    }
-
-    /**
-     * Determine if accessGroups give access to all serviceGroups
-     * true: all service groups are accessible
-     * false: all service groups are NOT accessible.
-     *
-     * @param int[] $accessGroupIds
-     *
-     * @phpstan-param non-empty-array<int> $accessGroupIds
-     *
-     * @return bool
-     */
-    private function hasAccessToAllServiceGroups(array $accessGroupIds): bool
-    {
-        $concatenator = new SqlConcatenator();
-
-        $concatenator->defineSelect(
-            <<<'SQL'
-                SELECT res.all_servicegroups
-                FROM `:db`.acl_resources res
-                INNER JOIN `:db`.acl_res_group_relations argr
-                    ON res.acl_res_id = argr.acl_res_id
-                INNER JOIN `:db`.acl_groups ag
-                    ON argr.acl_group_id = ag.acl_group_id
-                SQL
-        );
-
-        $concatenator->storeBindValueMultiple(':access_group_ids', $accessGroupIds, \PDO::PARAM_INT)
-            ->appendWhere('ag.acl_group_id IN (:access_group_ids)');
-
-        $statement = $this->db->prepare($this->translateDbName($concatenator->__toString()));
-
-        $concatenator->bindValuesToStatement($statement);
-        $statement->execute();
-
-        while (false !== ($hasAccessToAll = $statement->fetchColumn())) {
-            if (true === (bool) $hasAccessToAll) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param array $result
-     *
-     * @phpstan-param ServiceGroupResultSet $result
-     *
-     * @throws AssertionFailedException
-     * @throws InvalidGeoCoordException
-     *
-     * @return ServiceGroup
-     */
-    private function createServiceGroupFromArray(array $result): ServiceGroup
-    {
-        return new ServiceGroup(
-            $result['sg_id'],
-            $result['sg_name'],
-            $result['sg_alias'],
-            match ($geoCoords = $result['geo_coords']) {
-                null, '' => null,
-                default => GeoCoords::fromString($geoCoords),
-            },
-            (string) $result['sg_comment'],
-            (bool) $result['sg_activate'],
-        );
     }
 }

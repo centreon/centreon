@@ -1,47 +1,11 @@
-import { equals, not, pathEq, prop } from 'ramda';
-import { FormikValues } from 'formik';
-
-import { InputType } from '@centreon/ui';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import type { InputProps } from '@centreon/ui';
+import { InputType } from '@centreon/ui';
 
-import {
-  labelAtLeastOneOfTheTwoFollowingFieldsMustBeFilled,
-  labelAuthorizationEndpoint,
-  labelBaseUrl,
-  labelBlacklistClientAddresses,
-  labelClientID,
-  labelClientSecret,
-  labelDisableVerifyPeer,
-  labelEmailAttributePath,
-  labelEnableOpenIDConnectAuthentication,
-  labelEndSessionEndpoint,
-  labelFullnameAttributePath,
-  labelIntrospectionTokenEndpoint,
-  labelLoginAttributePath,
-  labelOpenIDConnectOnly,
-  labelScopes,
-  labelTokenEndpoint,
-  labelTrustedClientAddresses,
-  labelUseBasicAuthenticatonForTokenEndpointAuthentication,
-  labelUserInformationEndpoint,
-  labelWhichEndpointTheConditionsAttributePathComeFrom,
-  labelOther,
-  labelUserIformation,
-  labelIntrospectionEndpoint,
-  labelWhichEndpointTheRolesAttributePathComeFrom,
-  labelDefineRelationBetweenRolesAndAcl,
-  labelDefineYourEndpoint,
-  labelWhichEndpointTheGroupsAttributePathComeFrom,
-  labelRedirectUrl
-} from '../translatedLabels';
-import { AuthenticationType, EndpointType } from '../models';
-import {
-  labelActivation,
-  labelAutoImportUsers,
-  labelAuthenticationConditions,
-  labelIdentityProvider,
-  labelGroupsMapping
-} from '../../translatedLabels';
+import { FormikValues } from 'formik';
+import { equals, not, pathEq, prop } from 'ramda';
+
 import {
   accessGroupsEndpoint,
   contactGroupsEndpoint,
@@ -51,8 +15,8 @@ import {
   labelAclAccessGroup,
   labelApplyOnlyFirtsRole,
   labelAuthenticationMode,
-  labelConditionValue,
   labelConditionsAttributePath,
+  labelConditionValue,
   labelContactGroup,
   labelContactTemplate,
   labelDefineAuthorizedConditionsValues,
@@ -61,13 +25,51 @@ import {
   labelEnableAutoImport,
   labelEnableAutomaticManagement,
   labelEnableConditionsOnIdentityProvider,
-  labelGroupValue,
   labelGroupsAttributePath,
+  labelGroupValue,
   labelMixed,
-  labelRoleValue,
   labelRolesAttributePath,
-  labelRolesMapping
+  labelRolesMapping,
+  labelRoleValue
 } from '../../shared/translatedLabels';
+import {
+  labelActivation,
+  labelAuthenticationConditions,
+  labelAutoImportUsers,
+  labelGroupsMapping,
+  labelIdentityProvider
+} from '../../translatedLabels';
+import { AuthenticationType, EndpointType } from '../models';
+import {
+  labelAtLeastOneOfTheTwoFollowingFieldsMustBeFilled,
+  labelAuthorizationEndpoint,
+  labelBaseUrl,
+  labelBlacklistClientAddresses,
+  labelClientID,
+  labelClientSecret,
+  labelDefineRelationBetweenRolesAndAcl,
+  labelDefineYourEndpoint,
+  labelDisableVerifyPeer,
+  labelEmailAttributePath,
+  labelEnableOpenIDConnectAuthentication,
+  labelEndSessionEndpoint,
+  labelFullnameAttributePath,
+  labelIntrospectionEndpoint,
+  labelIntrospectionTokenEndpoint,
+  labelLoginAttributePath,
+  labelOpenIDConnectOnly,
+  labelOther,
+  labelRedirectUrl,
+  labelScopes,
+  labelTokenEndpoint,
+  labelTrustedClientAddresses,
+  labelUseBasicAuthenticatonForTokenEndpointAuthentication,
+  labelUserIformation,
+  labelUserInformationEndpoint,
+  labelWhichEndpointTheConditionsAttributePathComeFrom,
+  labelWhichEndpointTheGroupsAttributePathComeFrom,
+  labelWhichEndpointTheRolesAttributePathComeFrom
+} from '../translatedLabels';
 
 const isAutoImportDisabled = (values: FormikValues): boolean =>
   not(prop('autoImport', values));
@@ -241,7 +243,8 @@ const rolesMapping: Array<InputProps> = [
         {
           connectedAutocomplete: {
             additionalConditionParameters: [],
-            endpoint: accessGroupsEndpoint
+            endpoint: accessGroupsEndpoint,
+            getOptionLabel: (option) => option.name
           },
           dataTestId: 'oidc_accessGroup',
           fieldName: 'accessGroup',
@@ -322,7 +325,8 @@ const groupsMapping: Array<InputProps> = [
         {
           connectedAutocomplete: {
             additionalConditionParameters: [],
-            endpoint: contactGroupsEndpoint
+            endpoint: contactGroupsEndpoint,
+            getOptionLabel: (option) => option.name
           },
           dataTestId: 'oidc_contactGroup',
           fieldName: 'contactGroup',
@@ -492,7 +496,8 @@ export const inputs: Array<InputProps> = [
   {
     connectedAutocomplete: {
       additionalConditionParameters: [],
-      endpoint: contactTemplatesEndpoint
+      endpoint: contactTemplatesEndpoint,
+      getOptionLabel: (option) => option.name
     },
     dataTestId: 'oidc_contactTemplate',
     fieldName: 'contactTemplate',

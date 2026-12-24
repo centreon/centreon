@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,6 @@ namespace Security;
 use Centreon\Domain\Contact\Interfaces\ContactRepositoryInterface;
 use Centreon\Domain\Exception\ContactDisabledException;
 use Security\Domain\Authentication\Interfaces\AuthenticationServiceInterface;
-use Security\Domain\Authentication\Interfaces\SessionRepositoryInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -46,30 +45,16 @@ use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPasspor
  */
 class SessionAPIAuthenticator extends AbstractAuthenticator
 {
-    /** @var AuthenticationServiceInterface */
-    private $authenticationService;
-
-    /** @var ContactRepositoryInterface */
-    private $contactRepository;
-
-    /** @var SessionRepositoryInterface */
-    private $sessionRepository;
-
     /**
      * SessionAPIAuthenticator constructor.
      *
      * @param AuthenticationServiceInterface $authenticationService
      * @param ContactRepositoryInterface $contactRepository
-     * @param SessionRepositoryInterface $sessionRepository
      */
     public function __construct(
-        AuthenticationServiceInterface $authenticationService,
-        ContactRepositoryInterface $contactRepository,
-        SessionRepositoryInterface $sessionRepository
+        private AuthenticationServiceInterface $authenticationService,
+        private ContactRepositoryInterface $contactRepository,
     ) {
-        $this->authenticationService = $authenticationService;
-        $this->contactRepository = $contactRepository;
-        $this->sessionRepository = $sessionRepository;
     }
 
     /**
@@ -115,7 +100,7 @@ class SessionAPIAuthenticator extends AbstractAuthenticator
          * @var string|null $sessionId
          */
         $sessionId = $request->getSession()->getId();
-        if (null === $sessionId) {
+        if ($sessionId === null) {
             // The token header was empty, authentication fails with HTTP Status
             // Code 401 "Unauthorized"
             throw new SessionUnavailableException('Session id not provided');
@@ -145,9 +130,6 @@ class SessionAPIAuthenticator extends AbstractAuthenticator
     private function getUserAndUpdateSession(string $sessionId): UserInterface
     {
         $isValidToken = $this->authenticationService->isValidToken($sessionId);
-
-        $this->authenticationService->deleteExpiredSecurityTokens();
-        $this->sessionRepository->deleteExpiredSession();
 
         if (! $isValidToken) {
             throw new BadCredentialsException();

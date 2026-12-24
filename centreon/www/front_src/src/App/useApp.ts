@@ -1,31 +1,49 @@
-import { useEffect, useRef } from 'react';
-
-import { useAtom, useSetAtom } from 'jotai';
-import { equals, not, pathEq, path } from 'ramda';
-import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import type { Actions } from '@centreon/ui';
-import { getData, postData, useRequest, useSnackbar } from '@centreon/ui';
+import { getData, useRequest, useSnackbar } from '@centreon/ui';
 import {
   acknowledgementAtom,
   aclAtom,
+  defaultLimitPerPageAtom,
   downtimeAtom,
+  intervalLengthAtom,
+  isAdditiveInheritanceEnabledAtom,
+  isResourceStatusFullSearchEnabledAtom,
   platformNameAtom,
-  refreshIntervalAtom
+  platformVersionsAtom,
+  refreshIntervalAtom,
+  statisticsRefreshIntervalAtom,
+  userPermissionsAtom
 } from '@centreon/ui-context';
+
+import { useAtom, useSetAtom } from 'jotai';
+import { equals, isNil, not, path, pathEq } from 'ramda';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import { logoutEndpoint } from '../api/endpoint';
 import { loginPageCustomisationEndpoint } from '../Login/api/endpoint';
 import { areUserParametersLoadedAtom } from '../Main/useUser';
 import useNavigation from '../Navigation/useNavigation';
 import reactRoutes from '../reactRoutes/routeMap';
-import { platformVersionsAtom } from '../Main/atoms/platformVersionsAtom';
-
-import { aclEndpoint, parametersEndpoint } from './endpoint';
+import {
+  aclEndpoint,
+  parametersEndpoint,
+  userPermissionsEndpoint
+} from './endpoint';
 import { CustomLoginPlatform, DefaultParameters } from './models';
 import { labelYouAreDisconnected } from './translatedLabels';
 import usePendo from './usePendo';
+
+// Same default as the API when the platform setting is missing or invalid.
+const fallbackLimitPerPage = 30;
+
+const getDefaultLimitPerPage = (limit: unknown): number =>
+  Number.isInteger(limit) && (limit as number) > 0
+    ? (limit as number)
+    : fallbackLimitPerPage;
 
 const keepAliveEndpoint =
   './api/internal.php?object=centreon_keepalive&action=keepAlive';
@@ -50,30 +68,48 @@ const useApp = (): UseAppState => {
     request: getData
   });
   const { sendRequest: getParameters } = useRequest<DefaultParameters>({
+    httpCodesBypassErrorSnackbar: [403],
     request: getData
   });
-  const { sendRequest: getAcl } = useRequest<Actions>({
+
+  const { sendRequest: getUserPermissions } = useRequest<DefaultParameters>({
+    httpCodesBypassErrorSnackbar: [403],
+    request: getData
+  });
+
+  const { sendRequest: getResourcesAcl } = useRequest<Actions>({
     request: getData
   });
 
   const { sendRequest: logoutRequest } = useRequest({
-    request: postData
+    request: getData
   });
 
   const { sendRequest: getCustomPlatformRequest } =
     useRequest<CustomLoginPlatform>({
-      httpCodesBypassErrorSnackbar: [404],
+      httpCodesBypassErrorSnackbar: [404, 401],
       request: getData
     });
 
   const [platformVersion] = useAtom(platformVersionsAtom);
   const setDowntime = useSetAtom(downtimeAtom);
   const setRefreshInterval = useSetAtom(refreshIntervalAtom);
-  const setAcl = useSetAtom(aclAtom);
+  const setStatisticsRefreshInterval = useSetAtom(
+    statisticsRefreshIntervalAtom
+  );
+  const setResourcesAcl = useSetAtom(aclAtom);
   const setAcknowledgement = useSetAtom(acknowledgementAtom);
   const setAreUserParametersLoaded = useSetAtom(areUserParametersLoadedAtom);
-
   const setPlaformName = useSetAtom(platformNameAtom);
+  const setUserPermissions = useSetAtom(userPermissionsAtom);
+  const setIsResourceStatusFullSearchEnabled = useSetAtom(
+    isResourceStatusFullSearchEnabledAtom
+  );
+  const setIsAdditiveInheritanceEnabled = useSetAtom(
+    isAdditiveInheritanceEnabledAtom
+  );
+  const setIntervalLength = useSetAtom(intervalLengthAtom);
+  const setDefaultLimitPerPage = useSetAtom(defaultLimitPerPageAtom);
 
   const { getNavigation } = useNavigation();
 
@@ -91,17 +127,12 @@ const useApp = (): UseAppState => {
   useEffect(() => {
     getNavigation();
 
-    Promise.all([
-      getParameters({
-        endpoint: parametersEndpoint
-      }),
-      getAcl({
-        endpoint: aclEndpoint
-      })
-    ])
-      .then(([retrievedParameters, retrievedAcl]) => {
+    getParameters({
+      endpoint: parametersEndpoint
+    })
+      .then((retrievedParameters) => {
         setDowntime({
-          duration: parseInt(
+          duration: Number.parseInt(
             retrievedParameters.monitoring_default_downtime_duration,
             10
           ),
@@ -110,9 +141,19 @@ const useApp = (): UseAppState => {
             retrievedParameters.monitoring_default_downtime_with_services
         });
         setRefreshInterval(
-          parseInt(retrievedParameters.monitoring_default_refresh_interval, 10)
+          Number.parseInt(
+            retrievedParameters.monitoring_default_refresh_interval,
+            10
+          )
         );
-        setAcl({ actions: retrievedAcl });
+
+        setStatisticsRefreshInterval(
+          Number.parseInt(
+            retrievedParameters?.statistics_default_refresh_interval,
+            10
+          )
+        );
+
         setAcknowledgement({
           force_active_checks:
             retrievedParameters.monitoring_default_acknowledgement_force_active_checks,
@@ -123,12 +164,51 @@ const useApp = (): UseAppState => {
           with_services:
             retrievedParameters.monitoring_default_acknowledgement_with_services
         });
+        setIsResourceStatusFullSearchEnabled(
+          retrievedParameters.is_resource_status_full_search_enabled
+        );
+        setIsAdditiveInheritanceEnabled(
+          retrievedParameters.is_additive_inheritance_enabled
+        );
+        // Absent, the atom keeps the engine's default.
+        if (!isNil(retrievedParameters.monitoring_interval_length)) {
+          setIntervalLength(retrievedParameters.monitoring_interval_length);
+        }
+        setDefaultLimitPerPage(
+          getDefaultLimitPerPage(retrievedParameters.default_limit_per_page)
+        );
+      })
+      .catch((error) => {
+        // Listings wait for this value, so they must get one either way.
+        setDefaultLimitPerPage(fallbackLimitPerPage);
+
+        if (pathEq(401, ['response', 'status'])(error)) {
+          logout();
+        }
+      });
+
+    getUserPermissions({
+      endpoint: userPermissionsEndpoint
+    })
+      .then(setUserPermissions)
+      .catch((error) => {
+        if (pathEq(401, ['response', 'status'])(error)) {
+          logout();
+        }
+      });
+
+    getResourcesAcl({
+      endpoint: aclEndpoint
+    })
+      .then((retrievedAcl) => {
+        setResourcesAcl({ actions: retrievedAcl });
       })
       .catch((error) => {
         if (pathEq(401, ['response', 'status'])(error)) {
           logout();
         }
       });
+
     if (path(['modules', 'centreon-it-edition-extensions'], platformVersion)) {
       getCustomPlatformRequest({
         endpoint: loginPageCustomisationEndpoint

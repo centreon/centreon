@@ -1,10 +1,10 @@
-import { useTranslation } from 'react-i18next';
-
 import SaveIcon from '@mui/icons-material/SaveAlt';
-import { Button, Stack } from '@mui/material';
+import { Button, Stack, Typography } from '@mui/material';
 
-import { getSearchQueryParameterValue } from '@centreon/ui';
 import type { SearchParameter } from '@centreon/ui';
+import { getSearchQueryParameterValue } from '@centreon/ui';
+
+import { useTranslation } from 'react-i18next';
 
 import { labelExportToCSV } from '../../../translatedLabels';
 
@@ -34,12 +34,12 @@ const ExportToCsv = ({
     <Stack direction="row" justifyContent="flex-end">
       <Button
         data-testid={labelExportToCSV}
+        onClick={exportToCsv}
         size="small"
         startIcon={<SaveIcon />}
         variant="contained"
-        onClick={exportToCsv}
       >
-        {t(labelExportToCSV)}
+        <Typography variant="body2"> {t(labelExportToCSV)} </Typography>
       </Button>
     </Stack>
   );

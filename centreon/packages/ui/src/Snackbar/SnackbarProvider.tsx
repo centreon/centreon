@@ -1,13 +1,12 @@
-import * as React from 'react';
+import type { TransitionProps } from '@mui/material/transitions';
 
 import { SnackbarProvider as NotistackSnackbarProvider } from 'notistack';
-
-import { TransitionProps } from '@mui/material/transitions';
+import type { JSXElementConstructor, ReactElement } from 'react';
 
 import Transition from './Transition';
 
 interface Props {
-  children: React.ReactElement;
+  children: ReactElement;
   maxSnackbars?: number;
 }
 
@@ -17,15 +16,15 @@ const SnackbarProvider = ({
 }: Props): JSX.Element => {
   return (
     <NotistackSnackbarProvider
+      anchorOrigin={{ horizontal: 'center', vertical: 'bottom' }}
+      maxSnack={maxSnackbars}
       TransitionComponent={
-        Transition as React.JSXElementConstructor<
+        Transition as JSXElementConstructor<
           TransitionProps & {
-            children;
+            children: ReactElement;
           }
         >
       }
-      anchorOrigin={{ horizontal: 'center', vertical: 'bottom' }}
-      maxSnack={maxSnackbars}
     >
       {children}
     </NotistackSnackbarProvider>

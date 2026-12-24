@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace Core\Notification\Application\UseCase\AddNotification\Factory;
 
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Log\LoggerTrait;
+use Core\Contact\Domain\AdminResolver;
 use Core\Notification\Application\Converter\NotificationServiceEventConverter;
 use Core\Notification\Application\Exception\NotificationException;
 use Core\Notification\Application\Repository\NotificationResourceRepositoryInterface;
@@ -39,61 +40,11 @@ class NotificationResourceFactory
     use LoggerTrait;
 
     public function __construct(
-        private NotificationResourceRepositoryProviderInterface $repositoryProvider,
-        private ReadAccessGroupRepositoryInterface $readAccessGroupRepository,
-        private ContactInterface $user
+        private readonly NotificationResourceRepositoryProviderInterface $notificationResourceRepositoryProvider,
+        private readonly ReadAccessGroupRepositoryInterface $readAccessGroupRepository,
+        private readonly ContactInterface $user,
+        private readonly AdminResolver $adminResolver,
     ) {
-    }
-
-    /**
-     * Create a NotificationResource.
-     *
-     * @param NotificationResourceRepositoryInterface $repository
-     * @param array{
-     *  type: string,
-     *  ids: int[],
-     *  events: int,
-     *  includeServiceEvents: int
-     * } $resource
-     *
-     * @throws \Assert\AssertionFailedException
-     *
-     * @return NotificationResource
-     */
-    public function create(NotificationResourceRepositoryInterface $repository, array $resource): NotificationResource
-    {
-        $resourceIds = array_unique($resource['ids']);
-
-        if ($this->user->isAdmin()) {
-            // Assert IDs validity without ACLs
-            $existingResources = $repository->exist($resourceIds);
-        } else {
-            // Assert IDs validity with ACLs
-            $accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
-            $existingResources = $repository->existByAccessGroups($resourceIds, $accessGroups);
-        }
-
-        $difference = new BasicDifference($resourceIds, $existingResources);
-        $missingResources = $difference->getRemoved();
-        if ([] !== $missingResources) {
-            $this->error(
-                'Invalid ID(s) provided',
-                ['propertyName' => 'resources', 'propertyValues' => array_values($missingResources)]
-            );
-
-            throw NotificationException::invalidId('resource.ids');
-        }
-
-        // If multiple resources with same type are defined, only the last one of each type is kept
-        return new NotificationResource(
-            $repository->resourceType(),
-            $repository->eventEnum(),
-            array_map((fn($resourceId) => new ConfigurationResource($resourceId, '')), $resourceIds),
-            ($repository->eventEnumConverter())::fromBitFlags($resource['events']),
-            $resource['includeServiceEvents']
-                ? NotificationServiceEventConverter::fromBitFlags($resource['includeServiceEvents'])
-                : []
-        );
     }
 
     /**
@@ -107,25 +58,30 @@ class NotificationResourceFactory
      * }> $resources
      *
      * @throws \Assert\AssertionFailedException
+     * @throws NotificationException
+     * @throws \Throwable
      *
      * @return NotificationResource[]
      */
-    public function createMultipleResource(array $resources): array
+    public function createNotificationResources(array $resources): array
     {
-        if (empty($resources)) {
+        if ($resources === []) {
             throw NotificationException::emptyArrayNotAllowed('resource');
         }
 
         $newResources = [];
         foreach ($resources as $resourceData) {
             $resourceIds = array_unique($resourceData['ids']);
-            if (count($resourceIds) === 0) {
+            if ($resourceIds === []) {
                 continue;
             }
 
-            $repository = $this->repositoryProvider->getRepository($resourceData['type']);
+            $resourceRepository = $this->notificationResourceRepositoryProvider->getRepository($resourceData['type']);
             // If multiple resources with same type are defined, only the last one of each type is kept
-            $newResources[$repository->resourceType()] = $this->create($repository, $resourceData);
+            $newResources[$resourceRepository->resourceType()] = $this->createNotificationResource(
+                $resourceRepository,
+                $resourceData
+            );
         }
 
         $totalResources = 0;
@@ -137,5 +93,59 @@ class NotificationResourceFactory
         }
 
         return $newResources;
+    }
+
+    /**
+     * Create a NotificationResource.
+     *
+     * @param NotificationResourceRepositoryInterface $resourceRepository
+     * @param array{
+     *     type: string,
+     *     ids: int[],
+     *     events: int,
+     *     includeServiceEvents: int
+     * } $resource
+     *
+     * @throws NotificationException
+     * @throws \Throwable
+     *
+     * @return NotificationResource
+     */
+    private function createNotificationResource(
+        NotificationResourceRepositoryInterface $resourceRepository,
+        array $resource,
+    ): NotificationResource {
+        $resourceIds = array_unique($resource['ids']);
+
+        if ($this->adminResolver->isAdmin($this->user)) {
+            // Assert IDs validity without ACLs
+            $existingResources = $resourceRepository->exist($resourceIds);
+        } else {
+            // Assert IDs validity with ACLs
+            $accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
+            $existingResources = $resourceRepository->existByAccessGroups($resourceIds, $accessGroups);
+        }
+
+        $difference = new BasicDifference($resourceIds, $existingResources);
+        $missingResources = $difference->getRemoved();
+        if ($missingResources !== []) {
+            $this->error(
+                'Invalid ID(s) provided',
+                ['propertyName' => 'resources', 'propertyValues' => array_values($missingResources)]
+            );
+
+            throw NotificationException::invalidId('resource.ids');
+        }
+
+        // If multiple resources with same type are defined, only the last one of each type is kept
+        return new NotificationResource(
+            $resourceRepository->resourceType(),
+            $resourceRepository->eventEnum(),
+            array_map((fn ($resourceId) => new ConfigurationResource($resourceId, '')), $resourceIds),
+            ($resourceRepository->eventEnumConverter())::fromBitFlags($resource['events']),
+            $resource['includeServiceEvents']
+                ? NotificationServiceEventConverter::fromBitFlags($resource['includeServiceEvents'])
+                : []
+        );
     }
 }

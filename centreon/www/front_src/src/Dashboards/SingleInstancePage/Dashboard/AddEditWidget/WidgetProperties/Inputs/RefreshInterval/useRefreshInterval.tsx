@@ -1,18 +1,18 @@
 /* eslint-disable hooks/sort */
-import { ChangeEvent, ReactNode, useEffect, useMemo, useState } from 'react';
-
-import { useFormikContext } from 'formik';
-import { useTranslation } from 'react-i18next';
-import pluralize from 'pluralize';
-import { always, cond, equals, isNil } from 'ramda';
-import { useAtomValue } from 'jotai';
 
 import { Box, Typography } from '@mui/material';
 
-import { TextField } from '@centreon/ui';
+import { NumberField } from '@centreon/ui';
 import { refreshIntervalAtom } from '@centreon/ui-context';
 
-import { getProperty } from '../utils';
+import { useFormikContext } from 'formik';
+import { useAtomValue } from 'jotai';
+import pluralize from 'pluralize';
+import { always, cond, equals, isNil } from 'ramda';
+import { ChangeEvent, ReactNode, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { dashboardRefreshIntervalAtom } from '../../../../atoms';
 import {
   labelCustomRefreshInterval,
   labelDashboardGlobalInterval,
@@ -21,9 +21,9 @@ import {
   labelManualRefresh,
   labelSecond
 } from '../../../../translatedLabels';
-import { useRefreshIntervalStyles } from '../Inputs.styles';
 import { RadioOptions } from '../../../models';
-import { dashboardRefreshIntervalAtom } from '../../../../atoms';
+import { useRefreshIntervalStyles } from '../Inputs.styles';
+import { getProperty } from '../utils';
 
 interface UseRefreshIntervalState {
   changeRefreshIntervalOption: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -34,7 +34,11 @@ interface UseRefreshIntervalState {
   value?: string;
 }
 
-const useRefreshInterval = ({ propertyName }): UseRefreshIntervalState => {
+const useRefreshInterval = ({
+  propertyName
+}: {
+  propertyName: string;
+}): UseRefreshIntervalState => {
   const { t } = useTranslation();
   const { classes } = useRefreshIntervalStyles();
 
@@ -72,13 +76,9 @@ const useRefreshInterval = ({ propertyName }): UseRefreshIntervalState => {
     setFieldValue(`options.${refreshIntervalCustomProperty}`, newInterval);
   };
 
-  const changeCustomRefreshInterval = (
-    event: ChangeEvent<HTMLInputElement>
-  ): void => {
-    const newInterval = parseInt(event.target.value || '0', 10);
-
-    setCustomInterval(newInterval);
-    setFieldValue(`options.${refreshIntervalCustomProperty}`, newInterval);
+  const changeCustomRefreshInterval = (inputValue: number): void => {
+    setCustomInterval(inputValue);
+    setFieldValue(`options.${refreshIntervalCustomProperty}`, inputValue);
   };
 
   const defaultLabel = equals(dashboardRefreshInterval?.type, 'manual')
@@ -95,17 +95,23 @@ const useRefreshInterval = ({ propertyName }): UseRefreshIntervalState => {
         <Box className={classes.customInterval}>
           <Typography>{t(labelCustomRefreshInterval)}</Typography>
           <div>
-            <TextField
+            <NumberField
               className={classes.customIntervalField}
               dataTestId={labelInterval}
+              defaultValue={customInterval}
               disabled={!equals(RadioOptions.custom, value)}
-              inputProps={{
-                min: 1
-              }}
-              size="compact"
-              type="number"
-              value={`${customInterval}`}
+              fallbackValue={defaultInterval}
               onChange={changeCustomRefreshInterval}
+              size="compact"
+              textFieldSlotsAndSlotProps={{
+                slotProps: {
+                  htmlInput: {
+                    'data-testid': 'intervalInput',
+                    min: 1
+                  }
+                }
+              }}
+              type="number"
             />
           </div>
           <Typography>{pluralize(t(labelSecond), customInterval)}</Typography>

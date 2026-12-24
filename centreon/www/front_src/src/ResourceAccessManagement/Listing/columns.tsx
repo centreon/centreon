@@ -1,16 +1,14 @@
-import { useTranslation } from 'react-i18next';
-
 import { Column, ColumnType } from '@centreon/ui';
+
+import { useTranslation } from 'react-i18next';
 
 import {
   labelActions,
   labelDescription,
-  labelRules,
+  labelName,
   labelStatus
 } from '../translatedLabels';
-
-// TODO: remove this component once action endpoints are implemented
-export const Placeholder = (): JSX.Element => <div />;
+import { Actions, Activate } from './Actions';
 
 const useListingColumns = (): Array<Column> => {
   const { t } = useTranslation();
@@ -18,25 +16,24 @@ const useListingColumns = (): Array<Column> => {
   return [
     {
       disablePadding: false,
-      getFormattedString: ({ name }): string => name,
+      getFormattedString: ({ name }): string => name as string,
       id: 'name',
-      label: t(labelRules),
-      sortField: 'name',
+      label: t(labelName),
       sortable: true,
+      sortField: 'name',
       type: ColumnType.string
     },
     {
       disablePadding: false,
-      getFormattedString: ({ description }): string => description,
+      getFormattedString: ({ description }): string => description as string,
       id: 'description',
       label: t(labelDescription),
-      sortField: 'description',
       sortable: true,
+      sortField: 'description',
       type: ColumnType.string
     },
     {
-      // TODO: replace Component once action endpoints are implemented
-      Component: Placeholder,
+      Component: Actions,
       clickable: true,
       disablePadding: true,
       id: 'actions',
@@ -44,8 +41,7 @@ const useListingColumns = (): Array<Column> => {
       type: ColumnType.component
     },
     {
-      // TODO: replace Component once action endpoints are implemented
-      Component: Placeholder,
+      Component: Activate,
       clickable: true,
       disablePadding: true,
       id: 'isEnabled',

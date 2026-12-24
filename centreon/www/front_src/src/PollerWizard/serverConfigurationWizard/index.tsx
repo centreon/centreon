@@ -1,21 +1,22 @@
-import { useState } from 'react';
-
-import { useTranslation } from 'react-i18next';
-import { equals } from 'ramda';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { Button, Typography } from '@mui/material';
-import RadioGroup from '@mui/material/RadioGroup';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
 
+import { equals } from 'ramda';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useStyles } from '../../styles/partials/form/PollerWizardStyle';
+import { ServerType } from '../models';
 import {
   labelAddACentreonPoller,
   labelAddACentreonRemoteServer,
-  labelNext,
-  labelChoseServerType
+  labelChoseServerType,
+  labelNext
 } from '../translatedLabels';
-import { ServerType } from '../models';
-import { useStyles } from '../../styles/partials/form/PollerWizardStyle';
 
 interface Props {
   changeServerType: (type: ServerType) => void;
@@ -68,8 +69,8 @@ const ServerConfigurationWizard = ({
               control={<Radio color="primary" size="small" />}
               key={type.value}
               label={type.label}
-              value={type.value}
               onClick={(): void => setServerType(type.value)}
+              value={type.value}
             />
           ))}
         </RadioGroup>

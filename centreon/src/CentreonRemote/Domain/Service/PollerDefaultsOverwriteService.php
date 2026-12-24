@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,7 +55,7 @@ class PollerDefaultsOverwriteService
         return $this->findPollerAndSetResourceData(
             $data,
             'id',
-            'CentreonRemote\Domain\Resources\DefaultConfig\NagiosServer'
+            \CentreonRemote\Domain\Resources\DefaultConfig\NagiosServer::class
         );
     }
 
@@ -76,7 +76,7 @@ class PollerDefaultsOverwriteService
         return $this->findPollerAndSetResourceData(
             $data,
             'nagios_server_id',
-            'CentreonRemote\Domain\Resources\DefaultConfig\CfgNagios'
+            \CentreonRemote\Domain\Resources\DefaultConfig\CfgNagios::class
         );
     }
 
@@ -116,7 +116,7 @@ class PollerDefaultsOverwriteService
         return $this->findPollerAndSetResourceData(
             $data,
             'ns_nagios_server',
-            'CentreonRemote\Domain\Resources\DefaultConfig\CfgCentreonBroker'
+            \CentreonRemote\Domain\Resources\DefaultConfig\CfgCentreonBroker::class
         );
     }
 
@@ -152,17 +152,13 @@ class PollerDefaultsOverwriteService
         foreach ($data as $key => $val) {
             $instanceIds = explode(',', $val['_instance_id']);
 
-            if (in_array($this->pollerID, $instanceIds)) {
-                $data[$key]['_instance_id'] = $this->pollerID;
-            } else {
-                $data[$key]['_instance_id'] = '';
-            }
+            $data[$key]['_instance_id'] = in_array($this->pollerID, $instanceIds) ? $this->pollerID : '';
         }
 
         return $this->findPollerAndSetResourceData(
             $data,
             '_instance_id',
-            'CentreonRemote\Domain\Resources\DefaultConfig\CfgResource'
+            \CentreonRemote\Domain\Resources\DefaultConfig\CfgResource::class
         );
     }
 

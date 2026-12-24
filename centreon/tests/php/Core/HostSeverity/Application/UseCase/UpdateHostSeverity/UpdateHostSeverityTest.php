@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -41,7 +41,7 @@ use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use Core\ViewImg\Application\Repository\ReadViewImgRepositoryInterface;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->writeHostSeverityRepository = $this->createMock(WriteHostSeverityRepositoryInterface::class);
     $this->readHostSeverityRepository = $this->createMock(ReadHostSeverityRepositoryInterface::class);
     $this->accessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class);
@@ -64,15 +64,15 @@ beforeEach(function () {
     );
 });
 
-it('should present an ErrorResponse when a generic exception is thrown', function () {
+it('should present an ErrorResponse when a generic exception is thrown', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
         ->willReturn(true);
     $this->user
-    ->expects($this->once())
-    ->method('isAdmin')
-    ->willReturn(true);
+        ->expects($this->once())
+        ->method('isAdmin')
+        ->willReturn(true);
     $this->readHostSeverityRepository
         ->expects($this->once())
         ->method('exists')
@@ -100,7 +100,7 @@ it('should present a ForbiddenResponse when a user has insufficient rights', fun
         ->toBe(HostSeverityException::writeActionsNotAllowed()->getMessage());
 });
 
-it('should present a NotFoundResponse when the host severity does not exist (with admin user)', function () {
+it('should present a NotFoundResponse when the host severity does not exist (with admin user)', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -122,7 +122,7 @@ it('should present a NotFoundResponse when the host severity does not exist (wit
         ->toBe('Host severity not found');
 });
 
-it('should present a NotFoundResponse when the host severity does not exist (with non-admin user)', function () {
+it('should present a NotFoundResponse when the host severity does not exist (with non-admin user)', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -144,7 +144,7 @@ it('should present a NotFoundResponse when the host severity does not exist (wit
         ->toBe('Host severity not found');
 });
 
-it('should present an ErrorResponse if the existing host severity cannot be retrieved', function () {
+it('should present an ErrorResponse if the existing host severity cannot be retrieved', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -170,7 +170,7 @@ it('should present an ErrorResponse if the existing host severity cannot be retr
         ->toBe(HostSeverityException::errorWhileRetrievingObject()->getMessage());
 });
 
-it('should present a ConflictResponse when name is already used', function () {
+it('should present a ConflictResponse when name is already used', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -200,7 +200,7 @@ it('should present a ConflictResponse when name is already used', function () {
         ->toBe(HostSeverityException::hostNameAlreadyExists()->getMessage());
 });
 
-it('should present an InvalidArgumentResponse when an assertion fails', function () {
+it('should present an InvalidArgumentResponse when an assertion fails', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')
@@ -233,7 +233,7 @@ it('should present an InvalidArgumentResponse when an assertion fails', function
     expect($this->presenter->getResponseStatus())->toBeInstanceOf(InvalidArgumentResponse::class);
 });
 
-it('should return a NoContentResponse on success', function () {
+it('should return a NoContentResponse on success', function (): void {
     $this->user
         ->expects($this->once())
         ->method('hasTopologyRole')

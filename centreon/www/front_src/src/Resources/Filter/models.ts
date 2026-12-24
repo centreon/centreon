@@ -2,11 +2,10 @@ import { isNil } from 'ramda';
 
 import {
   labelAll,
+  labelAllAlerts,
   labelNewFilter,
-  labelUnhandledAlerts,
-  labelAllAlerts
+  labelUnhandledAlerts
 } from '../translatedLabels';
-
 import getDefaultCriterias from './Criterias/default';
 import {
   Criteria,
@@ -41,8 +40,8 @@ const newFilter = {
 const unhandledProblemsFilter: Filter = {
   criterias: getDefaultCriterias({
     states: [unhandledState],
-    statusTypes: [hardStateType],
-    statuses: [warningStatus, downStatus, criticalStatus, unknownStatus]
+    statuses: [warningStatus, downStatus, criticalStatus, unknownStatus],
+    statusTypes: [hardStateType]
   }),
   id: 'unhandled_problems',
   name: labelUnhandledAlerts
@@ -63,17 +62,17 @@ const standardFilterById = {
 };
 
 const isCustom = ({ id }: Filter): boolean => {
-  return isNil(standardFilterById[id]);
+  return isNil((standardFilterById as Record<string, unknown>)[id]);
 };
 
 export {
   allFilter,
-  unhandledProblemsFilter,
-  resourceProblemsFilter,
+  isCustom,
   newFilter,
+  resourceProblemsFilter,
   selectableResourceTypes,
   selectableStates,
   selectableStatuses,
   standardFilterById,
-  isCustom
+  unhandledProblemsFilter
 };

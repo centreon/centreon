@@ -4,7 +4,7 @@ gorgone:
   gorgonecore:
     privkey: "/var/lib/centreon-gorgone/.keys/rsakey.priv.pem"
     pubkey: "/var/lib/centreon-gorgone/.keys/rsakey.pub.pem"
-    id: 1
+    id: __SERVERID__
   modules:
     - name: httpserver
       package: "gorgone::modules::core::httpserver::hooks"
@@ -18,9 +18,6 @@ gorgone:
         enabled: true
         subnets:
           - 127.0.0.1/32
-    - name: action
-      package: "gorgone::modules::core::action::hooks"
-      enable: true
     - name: cron
       package: "gorgone::modules::core::cron::hooks"
       enable: true

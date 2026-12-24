@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,14 +33,14 @@ use Core\TimePeriod\Domain\Model\{
 final class NewTimePeriodFactory
 {
     /**
-     * @param AddTimePeriodRequest $dto
+     * @param AddTimePeriodDto $dto
      *
      * @throws \Assert\AssertionFailedException
      * @throws \Throwable
      *
      * @return NewTimePeriod
      */
-    public static function create(AddTimePeriodRequest $dto): NewTimePeriod
+    public static function create(AddTimePeriodDto $dto): NewTimePeriod
     {
         $newTimePeriod = new NewTimePeriod($dto->name, $dto->alias);
         $newTimePeriod->setDays(

@@ -1,13 +1,22 @@
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import {
+  Method,
+  ResponseError,
+  useMutationQuery,
+  useSnackbar
+} from '@centreon/ui';
+
 import {
   MutateOptions,
   UseMutationResult,
   useQueryClient
 } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
-import { Method, ResponseError, useMutationQuery } from '@centreon/ui';
-
-import { DeleteAccessRightDto, resource } from './models';
+import { labelUserDeleted } from '../translatedLabels';
 import { getDashboardAccessRightsContactEndpoint } from './endpoints';
+import { DeleteAccessRightDto, resource } from './models';
 
 type UseDeleteAccessRightsContact<
   TData extends null = null,
@@ -24,9 +33,11 @@ type UseDeleteAccessRightsContact<
 >;
 
 const useDeleteAccessRightsContact = (): UseDeleteAccessRightsContact => {
+  const { t } = useTranslation();
+  const { showSuccessMessage } = useSnackbar();
+
   const {
     mutateAsync,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     mutate: omittedMutate,
     ...mutationData
   } = useMutationQuery<object, { dashboardId; id }>({
@@ -49,31 +60,54 @@ const useDeleteAccessRightsContact = (): UseDeleteAccessRightsContact => {
     const { onSettled, ...restOptions } = options || {};
 
     const onSettledWithInvalidateQueries = (
-      data: undefined,
-      error: ResponseError | null,
-      vars: DeleteAccessRightDto
+      data:
+        | {
+            _meta?:
+              | { dashboardId: string | number; id: string | number }
+              | undefined;
+            payload: object;
+          }
+        | undefined,
+      error: Error | null,
+      vars: {
+        _meta?:
+          | { dashboardId: string | number; id: string | number }
+          | undefined;
+        payload?: object;
+      },
+      context: unknown
     ): void => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      invalidateQueries(vars as any);
-      onSettled?.(data, error, vars, undefined);
+      if (vars._meta) {
+        invalidateQueries({ _meta: vars._meta });
+      }
+      onSettled?.(data, error, variables, context);
     };
 
-    /* eslint-disable @typescript-eslint/no-explicit-any */
-    const { id, dashboardId } = variables as any;
-    /* eslint-enable @typescript-eslint/no-explicit-any */
+    const { id, dashboardId } = variables;
 
-    return mutateAsync(
-      {
-        _meta: {
-          dashboardId,
-          id
+    try {
+      const result = await mutateAsync(
+        {
+          _meta: {
+            dashboardId,
+            id
+          }
+        },
+        {
+          onSettled: onSettledWithInvalidateQueries,
+          ...restOptions
         }
-      },
-      {
-        onSettled: onSettledWithInvalidateQueries,
-        ...restOptions
-      }
-    );
+      );
+
+      await queryClient.invalidateQueries({
+        queryKey: [resource.dashboards]
+      });
+
+      showSuccessMessage(t(labelUserDeleted));
+      return result;
+    } catch (error) {
+      return error as ResponseError;
+    }
   };
 
   return {

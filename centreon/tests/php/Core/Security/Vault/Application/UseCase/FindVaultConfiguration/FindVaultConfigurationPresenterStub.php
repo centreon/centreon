@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2022 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,21 +23,19 @@ declare(strict_types=1);
 
 namespace Tests\Core\Security\Vault\Application\UseCase\FindVaultConfiguration;
 
-use Core\Application\Common\UseCase\{AbstractPresenter, PresenterInterface};
+use Core\Application\Common\UseCase\{AbstractPresenter, ResponseStatusInterface};
+use Core\Security\Vault\Application\UseCase\FindVaultConfiguration\FindVaultConfigurationPresenterInterface;
 use Core\Security\Vault\Application\UseCase\FindVaultConfiguration\FindVaultConfigurationResponse;
 
-class FindVaultConfigurationPresenterStub extends AbstractPresenter implements PresenterInterface
+class FindVaultConfigurationPresenterStub extends AbstractPresenter implements FindVaultConfigurationPresenterInterface
 {
     /**
-     * @var FindVaultConfigurationResponse
+     * @var FindVaultConfigurationResponse|ResponseStatusInterface
      */
-    public FindVaultConfigurationResponse $response;
+    public FindVaultConfigurationResponse|ResponseStatusInterface $data;
 
-    /**
-     * @param FindVaultConfigurationResponse $response
-     */
-    public function present(mixed $response): void
+    public function presentResponse(FindVaultConfigurationResponse|ResponseStatusInterface $data): void
     {
-        $this->response = $response;
+        $this->data = $data;
     }
 }

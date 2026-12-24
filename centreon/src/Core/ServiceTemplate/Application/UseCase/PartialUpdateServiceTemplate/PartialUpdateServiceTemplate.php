@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,10 +35,18 @@ use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\NoContentResponse;
 use Core\Application\Common\UseCase\NotFoundResponse;
 use Core\Application\Common\UseCase\PresenterInterface;
+use Core\Command\Application\Exception\CommandException;
+use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
+use Core\Command\Domain\Model\Command;
 use Core\CommandMacro\Application\Repository\ReadCommandMacroRepositoryInterface;
 use Core\CommandMacro\Domain\Model\CommandMacro;
 use Core\CommandMacro\Domain\Model\CommandMacroType;
+use Core\Common\Application\Repository\ReadVaultRepositoryInterface;
+use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
 use Core\Common\Application\Type\NoValue;
+use Core\Common\Application\UseCase\VaultTrait;
+use Core\Common\Application\VaultEligibilityService;
+use Core\Common\Infrastructure\Repository\AbstractVaultRepository;
 use Core\HostTemplate\Application\Exception\HostTemplateException;
 use Core\Macro\Application\Repository\ReadServiceMacroRepositoryInterface;
 use Core\Macro\Application\Repository\WriteServiceMacroRepositoryInterface;
@@ -65,12 +73,12 @@ use Utility\Difference\BasicDifference;
 final class PartialUpdateServiceTemplate
 {
     use LoggerTrait;
+    use VaultTrait;
 
     /** @var AccessGroup[] */
     private array $accessGroups = [];
 
     public function __construct(
-        private readonly ReadServiceTemplateRepositoryInterface $readRepository,
         private readonly WriteServiceTemplateRepositoryInterface $writeRepository,
         private readonly ReadServiceCategoryRepositoryInterface $readServiceCategoryRepository,
         private readonly WriteServiceCategoryRepositoryInterface $writeServiceCategoryRepository,
@@ -85,12 +93,17 @@ final class PartialUpdateServiceTemplate
         private readonly ContactInterface $user,
         private readonly DataStorageEngineInterface $storageEngine,
         private readonly OptionService $optionService,
+        private readonly WriteVaultRepositoryInterface $writeVaultRepository,
+        private readonly ReadVaultRepositoryInterface $readVaultRepository,
+        private readonly ReadCommandRepositoryInterface $readCommandRepository,
+        private readonly VaultEligibilityService $vaultEligibilityService,
     ) {
+        $this->writeVaultRepository->setCustomPath(AbstractVaultRepository::SERVICE_VAULT_PATH);
     }
 
     public function __invoke(
         PartialUpdateServiceTemplateRequest $request,
-        PresenterInterface $presenter
+        PresenterInterface $presenter,
     ): void {
         try {
             $this->info('Update the service template', ['request' => $request]);
@@ -106,16 +119,21 @@ final class PartialUpdateServiceTemplate
                 return;
             }
 
-            $serviceTemplate = $this->readRepository->findById($request->id);
+            if (! $this->user->isAdmin()) {
+                $this->accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
+                $serviceTemplate = $this->readServiceTemplateRepository->findByIdAndAccessGroups(
+                    $request->id,
+                    $this->accessGroups
+                );
+            } else {
+                $serviceTemplate = $this->readServiceTemplateRepository->findById($request->id);
+            }
+
             if ($serviceTemplate === null) {
                 $this->error('Service template not found', ['service_template_id' => $request->id]);
                 $presenter->setResponseStatus(new NotFoundResponse('Service template'));
 
                 return;
-            }
-
-            if (! $this->user->isAdmin()) {
-                $this->accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
             }
 
             $this->updatePropertiesInTransaction($request, $serviceTemplate);
@@ -157,7 +175,7 @@ final class PartialUpdateServiceTemplate
             'service_template_id' => $request->id,
             'host_templates' => $request->hostTemplates,
         ]);
-        $this->writeRepository->linkToHosts($request->id, $request->hostTemplates);
+        $this->writeRepository->linkToHosts($request->id, array_values(array_unique($request->hostTemplates)));
     }
 
     /**
@@ -184,7 +202,7 @@ final class PartialUpdateServiceTemplate
         $this->info('Original service categories found', ['service_categories' => $originalServiceCategories]);
 
         $originalServiceCategoriesIds = array_map(
-            static fn(ServiceCategory $serviceCategory): int => $serviceCategory->getId(),
+            static fn (ServiceCategory $serviceCategory): int => $serviceCategory->getId(),
             $originalServiceCategories
         );
 
@@ -262,11 +280,15 @@ final class PartialUpdateServiceTemplate
      */
     private function updatePropertiesInTransaction(
         PartialUpdateServiceTemplateRequest $request,
-        ServiceTemplate $serviceTemplate
+        ServiceTemplate $serviceTemplate,
     ): void {
         $this->debug('Start transaction');
         $this->storageEngine->startTransaction();
         try {
+            if ($this->vaultEligibilityService->shouldUseVault()) {
+                $this->retrieveServiceUuidFromVault($serviceTemplate->getId());
+            }
+
             $this->updateServiceTemplate($serviceTemplate, $request);
             $this->linkServiceTemplateToHostTemplates($request);
             $this->linkServiceTemplateToServiceCategories($request);
@@ -320,11 +342,13 @@ final class PartialUpdateServiceTemplate
 
         foreach ($macrosDiff->removedMacros as $macro) {
             $this->info('Delete the macro ' . $macro->getName());
+            $this->updateMacroInVault($macro, 'DELETE');
             $this->writeServiceMacroRepository->delete($macro);
         }
 
         foreach ($macrosDiff->updatedMacros as $macro) {
             $this->info('Update the macro ' . $macro->getName());
+            $macro = $this->updateMacroInVault($macro, 'INSERT');
             $this->writeServiceMacroRepository->update($macro);
         }
 
@@ -337,6 +361,8 @@ final class PartialUpdateServiceTemplate
                 );
             }
             $this->info('Add the macro ' . $macro->getName());
+
+            $macro = $this->updateMacroInVault($macro, 'INSERT');
             $this->writeServiceMacroRepository->add($macro);
         }
     }
@@ -370,16 +396,53 @@ final class PartialUpdateServiceTemplate
 
         /** @var array<string,CommandMacro> $commandMacros */
         $commandMacros = [];
-        if ($checkCommandId !== null) {
+        $effectiveCommandId = $checkCommandId ?? $this->findInheritedCommandId($inheritanceLine);
+        if ($effectiveCommandId !== null) {
             $existingCommandMacros = $this->readCommandMacroRepository->findByCommandIdAndType(
-                $checkCommandId,
+                $effectiveCommandId,
                 CommandMacroType::Service
             );
 
             $commandMacros = MacroManager::resolveInheritanceForCommandMacro($existingCommandMacros);
         }
 
-        return [$directMacros, $inheritedMacros, $commandMacros];
+        return [
+            $this->vaultEligibilityService->shouldUseVault()
+                ? $this->retrieveMacrosVaultValues($directMacros)
+                : $directMacros,
+            $this->vaultEligibilityService->shouldUseVault()
+                ? $this->retrieveMacrosVaultValues($inheritedMacros)
+                : $inheritedMacros,
+            $commandMacros,
+        ];
+    }
+
+    /**
+     * Return the command ID of the first ancestor service template that defines one.
+     *
+     * @param int[] $inheritanceLine
+     *
+     * @throws \Throwable
+     *
+     * @return int|null
+     */
+    private function findInheritedCommandId(array $inheritanceLine): ?int
+    {
+        if ($inheritanceLine === []) {
+            return null;
+        }
+        $templates = $this->readServiceTemplateRepository->findByIds(...$inheritanceLine);
+        $indexed = [];
+        foreach ($templates as $template) {
+            $indexed[$template->getId()] = $template;
+        }
+        foreach ($inheritanceLine as $parentId) {
+            if (isset($indexed[$parentId]) && $indexed[$parentId]->getCommandId() !== null) {
+                return $indexed[$parentId]->getCommandId();
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -391,7 +454,7 @@ final class PartialUpdateServiceTemplate
      */
     private function updateServiceTemplate(
         ServiceTemplate $serviceTemplate,
-        PartialUpdateServiceTemplateRequest $request
+        PartialUpdateServiceTemplateRequest $request,
     ): void {
         $inheritanceMode = $this->optionService->findSelectedOptions(['inheritance_mode']);
         $inheritanceMode = isset($inheritanceMode[0])
@@ -442,10 +505,6 @@ final class PartialUpdateServiceTemplate
             $serviceTemplate->setVolatility(YesNoDefaultConverter::fromInt($request->volatility));
         }
 
-        if (! $request->checkFreshness instanceof NoValue) {
-            $serviceTemplate->setCheckFreshness(YesNoDefaultConverter::fromInt($request->checkFreshness));
-        }
-
         if (! $request->eventHandlerEnabled instanceof NoValue) {
             $serviceTemplate->setEventHandlerEnabled(YesNoDefaultConverter::fromInt($request->eventHandlerEnabled));
         }
@@ -484,12 +543,34 @@ final class PartialUpdateServiceTemplate
         }
 
         if (! $request->serviceTemplateParentId instanceof NoValue) {
-            $this->validation->assertIsValidServiceTemplate($request->serviceTemplateParentId);
+            $this->validation->assertIsValidServiceTemplate(
+                $serviceTemplate->getId(),
+                $request->serviceTemplateParentId
+            );
             $serviceTemplate->setServiceTemplateParentId($request->serviceTemplateParentId);
+        }
+
+        if (! $request->freshnessThreshold instanceof NoValue) {
+            $serviceTemplate->setFreshnessThreshold($request->freshnessThreshold);
+        }
+
+        if (! $request->checkFreshness instanceof NoValue) {
+            $serviceTemplate->setCheckFreshness(YesNoDefaultConverter::fromInt($request->checkFreshness));
         }
 
         if (! $request->commandId instanceof NoValue) {
             $this->validation->assertIsValidCommand($request->commandId);
+            if ($request->commandId !== null) {
+                $command = $this->readCommandRepository->findById($request->commandId);
+                if ($command === null) {
+                    throw CommandException::errorWhileRetrieving();
+                }
+                if ($command->isCentreonMonitoringAgentCommand()) {
+                    $serviceTemplate->setCheckFreshness(YesNoDefaultConverter::fromInt(1));
+                    $serviceTemplate->setFreshnessThreshold(Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD);
+                }
+            }
+
             $serviceTemplate->setCommandId($request->commandId);
         }
 
@@ -528,10 +609,6 @@ final class PartialUpdateServiceTemplate
 
         if (! $request->retryCheckInterval instanceof NoValue) {
             $serviceTemplate->setRetryCheckInterval($request->retryCheckInterval);
-        }
-
-        if (! $request->freshnessThreshold instanceof NoValue) {
-            $serviceTemplate->setFreshnessThreshold($request->freshnessThreshold);
         }
 
         if (! $request->lowFlapThreshold instanceof NoValue) {
@@ -574,5 +651,88 @@ final class PartialUpdateServiceTemplate
         }
 
         return array_values($uniqueList);
+    }
+
+    /**
+     * @param int $serviceTemplateId
+     *
+     * @throws \Throwable
+     */
+    private function retrieveServiceUuidFromVault(int $serviceTemplateId): void
+    {
+        $macros = $this->readServiceMacroRepository->findByServiceIds($serviceTemplateId);
+        foreach ($macros as $macro) {
+            if (
+                $macro->isPassword() === true
+                && null !== ($this->uuid = $this->getUuidFromPath($macro->getValue()))
+            ) {
+                break;
+            }
+        }
+    }
+
+    /**
+     * Upsert or delete macro for vault storage and return macro with updated value (aka vaultPath).
+     *
+     * @param Macro $macro
+     * @param string $action
+     *
+     * @throws \Throwable
+     *
+     * @return Macro
+     */
+    private function updateMacroInVault(Macro $macro, string $action): Macro
+    {
+        if ($this->vaultEligibilityService->shouldUseVault() && $macro->isPassword() === true) {
+            $macroPrefixName = '_SERVICE' . $macro->getName();
+            $vaultPaths = $this->writeVaultRepository->upsert(
+                $this->uuid ?? null,
+                $action === 'INSERT' ? [$macroPrefixName => $macro->getValue()] : [],
+                $action === 'DELETE' ? [$macroPrefixName => $macro->getValue()] : [],
+            );
+
+            $vaultPath = $vaultPaths[$macroPrefixName];
+            $this->uuid ??= $this->getUuidFromPath($vaultPath);
+
+            $inVaultMacro = new Macro($macro->getId(), $macro->getOwnerId(), $macro->getName(), $vaultPath);
+            $inVaultMacro->setDescription($macro->getDescription());
+            $inVaultMacro->setIsPassword($macro->isPassword());
+            $inVaultMacro->setOrder($macro->getOrder());
+
+            return $inVaultMacro;
+        }
+
+        return $macro;
+    }
+
+    /**
+     * @param array<string,Macro> $macros
+     *
+     * @throws \Throwable
+     *
+     * @return array<string,Macro>
+     */
+    private function retrieveMacrosVaultValues(array $macros): array
+    {
+        $updatedMacros = [];
+        foreach ($macros as $key => $macro) {
+            if ($macro->isPassword() === false) {
+                $updatedMacros[$key] = $macro;
+                continue;
+            }
+
+            $vaultData = $this->readVaultRepository->findFromPath($macro->getValue());
+            $vaultKey = '_SERVICE' . $macro->getName();
+            if (isset($vaultData[$vaultKey])) {
+                $inVaultMacro = new Macro($macro->getId(), $macro->getOwnerId(), $macro->getName(), $vaultData[$vaultKey]);
+                $inVaultMacro->setDescription($macro->getDescription());
+                $inVaultMacro->setIsPassword($macro->isPassword());
+                $inVaultMacro->setOrder($macro->getOrder());
+
+                $updatedMacros[$key] = $inVaultMacro;
+            }
+        }
+
+        return $updatedMacros;
     }
 }

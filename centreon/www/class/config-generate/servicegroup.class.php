@@ -1,39 +1,31 @@
 <?php
 
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
+use Pimple\Container;
+
+/**
+ * Class
+ *
+ * @class Servicegroup
+ */
 class Servicegroup extends AbstractObject
 {
     private const TAG_TYPE = 'servicegroup';
@@ -42,33 +34,211 @@ class Servicegroup extends AbstractObject
     private const TAG_FILENAME = 'tags.cfg';
     private const TAG_OBJECT_NAME = 'tag';
 
-    private $use_cache = 1;
-    private $done_cache = 0;
-
-    private $sg = [];
-    private $sg_relation_cache = [];
+    /** @var string */
     protected $generate_filename = self::SERVICEGROUP_FILENAME;
-    protected $object_name = self::SERVICEGROUP_OBJECT_NAME;
+
+    /** @var string */
+    protected string $object_name = self::SERVICEGROUP_OBJECT_NAME;
+
+    /** @var string */
     protected $attributes_select = '
         sg_id,
         sg_name as servicegroup_name,
         sg_alias as alias
     ';
+
+    /** @var null */
     protected $stmt_sg = null;
+
+    /** @var null */
     protected $stmt_service_sg = null;
+
+    /** @var null */
     protected $stmt_stpl_sg = null;
 
-    public function __construct(\Pimple\Container $dependencyInjector)
+    /** @var int */
+    private $use_cache = 1;
+
+    /** @var int */
+    private $done_cache = 0;
+
+    /** @var array */
+    private $sg = [];
+
+    /** @var array */
+    private $sg_relation_cache = [];
+
+    /**
+     * Servicegroup constructor
+     *
+     * @param Container $dependencyInjector
+     *
+     * @throws PDOException
+     */
+    public function __construct(Container $dependencyInjector)
     {
         parent::__construct($dependencyInjector);
         $this->buildCache();
     }
 
-    private function getServicegroupFromId($sg_id)
+    /**
+     * @param $sg_id
+     * @param $service_id
+     * @param $service_description
+     * @param $host_id
+     * @param $host_name
+     *
+     * @throws PDOException
+     * @return int
+     */
+    public function addServiceInSg($sg_id, $service_id, $service_description, $host_id, $host_name)
+    {
+        if (! isset($this->sg[$sg_id])) {
+            $this->getServicegroupFromId($sg_id);
+        }
+        if (is_null($this->sg[$sg_id]) || isset($this->sg[$sg_id]['members_cache'][$host_id . '_' . $service_id])) {
+            return 1;
+        }
+
+        $this->sg[$sg_id]['members_cache'][$host_id . '_' . $service_id] = [$host_name, $service_description];
+
+        return 0;
+    }
+
+    /**
+     * @param $service_id
+     *
+     * @throws PDOException
+     * @return array|mixed
+     */
+    public function getServiceGroupsForStpl($service_id)
+    {
+        // Get from the cache
+        if (isset($this->sg_relation_cache[$service_id])) {
+            return $this->sg_relation_cache[$service_id];
+        }
+        if ($this->done_cache == 1) {
+            return [];
+        }
+
+        if (is_null($this->stmt_stpl_sg)) {
+            // Meaning, linked with the host or hostgroup (for the null expression)
+            $this->stmt_stpl_sg = $this->backend_instance->db->prepare(
+                "SELECT servicegroup_sg_id, host_host_id, service_service_id
+                FROM servicegroup_relation sgr, servicegroup sg
+                WHERE service_service_id = :service_id
+                AND sgr.servicegroup_sg_id = sg.sg_id AND sg.sg_activate = '1'"
+            );
+        }
+        $this->stmt_stpl_sg->bindParam(':service_id', $service_id, PDO::PARAM_INT);
+        $this->stmt_stpl_sg->execute();
+        $this->sg_relation_cache[$service_id] = array_merge(
+            $this->stmt_stpl_sg->fetchAll(PDO::FETCH_ASSOC),
+            $this->sg_relation_cache[$service_id]
+        );
+
+        return $this->sg_relation_cache[$service_id];
+    }
+
+    /**
+     * @param $host_id
+     * @param $service_id
+     *
+     * @throws PDOException
+     * @return array|mixed
+     */
+    public function getServiceGroupsForService($host_id, $service_id)
+    {
+        // Get from the cache
+        if (isset($this->sg_relation_cache[$service_id])) {
+            return $this->sg_relation_cache[$service_id];
+        }
+        if ($this->done_cache == 1) {
+            return [];
+        }
+
+        if (is_null($this->stmt_service_sg)) {
+            // Meaning, linked with the host or hostgroup (for the null expression)
+            $this->stmt_service_sg = $this->backend_instance->db->prepare(
+                "SELECT servicegroup_sg_id, host_host_id, service_service_id
+                FROM servicegroup_relation sgr, servicegroup sg
+                WHERE service_service_id = :service_id AND (host_host_id = :host_id OR host_host_id IS NULL)
+                AND sgr.servicegroup_sg_id = sg.sg_id AND sg.sg_activate = '1'"
+            );
+        }
+        $this->stmt_service_sg->bindParam(':service_id', $service_id, PDO::PARAM_INT);
+        $this->stmt_service_sg->bindParam(':host_id', $host_id, PDO::PARAM_INT);
+        $this->stmt_service_sg->execute();
+        $this->sg_relation_cache[$service_id] = array_merge(
+            $this->stmt_service_sg->fetchAll(PDO::FETCH_ASSOC),
+            $this->sg_relation_cache[$service_id]
+        );
+
+        return $this->sg_relation_cache[$service_id];
+    }
+
+    /**
+     * Generate service groups / tags and write in file
+     */
+    public function generateObjects(): void
+    {
+        $this->generateServiceGroups();
+        $this->generateTags();
+    }
+
+    /**
+     * @return array
+     */
+    public function getServicegroups()
+    {
+        $result = [];
+        foreach ($this->sg as $id => &$value) {
+            if (is_null($value) || count($value['members_cache']) == 0) {
+                continue;
+            }
+            $result[$id] = &$value;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @throws Exception
+     * @return void
+     */
+    public function reset(): void
+    {
+        parent::reset();
+        foreach ($this->sg as &$value) {
+            if (! is_null($value)) {
+                $value['members_cache'] = [];
+                $value['members'] = [];
+            }
+        }
+    }
+
+    /**
+     * @param $sg_id
+     * @param $attr
+     *
+     * @return mixed|null
+     */
+    public function getString($sg_id, $attr)
+    {
+        return $this->sg[$sg_id][$attr] ?? null;
+    }
+
+    /**
+     * @param $sg_id
+     *
+     * @throws PDOException
+     * @return void
+     */
+    private function getServicegroupFromId($sg_id): void
     {
         if (is_null($this->stmt_sg)) {
             $this->stmt_sg = $this->backend_instance->db->prepare("SELECT
-                $this->attributes_select
+                {$this->attributes_select}
             FROM servicegroup
             WHERE sg_id = :sg_id AND sg_activate = '1'
             ");
@@ -84,19 +254,10 @@ class Servicegroup extends AbstractObject
         }
     }
 
-    public function addServiceInSg($sg_id, $service_id, $service_description, $host_id, $host_name)
-    {
-        if (!isset($this->sg[$sg_id])) {
-            $this->getServicegroupFromId($sg_id);
-        }
-        if (is_null($this->sg[$sg_id]) || isset($this->sg[$sg_id]['members_cache'][$host_id . '_' . $service_id])) {
-            return 1;
-        }
-
-        $this->sg[$sg_id]['members_cache'][$host_id . '_' . $service_id] = array($host_name, $service_description);
-        return 0;
-    }
-
+    /**
+     * @throws PDOException
+     * @return int|void
+     */
     private function buildCache()
     {
         if ($this->done_cache == 1) {
@@ -113,77 +274,11 @@ class Servicegroup extends AbstractObject
             if (isset($this->sg_relation_cache[$value['service_service_id']])) {
                 $this->sg_relation_cache[$value['service_service_id']][] = $value;
             } else {
-                $this->sg_relation_cache[$value['service_service_id']] = array($value);
+                $this->sg_relation_cache[$value['service_service_id']] = [$value];
             }
         }
 
         $this->done_cache = 1;
-    }
-
-    public function getServiceGroupsForStpl($service_id)
-    {
-        # Get from the cache
-        if (isset($this->sg_relation_cache[$service_id])) {
-            return $this->sg_relation_cache[$service_id];
-        }
-        if ($this->done_cache == 1) {
-            return array();
-        }
-
-        if (is_null($this->stmt_stpl_sg)) {
-            # Meaning, linked with the host or hostgroup (for the null expression)
-            $this->stmt_stpl_sg = $this->backend_instance->db->prepare(
-                "SELECT servicegroup_sg_id, host_host_id, service_service_id
-                FROM servicegroup_relation sgr, servicegroup sg
-                WHERE service_service_id = :service_id
-                AND sgr.servicegroup_sg_id = sg.sg_id AND sg.sg_activate = '1'"
-            );
-        }
-        $this->stmt_stpl_sg->bindParam(':service_id', $service_id, PDO::PARAM_INT);
-        $this->stmt_stpl_sg->execute();
-        $this->sg_relation_cache[$service_id] = array_merge(
-            $this->stmt_stpl_sg->fetchAll(PDO::FETCH_ASSOC),
-            $this->sg_relation_cache[$service_id]
-        );
-        return $this->sg_relation_cache[$service_id];
-    }
-
-    public function getServiceGroupsForService($host_id, $service_id)
-    {
-        # Get from the cache
-        if (isset($this->sg_relation_cache[$service_id])) {
-            return $this->sg_relation_cache[$service_id];
-        }
-        if ($this->done_cache == 1) {
-            return array();
-        }
-
-        if (is_null($this->stmt_service_sg)) {
-            # Meaning, linked with the host or hostgroup (for the null expression)
-            $this->stmt_service_sg = $this->backend_instance->db->prepare(
-                "SELECT servicegroup_sg_id, host_host_id, service_service_id
-                FROM servicegroup_relation sgr, servicegroup sg
-                WHERE service_service_id = :service_id AND (host_host_id = :host_id OR host_host_id IS NULL)
-                AND sgr.servicegroup_sg_id = sg.sg_id AND sg.sg_activate = '1'"
-            );
-        }
-        $this->stmt_service_sg->bindParam(':service_id', $service_id, PDO::PARAM_INT);
-        $this->stmt_service_sg->bindParam(':host_id', $host_id, PDO::PARAM_INT);
-        $this->stmt_service_sg->execute();
-        $this->sg_relation_cache[$service_id] = array_merge(
-            $this->stmt_service_sg->fetchAll(PDO::FETCH_ASSOC),
-            $this->sg_relation_cache[$service_id]
-        );
-        return $this->sg_relation_cache[$service_id];
-    }
-
-    /**
-     * Generate service groups / tags and write in file
-     */
-    public function generateObjects(): void
-    {
-        $this->generateServiceGroups();
-        $this->generateTags();
     }
 
     /**
@@ -249,36 +344,5 @@ class Servicegroup extends AbstractObject
 
             $this->generateObjectInFile($tag, $id);
         }
-    }
-
-    public function getServicegroups()
-    {
-        $result = array();
-        foreach ($this->sg as $id => &$value) {
-            if (is_null($value) || count($value['members_cache']) == 0) {
-                continue;
-            }
-            $result[$id] = &$value;
-        }
-        return $result;
-    }
-
-    public function reset()
-    {
-        parent::reset();
-        foreach ($this->sg as &$value) {
-            if (!is_null($value)) {
-                $value['members_cache'] = array();
-                $value['members'] = array();
-            }
-        }
-    }
-
-    public function getString($sg_id, $attr)
-    {
-        if (isset($this->sg[$sg_id][$attr])) {
-            return $this->sg[$sg_id][$attr];
-        }
-        return null;
     }
 }

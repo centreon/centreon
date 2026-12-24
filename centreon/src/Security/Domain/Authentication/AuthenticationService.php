@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,9 +25,10 @@ namespace Security\Domain\Authentication;
 
 use Centreon\Domain\Authentication\Exception\AuthenticationException;
 use Centreon\Domain\Log\LoggerTrait;
+use Core\Common\Domain\Exception\RepositoryException;
+use Core\Common\Infrastructure\ExceptionLogger\ExceptionLogger;
 use Core\Security\Authentication\Application\Provider\ProviderAuthenticationFactoryInterface;
 use Core\Security\Authentication\Application\Repository\ReadTokenRepositoryInterface;
-use Core\Security\Authentication\Application\Repository\WriteTokenRepositoryInterface;
 use Core\Security\Authentication\Domain\Model\AuthenticationTokens;
 use Core\Security\ProviderConfiguration\Application\Repository\ReadConfigurationRepositoryInterface;
 use Security\Domain\Authentication\Exceptions\ProviderException;
@@ -42,7 +43,6 @@ class AuthenticationService implements AuthenticationServiceInterface
     /**
      * @param AuthenticationRepositoryInterface $authenticationRepository
      * @param SessionRepositoryInterface $sessionRepository
-     * @param WriteTokenRepositoryInterface $writeTokenRepository
      * @param ReadConfigurationRepositoryInterface $readConfigurationFactory
      * @param ProviderAuthenticationFactoryInterface $providerFactory
      * @param ReadTokenRepositoryInterface $readTokenRepository
@@ -50,10 +50,9 @@ class AuthenticationService implements AuthenticationServiceInterface
     public function __construct(
         private AuthenticationRepositoryInterface $authenticationRepository,
         private SessionRepositoryInterface $sessionRepository,
-        private WriteTokenRepositoryInterface $writeTokenRepository,
         private ReadConfigurationRepositoryInterface $readConfigurationFactory,
         private ProviderAuthenticationFactoryInterface $providerFactory,
-        private ReadTokenRepositoryInterface $readTokenRepository
+        private ReadTokenRepositoryInterface $readTokenRepository,
     ) {
     }
 
@@ -69,14 +68,20 @@ class AuthenticationService implements AuthenticationServiceInterface
             return false;
         }
 
-        $configuration = $this->readConfigurationFactory->getConfigurationById(
-            $authenticationTokens->getConfigurationProviderId()
-        );
+        try {
+            $configuration = $this->readConfigurationFactory->getConfigurationById(
+                $authenticationTokens->getConfigurationProviderId()
+            );
+        } catch (RepositoryException $e) {
+            ExceptionLogger::create()->log($e);
+
+            return false;
+        }
 
         try {
             $provider = $this->providerFactory->create($configuration->getType());
-        } catch (ProviderException) {
-            $this->notice('[AUTHENTICATION SERVICE] Provider not found');
+        } catch (ProviderException $e) {
+            ExceptionLogger::create()->log($e);
 
             return false;
         }
@@ -119,18 +124,6 @@ class AuthenticationService implements AuthenticationServiceInterface
     /**
      * @inheritDoc
      */
-    public function deleteExpiredSecurityTokens(): void
-    {
-        try {
-            $this->writeTokenRepository->deleteExpiredSecurityTokens();
-        } catch (\Exception $ex) {
-            throw AuthenticationException::deleteExpireToken($ex);
-        }
-    }
-
-    /**
-     * @inheritDoc
-     */
     public function findAuthenticationTokensByToken(string $token): ?AuthenticationTokens
     {
         try {
@@ -143,10 +136,10 @@ class AuthenticationService implements AuthenticationServiceInterface
     /**
      * @inheritDoc
      */
-    public function updateAuthenticationTokens(AuthenticationTokens $authenticationTokens): void
+    public function updateAuthenticationTokens(AuthenticationTokens $authenticationToken): void
     {
         try {
-            $this->authenticationRepository->updateAuthenticationTokens($authenticationTokens);
+            $this->authenticationRepository->updateAuthenticationTokens($authenticationToken);
         } catch (\Exception $ex) {
             throw AuthenticationException::updateAuthenticationTokens($ex);
         }

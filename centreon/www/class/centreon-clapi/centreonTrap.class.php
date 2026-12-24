@@ -1,33 +1,19 @@
 <?php
+
 /*
- * Copyright 2005-2015 CENTREON
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give CENTREON
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of CENTREON choice, provided that
- * CENTREON also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
@@ -35,50 +21,63 @@
 
 namespace CentreonClapi;
 
-require_once "centreonObject.class.php";
-require_once "centreonManufacturer.class.php";
-require_once "centreonHost.class.php";
-require_once "centreonService.class.php";
-require_once "Centreon/Object/Trap/Trap.php";
-require_once "Centreon/Object/Trap/Matching.php";
-require_once "Centreon/Object/Relation/Trap/Service.php";
+use Centreon_Object_Trap;
+use Centreon_Object_Trap_Matching;
+use Exception;
+use PDOException;
+use Pimple\Container;
+
+require_once 'centreonObject.class.php';
+require_once 'centreonManufacturer.class.php';
+require_once 'centreonHost.class.php';
+require_once 'centreonService.class.php';
+require_once 'Centreon/Object/Trap/Trap.php';
+require_once 'Centreon/Object/Trap/Matching.php';
+require_once 'Centreon/Object/Relation/Trap/Service.php';
 
 /**
+ * Class
  *
- * @author sylvestre
+ * @class CentreonTrap
+ * @package CentreonClapi
  */
 class CentreonTrap extends CentreonObject
 {
-    const ORDER_UNIQUENAME = 0;
-    const ORDER_OID = 1;
-    const UNKNOWN_STATUS = "Unknown status";
-    const INCORRECT_PARAMETER = "Incorrect parameter";
+    public const ORDER_UNIQUENAME = 0;
+    public const ORDER_OID = 1;
+    public const UNKNOWN_STATUS = 'Unknown status';
+    public const INCORRECT_PARAMETER = 'Incorrect parameter';
 
-    public static $aDepends = array(
-        'VENDOR'
-    );
+    /** @var string[] */
+    public static $aDepends = ['VENDOR'];
+
+    /** @var CentreonManufacturer */
+    public $manufacturerObj;
 
     /**
-     * CentreonTrap constructor.
-     * @param \Pimple\Container $dependencyInjector
+     * CentreonTrap constructor
+     *
+     * @param Container $dependencyInjector
+     *
+     * @throws PDOException
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         parent::__construct($dependencyInjector);
-        $this->object = new \Centreon_Object_Trap($dependencyInjector);
+        $this->object = new Centreon_Object_Trap($dependencyInjector);
         $this->manufacturerObj = new CentreonManufacturer($dependencyInjector);
-        $this->params = array();
-        $this->insertParams = array('traps_name', 'traps_oid');
-        $this->action = "TRAP";
+        $this->params = [];
+        $this->insertParams = ['traps_name', 'traps_oid'];
+        $this->action = 'TRAP';
         $this->nbOfCompulsoryParams = count($this->insertParams);
     }
 
     /**
-     * @param null $parameters
-     * @return mixed|void
+     * @param string|null $parameters
      * @throws CentreonClapiException
+     * @return void
      */
-    public function initInsertParameters($parameters = null)
+    public function initInsertParameters($parameters = null): void
     {
         if (is_null($parameters)) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
@@ -87,7 +86,7 @@ class CentreonTrap extends CentreonObject
         if (count($params) < $this->nbOfCompulsoryParams) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        $addParams = array();
+        $addParams = [];
         $addParams[$this->object->getUniqueLabelField()] = $params[self::ORDER_UNIQUENAME];
         $addParams['traps_oid'] = $params[self::ORDER_OID];
         $this->params = array_merge($this->params, $addParams);
@@ -98,29 +97,30 @@ class CentreonTrap extends CentreonObject
      * Get monitoring status
      *
      * @param string $val
-     * @return int
      * @throws CentreonClapiException
+     * @return int
      */
     public function getStatusInt($val)
     {
         $val = strtolower($val);
-        if (!is_numeric($val)) {
-            $statusTab = array('ok' => 0, 'warning' => 1, 'critical' => 2, 'unknown' => 3);
+        if (! is_numeric($val)) {
+            $statusTab = ['ok' => 0, 'warning' => 1, 'critical' => 2, 'unknown' => 3];
             if (isset($statusTab[$val])) {
                 return $statusTab[$val];
-            } else {
-                throw new CentreonClapiException(self::UNKNOWN_STATUS . ":" . $val);
             }
+
+            throw new CentreonClapiException(self::UNKNOWN_STATUS . ':' . $val);
         } elseif ($val > 3) {
-            throw new CentreonClapiException(self::UNKNOWN_STATUS . ":" . $val);
+            throw new CentreonClapiException(self::UNKNOWN_STATUS . ':' . $val);
         }
+
         return $val;
     }
 
     /**
-     * @param null $parameters
-     * @return array
+     * @param string|null $parameters
      * @throws CentreonClapiException
+     * @return array
      */
     public function initUpdateParameters($parameters = null)
     {
@@ -134,48 +134,51 @@ class CentreonTrap extends CentreonObject
 
         $objectId = $this->getObjectId($params[self::ORDER_UNIQUENAME]);
         if ($objectId != 0) {
-            if ($params[1] == "manufacturer" || $params[1] == "vendor") {
-                $params[1] = "manufacturer_id";
+            if ($params[1] == 'manufacturer' || $params[1] == 'vendor') {
+                $params[1] = 'manufacturer_id';
                 $params[2] = $this->manufacturerObj->getId($params[2]);
-            } elseif ($params[1] == "status") {
-                $params[1] = "traps_status";
+            } elseif ($params[1] == 'status') {
+                $params[1] = 'traps_status';
                 $params[2] = $this->getStatusInt($params[2]);
-            } elseif ($params[1] == "output") {
+            } elseif ($params[1] == 'output') {
                 $params[1] = 'traps_args';
-            } elseif ($params[1] == "matching_mode") {
-                $params[1] = "traps_advanced_treatment";
-            } elseif (!preg_match('/^traps_/', $params[1])) {
+            } elseif ($params[1] == 'matching_mode') {
+                $params[1] = 'traps_advanced_treatment';
+            } elseif (! preg_match('/^traps_/', $params[1])) {
                 $params[1] = 'traps_' . $params[1];
             }
-            $params[2] = str_replace("<br/>", "\n", $params[2]);
-            $updateParams = array($params[1] => $params[2]);
+            $params[2] = str_replace('<br/>', "\n", $params[2]);
+            $updateParams = [$params[1] => $params[2]];
             $updateParams['objectId'] = $objectId;
+
             return $updateParams;
-        } else {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[self::ORDER_UNIQUENAME]);
         }
+
+        throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[self::ORDER_UNIQUENAME]);
     }
 
     /**
-     * @param null $parameters
+     * @param string|null $parameters
      * @param array $filters
+     *
+     * @throws Exception
      */
-    public function show($parameters = null, $filters = array())
+    public function show($parameters = null, $filters = []): void
     {
-        $filters = array();
+        $filters = [];
         if (isset($parameters)) {
-            $filters = array($this->object->getUniqueLabelField() => "%" . $parameters . "%");
+            $filters = [$this->object->getUniqueLabelField() => '%' . $parameters . '%'];
         }
-        $params = array("traps_id", "traps_name", "traps_oid", "manufacturer_id");
-        $paramString = str_replace("_", " ", implode($this->delim, $params));
-        $paramString = str_replace("traps ", "", $paramString);
-        $paramString = str_replace("manufacturer id", "manufacturer", $paramString);
+        $params = ['traps_id', 'traps_name', 'traps_oid', 'manufacturer_id'];
+        $paramString = str_replace('_', ' ', implode($this->delim, $params));
+        $paramString = str_replace('traps ', '', $paramString);
+        $paramString = str_replace('manufacturer id', 'manufacturer', $paramString);
         echo $paramString . "\n";
         $elements = $this->object->getList($params, -1, 0, null, null, $filters);
         foreach ($elements as $tab) {
-            $str = "";
+            $str = '';
             foreach ($tab as $key => $value) {
-                if ($key == "manufacturer_id") {
+                if ($key == 'manufacturer_id') {
                     $value = $this->manufacturerObj->getName($value);
                 }
                 $str .= $value . $this->delim;
@@ -188,46 +191,46 @@ class CentreonTrap extends CentreonObject
     /**
      * Get matching rules
      *
-     * @param string $parameters
-     * @return void
+     * @param string|null $parameters
      * @throws CentreonClapiException
+     * @return void
      */
-    public function getmatching($parameters = null)
+    public function getmatching($parameters = null): void
     {
         if (is_null($parameters)) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
         $trapId = $this->getObjectId($parameters);
-        if (!$trapId) {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $parameters);
+        if (! $trapId) {
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $parameters);
         }
-        $matchObj = new \Centreon_Object_Trap_Matching($this->dependencyInjector);
-        $params = array('tmo_id', 'tmo_string', 'tmo_regexp', 'tmo_status', 'tmo_order');
+        $matchObj = new Centreon_Object_Trap_Matching($this->dependencyInjector);
+        $params = ['tmo_id', 'tmo_string', 'tmo_regexp', 'tmo_status', 'tmo_order'];
         $elements = $matchObj->getList(
             $params,
             -1,
             0,
             'tmo_order',
             'ASC',
-            array('trap_id' => $trapId)
+            ['trap_id' => $trapId]
         );
-        $status = array(0 => 'OK', 1 => 'WARNING', 2 => 'CRITICAL', 3 => 'UNKNOWN');
-        echo "id" . $this->delim . "string" . $this->delim . "regexp" . $this->delim .
-            "status" . $this->delim . "order\n";
+        $status = [0 => 'OK', 1 => 'WARNING', 2 => 'CRITICAL', 3 => 'UNKNOWN'];
+        echo 'id' . $this->delim . 'string' . $this->delim . 'regexp' . $this->delim
+            . 'status' . $this->delim . "order\n";
         foreach ($elements as $element) {
-            echo $element['tmo_id'] . $this->delim .
-                $element['tmo_string'] . $this->delim .
-                $element['tmo_regexp'] . $this->delim .
-                $status[$element['tmo_status']] . $this->delim .
-                $element['tmo_order'] . "\n";
+            echo $element['tmo_id'] . $this->delim
+                . $element['tmo_string'] . $this->delim
+                . $element['tmo_regexp'] . $this->delim
+                . $status[$element['tmo_status']] . $this->delim
+                . $element['tmo_order'] . "\n";
         }
     }
 
     /**
-     * @param null $parameters
+     * @param string|null $parameters
      * @throws CentreonClapiException
      */
-    public function addmatching($parameters = null)
+    public function addmatching($parameters = null): void
     {
         if (is_null($parameters)) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
@@ -237,61 +240,50 @@ class CentreonTrap extends CentreonObject
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
         $trapId = $this->getObjectId($params[0]);
-        if (!$trapId) {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[0]);
+        if (! $trapId) {
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[0]);
         }
         $string = $params[1];
         $regexp = $params[2];
         $status = $this->getStatusInt($params[3]);
-        $matchObj = new \Centreon_Object_Trap_Matching($this->dependencyInjector);
+        $matchObj = new Centreon_Object_Trap_Matching($this->dependencyInjector);
         $elements = $matchObj->getList(
-            "*",
+            '*',
             -1,
             0,
             null,
             null,
-            array(
-                'trap_id' => $trapId,
-                'tmo_regexp' => $regexp,
-                'tmo_string' => $string,
-                'tmo_status' => $status
-            ),
+            ['trap_id' => $trapId, 'tmo_regexp' => $regexp, 'tmo_string' => $string, 'tmo_status' => $status],
             'AND'
         );
-        if (!count($elements)) {
-            $elements = $matchObj->getList("*", -1, 0, null, null, array('trap_id' => $trapId));
+        if (! count($elements)) {
+            $elements = $matchObj->getList('*', -1, 0, null, null, ['trap_id' => $trapId]);
             $order = count($elements) + 1;
-            $matchObj->insert(array(
-                'trap_id' => $trapId,
-                'tmo_regexp' => $regexp,
-                'tmo_string' => $string,
-                'tmo_status' => $status,
-                'tmo_order' => $order
-            ));
+            $matchObj->insert(['trap_id' => $trapId, 'tmo_regexp' => $regexp, 'tmo_string' => $string, 'tmo_status' => $status, 'tmo_order' => $order]);
         }
     }
 
     /**
-     * @param null $parameters
+     * @param mixed $parameters
      * @throws CentreonClapiException
      */
-    public function delmatching($parameters = null)
+    public function delmatching($parameters = null): void
     {
         if (is_null($parameters)) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        if (!is_numeric($parameters)) {
+        if (! is_numeric($parameters)) {
             throw new CentreonClapiException('Incorrect id parameters');
         }
-        $matchObj = new \Centreon_Object_Trap_Matching($this->dependencyInjector);
+        $matchObj = new Centreon_Object_Trap_Matching($this->dependencyInjector);
         $matchObj->delete($parameters);
     }
 
     /**
-     * @param null $parameters
+     * @param string|null $parameters
      * @throws CentreonClapiException
      */
-    public function updatematching($parameters = null)
+    public function updatematching($parameters = null): void
     {
         if (is_null($parameters)) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
@@ -301,7 +293,7 @@ class CentreonTrap extends CentreonObject
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
         $matchingId = $params[0];
-        if (!is_numeric($matchingId)) {
+        if (! is_numeric($matchingId)) {
             throw new CentreonClapiException('Incorrect id parameters');
         }
         $key = $params[1];
@@ -309,44 +301,47 @@ class CentreonTrap extends CentreonObject
         if ($key == 'trap_id') {
             throw new CentreonClapiException(self::INCORRECT_PARAMETER);
         }
-        if (!preg_match("/tmo_/", $key)) {
+        if (! preg_match('/tmo_/', $key)) {
             $key = 'tmo_' . $key;
         }
         if ($key == 'tmo_status') {
             $value = $this->getStatusInt($value);
         }
-        $matchObj = new \Centreon_Object_Trap_Matching($this->dependencyInjector);
-        $matchObj->update($matchingId, array($key => $value));
+        $matchObj = new Centreon_Object_Trap_Matching($this->dependencyInjector);
+        $matchObj->update($matchingId, [$key => $value]);
     }
 
     /**
      * Export
      *
-     * @return void
+     * @param string|null $filterName
+     *
+     * @throws Exception
+     * @return false|void
      */
     public function export($filterName = null)
     {
-        if (!$this->canBeExported($filterName)) {
+        if (! $this->canBeExported($filterName)) {
             return false;
         }
 
         $labelField = $this->object->getUniqueLabelField();
-        $filters = array();
-        if (!is_null($filterName)) {
+        $filters = [];
+        if (! is_null($filterName)) {
             $filters[$labelField] = $filterName;
         }
 
         $elements = $this->object->getList(
-            "*",
+            '*',
             -1,
             0,
             $labelField,
             'ASC',
             $filters,
-            "AND"
+            'AND'
         );
         foreach ($elements as $element) {
-            $addStr = $this->action . $this->delim . "ADD";
+            $addStr = $this->action . $this->delim . 'ADD';
             foreach ($this->insertParams as $param) {
                 $addStr .= $this->delim . $element[$param];
             }
@@ -354,37 +349,37 @@ class CentreonTrap extends CentreonObject
             echo $addStr;
             foreach ($element as $parameter => $value) {
                 if ($parameter != 'traps_id') {
-                    if (!is_null($value) && $value != "") {
-                        $value = str_replace("\n", "<br/>", $value);
+                    if (! is_null($value) && $value != '') {
+                        $value = str_replace("\n", '<br/>', $value);
                         if ($parameter == 'manufacturer_id') {
                             $parameter = 'vendor';
                             $value = $this->manufacturerObj->getName($value);
                         }
                         $value = CentreonUtils::convertLineBreak($value);
                         echo $this->action . $this->delim
-                            . "setparam" . $this->delim
+                            . 'setparam' . $this->delim
                             . $element[$this->object->getUniqueLabelField()] . $this->delim
                             . $parameter . $this->delim
                             . $value . "\n";
                     }
                 }
             }
-            $matchingObj = new \Centreon_Object_Trap_Matching($this->dependencyInjector);
+            $matchingObj = new Centreon_Object_Trap_Matching($this->dependencyInjector);
             $matchingProps = $matchingObj->getList(
-                "*",
+                '*',
                 -1,
                 0,
                 null,
                 'ASC',
-                array('trap_id' => $element['traps_id'])
+                ['trap_id' => $element['traps_id']]
             );
             foreach ($matchingProps as $prop) {
-                echo $this->action . $this->delim .
-                    "addmatching" . $this->delim .
-                    $element['traps_name'] . $this->delim .
-                    $prop['tmo_string'] . $this->delim .
-                    $prop['tmo_regexp'] . $this->delim .
-                    $prop['tmo_status'] . "\n";
+                echo $this->action . $this->delim
+                    . 'addmatching' . $this->delim
+                    . $element['traps_name'] . $this->delim
+                    . $prop['tmo_string'] . $this->delim
+                    . $prop['tmo_regexp'] . $this->delim
+                    . $prop['tmo_status'] . "\n";
             }
         }
     }

@@ -1,10 +1,10 @@
-import { MouseEvent, useState } from 'react';
+import { Box, ClickAwayListener, Popper } from '@mui/material';
 
-import { ClickAwayListener, Box, Popper } from '@mui/material';
+import { type MouseEvent, useState } from 'react';
 
-import TooltipContent from './TooltipContent';
-import { Props } from './models';
 import { useStyles } from './ConfirmationTooltip.styles';
+import type { Props } from './models';
+import TooltipContent from './TooltipContent';
 
 export const ConfirmationTooltip = ({
   children,
@@ -49,7 +49,7 @@ export const ConfirmationTooltip = ({
   return (
     <ClickAwayListener onClickAway={close}>
       <div>
-        {children(isOpen ? close : open)}
+        {children({ isOpen, toggleTooltip: isOpen ? close : open })}
         <Popper
           anchorEl={anchorElement}
           className={classes.popper}

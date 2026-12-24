@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -20,14 +21,25 @@
 
 namespace ConfigGenerateRemote;
 
-use \PDO;
 use ConfigGenerateRemote\Abstracts\AbstractObject;
+use Exception;
+use PDO;
 
+/**
+ * Class
+ *
+ * @class TimePeriod
+ * @package ConfigGenerateRemote
+ */
 class TimePeriod extends AbstractObject
 {
-    private $timeperiods = null;
+    /** @var string */
     protected $table = 'timeperiod';
+
+    /** @var string */
     protected $generateFilename = 'timeperiods.infile';
+
+    /** @var string */
     protected $attributesSelect = '
         tp_id,
         tp_name,
@@ -40,6 +52,8 @@ class TimePeriod extends AbstractObject
         tp_friday,
         tp_saturday
     ';
+
+    /** @var string[] */
     protected $attributesWrite = [
         'tp_id',
         'tp_name',
@@ -52,52 +66,35 @@ class TimePeriod extends AbstractObject
         'tp_friday',
         'tp_saturday',
     ];
+
+    /** @var null[] */
     protected $stmtExtend = [
         'include' => null,
-        'exclude' => null
+        'exclude' => null,
     ];
+
+    /** @var null */
+    private $timeperiods = null;
 
     /**
      * Build cache of timeperiods
      *
      * @return void
      */
-    public function getTimeperiods()
+    public function getTimeperiods(): void
     {
-        $query = "SELECT $this->attributesSelect FROM timeperiod";
+        $query = "SELECT {$this->attributesSelect} FROM timeperiod";
         $stmt = $this->backendInstance->db->prepare($query);
         $stmt->execute();
         $this->timeperiods = $stmt->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
     }
 
     /**
-     * Get timeperiod exceptions from id
-     *
-     * @param integer $timeperiodId
-     * @return void|int
-     */
-    protected function getTimeperiodExceptionFromId(int $timeperiodId)
-    {
-        if (isset($this->timeperiods[$timeperiodId]['exceptions'])) {
-            return 1;
-        }
-
-        $query = "SELECT days, timerange FROM timeperiod_exceptions WHERE timeperiod_id = :timeperiodId";
-        $stmt = $this->backendInstance->db->prepare($query);
-        $stmt->bindParam(':timeperiodId', $timeperiodId, PDO::PARAM_INT);
-        $stmt->execute();
-        $exceptions = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        foreach ($exceptions as $exception) {
-            $exception['timeperiod_id'] = $timeperiodId;
-            Relations\TimePeriodExceptions::getInstance($this->dependencyInjector)->add($exception, $timeperiodId);
-        }
-    }
-
-    /**
      * Generate timeperiod from id
      *
-     * @param null|integer $timeperiodId
+     * @param null|int $timeperiodId
+     *
+     * @throws Exception
      * @return null|string
      */
     public function generateFromTimeperiodId(?int $timeperiodId)
@@ -109,7 +106,7 @@ class TimePeriod extends AbstractObject
             $this->getTimeperiods();
         }
 
-        if (!isset($this->timeperiods[$timeperiodId])) {
+        if (! isset($this->timeperiods[$timeperiodId])) {
             return null;
         }
         if ($this->checkGenerate($timeperiodId)) {
@@ -120,6 +117,31 @@ class TimePeriod extends AbstractObject
 
         $this->timeperiods[$timeperiodId]['tp_id'] = $timeperiodId;
         $this->generateObjectInFile($this->timeperiods[$timeperiodId], $timeperiodId);
+
         return $this->timeperiods[$timeperiodId]['tp_name'];
+    }
+
+    /**
+     * Get timeperiod exceptions from id
+     *
+     * @param int $timeperiodId
+     * @return void|int
+     */
+    protected function getTimeperiodExceptionFromId(int $timeperiodId)
+    {
+        if (isset($this->timeperiods[$timeperiodId]['exceptions'])) {
+            return 1;
+        }
+
+        $query = 'SELECT days, timerange FROM timeperiod_exceptions WHERE timeperiod_id = :timeperiodId';
+        $stmt = $this->backendInstance->db->prepare($query);
+        $stmt->bindParam(':timeperiodId', $timeperiodId, PDO::PARAM_INT);
+        $stmt->execute();
+        $exceptions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($exceptions as $exception) {
+            $exception['timeperiod_id'] = $timeperiodId;
+            Relations\TimePeriodExceptions::getInstance($this->dependencyInjector)->add($exception, $timeperiodId);
+        }
     }
 }

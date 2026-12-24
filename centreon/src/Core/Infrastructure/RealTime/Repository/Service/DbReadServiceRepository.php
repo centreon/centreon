@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -54,15 +54,23 @@ class DbReadServiceRepository extends AbstractRepositoryDRB implements ReadServi
      */
     public function findServiceByIdAndAccessGroupIds(int $hostId, int $serviceId, array $accessGroupIds): ?Service
     {
-        if (empty($accessGroupIds)) {
+        if ($accessGroupIds === []) {
             return null;
+        }
+
+        $bindValues = [];
+        $tokens = [];
+        foreach ($accessGroupIds as $index => $groupId) {
+            $key = ':acl_group_' . $index;
+            $tokens[] = $key;
+            $bindValues[$key] = (int) $groupId;
         }
 
         $accessGroupRequest = ' INNER JOIN `:dbstg`.`centreon_acl` AS service_acl
             ON service_acl.service_id = s.service_id AND service_acl.host_id = s.host_id
-            AND service_acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
+            AND service_acl.group_id IN (' . implode(',', $tokens) . ') ';
 
-        return $this->findService($hostId, $serviceId, $accessGroupRequest);
+        return $this->findService($hostId, $serviceId, $accessGroupRequest, $bindValues);
     }
 
     /**
@@ -70,8 +78,16 @@ class DbReadServiceRepository extends AbstractRepositoryDRB implements ReadServi
      */
     public function isAllowedToFindServiceByAccessGroupIds(int $hostId, int $serviceId, array $accessGroupIds): bool
     {
-        if (empty($accessGroupIds)) {
+        if ($accessGroupIds === []) {
             return false;
+        }
+
+        $bindValues = [];
+        $tokens = [];
+        foreach ($accessGroupIds as $index => $groupId) {
+            $key = ':acl_group_' . $index;
+            $tokens[] = $key;
+            $bindValues[$key] = (int) $groupId;
         }
 
         $request = '
@@ -79,7 +95,7 @@ class DbReadServiceRepository extends AbstractRepositoryDRB implements ReadServi
             FROM `:dbstg`.`services` AS s
             INNER JOIN `:dbstg`.`centreon_acl` AS service_acl
             ON service_acl.service_id = s.service_id AND service_acl.host_id = s.host_id
-            AND service_acl.group_id IN (' . implode(',', $accessGroupIds) . ')
+            AND service_acl.group_id IN (' . implode(',', $tokens) . ')
             WHERE s.service_id = :service_id AND s.host_id = :host_id AND s.enabled = 1
         ';
 
@@ -87,6 +103,9 @@ class DbReadServiceRepository extends AbstractRepositoryDRB implements ReadServi
 
         $statement->bindValue(':service_id', $serviceId, \PDO::PARAM_INT);
         $statement->bindValue(':host_id', $hostId, \PDO::PARAM_INT);
+        foreach ($bindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
 
         $statement->execute();
 
@@ -97,10 +116,11 @@ class DbReadServiceRepository extends AbstractRepositoryDRB implements ReadServi
      * @param int $hostId
      * @param int $serviceId
      * @param string|null $accessGroupRequest
+     * @param array<string, int> $additionalBindValues
      *
      * @return Service|null
      */
-    private function findService(int $hostId, int $serviceId, ?string $accessGroupRequest = null): ?Service
+    private function findService(int $hostId, int $serviceId, ?string $accessGroupRequest = null, array $additionalBindValues = []): ?Service
     {
         $request = "SELECT
                 1 AS REALTIME,
@@ -144,13 +164,16 @@ class DbReadServiceRepository extends AbstractRepositoryDRB implements ReadServi
             FROM `:dbstg`.`services` AS s
             LEFT JOIN `:dbstg`.`customvariables` AS service_cvl ON service_cvl.service_id = s.service_id
                 AND service_cvl.name = 'CRITICALITY_LEVEL'"
-            . ($accessGroupRequest !== null ? $accessGroupRequest : '')
+            . ($accessGroupRequest ?? '')
             . "WHERE  s.service_id = :service_id AND s.host_id = :host_id AND s.enabled = '1'";
 
         $statement = $this->db->prepare($this->translateDbName($request));
 
         $statement->bindValue(':service_id', $serviceId, \PDO::PARAM_INT);
         $statement->bindValue(':host_id', $hostId, \PDO::PARAM_INT);
+        foreach ($additionalBindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
 
         $statement->execute();
 

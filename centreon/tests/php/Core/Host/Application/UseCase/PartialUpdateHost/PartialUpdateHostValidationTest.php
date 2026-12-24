@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,6 @@ declare(strict_types=1);
 
 namespace Tests\Core\Host\Application\UseCase\PartialUpdateHost;
 
-use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
 use Core\Command\Domain\Model\CommandType;
 use Core\Host\Application\Exception\HostException;
@@ -31,17 +30,16 @@ use Core\Host\Application\InheritanceManager;
 use Core\Host\Application\Repository\ReadHostRepositoryInterface;
 use Core\Host\Application\UseCase\PartialUpdateHost\PartialUpdateHostValidation;
 use Core\Host\Domain\Model\Host;
-use Core\HostCategory\Application\Repository\ReadHostCategoryRepositoryInterface;
-use Core\HostGroup\Application\Repository\ReadHostGroupRepositoryInterface;
 use Core\HostSeverity\Application\Repository\ReadHostSeverityRepositoryInterface;
+use Core\HostTemplate\Application\Repository\ReadHostLicenseRepositoryInterface;
 use Core\HostTemplate\Application\Repository\ReadHostTemplateRepositoryInterface;
+use Core\HostTemplate\Application\UnlicensedHostTemplatesFinder;
 use Core\MonitoringServer\Application\Repository\ReadMonitoringServerRepositoryInterface;
 use Core\TimePeriod\Application\Repository\ReadTimePeriodRepositoryInterface;
 use Core\Timezone\Application\Repository\ReadTimezoneRepositoryInterface;
 use Core\ViewImg\Application\Repository\ReadViewImgRepositoryInterface;
 
 beforeEach(function (): void {
-
     $this->validation = new PartialUpdateHostValidation(
         readHostRepository: $this->readHostRepository = $this->createMock(ReadHostRepositoryInterface::class),
         readMonitoringServerRepository: $this->readMonitoringServerRepository = $this->createMock(ReadMonitoringServerRepositoryInterface::class),
@@ -51,10 +49,10 @@ beforeEach(function (): void {
         readHostSeverityRepository: $this->readHostSeverityRepository = $this->createMock(ReadHostSeverityRepositoryInterface::class),
         readTimezoneRepository: $this->readTimezoneRepository = $this->createMock(ReadTimezoneRepositoryInterface::class),
         readCommandRepository: $this->readCommandRepository = $this->createMock(ReadCommandRepositoryInterface::class),
-        readHostCategoryRepository: $this->readHostCategoryRepository = $this->createMock(ReadHostCategoryRepositoryInterface::class),
-        readHostGroupRepository: $this->readHostGroupRepository = $this->createMock(ReadHostGroupRepositoryInterface::class),
         inheritanceManager: $this->inheritanceManager = $this->createMock(InheritanceManager::class),
-        user: $this->user = $this->createMock(ContactInterface::class),
+        unlicensedHostTemplatesFinder: new UnlicensedHostTemplatesFinder(
+            $this->readHostLicenseRepository = $this->createMock(ReadHostLicenseRepositoryInterface::class),
+        ),
         accessGroups: $this->accessGroup = []
     );
 });
@@ -95,6 +93,20 @@ it('throws an exception when name is invalid', function (): void {
 })->throws(
     HostException::class,
     HostException::nameIsInvalid()->getMessage()
+);
+
+it('throws an exception when name contains invalid characters', function (): void {
+    $host = new Host(
+        id: 1,
+        monitoringServerId: 2,
+        name: 'host name',
+        address: '127.0.0.1'
+    );
+
+    $this->validation->assertIsValidName('hôst~3!', $host);
+})->throws(
+    \InvalidArgumentException::class,
+    '[Host::name] The value contains unauthorized characters: ~!'
 );
 
 it('does not throw an exception when name is identical to given host', function (): void {
@@ -183,81 +195,16 @@ it('throws an exception when command ID does not exist for a specific type', fun
     HostException::idDoesNotExist('commandId', 1)->getMessage()
 );
 
-it('throws an exception when category ID does not exist with admin user', function (): void {
-    $this->user
-        ->expects($this->once())
-        ->method('isAdmin')
-        ->willReturn(true);
-    $this->readHostCategoryRepository
-        ->expects($this->once())
-        ->method('exist')
-        ->willReturn([]);
-
-    $this->validation->assertAreValidCategories([1,3]);
-})->throws(
-    HostException::class,
-    HostException::idsDoNotExist('categories', [1,3])->getMessage()
-);
-
-it('throws an exception when category ID does not exist with non-admin user', function (): void {
-    $this->user
-        ->expects($this->once())
-        ->method('isAdmin')
-        ->willReturn(false);
-    $this->readHostCategoryRepository
-        ->expects($this->once())
-        ->method('existByAccessGroups')
-        ->willReturn([]);
-
-    $this->validation->assertAreValidCategories([1,3]);
-})->throws(
-    HostException::class,
-    HostException::idsDoNotExist('categories', [1,3])->getMessage()
-);
-
-it('throws an exception when group ID does not exist with admin user', function (): void {
-    $this->user
-        ->expects($this->once())
-        ->method('isAdmin')
-        ->willReturn(true);
-    $this->readHostGroupRepository
-        ->expects($this->once())
-        ->method('exist')
-        ->willReturn([]);
-
-    $this->validation->assertAreValidGroups([1,3]);
-})->throws(
-    HostException::class,
-    HostException::idsDoNotExist('groups', [1,3])->getMessage()
-);
-
-it('throws an exception when group ID does not exist with non-admin user', function (): void {
-    $this->user
-        ->expects($this->once())
-        ->method('isAdmin')
-        ->willReturn(false);
-    $this->readHostGroupRepository
-        ->expects($this->once())
-        ->method('existByAccessGroups')
-        ->willReturn([]);
-
-    $this->validation->assertAreValidGroups([1,3]);
-})->throws(
-    HostException::class,
-    HostException::idsDoNotExist('groups', [1,3])->getMessage()
-);
-
-
 it('throws an exception when parent template ID does not exist', function (): void {
     $this->readHostTemplateRepository
         ->expects($this->once())
         ->method('exist')
         ->willReturn([]);
 
-    $this->validation->assertAreValidTemplates([1,3], 4);
+    $this->validation->assertAreValidTemplates([1, 3], 4);
 })->throws(
     HostException::class,
-    HostException::idsDoNotExist('templates', [1,3])->getMessage()
+    HostException::idsDoNotExist('templates', [1, 3])->getMessage()
 );
 
 it('throws an exception when parent template ID creates a circular inheritance', function (): void {
@@ -266,8 +213,26 @@ it('throws an exception when parent template ID creates a circular inheritance',
         ->method('exist')
         ->willReturn([1, 3]);
 
-    $this->validation->assertAreValidTemplates([1,3], 3);
+    $this->validation->assertAreValidTemplates([1, 3], 3);
 })->throws(
     HostException::class,
     HostException::circularTemplateInheritance()->getMessage()
 );
+
+it('throws an exception when a template added comes from a paid connector and the host limit is reached', function (): void {
+    $this->readHostLicenseRepository->method('findPaidConnectorTemplateIds')->willReturn([10]);
+    $this->readHostLicenseRepository->method('isValid')->willReturn(false);
+
+    expect(fn () => $this->validation->assertAreLicensedTemplates([10, 11], [11]))
+        ->toThrow(function (HostException $exception): void {
+            expect($exception->getMessage())->toBe(HostException::templatesNotLicensed([10])->getMessage())
+                ->and($exception->getCode())->toBe(HostException::CODE_INVALID_ARGUMENT);
+        });
+});
+
+it('does not throw when the paid template is already given', function (): void {
+    $this->readHostLicenseRepository->method('findPaidConnectorTemplateIds')->willReturn([10]);
+    $this->readHostLicenseRepository->method('isValid')->willReturn(false);
+
+    $this->validation->assertAreLicensedTemplates([10, 11], [10]);
+})->throwsNoExceptions();

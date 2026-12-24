@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,6 +18,7 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Infrastructure\Monitoring;
@@ -32,7 +33,6 @@ use Centreon\Domain\Monitoring\Interfaces\MonitoringRepositoryInterface;
 use Centreon\Domain\Monitoring\ResourceStatus;
 use Centreon\Domain\Monitoring\Service;
 use Centreon\Domain\Monitoring\ServiceGroup;
-use Centreon\Domain\RequestParameters\RequestParameters;
 use Centreon\Infrastructure\CentreonLegacyDB\StatementCollector;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
@@ -46,19 +46,13 @@ use Core\Security\AccessGroup\Domain\Model\AccessGroup;
  */
 final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements MonitoringRepositoryInterface
 {
-    /**
-     * @var AccessGroup[] List of access group used to filter the requests
-     */
+    /** @var AccessGroup[] List of access group used to filter the requests */
     private $accessGroups = [];
 
-    /**
-     * @var SqlRequestParametersTranslator
-     */
+    /** @var SqlRequestParametersTranslator */
     private $sqlRequestTranslator;
 
-    /**
-     * @var ContactInterface
-     */
+    /** @var ContactInterface */
     private $contact;
 
     /**
@@ -77,6 +71,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
     public function filterByAccessGroups(?array $accessGroups): MonitoringRepositoryInterface
     {
         $this->accessGroups = $accessGroups;
+
         return $this;
     }
 
@@ -88,11 +83,6 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
     public function setSqlRequestTranslator(SqlRequestParametersTranslator $sqlRequestTranslator): void
     {
         $this->sqlRequestTranslator = $sqlRequestTranslator;
-        $this->sqlRequestTranslator
-            ->getRequestParameters()
-            ->setConcordanceStrictMode(
-                RequestParameters::CONCORDANCE_MODE_STRICT
-            );
     }
 
     /**
@@ -118,7 +108,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             'host_group.id' => 'hg.hostgroup_id',
             'host.is_acknowledged' => 'h.acknowledged',
             'host.downtime' => 'h.scheduled_downtime_depth',
-            'host.criticality' => 'cv.value'
+            'host.criticality' => 'cv.value',
         ]);
 
         $accessGroupFilter = '';
@@ -140,7 +130,92 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
         $request = <<<SQL
             SELECT SQL_CALC_FOUND_ROWS DISTINCT
                 1 AS REALTIME,
-                h.*,
+                h.host_id,
+                h.name,
+                h.instance_id, 
+                h.acknowledged,
+                h.acknowledgement_type,
+                h.action_url,
+                h.active_checks,  
+                h.address,   
+                h.alias,    
+                h.check_attempt, 
+                h.check_command,  
+                h.check_freshness, 
+                h.check_interval,  
+                h.check_period,    
+                h.check_type,     
+                h.checked,       
+                h.command_line,  
+                h.default_active_checks,  
+                h.default_event_handler_enabled,
+                h.default_failure_prediction, 
+                h.default_flap_detection,    
+                h.default_notify,          
+                h.default_passive_checks,   
+                h.default_process_perfdata,  
+                h.display_name,          
+                h.enabled,               
+                h.event_handler,          
+                h.event_handler_enabled,   
+                h.execution_time,         
+                h.failure_prediction,     
+                h.first_notification_delay,  
+                h.flap_detection,          
+                h.flap_detection_on_down,  
+                h.flap_detection_on_unreachable, 
+                h.flap_detection_on_up,    
+                h.flapping,              
+                h.freshness_threshold,  
+                h.high_flap_threshold, 
+                h.icon_image,          
+                h.icon_image_alt,      
+                h.last_check,         
+                h.last_hard_state,     
+                h.last_hard_state_change, 
+                h.last_notification,      
+                h.last_state_change,     
+                h.last_time_down,         
+                h.last_time_unreachable,    
+                h.last_time_up,           
+                h.last_update,           
+                h.latency,               
+                h.low_flap_threshold,     
+                h.max_check_attempts,     
+                h.modified_attributes,     
+                h.next_check,             
+                h.next_host_notification,   
+                h.no_more_notifications,   
+                h.notes,                    
+                h.notes_url,               
+                h.notification_interval,   
+                h.notification_number,     
+                h.notification_period,     
+                h.notify,                 
+                h.notify_on_down,         
+                h.notify_on_downtime,       
+                h.notify_on_flapping,      
+                h.notify_on_recovery,      
+                h.notify_on_unreachable,    
+                h.obsess_over_host,        
+                h.output,                  
+                h.passive_checks,          
+                h.percent_state_change,     
+                h.perfdata,                
+                h.process_perfdata,         
+                h.retain_nonstatus_information, 
+                h.retain_status_information, 
+                h.retry_interval,             
+                h.scheduled_downtime_depth,   
+                h.should_be_scheduled,       
+                h.stalk_on_down,            
+                h.stalk_on_unreachable,     
+                h.stalk_on_up,             
+                h.state,                   
+                h.state_type,             
+                h.statusmap_image,         
+                h.timezone,               
+                h.real_state,
                 cv.value AS criticality,
                 i.name AS poller_name,
                 IF (h.display_name LIKE '_Module_Meta%', 'Meta', h.display_name) AS display_name,
@@ -166,14 +241,14 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
-        $request .= !is_null($searchRequest) ? $searchRequest : '';
+        $request .= ! is_null($searchRequest) ? $searchRequest : '';
 
         // Group
-        $request .= ' GROUP BY h.host_id';
+        $request .= ' GROUP BY h.host_id, cv.value';
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= !is_null($sortRequest) ? $sortRequest : ' ORDER BY h.name ASC';
+        $request .= ! is_null($sortRequest) ? $sortRequest : ' ORDER BY h.name ASC';
 
         // Pagination
         $request .= $this->sqlRequestTranslator->translatePaginationToSql();
@@ -185,7 +260,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             $value = $data[$type];
             $statement->bindValue($key, $value, $type);
         }
-        if (false === $statement->execute()) {
+        if ($statement->execute() === false) {
             throw new \Exception(_('Bad SQL request'));
         }
 
@@ -200,7 +275,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
         $hostIds = [];
 
         while (false !== ($result = $statement->fetch(\PDO::FETCH_ASSOC))) {
-            $hostIds[] = (int)$result['host_id'];
+            $hostIds[] = (int) $result['host_id'];
             $hosts[] = EntityCreator::createEntityByArray(
                 Host::class,
                 $result
@@ -215,7 +290,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
      */
     public function findHostsByHostsGroups(array $hostsGroupsIds): array
     {
-        if ($this->hasNotEnoughRightsToContinue() || empty($hostsGroupsIds)) {
+        if ($this->hasNotEnoughRightsToContinue() || $hostsGroupsIds === []) {
             return [];
         }
 
@@ -235,8 +310,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
         }
 
-        $request =
-            'SELECT DISTINCT
+        $request
+            = 'SELECT DISTINCT
               1 AS REALTIME,
               hg.hostgroup_id, h.*, i.name AS poller_name,
               IF (h.display_name LIKE \'_Module_Meta%\', \'Meta\', h.display_name) AS display_name,
@@ -247,12 +322,9 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
               AND h.enabled = \'1\'
               AND h.name NOT LIKE \'_Module_BAM%\''
             . $accessGroupFilter
-            . ' LEFT JOIN `:dbstg`.`services` srv
-              ON srv.host_id = h.host_id
-              AND srv.enabled = \'1\'
-            LEFT JOIN `:dbstg`.`hosts_hostgroups` hg
+            . ' INNER JOIN `:dbstg`.`hosts_hostgroups` hg
               ON hg.host_id = h.host_id
-              AND hg.hostgroup_id IN (' . str_repeat('?,', count($hostsGroupsIds) - 1)
+            WHERE hg.hostgroup_id IN (' . str_repeat('?,', count($hostsGroupsIds) - 1)
             . '?) ORDER BY h.name ASC';
 
         $request = $this->translateDbName($request);
@@ -263,8 +335,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
         $hostsByHostsGroupsId = [];
 
         while (false !== ($result = $statement->fetch(\PDO::FETCH_ASSOC))) {
-            $hostsByHostsGroupsId[(int) $result['hostgroup_id']][] =
-                EntityCreator::createEntityByArray(
+            $hostsByHostsGroupsId[(int) $result['hostgroup_id']][]
+                = EntityCreator::createEntityByArray(
                     Host::class,
                     $result
                 );
@@ -278,7 +350,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
      */
     public function findHostsByServiceGroups(array $servicesGroupsIds): array
     {
-        if ($this->hasNotEnoughRightsToContinue() || empty($servicesGroupsIds)) {
+        if ($this->hasNotEnoughRightsToContinue() || $servicesGroupsIds === []) {
             return [];
         }
 
@@ -298,8 +370,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
         }
 
-        $request =
-            'SELECT DISTINCT
+        $request
+            = 'SELECT DISTINCT
               1 AS REALTIME,
               ssg.servicegroup_id, h.*, i.name AS poller_name,
               IF (h.display_name LIKE \'_Module_Meta%\', \'Meta\', h.display_name) AS display_name,
@@ -326,8 +398,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
         $hostsByServicesGroupsId = [];
 
         while (false !== ($result = $statement->fetch(\PDO::FETCH_ASSOC))) {
-            $hostsByServicesGroupsId[(int) $result['servicegroup_id']][] =
-                EntityCreator::createEntityByArray(
+            $hostsByServicesGroupsId[(int) $result['servicegroup_id']][]
+                = EntityCreator::createEntityByArray(
                     Host::class,
                     $result
                 );
@@ -349,7 +421,12 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
 
         $hostGroupConcordanceArray = [
             'id' => 'hg.hostgroup_id',
-            'name' => 'hg.name'
+            'name' => 'hg.name',
+        ];
+
+        $hostCategoryConcordanceArray = [
+            'host_category.id' => 'host_categories.id',
+            'host_category.name' => 'host_categories.name',
         ];
 
         // To allow to find host groups relating to host information
@@ -360,7 +437,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             'host.address' => 'h.address',
             'host.display_name' => 'h.display_name',
             'host.state' => 'h.state',
-            'poller.id' => 'h.instance_id'
+            'poller.id' => 'h.instance_id',
         ];
 
         // To allow to find host groups relating to Service information
@@ -371,33 +448,38 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
         $searchParameters = $this->sqlRequestTranslator->getRequestParameters()->extractSearchNames();
 
         $shouldJoinHost = false;
-        if (count(array_intersect($searchParameters, array_keys($hostConcordanceArray))) > 0) {
+        if (array_intersect($searchParameters, array_keys($hostConcordanceArray)) !== []) {
             $shouldJoinHost = true;
             $hostGroupConcordanceArray = array_merge($hostGroupConcordanceArray, $hostConcordanceArray);
         }
 
         $shouldJoinService = false;
-        if (count(array_intersect($searchParameters, array_keys($serviceConcordanceArray))) > 0) {
+        if (array_intersect($searchParameters, array_keys($serviceConcordanceArray)) !== []) {
             $shouldJoinService = true;
             $hostGroupConcordanceArray = array_merge($hostGroupConcordanceArray, $serviceConcordanceArray);
         }
 
-        //if the filter is for specific host id, remove it from search parameters
-        if (null !== $hostId) {
+        $shouldJoinHostCategory = false;
+        if (array_intersect($searchParameters, array_keys($hostCategoryConcordanceArray)) !== []) {
+            $shouldJoinHostCategory = true;
+            $hostGroupConcordanceArray = array_merge($hostGroupConcordanceArray, $hostCategoryConcordanceArray);
+        }
+
+        // if the filter is for specific host id, remove it from search parameters
+        if ($hostId !== null) {
             $shouldJoinHost = true;
             unset($hostConcordanceArray['host.id']);
         }
 
         $this->sqlRequestTranslator->setConcordanceArray($hostGroupConcordanceArray);
 
-        $sqlExtraParameters = [];
         $subRequest = '';
-        if (!$this->isAdmin()) {
-            $sqlExtraParameters = [':contact_id' => [\PDO::PARAM_INT => $this->contact->getId()]];
-
-            // Not an admin, we must to filter on contact
-            $subRequest .=
-                ' INNER JOIN `:db`.acl_resources_hg_relations hgr
+        if (! $this->isAdmin()) {
+            // Not an admin: filter on the access groups already resolved from the contact by
+            // MonitoringService::filterByContact(). Joining the contact / contact group ACL
+            // tables here would be redundant.
+            $subRequest
+                .= ' INNER JOIN `:db`.acl_resources_hg_relations hgr
                     ON hgr.hg_hg_id = hg.hostgroup_id
                 INNER JOIN `:db`.acl_resources res
                     ON res.acl_res_id = hgr.acl_res_id
@@ -408,21 +490,13 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                     ON grp.acl_group_id IN ('
                 . $this->accessGroupIdToString($this->accessGroups)
                 . ') AND grp.acl_group_activate = \'1\'
-                    AND grp.acl_group_id = rgr.acl_group_id
-                LEFT JOIN `:db`.acl_group_contacts_relations gcr
-                    ON gcr.acl_group_id = grp.acl_group_id
-                LEFT JOIN `:db`.acl_group_contactgroups_relations gcgr
-                    ON gcgr.acl_group_id = grp.acl_group_id
-                LEFT JOIN `:db`.contactgroup_contact_relation cgcr
-                    ON cgcr.contactgroup_cg_id = gcgr.cg_cg_id
-                    AND cgcr.contact_contact_id = :contact_id
-                    OR gcr.contact_contact_id = :contact_id';
+                    AND grp.acl_group_id = rgr.acl_group_id';
         }
 
         // This join will only be added if a search parameter corresponding to one of the host or Service parameter
-        if ($shouldJoinHost || $shouldJoinService) {
-            $subRequest .=
-                ' INNER JOIN `:dbstg`.hosts_hostgroups hhg
+        if ($shouldJoinHost || $shouldJoinService || $shouldJoinHostCategory) {
+            $subRequest
+                .= ' INNER JOIN `:dbstg`.hosts_hostgroups hhg
                     ON hhg.hostgroup_id = hg.hostgroup_id
                 INNER JOIN `:dbstg`.hosts h
                     ON h.host_id = hhg.host_id
@@ -430,41 +504,59 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                     AND h.name NOT LIKE \'_Module_BAM%\'';
 
             if ($shouldJoinService) {
-                $subRequest .=
-                    ' LEFT JOIN `:dbstg`.`services` srv
+                $subRequest
+                    .= ' LEFT JOIN `:dbstg`.`services` srv
                         ON srv.host_id = h.host_id
                         AND srv.enabled = \'1\'';
             }
 
-            if (!$this->isAdmin()) {
-                $subRequest .=
-                    ' INNER JOIN `:dbstg`.`centreon_acl` acl
+            if ($shouldJoinHostCategory) {
+                // tags table because everything is resolved (templates and so on...)
+                $subRequest
+                    .= ' INNER JOIN `:dbstg`.resources
+                        ON resources.id = h.host_id
+                    INNER JOIN `:dbstg`.resources_tags
+                        ON resources_tags.resource_id = resources.resource_id
+                    INNER JOIN `:dbstg`.tags host_categories
+                        ON host_categories.tag_id = resources_tags.tag_id
+                        AND host_categories.`type` = 3';
+
+            }
+
+            if (! $this->isAdmin()) {
+                $subRequest
+                    .= ' INNER JOIN `:dbstg`.`centreon_acl` acl
                         ON acl.host_id = h.host_id
                         AND acl.service_id IS NULL
                         AND acl.group_id = grp.acl_group_id';
             }
         }
 
-        $request = 'SELECT SQL_CALC_FOUND_ROWS DISTINCT 1 AS REALTIME, hg.* FROM `:dbstg`.`hostgroups` hg ' .
-            $subRequest;
+        $request = <<<'SQL'
+                SELECT SQL_CALC_FOUND_ROWS DISTINCT 1 AS REALTIME, hg.* 
+                FROM `:dbstg`.`hostgroups` hg 
+                    INNER JOIN `:db` . `hostgroup` chg ON chg.hg_id = hg.hostgroup_id 
+            SQL;
+        $request .= $subRequest;
+
         $request = $this->translateDbName($request);
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
 
-        //if host id is provided, filter results by it
-        if (null !== $hostId) {
-            $searchByHostIdQuery = !is_null($searchRequest) ? ' AND h.host_id = :hostId' : ' WHERE h.host_id = :hostId';
+        // if host id is provided, filter results by it
+        if ($hostId !== null) {
+            $searchByHostIdQuery = ! is_null($searchRequest) ? ' AND h.host_id = :hostId' : ' WHERE h.host_id = :hostId';
         } else {
             $searchByHostIdQuery = '';
         }
 
-        $request .= !is_null($searchRequest) ? $searchRequest : '';
+        $request .= ! is_null($searchRequest) ? $searchRequest : '';
         $request .= $searchByHostIdQuery;
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= !is_null($sortRequest) ? $sortRequest : ' ORDER BY hg.name ASC';
+        $request .= ! is_null($sortRequest) ? $sortRequest : ' ORDER BY hg.name ASC';
 
         // Pagination
         $request .= $this->sqlRequestTranslator->translatePaginationToSql();
@@ -477,15 +569,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             $statement->bindValue($key, $value, $type);
         }
 
-        // We bind extra parameters according to access rights
-        foreach ($sqlExtraParameters as $key => $data) {
-            $type = key($data);
-            $value = $data[$type];
-            $statement->bindValue($key, $value, $type);
-        }
-
-        if (null !== $hostId) {
-            //bind the host id to search for it if provided
+        if ($hostId !== null) {
+            // bind the host id to search for it if provided
             $statement->bindValue(':hostId', $hostId, \PDO::PARAM_INT);
         }
 
@@ -534,8 +619,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
         }
 
-        $request =
-            'SELECT 1 AS REALTIME, h.*,
+        $request
+            = 'SELECT 1 AS REALTIME, h.*,
             i.name AS poller_name,
               IF (h.display_name LIKE \'_Module_Meta%\', \'Meta\', h.display_name) AS display_name,
               IF (h.display_name LIKE \'_Module_Meta%\', \'0\', h.state) AS state,
@@ -547,8 +632,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
               AND h.name NOT LIKE \'_Module_BAM%\'
             LEFT JOIN `:dbstg`.`customvariables` AS host_cvl ON host_cvl.host_id = h.host_id
               AND host_cvl.service_id = 0 AND host_cvl.name = "CRITICALITY_LEVEL"'
-            . $accessGroupFilter .
-            ' WHERE h.host_id = :host_id';
+            . $accessGroupFilter
+            . ' WHERE h.host_id = :host_id';
 
         $request = $this->translateDbName($request);
 
@@ -562,29 +647,29 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                     $row
                 );
 
-                //get services for host
+                // get services for host
                 $servicesByHost = $this->findServicesByHosts([$hostId]);
-                $host->setServices(!empty($servicesByHost[$hostId]) ? $servicesByHost[$hostId] : []);
+                $host->setServices(! empty($servicesByHost[$hostId]) ? $servicesByHost[$hostId] : []);
 
-                //get downtimes for host
+                // get downtimes for host
                 $downtimes = $this->findDowntimes($hostId, 0);
                 $host->setDowntimes($downtimes);
 
-                //get active acknowledgment for host
+                // get active acknowledgment for host
                 if ($host->getAcknowledged()) {
                     $acknowledgements = $this->findAcknowledgements($hostId, 0);
-                    if (!empty($acknowledgements)) {
+                    if ($acknowledgements !== []) {
                         $host->setAcknowledgement($acknowledgements[0]);
                     }
                 }
 
                 return $host;
-            } else {
-                return null;
             }
-        } else {
-            throw new \Exception(_('Bad SQL request'));
+
+            return null;
         }
+
+        throw new \Exception(_('Bad SQL request'));
     }
 
     /**
@@ -596,12 +681,12 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
 
         $collector = new StatementCollector();
 
-        if (empty($serviceIds)) {
+        if ($serviceIds === []) {
             return $services;
         }
 
-        $request =
-            'SELECT DISTINCT 1 AS REALTIME, srv.*,
+        $request
+            = 'SELECT DISTINCT 1 AS REALTIME, srv.*,
               h.host_id AS `host_host_id`, h.name AS `host_name`, h.alias AS `host_alias`,
               h.instance_id AS `host_poller_id`, srv.state AS `status_code`,
               CASE
@@ -654,6 +739,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             );
             $services[] = $service;
         }
+
         return $services;
     }
 
@@ -664,14 +750,14 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
     {
         $hosts = [];
 
-        if (empty($hostIds)) {
+        if ($hostIds === []) {
             return $hosts;
         }
 
         $collector = new StatementCollector();
 
-        $request =
-            'SELECT DISTINCT 1 AS REALTIME, h.*,
+        $request
+            = 'SELECT DISTINCT 1 AS REALTIME, h.*,
             i.name AS poller_name,
               IF (h.display_name LIKE \'_Module_Meta%\', \'Meta\', h.display_name) AS display_name,
               IF (h.display_name LIKE \'_Module_Meta%\', \'0\', h.state) AS state
@@ -712,14 +798,14 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
     {
         $hosts = [];
 
-        if (empty($hostIds)) {
+        if ($hostIds === []) {
             return $hosts;
         }
 
         $collector = new StatementCollector();
 
-        $accessGroupFilter =
-            ' INNER JOIN `:dbstg`.`centreon_acl` acl
+        $accessGroupFilter
+            = ' INNER JOIN `:dbstg`.`centreon_acl` acl
                 ON acl.host_id = h.host_id
                 AND acl.service_id IS NULL
             INNER JOIN `:db`.`acl_groups` acg
@@ -727,8 +813,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acg.acl_group_activate = \'1\'
                 AND acg.acl_group_id IN (' . $this->accessGroupIdToString($this->accessGroups) . ') ';
 
-        $request =
-            'SELECT DISTINCT 1 AS REALTIME, h.*,
+        $request
+            = 'SELECT DISTINCT 1 AS REALTIME, h.*,
             i.name AS poller_name,
               IF (h.display_name LIKE \'_Module_Meta%\', \'Meta\', h.display_name) AS display_name,
               IF (h.display_name LIKE \'_Module_Meta%\', \'0\', h.state) AS state
@@ -788,8 +874,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
         }
 
-        $request =
-            'SELECT DISTINCT 1 AS REALTIME, srv.*, h.host_id AS `host_host_id`,
+        $request
+            = 'SELECT DISTINCT 1 AS REALTIME, srv.*, h.host_id AS `host_host_id`,
               srv.state AS `status_code`,
               CASE
                 WHEN srv.state = 0 THEN "' . ResourceStatus::STATUS_NAME_OK . '"
@@ -845,15 +931,15 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             return null;
         }
 
-        //get downtimes for service
+        // get downtimes for service
         $downtimes = $this->findDowntimes($hostId, $serviceId);
         $service->setDowntimes($downtimes);
 
-        //get active acknowledgment for service
+        // get active acknowledgment for service
         if ($service->isAcknowledged()) {
             $acknowledgements = $this->findAcknowledgements($hostId, $serviceId);
 
-            if (!empty($acknowledgements)) {
+            if ($acknowledgements !== []) {
                 $service->setAcknowledgement($acknowledgements[0]);
             }
         }
@@ -886,8 +972,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
         }
 
-        $request =
-            'SELECT DISTINCT 1 AS REALTIME, srv.*, h.host_id AS `host_host_id`,
+        $request
+            = 'SELECT DISTINCT 1 AS REALTIME, srv.*, h.host_id AS `host_host_id`,
               srv.state AS `status_code`,
               CASE
                 WHEN srv.state = 0 THEN "' . ResourceStatus::STATUS_NAME_OK . '"
@@ -910,7 +996,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             . ' WHERE srv.enabled = \'1\'
               AND h.enabled = \'1\'
               AND srv.description = :service_description
-            GROUP BY srv.service_id';
+            GROUP BY srv.service_id, h.host_id';
 
         $request = $this->translateDbName($request);
 
@@ -938,15 +1024,15 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             return null;
         }
 
-        //get downtimes for service
+        // get downtimes for service
         $downtimes = $this->findDowntimes($service->getHost()->getId(), $service->getId());
         $service->setDowntimes($downtimes);
 
-        //get active acknowledgment for service
+        // get active acknowledgment for service
         if ($service->isAcknowledged()) {
             $acknowledgements = $this->findAcknowledgements($service->getHost()->getId(), $service->getId());
 
-            if (!empty($acknowledgements)) {
+            if ($acknowledgements !== []) {
                 $service->setAcknowledgement($acknowledgements[0]);
             }
         }
@@ -963,12 +1049,12 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
 
         $collector = new StatementCollector();
 
-        if (empty($serviceIds)) {
+        if ($serviceIds === []) {
             return $services;
         }
 
-        $accessGroupFilter =
-            ' INNER JOIN `:dbstg`.`centreon_acl` acl
+        $accessGroupFilter
+            = ' INNER JOIN `:dbstg`.`centreon_acl` acl
                 ON acl.host_id = h.host_id
                 AND acl.service_id = srv.service_id
             INNER JOIN `:db`.`acl_groups` acg
@@ -976,8 +1062,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acg.acl_group_activate = \'1\'
                 AND acg.acl_group_id IN (' . $this->accessGroupIdToString($this->accessGroups) . ') ';
 
-        $request =
-            'SELECT DISTINCT 1 AS REALTIME, srv.*,
+        $request
+            = 'SELECT DISTINCT 1 AS REALTIME, srv.*,
               h.host_id AS `host_host_id`, h.name AS `host_name`, h.alias AS `host_alias`,
               h.instance_id AS `host_poller_id`, srv.state AS `status_code`,
               CASE
@@ -1063,7 +1149,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             'service.state' => 'srv.state',
             'service_group.id' => 'ssg.servicegroup_id',
             'service.downtime' => 'srv.scheduled_downtime_depth',
-            'service.criticality' => 'cv.value'
+            'service.criticality' => 'cv.value',
         ]);
 
         $accessGroupFilter = '';
@@ -1082,8 +1168,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
         }
 
-        $request =
-            'SELECT SQL_CALC_FOUND_ROWS DISTINCT
+        $request
+            = 'SELECT SQL_CALC_FOUND_ROWS DISTINCT
               1 AS REALTIME,
               srv.*,
               h.host_id, h.alias AS host_alias, h.name AS host_name,
@@ -1129,14 +1215,14 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
-        $request .= !is_null($searchRequest) ? $searchRequest : '';
+        $request .= ! is_null($searchRequest) ? $searchRequest : '';
 
         // Group by
         $request .= ' GROUP BY srv.host_id, srv.service_id';
 
         // Sort by
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= !is_null($sortRequest)
+        $request .= ! is_null($sortRequest)
             ? $sortRequest
             : ' ORDER BY h.name ASC, srv.display_name ASC';
 
@@ -1149,7 +1235,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             $value = $data[$type];
             $statement->bindValue($key, $value, $type);
         }
-        if (false === $statement->execute()) {
+        if ($statement->execute() === false) {
             throw new \Exception(_('Bad SQL request'));
         }
 
@@ -1198,7 +1284,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             'service.display_name' => 'srv.display_name',
             'service_group.id' => 'ssg.servicegroup_id',
             'service.is_acknowledged' => 'srv.acknowledged',
-            'service.state' => 'srv.state'
+            'service.state' => 'srv.state',
         ]);
 
         // Search
@@ -1222,127 +1308,6 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
     }
 
     /**
-     * Retrieve all real time services according to ACL of contact and host id
-     *
-     * @param int $hostId Host ID for which we want to find services
-     * @param string|null $searchRequest search request
-     * @param string|null $sortRequest sort request
-     * @param string|null $paginationRequest pagination request
-     * @return Service[]
-     * @throws \Exception
-     */
-    private function findServicesByHost(
-        int $hostId,
-        ?string $searchRequest = null,
-        ?string $sortRequest = null,
-        ?string $paginationRequest = null
-    ): array {
-        $services = [];
-
-        if ($this->hasNotEnoughRightsToContinue()) {
-            return $services;
-        }
-
-        $accessGroupFilter = '';
-
-        if ($this->isAdmin() === false) {
-            $accessGroupIds = array_map(
-                function ($accessGroup) {
-                    return $accessGroup->getId();
-                },
-                $this->accessGroups
-            );
-
-            $accessGroupFilter = ' INNER JOIN `:dbstg`.`centreon_acl` acl
-                ON acl.host_id = srv.host_id
-                AND acl.service_id = srv.service_id
-                AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
-        }
-
-        $request =
-            'SELECT SQL_CALC_FOUND_ROWS DISTINCT 1 AS REALTIME, srv.*,
-              srv.state AS `status_code`,
-              CASE
-                WHEN srv.state = 0 THEN "' . ResourceStatus::STATUS_NAME_OK . '"
-                WHEN srv.state = 1 THEN "' . ResourceStatus::STATUS_NAME_WARNING . '"
-                WHEN srv.state = 2 THEN "' . ResourceStatus::STATUS_NAME_CRITICAL . '"
-                WHEN srv.state = 3 THEN "' . ResourceStatus::STATUS_NAME_UNKNOWN . '"
-                WHEN srv.state = 4 THEN "' . ResourceStatus::STATUS_NAME_PENDING . '"
-              END AS `status_name`,
-              CASE
-                WHEN srv.state = 0 THEN ' . ResourceStatus::SEVERITY_OK . '
-                WHEN srv.state = 1 THEN ' . ResourceStatus::SEVERITY_MEDIUM . '
-                WHEN srv.state = 2 THEN ' . ResourceStatus::SEVERITY_HIGH . '
-                WHEN srv.state = 3 THEN ' . ResourceStatus::SEVERITY_LOW . '
-                WHEN srv.state = 4 THEN ' . ResourceStatus::SEVERITY_PENDING . '
-              END AS `status_severity_code`
-            FROM `:dbstg`.services srv'
-            . $accessGroupFilter
-            . ' INNER JOIN `:dbstg`.hosts h
-              ON h.host_id = srv.host_id
-              AND h.host_id = :host_id
-              AND h.name NOT LIKE \'_Module_BAM%\'
-              AND h.enabled = \'1\'
-              AND srv.enabled = \'1\'
-            INNER JOIN `:dbstg`.instances i
-              ON i.instance_id = h.instance_id
-            LEFT JOIN `:dbstg`.services_servicegroups ssg
-              ON ssg.service_id = srv.service_id
-              AND ssg.host_id = h.host_id';
-
-        $request = $this->translateDbName($request);
-
-        // Search
-        $request .= !is_null($searchRequest) ? $searchRequest : '';
-
-        // Group
-        $request .= ' GROUP BY srv.service_id';
-
-        // Sort
-        $request .= !is_null($sortRequest) ? $sortRequest : '';
-
-        // Pagination
-        $request .= !is_null($paginationRequest) ? $paginationRequest : '';
-
-        $statement = $this->db->prepare($request);
-        $statement->bindValue(':host_id', $hostId, \PDO::PARAM_INT);
-
-        foreach ($this->sqlRequestTranslator->getSearchValues() as $key => $data) {
-            $type = key($data);
-            $value = $data[$type];
-            $statement->bindValue($key, $value, $type);
-        }
-        if (false === $statement->execute()) {
-            throw new \Exception(_('Bad SQL request'));
-        }
-
-        $result = $this->db->query('SELECT FOUND_ROWS() AS REALTIME');
-
-        if ($result !== false) {
-            $this->sqlRequestTranslator->getRequestParameters()->setTotal(
-                (int) $result->fetchColumn()
-            );
-        }
-
-        while (false !== ($result = $statement->fetch(\PDO::FETCH_ASSOC))) {
-            $service = EntityCreator::createEntityByArray(
-                Service::class,
-                $result
-            );
-
-            $service->setStatus(EntityCreator::createEntityByArray(
-                ResourceStatus::class,
-                $result,
-                'status_'
-            ));
-
-            $services[] = $service;
-        }
-
-        return $services;
-    }
-
-    /**
      * @inheritDoc
      */
     public function findServiceGroups(): array
@@ -1355,7 +1320,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
 
         $serviceGroupConcordanceArray = [
             'id' => 'sg.servicegroup_id',
-            'name' => 'sg.name'
+            'name' => 'sg.name',
         ];
 
         // To allow to find service groups relating to host information
@@ -1366,38 +1331,61 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             'host.address' => 'h.address',
             'host.display_name' => 'h.display_name',
             'host.state' => 'h.state',
-            'poller.id' => 'h.instance_id'
+            'poller.id' => 'h.instance_id',
+        ];
+
+        $hostGroupConcordanceArray = [
+            'host_group.id' => 'host_groups.id',
+            'host_group.name' => 'host_groups.name',
+        ];
+
+        $hostCategoryConcordanceArray = [
+            'host_category.id' => 'host_categories.id',
+            'host_category.name' => 'host_categories.name',
         ];
 
         // To allow to find service groups relating to Service information
         $serviceConcordanceArray = [
+            'service.id' => 'srv.service_id',
+            'service.name' => 'srv.description',
             'service.display_name' => 'srv.display_name',
         ];
 
         $searchParameters = $this->sqlRequestTranslator->getRequestParameters()->extractSearchNames();
 
         $shouldJoinHost = false;
-        if (count(array_intersect($searchParameters, array_keys($hostConcordanceArray))) > 0) {
+        if (array_intersect($searchParameters, array_keys($hostConcordanceArray)) !== []) {
             $shouldJoinHost = true;
             $serviceGroupConcordanceArray = array_merge($serviceGroupConcordanceArray, $hostConcordanceArray);
         }
 
         $shouldJoinService = false;
-        if (count(array_intersect($searchParameters, array_keys($serviceConcordanceArray))) > 0) {
+        if (array_intersect($searchParameters, array_keys($serviceConcordanceArray)) !== []) {
             $shouldJoinService = true;
             $serviceGroupConcordanceArray = array_merge($serviceGroupConcordanceArray, $serviceConcordanceArray);
         }
 
+        $shouldJoinHostGroup = false;
+        if (array_intersect($searchParameters, array_keys($hostGroupConcordanceArray)) !== []) {
+            $shouldJoinHostGroup = true;
+            $serviceGroupConcordanceArray = array_merge($serviceGroupConcordanceArray, $hostGroupConcordanceArray);
+        }
+
+        $shouldJoinHostCategory = false;
+        if (array_intersect($searchParameters, array_keys($hostCategoryConcordanceArray)) !== []) {
+            $shouldJoinHostCategory = true;
+            $serviceGroupConcordanceArray = array_merge($serviceGroupConcordanceArray, $hostCategoryConcordanceArray);
+        }
+
         $this->sqlRequestTranslator->setConcordanceArray($serviceGroupConcordanceArray);
 
-        $sqlExtraParameters = [];
         $subRequest = '';
-        if (!$this->isAdmin()) {
-            $sqlExtraParameters = [':contact_id' => [\PDO::PARAM_INT => $this->contact->getId()]];
-
-            // Not an admin, we must to filter on contact
-            $subRequest .=
-                ' INNER JOIN `:db`.acl_resources_sg_relations sgr
+        if (! $this->isAdmin()) {
+            // Not an admin: filter on the access groups already resolved from the contact by
+            // MonitoringService::filterByContact(). Joining the contact / contact group ACL
+            // tables here would be redundant.
+            $subRequest
+                .= ' INNER JOIN `:db`.acl_resources_sg_relations sgr
                     ON sgr.sg_id = sg.servicegroup_id
                 INNER JOIN `:db`.acl_resources res
                     ON res.acl_res_id = sgr.acl_res_id
@@ -1408,55 +1396,83 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                     ON grp.acl_group_id IN ('
                 . $this->accessGroupIdToString($this->accessGroups)
                 . ') AND grp.acl_group_activate = \'1\'
-                    AND grp.acl_group_id = rgr.acl_group_id
-                LEFT JOIN `:db`.acl_group_contacts_relations gcr
-                    ON gcr.acl_group_id = grp.acl_group_id
-                LEFT JOIN `:db`.acl_group_contactgroups_relations gcgr
-                    ON gcgr.acl_group_id = grp.acl_group_id
-                LEFT JOIN `:db`.contactgroup_contact_relation cgcr
-                    ON cgcr.contactgroup_cg_id = gcgr.cg_cg_id
-                    AND cgcr.contact_contact_id = :contact_id
-                    OR gcr.contact_contact_id = :contact_id';
+                    AND grp.acl_group_id = rgr.acl_group_id';
         }
 
         // This join will only be added if a search parameter corresponding to one of the host or Service parameter
-        if ($shouldJoinHost || $shouldJoinService) {
-            $subRequest .=
-                ' INNER JOIN `:dbstg`.services_servicegroups ssg
+        /**
+         * 0 = service groups,
+         * 1 = host groups,
+         * 2 = service categories.
+         * 3 = host categories.
+         */
+        if (
+            $shouldJoinHost
+            || $shouldJoinService
+            || $shouldJoinHostGroup
+            || $shouldJoinHostCategory
+        ) {
+            $subRequest
+                .= ' INNER JOIN `:dbstg`.services_servicegroups ssg
                     ON ssg.servicegroup_id = sg.servicegroup_id
-                    INNER JOIN `:dbstg`.hosts h
+                INNER JOIN `:dbstg`.hosts h
                     ON h.host_id = ssg.host_id
-                    AND h.enabled = \'1\'';
+                    AND h.enabled = \'1\'
+                    AND h.name NOT LIKE \'\_Module\_%\'
+                INNER JOIN `:dbstg`.resources
+                    ON resources.id = h.host_id';
 
             if ($shouldJoinService) {
-                $subRequest .=
-                ' LEFT JOIN `:dbstg`.`services` srv
-                            ON srv.service_id = ssg.service_id
-                            AND srv.host_id = h.host_id
-                            AND srv.enabled = \'1\'';
+                $subRequest
+                .= ' LEFT JOIN `:dbstg`.`services` srv
+                    ON srv.service_id = ssg.service_id
+                    AND srv.host_id = h.host_id
+                    AND srv.enabled = \'1\'';
             }
 
-            if (!$this->isAdmin()) {
-                $subRequest .=
-                    ' INNER JOIN `:dbstg`.`centreon_acl` acl
+            if ($shouldJoinHostGroup) {
+                $subRequest
+                    .= ' INNER JOIN `:dbstg`.resources_tags AS rtags_host_groups
+                        ON rtags_host_groups.resource_id = resources.resource_id
+                    INNER JOIN `:dbstg`.tags host_groups
+                        ON host_groups.tag_id = rtags_host_groups.tag_id
+                        AND host_groups.`type` = 1';
+            }
+
+            if ($shouldJoinHostCategory) {
+                $subRequest
+                    .= ' INNER JOIN `:dbstg`.resources_tags AS rtags_host_categories
+                        ON rtags_host_categories.resource_id = resources.resource_id
+                    INNER JOIN `:dbstg`.tags host_categories
+                        ON host_categories.tag_id = rtags_host_categories.tag_id
+                        AND host_categories.`type` = 3';
+            }
+
+            if (! $this->isAdmin()) {
+                $subRequest
+                    .= ' INNER JOIN `:dbstg`.`centreon_acl` acl
                         ON acl.host_id = h.host_id
                         AND acl.service_id IS NULL
                         AND acl.group_id = grp.acl_group_id';
             }
         }
 
-        $request =
-            'SELECT SQL_CALC_FOUND_ROWS DISTINCT 1 AS REALTIME, sg.*
-            FROM `:dbstg`.`servicegroups` sg ' . $subRequest;
+        $request = <<<'SQL'
+                SELECT SQL_CALC_FOUND_ROWS DISTINCT 1 AS REALTIME, sg.*
+                FROM `:dbstg`.`servicegroups` sg 
+                    INNER JOIN `:db`.`servicegroup` csg
+                        ON csg.sg_id = sg.servicegroup_id
+            SQL;
+        $request .= $subRequest;
         $request = $this->translateDbName($request);
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
-        $request .= !is_null($searchRequest) ? $searchRequest : '';
+        $request .= ! is_null($searchRequest) ? $searchRequest : '';
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= !is_null($sortRequest) ? $sortRequest : ' ORDER BY sg.name ASC';
+        $request .= ! is_null($sortRequest) ? $sortRequest : ' ORDER BY sg.name ASC';
 
         // Pagination
         $request .= $this->sqlRequestTranslator->translatePaginationToSql();
@@ -1469,12 +1485,6 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             $statement->bindValue($key, $value, $type);
         }
 
-        // We bind extra parameters according to access rights
-        foreach ($sqlExtraParameters as $key => $data) {
-            $type = key($data);
-            $value = $data[$type];
-            $statement->bindValue($key, $value, $type);
-        }
         $statement->execute();
 
         $result = $this->db->query('SELECT FOUND_ROWS() AS REALTIME');
@@ -1506,12 +1516,12 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             return $services;
         }
 
-        if (empty($serviceIds)) {
+        if ($serviceIds === []) {
             return $services;
         }
         $serviceIds = array_map(
             function ($serviceId) {
-                return (int)$serviceId;
+                return (int) $serviceId;
             },
             $serviceIds
         );
@@ -1532,8 +1542,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
         }
 
-        $request =
-            'SELECT DISTINCT
+        $request
+            = 'SELECT DISTINCT
               1 AS REALTIME, srv.service_id, srv.display_name, srv.description, srv.host_id, srv.state
             FROM `:dbstg`.services srv
             INNER JOIN `:dbstg`.hosts h
@@ -1550,7 +1560,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
 
         $statement = $this->db->prepare($request);
 
-        if (false === $statement->execute(array_merge([$hostId], $serviceIds))) {
+        if ($statement->execute(array_merge([$hostId], $serviceIds)) === false) {
             throw new \Exception(_('Bad SQL request'));
         }
 
@@ -1571,7 +1581,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
     {
         $services = [];
 
-        if ($this->hasNotEnoughRightsToContinue() || empty($hostIds)) {
+        if ($this->hasNotEnoughRightsToContinue() || $hostIds === []) {
             return $services;
         }
 
@@ -1591,8 +1601,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
         }
 
-        $request =
-            'SELECT DISTINCT
+        $request
+            = 'SELECT DISTINCT
                 1 AS REALTIME,
                 srv.service_id,
                 srv.display_name,
@@ -1615,7 +1625,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
         $statement->execute($hostIds);
 
         while (false !== ($result = $statement->fetch(\PDO::FETCH_ASSOC))) {
-            $services[(int)$result['host_id']][] = EntityCreator::createEntityByArray(
+            $services[(int) $result['host_id']][] = EntityCreator::createEntityByArray(
                 Service::class,
                 $result
             );
@@ -1631,11 +1641,11 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
     {
         $servicesByServiceGroupId = [];
 
-        if ($this->hasNotEnoughRightsToContinue() || empty($serviceGroupIds)) {
+        if ($this->hasNotEnoughRightsToContinue() || $serviceGroupIds === []) {
             return $servicesByServiceGroupId;
         }
 
-        $subRequest = (!$this->isAdmin())
+        $subRequest = (! $this->isAdmin())
             ? ' INNER JOIN `:db`.`acl_resources_sg_relations` arsr
                   ON arsr.sg_id = ssg.servicegroup_id
                 INNER JOIN `:db`.`acl_resources` aclr
@@ -1647,8 +1657,8 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                     AND acg.acl_group_activate = \'1\' '
             : ' ';
 
-        $request =
-            'SELECT DISTINCT
+        $request
+            = 'SELECT DISTINCT
                 1 AS REALTIME,
 		        ssg.servicegroup_id,
                 srv.service_id,
@@ -1684,7 +1694,7 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                 $result
             );
             $service->setHost($host);
-            $servicesByServiceGroupId[(int)$result['servicegroup_id']][] = $service;
+            $servicesByServiceGroupId[(int) $result['servicegroup_id']][] = $service;
         }
 
         return $servicesByServiceGroupId;
@@ -1703,14 +1713,13 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
             return $serviceGroups;
         }
 
-        $sqlExtraParameters = [];
         $subRequest = '';
-        if (!$this->isAdmin()) {
-            $sqlExtraParameters = [':contact_id' => [\PDO::PARAM_INT => $this->contact->getId()]];
-
-            // Not an admin, we must to filter on contact
-            $subRequest .=
-                ' INNER JOIN `:db`.acl_resources_sg_relations sgr
+        if (! $this->isAdmin()) {
+            // Not an admin: filter on the access groups already resolved from the contact by
+            // MonitoringService::filterByContact(). Joining the contact / contact group ACL
+            // tables here would be redundant.
+            $subRequest
+                .= ' INNER JOIN `:db`.acl_resources_sg_relations sgr
                     ON sgr.sg_id = sg.servicegroup_id
                 INNER JOIN `:db`.acl_resources res
                     ON (res.acl_res_id = sgr.acl_res_id OR res.all_servicegroups = \'1\')
@@ -1721,61 +1730,46 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
                     ON grp.acl_group_id IN ('
                 . $this->accessGroupIdToString($this->accessGroups)
                 . ') AND grp.acl_group_activate = \'1\'
-                    AND grp.acl_group_id = rgr.acl_group_id
-                LEFT JOIN `:db`.acl_group_contacts_relations gcr
-                    ON gcr.acl_group_id = grp.acl_group_id
-                LEFT JOIN `:db`.acl_group_contactgroups_relations gcgr
-                    ON gcgr.acl_group_id = grp.acl_group_id
-                LEFT JOIN `:db`.contactgroup_contact_relation cgcr
-                    ON cgcr.contactgroup_cg_id = gcgr.cg_cg_id
-                    AND cgcr.contact_contact_id = :contact_id
-                    OR gcr.contact_contact_id = :contact_id';
+                    AND grp.acl_group_id = rgr.acl_group_id';
         }
 
-        $subRequest .=
-            ' INNER JOIN `:dbstg`.services_servicegroups ssg
+        $subRequest
+            .= ' INNER JOIN `:dbstg`.services_servicegroups ssg
                     ON ssg.servicegroup_id = sg.servicegroup_id
                 INNER JOIN `:dbstg`.hosts h
                     ON h.host_id = ssg.host_id';
-        $subRequest .=
-            ' LEFT JOIN `:dbstg`.`services` srv
+        $subRequest
+            .= ' LEFT JOIN `:dbstg`.`services` srv
                       ON srv.service_id = ssg.service_id
                       AND srv.host_id = h.host_id
                       AND srv.enabled = \'1\'';
 
-        if (!$this->isAdmin()) {
-            $subRequest .=
-                ' INNER JOIN `:dbstg`.`centreon_acl` acl
+        if (! $this->isAdmin()) {
+            $subRequest
+                .= ' INNER JOIN `:dbstg`.`centreon_acl` acl
                         ON acl.host_id = h.host_id
                         AND acl.service_id = srv.service_id
                         AND acl.group_id = grp.acl_group_id';
         }
 
-        //define where clause to filter by host and service
+        // define where clause to filter by host and service
         $subRequest .= ' WHERE srv.service_id = :serviceId AND srv.host_id = :hostId';
 
-        $request =
-            'SELECT SQL_CALC_FOUND_ROWS DISTINCT 1 AS REALTIME, sg.*
+        $request
+            = 'SELECT SQL_CALC_FOUND_ROWS DISTINCT 1 AS REALTIME, sg.*
             FROM `:dbstg`.`servicegroups` sg ' . $subRequest;
         $request = $this->translateDbName($request);
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= !is_null($sortRequest) ? $sortRequest : ' ORDER BY sg.name ASC';
+        $request .= ! is_null($sortRequest) ? $sortRequest : ' ORDER BY sg.name ASC';
 
         // Pagination
         $request .= $this->sqlRequestTranslator->translatePaginationToSql();
 
         $statement = $this->db->prepare($request);
 
-        // We bind extra parameters according to access rights
-        foreach ($sqlExtraParameters as $key => $data) {
-            $type = key($data);
-            $value = $data[$type];
-            $statement->bindValue($key, $value, $type);
-        }
-
-        //bind where clause without search parameters
+        // bind where clause without search parameters
         $statement->bindValue(':serviceId', $serviceId, \PDO::PARAM_INT);
         $statement->bindValue(':hostId', $hostId, \PDO::PARAM_INT);
 
@@ -1866,6 +1860,137 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
         return $acks;
     }
 
+    /**
+     * @inheritDoc
+     */
+    public function setContact(ContactInterface $contact): MonitoringRepositoryInterface
+    {
+        $this->contact = $contact;
+
+        return $this;
+    }
+
+    /**
+     * Retrieve all real time services according to ACL of contact and host id
+     *
+     * @param int $hostId Host ID for which we want to find services
+     * @param string|null $searchRequest search request
+     * @param string|null $sortRequest sort request
+     * @param string|null $paginationRequest pagination request
+     * @throws \Exception
+     * @return Service[]
+     */
+    private function findServicesByHost(
+        int $hostId,
+        ?string $searchRequest = null,
+        ?string $sortRequest = null,
+        ?string $paginationRequest = null,
+    ): array {
+        $services = [];
+
+        if ($this->hasNotEnoughRightsToContinue()) {
+            return $services;
+        }
+
+        $accessGroupFilter = '';
+
+        if ($this->isAdmin() === false) {
+            $accessGroupIds = array_map(
+                function ($accessGroup) {
+                    return $accessGroup->getId();
+                },
+                $this->accessGroups
+            );
+
+            $accessGroupFilter = ' INNER JOIN `:dbstg`.`centreon_acl` acl
+                ON acl.host_id = srv.host_id
+                AND acl.service_id = srv.service_id
+                AND acl.group_id IN (' . implode(',', $accessGroupIds) . ') ';
+        }
+
+        $request
+            = 'SELECT SQL_CALC_FOUND_ROWS DISTINCT 1 AS REALTIME, srv.*,
+              srv.state AS `status_code`,
+              CASE
+                WHEN srv.state = 0 THEN "' . ResourceStatus::STATUS_NAME_OK . '"
+                WHEN srv.state = 1 THEN "' . ResourceStatus::STATUS_NAME_WARNING . '"
+                WHEN srv.state = 2 THEN "' . ResourceStatus::STATUS_NAME_CRITICAL . '"
+                WHEN srv.state = 3 THEN "' . ResourceStatus::STATUS_NAME_UNKNOWN . '"
+                WHEN srv.state = 4 THEN "' . ResourceStatus::STATUS_NAME_PENDING . '"
+              END AS `status_name`,
+              CASE
+                WHEN srv.state = 0 THEN ' . ResourceStatus::SEVERITY_OK . '
+                WHEN srv.state = 1 THEN ' . ResourceStatus::SEVERITY_MEDIUM . '
+                WHEN srv.state = 2 THEN ' . ResourceStatus::SEVERITY_HIGH . '
+                WHEN srv.state = 3 THEN ' . ResourceStatus::SEVERITY_LOW . '
+                WHEN srv.state = 4 THEN ' . ResourceStatus::SEVERITY_PENDING . '
+              END AS `status_severity_code`
+            FROM `:dbstg`.services srv'
+            . $accessGroupFilter
+            . ' INNER JOIN `:dbstg`.hosts h
+              ON h.host_id = srv.host_id
+              AND h.host_id = :host_id
+              AND h.name NOT LIKE \'_Module_BAM%\'
+              AND h.enabled = \'1\'
+              AND srv.enabled = \'1\'
+            INNER JOIN `:dbstg`.instances i
+              ON i.instance_id = h.instance_id
+            LEFT JOIN `:dbstg`.services_servicegroups ssg
+              ON ssg.service_id = srv.service_id
+              AND ssg.host_id = h.host_id';
+
+        $request = $this->translateDbName($request);
+
+        // Search
+        $request .= ! is_null($searchRequest) ? $searchRequest : '';
+
+        // Group
+        $request .= ' GROUP BY srv.service_id';
+
+        // Sort
+        $request .= ! is_null($sortRequest) ? $sortRequest : '';
+
+        // Pagination
+        $request .= ! is_null($paginationRequest) ? $paginationRequest : '';
+
+        $statement = $this->db->prepare($request);
+        $statement->bindValue(':host_id', $hostId, \PDO::PARAM_INT);
+
+        foreach ($this->sqlRequestTranslator->getSearchValues() as $key => $data) {
+            $type = key($data);
+            $value = $data[$type];
+            $statement->bindValue($key, $value, $type);
+        }
+        if ($statement->execute() === false) {
+            throw new \Exception(_('Bad SQL request'));
+        }
+
+        $result = $this->db->query('SELECT FOUND_ROWS() AS REALTIME');
+
+        if ($result !== false) {
+            $this->sqlRequestTranslator->getRequestParameters()->setTotal(
+                (int) $result->fetchColumn()
+            );
+        }
+
+        while (false !== ($result = $statement->fetch(\PDO::FETCH_ASSOC))) {
+            $service = EntityCreator::createEntityByArray(
+                Service::class,
+                $result
+            );
+
+            $service->setStatus(EntityCreator::createEntityByArray(
+                ResourceStatus::class,
+                $result,
+                'status_'
+            ));
+
+            $services[] = $service;
+        }
+
+        return $services;
+    }
+
     private function isAdmin(): bool
     {
         return ($this->contact !== null)
@@ -1874,21 +1999,12 @@ final class MonitoringRepositoryRDB extends AbstractRepositoryDRB implements Mon
     }
 
     /**
-     * @inheritDoc
-     */
-    public function setContact(ContactInterface $contact): MonitoringRepositoryInterface
-    {
-        $this->contact = $contact;
-        return $this;
-    }
-
-    /**
-     * @return bool Return FALSE if the contact is an admin or has at least one access group.
+     * @return bool return FALSE if the contact is an admin or has at least one access group
      */
     private function hasNotEnoughRightsToContinue(): bool
     {
         return ($this->contact !== null)
-            ? !($this->contact->isAdmin() || count($this->accessGroups) > 0)
+            ? ! ($this->contact->isAdmin() || count($this->accessGroups) > 0)
             : count($this->accessGroups) == 0;
     }
 }

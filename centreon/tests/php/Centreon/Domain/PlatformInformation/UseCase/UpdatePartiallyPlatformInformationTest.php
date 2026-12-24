@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2021 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -23,62 +23,47 @@ declare(strict_types=1);
 
 namespace Tests\Centreon\Domain\PlatformInformation\UseCase;
 
-use Centreon\Domain\PlatformInformation\Model\PlatformInformation;
-use PHPUnit\Framework\TestCase;
-use Centreon\Domain\Proxy\Interfaces\ProxyServiceInterface;
-use Tests\Centreon\Domain\PlatformInformation\Model\PlatformInformationTest;
-use Centreon\Domain\PlatformInformation\UseCase\V20\UpdatePartiallyPlatformInformation;
+use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\PlatformInformation\Interfaces\PlatformInformationReadRepositoryInterface;
-use Centreon\Domain\PlatformInformation\Interfaces\PlatformInformationRepositoryInterface;
 use Centreon\Domain\PlatformInformation\Interfaces\PlatformInformationWriteRepositoryInterface;
+use Centreon\Domain\PlatformInformation\Model\PlatformInformation;
+use Centreon\Domain\PlatformInformation\UseCase\V20\UpdatePartiallyPlatformInformation;
 use Centreon\Domain\PlatformTopology\Interfaces\PlatformTopologyServiceInterface;
+use Centreon\Domain\Proxy\Interfaces\ProxyServiceInterface;
 use Centreon\Domain\RemoteServer\Interfaces\RemoteServerServiceInterface;
+use PHPUnit\Framework\TestCase;
+use Tests\Centreon\Domain\PlatformInformation\Model\PlatformInformationTest;
 
 class UpdatePartiallyPlatformInformationTest extends TestCase
 {
-    /**
-     * @var PlatformInformationReadRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject
-     */
+    /** @var PlatformInformationReadRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $readRepository;
 
-    /**
-     * @var PlatformInformationWriteRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject
-     */
+    /** @var PlatformInformationWriteRepositoryInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $writeRepository;
 
-    /**
-     * @var PlatformInformation
-     */
+    /** @var PlatformInformation */
     private $centralInformation;
 
-    /**
-     * @var PlatformInformation
-     */
+    /** @var PlatformInformation */
     private $remoteInformation;
 
-    /**
-     * @var ProxyServiceInterface|\PHPUnit\Framework\MockObject\MockObject
-     */
+    /** @var ProxyServiceInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $proxyService;
 
-    /**
-     * @var RemoteServerServiceInterface|\PHPUnit\Framework\MockObject\MockObject
-     */
+    /** @var RemoteServerServiceInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $remoteServerService;
 
-    /**
-     * @var PlatformTopologyServiceInterface|\PHPUnit\Framework\MockObject\MockObject
-     */
+    /** @var PlatformTopologyServiceInterface|\PHPUnit\Framework\MockObject\MockObject */
     private $platformTopologyService;
 
-    /**
-     * @var array<string,bool>
-     */
+    /** @var ContactInterface|\PHPUnit\Framework\MockObject\MockObject */
+    private $user;
+
+    /** @var array<string,bool> */
     private $centralInformationRequest;
 
-    /**
-     * @var array<string, mixed>
-     */
+    /** @var array<string, mixed> */
     private $remoteInformationRequest;
 
     protected function setUp(): void
@@ -88,6 +73,7 @@ class UpdatePartiallyPlatformInformationTest extends TestCase
         $this->proxyService = $this->createMock(ProxyServiceInterface::class);
         $this->remoteServerService = $this->createMock(RemoteServerServiceInterface::class);
         $this->platformTopologyService = $this->createMock(PlatformTopologyServiceInterface::class);
+        $this->user = $this->createMock(ContactInterface::class);
         $this->centralInformation = PlatformInformationTest::createEntityForCentralInformation();
         $this->remoteInformation = PlatformInformationTest::createEntityForRemoteInformation();
         $this->centralInformationRequest = ['isRemote' => false];
@@ -99,24 +85,8 @@ class UpdatePartiallyPlatformInformationTest extends TestCase
             'apiScheme' => 'http',
             'apiPort' => 80,
             'apiPath' => 'centreon',
-            'peerValidation' => false
+            'peerValidation' => false,
         ];
-    }
-
-    /**
-     * @return UpdatePartiallyPlatformInformation
-     */
-    private function createUpdatePartiallyPlatformUseCase(): UpdatePartiallyPlatformInformation
-    {
-        $useCase = new UpdatePartiallyPlatformInformation(
-            $this->writeRepository,
-            $this->readRepository,
-            $this->proxyService,
-            $this->remoteServerService,
-            $this->platformTopologyService
-        );
-        $useCase->setEncryptionFirstKey('encryptionF0rT3st');
-        return $useCase;
     }
 
     /**
@@ -126,9 +96,15 @@ class UpdatePartiallyPlatformInformationTest extends TestCase
      */
     public function testExecuteUpdateToRemote(): void
     {
-        $this->readRepository->expects($this->any())
+        $this->user
+            ->expects($this->once())
+            ->method('isAdmin')
+            ->willReturn(true);
+        $this->readRepository
+            ->expects($this->any())
             ->method('findPlatformInformation')
             ->willReturn($this->centralInformation);
+
         $updatePartiallyPlatformInformation = $this->createUpdatePartiallyPlatformUseCase();
         $this->remoteServerService->expects($this->once())->method('convertCentralToRemote');
         $updatePartiallyPlatformInformation->execute($this->remoteInformationRequest);
@@ -141,11 +117,33 @@ class UpdatePartiallyPlatformInformationTest extends TestCase
      */
     public function testExecuteUpdateToCentral(): void
     {
+        $this->user
+            ->expects($this->once())
+            ->method('isAdmin')
+            ->willReturn(true);
         $this->readRepository->expects($this->any())
             ->method('findPlatformInformation')
             ->willReturn($this->remoteInformation);
         $updatePartiallyPlatformInformation = $this->createUpdatePartiallyPlatformUseCase();
         $this->remoteServerService->expects($this->once())->method('convertRemoteToCentral');
         $updatePartiallyPlatformInformation->execute($this->centralInformationRequest);
+    }
+
+    /**
+     * @return UpdatePartiallyPlatformInformation
+     */
+    private function createUpdatePartiallyPlatformUseCase(): UpdatePartiallyPlatformInformation
+    {
+        $useCase = new UpdatePartiallyPlatformInformation(
+            $this->writeRepository,
+            $this->readRepository,
+            $this->proxyService,
+            $this->remoteServerService,
+            $this->platformTopologyService,
+            $this->user
+        );
+        $useCase->setEncryptionFirstKey('encryptionF0rT3st');
+
+        return $useCase;
     }
 }

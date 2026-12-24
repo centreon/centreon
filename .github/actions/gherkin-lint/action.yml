@@ -1,5 +1,5 @@
 name: gherkin-lint
-
+description: "Check the linting of the gherkin files"
 inputs:
   features_path:
     description: The path to the feature files
@@ -8,10 +8,19 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Install Gherkin Lint
-      run: npm install gherkin-lint@4.2.2
-      shell: bash
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: 24
+
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        version: 10
+        run_install: |
+          cwd: ".github/actions/gherkin-lint"
+          args: [--ignore-scripts, --frozen-lockfile]
 
     - name: Run Gherkin Lint
-      run: ./node_modules/.bin/gherkin-lint -c ./.github/actions/gherkin-lint/.gherkin-lintrc ${{ inputs.features_path }}
+      env:
+        FEATURES_PATH: ${{ inputs.features_path }}
+      run: ./.github/actions/gherkin-lint/node_modules/.bin/gplint -c ./.github/actions/gherkin-lint/.gherkin-lintrc "$FEATURES_PATH"
       shell: bash

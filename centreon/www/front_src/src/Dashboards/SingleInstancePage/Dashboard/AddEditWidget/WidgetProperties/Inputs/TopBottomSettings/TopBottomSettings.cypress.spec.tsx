@@ -1,6 +1,7 @@
 import { Formik } from 'formik';
+import { createStore, Provider } from 'jotai';
 
-import { editProperties } from '../../../../hooks/useCanEditDashboard';
+import { hasEditPermissionAtom, isEditingAtom } from '../../../../atoms';
 import {
   labelBottom,
   labelDisplay,
@@ -9,31 +10,33 @@ import {
   labelShowValueLabels,
   labelTop
 } from '../../../../translatedLabels';
-
 import TopBottomSettings from './TopBottomSettings';
 
 const initializeComponent = (canEditField = true): void => {
-  cy.stub(editProperties, 'useCanEditProperties').returns({
-    canEdit: true,
-    canEditField
-  });
+  const store = createStore();
+
+  store.set(hasEditPermissionAtom, canEditField);
+  store.set(isEditingAtom, canEditField);
+
   cy.mount({
     Component: (
-      <Formik
-        initialValues={{
-          moduleName: 'widget',
-          options: {
-            topBottomSettings: {
-              numberOfValues: 10,
-              order: 'top',
-              showLabels: true
+      <Provider store={store}>
+        <Formik
+          initialValues={{
+            moduleName: 'widget',
+            options: {
+              topBottomSettings: {
+                numberOfValues: 10,
+                order: 'top',
+                showLabels: true
+              }
             }
-          }
-        }}
-        onSubmit={cy.stub()}
-      >
-        <TopBottomSettings label="" propertyName="topBottomSettings" />
-      </Formik>
+          }}
+          onSubmit={cy.stub()}
+        >
+          <TopBottomSettings label="" propertyName="topBottomSettings" />
+        </Formik>
+      </Provider>
     )
   });
 };
@@ -64,8 +67,19 @@ describe('TopBottomSettings', () => {
   it('displays the number of values when the value is changed', () => {
     initializeComponent();
 
-    cy.findByLabelText(labelNumberOfValues).clear().type('5');
-    cy.findByLabelText(labelNumberOfValues).should('have.value', '50');
+    cy.findByLabelText(labelNumberOfValues).type('{selectall}').type('5');
+
+    cy.findByLabelText(labelNumberOfValues).should('have.value', '5');
+
+    cy.makeSnapshot();
+  });
+
+  it('enforces the value to be 1 when the user manually enters 0', () => {
+    initializeComponent();
+
+    cy.findByLabelText(labelNumberOfValues).type('{selectall}').type('0');
+
+    cy.findByLabelText(labelNumberOfValues).should('have.value', '1');
 
     cy.makeSnapshot();
   });

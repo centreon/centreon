@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,6 +34,12 @@ class Command
     public const COMMAND_MAX_LENGTH = NewCommand::COMMAND_MAX_LENGTH;
     public const EXAMPLE_MAX_LENGTH = NewCommand::EXAMPLE_MAX_LENGTH;
     public const NAME_MAX_LENGTH = NewCommand::NAME_MAX_LENGTH;
+
+    /**
+     * Seconds a Centreon Monitoring Agent object may stay silent before its result is considered stale.
+     * Keep in sync with {@see \App\MonitoringConfiguration\Domain\Aggregate\DataProcessing::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD}.
+     */
+    public const CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD = 500;
 
     /**
      * @param int $id
@@ -160,5 +166,10 @@ class Command
     public function setMacros(array $macros): void
     {
         $this->macros = $macros;
+    }
+
+    public function isCentreonMonitoringAgentCommand(): bool
+    {
+        return $this->isLocked && (str_contains($this->name, 'Centreon-Monitoring-Agent') || str_contains($this->name, '-CMA-'));
     }
 }

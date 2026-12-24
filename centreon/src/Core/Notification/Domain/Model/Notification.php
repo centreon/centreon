@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,7 @@ class Notification extends NewNotification
     /**
      * @param int $id
      * @param string $name
-     * @param ConfigurationTimePeriod $timePeriod
+     * @param TimePeriod $timePeriod
      * @param bool $isActivated
      *
      * @throws \Assert\AssertionFailedException
@@ -38,8 +38,8 @@ class Notification extends NewNotification
     public function __construct(
         private readonly int $id,
         string $name,
-        ConfigurationTimePeriod $timePeriod,
-        bool $isActivated = true
+        TimePeriod $timePeriod,
+        bool $isActivated = true,
     ) {
         Assertion::positiveInt($id, 'Notification::id');
 

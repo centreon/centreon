@@ -1,18 +1,19 @@
-import { ReactNode } from 'react';
-
-import { makeStyles } from 'tss-react/mui';
-
 import {
   Button,
-  Dialog as MuiDialog,
-  DialogTitle,
-  DialogContent,
+  type ButtonProps,
+  CircularProgress,
   DialogActions,
-  DialogProps,
-  CircularProgress
+  DialogContent,
+  type DialogProps,
+  DialogTitle,
+  type DialogTitleProps,
+  Dialog as MuiDialog
 } from '@mui/material';
 
-import { DataTestAttributes } from '../@types/data-attributes';
+import type { ReactNode } from 'react';
+import { makeStyles } from 'tss-react/mui';
+
+import type { DataTestAttributes } from '../@types/data-attributes';
 
 interface StylesProps {
   contentWidth?: number;
@@ -36,6 +37,7 @@ export type Props = {
   className?: string;
   confirmDisabled?: boolean;
   contentWidth?: number;
+  dialogTitleProps?: DialogTitleProps;
   dialogActionsClassName?: string;
   dialogConfirmButtonClassName?: string;
   dialogContentClassName?: string;
@@ -46,8 +48,13 @@ export type Props = {
   labelTitle?: ReactNode;
   onCancel?: () => void;
   onClose?: () => void;
-  onConfirm: (event, value?) => void;
+  onConfirm: (
+    event: React.MouseEvent<HTMLButtonElement>,
+    value?: unknown
+  ) => void;
   open: boolean;
+  restCancelButtonProps?: ButtonProps;
+  restConfirmButtonProps?: ButtonProps;
   submitting?: boolean;
 } & DialogProps &
   DataTestAttributes;
@@ -65,27 +72,32 @@ const Dialog = ({
   confirmDisabled = false,
   cancelDisabled = false,
   submitting = false,
+  dialogTitleProps,
   dialogPaperClassName,
   dialogTitleClassName,
   dialogContentClassName,
   dialogActionsClassName,
   dialogConfirmButtonClassName,
+  restCancelButtonProps,
+  restConfirmButtonProps,
   ...rest
 }: Props): JSX.Element => {
   const { classes, cx } = useStyles({ contentWidth });
 
   return (
     <MuiDialog
+      onClose={onClose}
+      open={open}
       PaperProps={{
         className: dialogPaperClassName
       }}
-      open={open}
       scroll="paper"
-      onClose={onClose}
       {...rest}
     >
       {labelTitle && (
-        <DialogTitle className={dialogTitleClassName}>{labelTitle}</DialogTitle>
+        <DialogTitle className={dialogTitleClassName} {...dialogTitleProps}>
+          {labelTitle}
+        </DialogTitle>
       )}
       {children && (
         <DialogContent
@@ -101,6 +113,7 @@ const Dialog = ({
             data-testid="Cancel"
             disabled={cancelDisabled}
             onClick={onCancel}
+            {...restCancelButtonProps}
           >
             {labelCancel}
           </Button>
@@ -113,6 +126,7 @@ const Dialog = ({
           disabled={confirmDisabled}
           endIcon={submitting && <CircularProgress size={15} />}
           onClick={onConfirm}
+          {...restConfirmButtonProps}
         >
           {labelConfirm}
         </Button>

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,8 +25,8 @@ namespace Core\Domain\RealTime\Model\ResourceTypes;
 
 class MetaServiceResourceType extends AbstractResourceType
 {
-    public const TYPE_NAME = 'metaservice',
-                 TYPE_ID = 2;
+    public const TYPE_NAME = 'metaservice';
+    public const TYPE_ID = 2;
 
     /** @var string */
     protected string $name = self::TYPE_NAME;

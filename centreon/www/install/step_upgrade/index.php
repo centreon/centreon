@@ -22,7 +22,7 @@ if (isset($_SESSION['step'])) {
     <script type="text/javascript">jQuery.noConflict();</script>
     <script type='text/javascript'>
         jQuery().ready(function () {
-            var curstep = <?php echo $step;?>;
+            var curstep = <?php echo $step; ?>;
             jQuery('#installationContent').load('./step_upgrade/step' + curstep + '.php');
         });
 
@@ -43,14 +43,16 @@ if (isset($_SESSION['step'])) {
          * @param string url
          * @param array data
          * @param function callbackOnSuccess
+         * @param function callbackOnError
          * @return void
          */
-        function doProcess(async, url, data, callbackOnSuccess) {
+        function doProcess(async, url, data, callbackOnSuccess, callbackOnError) {
             jQuery.ajax({
                 type: 'POST',
                 url: url,
                 data: data,
                 success: callbackOnSuccess,
+                error: callbackOnError,
                 async: async
             });
         }

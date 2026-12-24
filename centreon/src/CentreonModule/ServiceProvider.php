@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,11 +30,12 @@ use Pimple\Psr11\ServiceLocator;
 class ServiceProvider implements AutoloadServiceProviderInterface
 {
     public const CENTREON_MODULE = 'centreon.module';
+    public const CENTREON_MODULE_CHANGE_GUARD = 'centreon.module.change_guard';
 
     /**
      * Register services.
      *
-     * @param \Pimple\Container $pimple
+     * @param Container $pimple
      */
     public function register(Container $pimple): void
     {
@@ -63,6 +64,15 @@ class ServiceProvider implements AutoloadServiceProviderInterface
 
             return new Service\CentreonModuleService($locator);
         };
+
+        $pimple[static::CENTREON_MODULE_CHANGE_GUARD] = fn (Container $container): Service\ModuleChangeGuard => new Service\ModuleChangeGuard(
+            $container[\CentreonLegacy\ServiceProvider::CENTREON_LEGACY_LOCK_FACTORY],
+            $container[\CentreonLegacy\ServiceProvider::CENTREON_LEGACY_PENDING_CACHE_CLEAR],
+            $container[\CentreonLegacy\ServiceProvider::CENTREON_LEGACY_CACHE_CLEARER],
+            static function (): void {
+                sleep(1);
+            },
+        );
     }
 
     public static function order(): int

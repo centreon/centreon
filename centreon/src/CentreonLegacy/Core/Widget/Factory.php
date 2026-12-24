@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,7 +40,7 @@ class Factory
     }
 
     /**
-     * @return \CentreonLegacy\Core\Widget\Information
+     * @return Information
      */
     public function newInformation()
     {
@@ -50,7 +50,7 @@ class Factory
     /**
      * @param string $widgetDirectory
      *
-     * @return \CentreonLegacy\Core\Widget\Installer
+     * @return Installer
      */
     public function newInstaller($widgetDirectory)
     {
@@ -60,7 +60,7 @@ class Factory
     /**
      * @param string $widgetDirectory
      *
-     * @return \CentreonLegacy\Core\Widget\Upgrader
+     * @return Upgrader
      */
     public function newUpgrader($widgetDirectory)
     {
@@ -70,7 +70,7 @@ class Factory
     /**
      * @param string $widgetDirectory
      *
-     * @return \CentreonLegacy\Core\Widget\Remover
+     * @return Remover
      */
     public function newRemover($widgetDirectory)
     {

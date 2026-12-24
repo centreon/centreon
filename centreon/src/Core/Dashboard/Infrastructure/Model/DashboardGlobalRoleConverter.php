@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,6 +33,23 @@ class DashboardGlobalRoleConverter
             DashboardGlobalRole::Administrator => 'administrator',
             DashboardGlobalRole::Creator => 'creator',
             DashboardGlobalRole::Viewer => 'viewer',
+        };
+    }
+
+    /**
+     * @param string $role
+     *
+     * @throws \UnexpectedValueException
+     *
+     * @return DashboardGlobalRole
+     */
+    public static function fromString(string $role): DashboardGlobalRole
+    {
+        return match ($role) {
+            'Administrator' => DashboardGlobalRole::Administrator,
+            'Creator' => DashboardGlobalRole::Creator,
+            'Viewer' => DashboardGlobalRole::Viewer,
+            default => throw new \UnexpectedValueException('Invalid role provided'),
         };
     }
 }

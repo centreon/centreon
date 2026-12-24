@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,15 +25,9 @@ namespace Core\Security\Vault\Application\UseCase\FindVaultConfiguration;
 
 final class FindVaultConfigurationResponse
 {
-    /**
-     * @var array{
-     *  id: int,
-     *  name: string,
-     *  vault_id: int,
-     *  url: string,
-     *  port: int,
-     *  root_path: string
-     * }
-     */
-    public array $vaultConfiguration;
+    public string $address = '';
+
+    public int $port = 443;
+
+    public string $rootPath = '';
 }

@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -24,19 +24,21 @@ namespace Tests\Security;
 use PHPUnit\Framework\TestCase;
 use Security\Encryption;
 
+/**
+ * Class
+ *
+ * @class EncryptionTest
+ * @package Tests\Security
+ */
 class EncryptionTest extends TestCase
 {
-    /**
-     * @var string
-     */
+    /** @var string */
     private $firstKey;
-    /**
-     * @var string
-     */
+
+    /** @var string */
     private $secondKey;
-    /**
-     * @var string
-     */
+
+    /** @var string */
     private $falseKey;
 
     public function setUp(): void
@@ -92,10 +94,15 @@ class EncryptionTest extends TestCase
         $encryption->crypt($this->falseKey);
     }
 
-    public function testWarningOnBadHashAlgorihtmWhileEncryption(): void
+    public function testWarningOnBadHashAlgorithmWhileEncryption(): void
     {
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('openssl_cipher_iv_length(): Unknown cipher algorithm');
+
+        set_error_handler(function ($errNo, $errStr, ...$args): void {
+            throw new \Exception($errStr);
+            restore_error_handler();
+        });
         $encryption = (new Encryption('bad-algorithm'))
             ->setFirstKey($this->secondKey)
             ->setSecondKey($this->secondKey);
@@ -140,10 +147,15 @@ class EncryptionTest extends TestCase
         $encryption->decrypt($this->falseKey);
     }
 
-    public function testWarningOnBadHashAlgorihtmWhileDecryption(): void
+    public function testWarningOnBadHashAlgorithmWhileDecryption(): void
     {
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('openssl_cipher_iv_length(): Unknown cipher algorithm');
+
+        set_error_handler(function ($errNo, $errStr, ...$args): void {
+            throw new \Exception($errStr);
+            restore_error_handler();
+        });
         $encryption = (new Encryption('bad-algorithm'))
             ->setFirstKey($this->secondKey)
             ->setSecondKey($this->secondKey);

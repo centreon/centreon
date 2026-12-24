@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,7 @@ use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Entity\EntityValidator;
 use Centreon\Domain\Exception\EntityNotFoundException;
 use Centreon\Domain\Monitoring\Resource as ResourceEntity;
+use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 use FOS\RestBundle\View\View;
 use JMS\Serializer\DeserializationContext;
 use JMS\Serializer\Exception\ValidationFailedException;
@@ -49,17 +50,15 @@ class CheckController extends AbstractController
     public const SERIALIZER_GROUPS_SERVICE = ['check_service'];
     public const SERIALIZER_GROUPS_HOST_ADD = ['check_host', 'check_host_add'];
 
-    /** @var CheckServiceInterface */
-    private CheckServiceInterface $checkService;
-
     /**
      * CheckController constructor.
      *
      * @param CheckServiceInterface $checkService
      */
-    public function __construct(CheckServiceInterface $checkService)
-    {
-        $this->checkService = $checkService;
+    public function __construct(
+        private CheckServiceInterface $checkService,
+        private ReadAccessGroupRepositoryInterface $readAccessGroupRepository,
+    ) {
     }
 
     /**
@@ -76,7 +75,7 @@ class CheckController extends AbstractController
     public function checkHosts(
         Request $request,
         EntityValidator $entityValidator,
-        SerializerInterface $serializer
+        SerializerInterface $serializer,
     ): View {
         $this->denyAccessUnlessGrantedForApiRealtime();
 
@@ -140,7 +139,7 @@ class CheckController extends AbstractController
     public function checkServices(
         Request $request,
         EntityValidator $entityValidator,
-        SerializerInterface $serializer
+        SerializerInterface $serializer,
     ): View {
         $this->denyAccessUnlessGrantedForApiRealtime();
 
@@ -206,7 +205,7 @@ class CheckController extends AbstractController
         Request $request,
         EntityValidator $entityValidator,
         SerializerInterface $serializer,
-        int $hostId
+        int $hostId,
     ): View {
         $this->denyAccessUnlessGrantedForApiRealtime();
 
@@ -268,7 +267,7 @@ class CheckController extends AbstractController
         EntityValidator $entityValidator,
         SerializerInterface $serializer,
         int $hostId,
-        int $serviceId
+        int $serviceId,
     ): View {
         $this->denyAccessUnlessGrantedForApiRealtime();
 
@@ -332,7 +331,7 @@ class CheckController extends AbstractController
         Request $request,
         EntityValidator $entityValidator,
         SerializerInterface $serializer,
-        int $metaId
+        int $metaId,
     ): View {
         $this->denyAccessUnlessGrantedForApiRealtime();
 
@@ -394,6 +393,18 @@ class CheckController extends AbstractController
          * @var Contact $user
          */
         $user = $this->getUser();
+
+        if ($user->isAdmin() === false) {
+            $accessGroups = $this->readAccessGroupRepository->findByContact($user);
+            $accessGroupIds = array_map(
+                fn ($accessGroup) => $accessGroup->getId(),
+                $accessGroups
+            );
+
+            if ($this->readAccessGroupRepository->hasAccessToResources($accessGroupIds) === false) {
+                return $this->view(null, Response::HTTP_FORBIDDEN);
+            }
+        }
 
         $payload = $this->validateAndRetrieveDataSent($request, self::CHECK_RESOURCES_PAYLOAD_VALIDATION_FILE);
         $check = $this->createCheckFromPayload($payload);

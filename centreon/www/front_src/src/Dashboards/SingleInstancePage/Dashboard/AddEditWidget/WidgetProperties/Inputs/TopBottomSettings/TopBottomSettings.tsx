@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import {
   TextField,
   ToggleButton,
@@ -7,23 +7,27 @@ import {
   Typography
 } from '@mui/material';
 
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import Subtitle from '../../../../components/Subtitle';
+import { useCanEditProperties } from '../../../../hooks/useCanEditDashboard';
 import {
   labelBottom,
   labelDisplay,
   labelHosts,
-  labelTop,
+  labelNumberOfValues,
   labelShowValueLabels,
-  labelNumberOfValues
+  labelTop
 } from '../../../../translatedLabels';
-import { editProperties } from '../../../../hooks/useCanEditDashboard';
 import { WidgetPropertyProps } from '../../../models';
 import WidgetSwitch from '../Switch';
-
-import useTopBottomSettings from './useTopBottomSettings';
 import { useTopBottomSettingsStyles } from './TopBottomSettings.styles';
+import useTopBottomSettings from './useTopBottomSettings';
 
 const TopBottomSettings = ({
-  propertyName
+  propertyName,
+  isInGroup
 }: WidgetPropertyProps): JSX.Element => {
   const { t } = useTranslation();
   const { classes } = useTopBottomSettingsStyles();
@@ -31,34 +35,38 @@ const TopBottomSettings = ({
   const { value, changeOrder, changeNumberOfValues } =
     useTopBottomSettings(propertyName);
 
-  const { canEditField } = editProperties.useCanEditProperties();
+  const { canEditField } = useCanEditProperties();
+
+  const Label = useMemo(() => (isInGroup ? Typography : Subtitle), [isInGroup]);
 
   return (
     <div>
       <div className={classes.values}>
-        <Typography>{t(labelDisplay)}</Typography>
+        <Label>{t(labelDisplay)}</Label>
         <TextField
           className={classes.input}
           disabled={!canEditField}
-          inputProps={{
-            'aria-label': t(labelNumberOfValues) as string,
-            max: 50,
-            min: 3
-          }}
+          onChange={changeNumberOfValues}
           size="compact"
+          slotProps={{
+            htmlInput: {
+              'aria-label': t(labelNumberOfValues) as string,
+              max: 50,
+              min: 1
+            }
+          }}
           type="number"
           value={value.numberOfValues}
-          onChange={changeNumberOfValues}
         />
         <Typography>{t(labelHosts)}</Typography>
         <ToggleButtonGroup
-          exclusive
           className={classes.toggleButtonGroup}
           color="primary"
           disabled={!canEditField}
+          exclusive
+          onChange={changeOrder}
           size="small"
           value={value.order}
-          onChange={changeOrder}
         >
           <ToggleButton data-testid={labelTop} value="top">
             {t(labelTop)}

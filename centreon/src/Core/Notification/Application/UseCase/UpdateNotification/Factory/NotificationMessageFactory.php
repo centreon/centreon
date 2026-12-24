@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,15 +24,15 @@ declare(strict_types=1);
 namespace Core\Notification\Application\UseCase\UpdateNotification\Factory;
 
 use Core\Notification\Application\Exception\NotificationException;
-use Core\Notification\Domain\Model\NotificationChannel;
-use Core\Notification\Domain\Model\NotificationMessage;
+use Core\Notification\Domain\Model\Channel;
+use Core\Notification\Domain\Model\Message;
 
 class NotificationMessageFactory
 {
     /**
      * Create a NotificationMessage.
      *
-     * @param NotificationChannel $messageType
+     * @param Channel $messageType
      * @param array{
      *     channel: string,
      *     subject: string,
@@ -42,11 +42,11 @@ class NotificationMessageFactory
      *
      * @throws \Assert\AssertionFailedException
      *
-     * @return NotificationMessage
+     * @return Message
      */
-    public static function create(NotificationChannel $messageType, array $message): NotificationMessage
+    public static function create(Channel $messageType, array $message): Message
     {
-        return new NotificationMessage(
+        return new Message(
             $messageType,
             $message['subject'],
             $message['message'],
@@ -66,17 +66,17 @@ class NotificationMessageFactory
      *
      * @throws \Assert\AssertionFailedException
      *
-     * @return NotificationMessage[]
+     * @return Message[]
      */
     public static function createMultipleMessage(array $messages): array
     {
-        if (empty($messages)) {
+        if ($messages === []) {
             throw NotificationException::emptyArrayNotAllowed('message');
         }
 
         $newMessages = [];
         foreach ($messages as $message) {
-            $messageType = NotificationChannel::from($message['channel']);
+            $messageType = Channel::from($message['channel']);
             // If multiple message with same type are defined, only the last one of each type is kept
             $newMessages[$messageType->value] = self::create($messageType, $message);
         }

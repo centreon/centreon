@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,13 +26,13 @@ use JsonSerializable;
 
 class ModuleDetailEntity implements JsonSerializable
 {
-    /** @var \CentreonModule\Infrastructure\Entity\Module */
+    /** @var Module */
     private $entity;
 
     /**
      * Construct.
      *
-     * @param \CentreonModule\Infrastructure\Entity\Module $entity
+     * @param Module $entity
      */
     public function __construct(Module $entity)
     {
@@ -40,28 +40,6 @@ class ModuleDetailEntity implements JsonSerializable
     }
 
     /**
-     * @OA\Schema(
-     *   schema="ModuleDetailEntity",
-     *
-     *       @OA\Property(property="id", type="integer"),
-     *       @OA\Property(property="type", type="string", enum={"module","widget"}),
-     *       @OA\Property(property="title", type="string"),
-     *       @OA\Property(property="description", type="string"),
-     *       @OA\Property(property="label", type="string"),
-     *       @OA\Property(property="stability", type="string"),
-     *       @OA\Property(property="version", type="object",
-     *          @OA\Property(property="current", type="string"),
-     *          @OA\Property(property="available", type="string"),
-     *          @OA\Property(property="outdated", type="boolean"),
-     *          @OA\Property(property="installed", type="boolean")
-     *       ),
-     *       @OA\Property(property="is_internal", type="boolean"),
-     *       @OA\Property(property="license", type="string"),
-     *       @OA\Property(property="images", type="array", items={"string"}),
-     *       @OA\Property(property="last_update", type="string"),
-     *       @OA\Property(property="release_note", type="string")
-     * )
-     *
      * JSON serialization of entity
      *
      * @return array<string,mixed>

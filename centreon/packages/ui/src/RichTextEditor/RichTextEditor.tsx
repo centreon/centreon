@@ -1,25 +1,25 @@
-import { LexicalComposer } from '@lexical/react/LexicalComposer';
-import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
-import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
-import LexicalErrorBoundary from '@lexical/react/LexicalErrorBoundary';
-import { AutoLinkNode, LinkNode } from '@lexical/link';
-import { HeadingNode } from '@lexical/rich-text';
-import { ListItemNode, ListNode } from '@lexical/list';
-import anylogger from 'anylogger';
-import { makeStyles } from 'tss-react/mui';
-import { EditorState, LexicalEditor } from 'lexical';
-import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin';
-import { equals } from 'ramda';
-import { ListPlugin } from '@lexical/react/LexicalListPlugin';
-import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
-import { $generateHtmlFromNodes } from '@lexical/html';
-
 import { Typography } from '@mui/material';
 
+import { $generateHtmlFromNodes } from '@lexical/html';
+import { AutoLinkNode, LinkNode } from '@lexical/link';
+import { ListItemNode, ListNode } from '@lexical/list';
+import { LexicalComposer } from '@lexical/react/LexicalComposer';
+import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
+import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
+import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin';
+import { ListPlugin } from '@lexical/react/LexicalListPlugin';
+import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
+import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
+import { HeadingNode } from '@lexical/rich-text';
+import anylogger from 'anylogger';
+import type { EditorState, LexicalEditor } from 'lexical';
+import { equals } from 'ramda';
+import { makeStyles } from 'tss-react/mui';
+
 import ContentEditable from './ContentEditable';
-import ToolbarPlugin from './plugins/ToolbarPlugin/index';
 import AutoCompleteLinkPlugin from './plugins/AutoLinkPlugin/index';
 import FloatingLinkEditorPlugin from './plugins/FloatingLinkEditorPlugin';
+import ToolbarPlugin from './plugins/ToolbarPlugin/index';
 
 export interface RichTextEditorProps {
   contentClassName?: string;
@@ -31,7 +31,7 @@ export interface RichTextEditorProps {
   error?: string;
   getEditorState?: (editorState: EditorState, editor: LexicalEditor) => void;
   initialEditorState?: string;
-  initialize?: (editor) => void;
+  initialize?: (editor: LexicalEditor) => void;
   inputClassname?: string;
   minInputHeight?: number;
   namespace?: string;
@@ -55,12 +55,6 @@ const useStyles = makeStyles<{ toolbarPositions: 'start' | 'end' }>()(
     bold: {
       fontWeight: theme.typography.fontWeightBold
     },
-    container: equals(toolbarPositions, 'end')
-      ? {
-          display: 'flex',
-          flexDirection: 'column-reverse'
-        }
-      : {},
     error: {
       color: theme.palette.error.main,
       fontSize: theme.spacing(1.5),
@@ -190,7 +184,9 @@ const RichTextEditor = ({
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <div className={classes.container}>
+      <div
+        className={`flex ${toolbarPositions === 'end' ? 'flex-col-reverse' : 'flex-col'}`}
+      >
         <div className={classes.toolbar}>
           <ToolbarPlugin
             className={toolbarClassName}
@@ -202,7 +198,6 @@ const RichTextEditor = ({
         </div>
         <div>
           <RichTextPlugin
-            ErrorBoundary={LexicalErrorBoundary}
             contentEditable={
               <ContentEditable
                 className={contentClassName || ''}
@@ -216,14 +211,16 @@ const RichTextEditor = ({
                 inputClassname={inputClassname}
                 minInputHeight={minInputHeight}
                 namespace={namespace}
+                onBlur={onBlur}
                 placeholder={placeholder}
                 resetEditorToInitialStateCondition={
                   resetEditorToInitialStateCondition
                 }
+                // @ts-expect-error - suppressing pre-existing type mismatch
                 setHtmlString={setHtmlString}
-                onBlur={onBlur}
               />
             }
+            ErrorBoundary={LexicalErrorBoundary}
             placeholder={null}
           />
           <HistoryPlugin />

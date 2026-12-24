@@ -1,0 +1,48 @@
+name: frontend-type-check
+description: Type check Frontend
+inputs:
+  frontend_directory:
+    description: "The frontend source directory"
+    required: true
+  dependencies_lock_file:
+    description: "The frontend dependencies lock file path"
+    required: true
+
+runs:
+  using: "composite"
+
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        version: 10
+        run_install: false
+
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: 24
+
+    - uses: ./.github/actions/pnpm-cache
+      with:
+        dependencies_lock_file: ${{ inputs.dependencies_lock_file }}
+
+    - name: Install dependencies
+      run: |
+        pnpm install \
+          --frozen-lockfile \
+          --config.trustPolicy=no-downgrade \
+          --config.minimumReleaseAge=2880 \
+          --config.blockExoticSubdeps=true
+      working-directory: ${{ env.FRONTEND_DIRECTORY }}
+      shell: bash
+      env:
+        FRONTEND_DIRECTORY: ${{ inputs.frontend_directory }}
+        CYPRESS_INSTALL_BINARY: "0"
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
+
+    - name: Type check
+      env:
+        FRONTEND_DIRECTORY: ${{ inputs.frontend_directory }}
+      run: pnpm type-check
+      working-directory: ${{ env.FRONTEND_DIRECTORY }}
+      shell: bash

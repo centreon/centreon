@@ -1,52 +1,44 @@
 <?php
 
 /*
- * Copyright 2005-2020 CENTREON
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give CENTREON
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of CENTREON choice, provided that
- * CENTREON also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
- *
- * For more information : command@centreon.com
+ * For more information : contact@centreon.com
  *
  */
 
 namespace CentreonClapi;
 
+use CentreonDB;
+use PDO;
+use PDOException;
 
+/**
+ * Class
+ *
+ * @class CentreonUtils
+ * @package CentreonClapi
+ */
 class CentreonUtils
 {
-    /**
-     * @var string
-     */
+    public const INVALID_GEO_COORDS = 'Invalid geo coords';
+
+    /** @var string */
     private static $clapiUserName;
 
-    /**
-     * @var int
-     */
+    /** @var int */
     private static $clapiUserId;
 
     /**
@@ -57,42 +49,48 @@ class CentreonUtils
      */
     public static function convertSpecialPattern($pattern)
     {
-        $pattern = str_replace("#S#", "/", $pattern);
-        $pattern = str_replace("#BS#", "\\", $pattern);
-        $pattern = str_replace("#BR#", "\n", $pattern);
-        return $pattern;
+        $pattern = str_replace('#S#', '/', $pattern);
+        $pattern = str_replace('#BS#', '\\', $pattern);
+
+        return str_replace('#BR#', "\n", $pattern);
     }
 
     /**
-     * @param $imagename
+     * @param string $imagename
      * @param CentreonDB|null $db
+     *
+     * @throws PDOException
      * @return int|null
      */
     public static function getImageId($imagename, $db = null)
     {
         if (is_null($db)) {
-            $db = new \CentreonDB('centreon');
+            $db = new CentreonDB('centreon');
         }
         $tab = preg_split("/\//", $imagename);
-        isset($tab[0]) ? $dirname = $tab[0] : $dirname = null;
-        isset($tab[1]) ? $imagename = $tab[1] : $imagename = null;
+        $dirname = $tab[0] ?? null;
+        $imagename = $tab[1] ?? null;
 
-        if (!isset($imagename) || !isset($dirname)) {
+        if (! isset($imagename) || ! isset($dirname)) {
             return null;
         }
 
-        $query = "SELECT img.img_id FROM view_img_dir dir, view_img_dir_relation rel, view_img img " .
-            "WHERE dir.dir_id = rel.dir_dir_parent_id " .
-            "AND rel.img_img_id = img.img_id " .
-            "AND img.img_path = '" . $imagename . "' " .
-            "AND dir.dir_name = '" . $dirname . "' " .
-            "LIMIT 1";
-        $res = $db->query($query);
+        $query = 'SELECT img.img_id FROM view_img_dir dir, view_img_dir_relation rel, view_img img '
+            . 'WHERE dir.dir_id = rel.dir_dir_parent_id '
+            . 'AND rel.img_img_id = img.img_id '
+            . 'AND img.img_path = :imagename '
+            . 'AND dir.dir_name = :dirname '
+            . 'LIMIT 1';
+        $stmt = $db->prepare($query);
+        $stmt->bindValue(':imagename', $imagename, PDO::PARAM_STR);
+        $stmt->bindValue(':dirname', $dirname, PDO::PARAM_STR);
+        $stmt->execute();
         $img_id = null;
-        $row = $res->fetchRow();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (isset($row['img_id']) && $row['img_id']) {
-            $img_id = (int)$row['img_id'];
+            $img_id = (int) $row['img_id'];
         }
+
         return $img_id;
     }
 
@@ -104,44 +102,60 @@ class CentreonUtils
      */
     public static function convertLineBreak($str)
     {
-        $str = str_replace("\r\n", "<br/>", $str);
-        $str = str_replace("\n", "<br/>", $str);
-        return $str;
+        $str = str_replace("\r\n", '<br/>', $str);
+
+        return str_replace("\n", '<br/>', $str);
     }
 
     /**
+     * Returns the stored form of geographic coordinates given to CLAPI.
      *
-     * @param $coords -90.0,180.0
-     * @return bool
+     * @param string $coords
+     *
+     * @throws CentreonClapiException
+     *
+     * @return string|null null when the value is empty or whitespace only, to clear the coordinates
      */
-    public static function validateGeoCoords($coords): bool
+    public static function normalizeGeoCoords(string $coords): ?string
     {
-        if (
-            preg_match(
-                '/^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$/',
-                $coords
-            )
-        ) {
-            return true;
+        try {
+            return \CentreonUtils::normalizeGeoCoords($coords);
+        } catch (\InvalidArgumentException) {
+            throw new CentreonClapiException(self::INVALID_GEO_COORDS);
         }
-        return false;
     }
 
-    public static function setUserName($userName)
+    /**
+     * @param string $userName
+     *
+     * @return void
+     */
+    public static function setUserName($userName): void
     {
         self::$clapiUserName = $userName;
     }
 
+    /**
+     * @return string
+     */
     public static function getUserName()
     {
         return self::$clapiUserName;
     }
 
-    public static function setUserId($userId)
+    /**
+     * @param int $userId
+     *
+     * @return void
+     */
+    public static function setUserId($userId): void
     {
         self::$clapiUserId = $userId;
     }
 
+    /**
+     * @return int
+     */
     public static function getuserId()
     {
         return self::$clapiUserId;

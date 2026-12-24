@@ -1,9 +1,8 @@
 import { buildListingEndpoint } from '../../../..';
-import { SelectEntry } from '../..';
-import { Listing } from '../../../../api/models';
-
-import SingleConnectedAutocompleteField from './Single';
+import type { Listing } from '../../../../api/models';
+import type { SelectEntry } from '../..';
 import MultiConnectedAutocompleteField from './Multi';
+import SingleConnectedAutocompleteField from './Single';
 
 export default {
   title: 'InputField/Autocomplete/Connected'
@@ -37,11 +36,12 @@ const getEndpoint = ({ endpoint, parameters }): string =>
 
 const mockSearch = (page: number): object => ({
   delay: 1000,
+  headers: { 'Content-Type': 'application/json' },
   method: 'GET',
   response: (request): Listing<SelectEntry> => {
     const { searchParams } = request;
 
-    return buildResult(parseInt(searchParams.page || '0', 10));
+    return buildResult(Number.parseInt(searchParams.page || '0', 10));
   },
   status: 200,
   url: `/endpoint?page=${page}&search=`
@@ -54,7 +54,7 @@ const getMockData = (): Array<object> => [
     response: (request): Listing<SelectEntry> => {
       const { searchParams } = request;
 
-      return buildResult(parseInt(searchParams.page || '0', 10));
+      return buildResult(Number.parseInt(searchParams.page || '0', 10));
     },
     status: 200,
     url: '/endpoint?page='

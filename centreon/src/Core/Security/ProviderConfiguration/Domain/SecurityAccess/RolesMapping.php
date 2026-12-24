@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -138,7 +138,7 @@ class RolesMapping implements SecurityAccessInterface
             throw AclConditionsException::invalidAclConditions();
         }
         $configuredClaimValues = $aclConditions->getClaimValues();
-        if ($aclConditions->onlyFirstRoleIsApplied() && ! empty($configuredClaimValues)) {
+        if ($aclConditions->onlyFirstRoleIsApplied() && $configuredClaimValues !== []) {
             foreach ($configuredClaimValues as $claimValue) {
                 if (in_array($claimValue, $conditions, true)) {
                     $this->conditionMatches = [$claimValue];
@@ -149,7 +149,7 @@ class RolesMapping implements SecurityAccessInterface
             $this->conditionMatches = array_intersect($conditions, $configuredClaimValues);
         }
 
-        if (empty($this->conditionMatches)) {
+        if ($this->conditionMatches === []) {
             $this->error(
                 'Configured attribute value not found in roles mapping configuration',
                 [

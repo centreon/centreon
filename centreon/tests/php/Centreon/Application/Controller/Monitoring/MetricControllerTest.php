@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,34 +21,38 @@
 
 namespace Tests\Centreon\Application\Controller\Monitoring;
 
-use Centreon\Domain\Contact\Contact;
-use Centreon\Domain\Monitoring\Host;
-use Centreon\Domain\Monitoring\Service;
 use Centreon\Application\Controller\Monitoring\MetricController;
+use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Exception\EntityNotFoundException;
-use Centreon\Domain\Monitoring\Metric\Interfaces\MetricServiceInterface;
+use Centreon\Domain\Monitoring\Host;
 use Centreon\Domain\Monitoring\Interfaces\MonitoringServiceInterface;
+use Centreon\Domain\Monitoring\Metric\Interfaces\MetricServiceInterface;
+use Centreon\Domain\Monitoring\Service;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
-use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use FOS\RestBundle\View\View;
+use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use FOS\RestBundle\View\View;
-use Psr\Container\ContainerInterface;
-use PHPUnit\Framework\TestCase;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 class MetricControllerTest extends TestCase
 {
     protected $adminContact;
 
     protected $host;
+
     protected $service;
 
     protected $metrics;
+
     protected $start;
+
     protected $end;
 
     protected $monitoringService;
+
     protected $metricService;
 
     protected $container;
@@ -56,6 +60,7 @@ class MetricControllerTest extends TestCase
     protected $requestParameters;
 
     protected array $normalizedPerformanceMetrics = [];
+
     protected array $status = [];
 
     protected function setUp(): void
@@ -125,12 +130,6 @@ class MetricControllerTest extends TestCase
             ->willReturn(true);
         $this->container->expects($this->any())
             ->method('get')
-            ->withConsecutive(
-                [$this->equalTo('security.authorization_checker')],
-                [$this->equalTo('security.token_storage')],
-                [$this->equalTo('security.token_storage')],
-                [$this->equalTo('security.token_storage')]
-            )
             ->willReturnOnConsecutiveCalls($authorizationChecker, $tokenStorage, $tokenStorage, $tokenStorage);
 
         $this->requestParameters = $this->createMock(RequestParametersInterface::class);
@@ -139,7 +138,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceMetrics with not found host
      */
-    public function testGetServiceMetricsNotFoundHost()
+    public function testGetServiceMetricsNotFoundHost(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -156,7 +155,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceMetrics with not found service
      */
-    public function testGetServiceMetricsNotFoundService()
+    public function testGetServiceMetricsNotFoundService(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -176,7 +175,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceMetrics which succeed
      */
-    public function testGetServiceMetricsSucceed()
+    public function testGetServiceMetricsSucceed(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -204,7 +203,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceStatus with not found host
      */
-    public function testGetServiceStatusNotFoundHost()
+    public function testGetServiceStatusNotFoundHost(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -221,7 +220,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceStatus with not found service
      */
-    public function testGetServiceStatusNotFoundService()
+    public function testGetServiceStatusNotFoundService(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -241,7 +240,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceStatus which succeed
      */
-    public function testGetServiceStatusSucceed()
+    public function testGetServiceStatusSucceed(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -269,7 +268,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServicePerformanceMetrics with not found host
      */
-    public function testGetServicePerformanceMetricsNotFoundHost()
+    public function testGetServicePerformanceMetricsNotFoundHost(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -286,7 +285,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServicePerformanceMetrics with not found service
      */
-    public function testGetServicePerformanceMetricsNotFoundService()
+    public function testGetServicePerformanceMetricsNotFoundService(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -306,7 +305,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServicePerformanceMetrics with wrong start date format
      */
-    public function testGetServicePerformanceMetricsWrongStartDate()
+    public function testGetServicePerformanceMetricsWrongStartDate(): void
     {
         $this->requestParameters->expects($this->exactly(2))
             ->method('getExtraParameter')
@@ -323,7 +322,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServicePerformanceMetrics with wrong end date format
      */
-    public function testGetServicePerformanceMetricsWrongEndDate()
+    public function testGetServicePerformanceMetricsWrongEndDate(): void
     {
         $this->requestParameters->expects($this->exactly(2))
             ->method('getExtraParameter')
@@ -337,10 +336,10 @@ class MetricControllerTest extends TestCase
         $metricController->getServicePerformanceMetrics($this->requestParameters, 1, 1);
     }
 
-     /**
+    /**
      * test getServicePerformanceMetrics with start date greater than end date
      */
-    public function testGetServicePerformanceMetricsWrongDateRange()
+    public function testGetServicePerformanceMetricsWrongDateRange(): void
     {
         $this->requestParameters->expects($this->exactly(2))
             ->method('getExtraParameter')
@@ -357,7 +356,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServicePerformanceMetrics which succeed
      */
-    public function testGetServicePerformanceMetricsSucceed()
+    public function testGetServicePerformanceMetricsSucceed(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -385,7 +384,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceStatusMetrics with not found host
      */
-    public function testGetServiceStatusMetricsNotFoundHost()
+    public function testGetServiceStatusMetricsNotFoundHost(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -402,7 +401,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceStatusMetrics with not found service
      */
-    public function testGetServiceStatusMetricsNotFoundService()
+    public function testGetServiceStatusMetricsNotFoundService(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')
@@ -422,7 +421,7 @@ class MetricControllerTest extends TestCase
     /**
      * test getServiceStatusMetrics which succeed
      */
-    public function testGetServiceStatusMetricsSucceed()
+    public function testGetServiceStatusMetricsSucceed(): void
     {
         $this->monitoringService->expects($this->once())
             ->method('findOneHost')

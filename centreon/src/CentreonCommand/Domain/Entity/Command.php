@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +21,7 @@
 
 namespace CentreonCommand\Domain\Entity;
 
-use Symfony\Component\Serializer\Annotation as Serializer;
+use Symfony\Component\Serializer\Attribute as Serializer;
 
 /**
  * Command entity.
@@ -37,18 +37,12 @@ class Command
     public const TYPE_MISC = 3;
     public const TYPE_DISCOVERY = 4;
 
-    /**
-     * @Serializer\Groups({Command::SERIALIZER_GROUP_LIST})
-     *
-     * @var int an identification of entity
-     */
+    /** @var int an identification of entity */
+    #[Serializer\Groups([Command::SERIALIZER_GROUP_LIST])]
     private $id;
 
-    /**
-     * @Serializer\Groups({Command::SERIALIZER_GROUP_LIST})
-     *
-     * @var string
-     */
+    /** @var string */
+    #[Serializer\Groups([Command::SERIALIZER_GROUP_LIST])]
     private $name;
 
     /**

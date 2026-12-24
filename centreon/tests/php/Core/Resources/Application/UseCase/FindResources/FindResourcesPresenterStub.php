@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,8 +31,8 @@ class FindResourcesPresenterStub implements FindResourcesPresenterInterface
 {
     public FindResourcesResponse|ResponseStatusInterface $data;
 
-    public function presentResponse(FindResourcesResponse|ResponseStatusInterface $data): void
+    public function presentResponse(FindResourcesResponse|ResponseStatusInterface $response): void
     {
-        $this->data = $data;
+        $this->data = $response;
     }
 }

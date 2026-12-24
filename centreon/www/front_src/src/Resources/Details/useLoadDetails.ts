@@ -1,24 +1,22 @@
+import { getData, useRequest } from '@centreon/ui';
+
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { always, ifElse, isNil, pathEq, pathOr } from 'ramda';
 import { useEffect } from 'react';
-
-import { isNil, ifElse, pathEq, always, pathOr } from 'ramda';
 import { useTranslation } from 'react-i18next';
-import { useAtomValue, useSetAtom, useAtom } from 'jotai';
 
-import { useRequest, getData } from '@centreon/ui';
-
-import {
-  labelNoResourceFound,
-  labelSomethingWentWrong
-} from '../translatedLabels';
-import useTimePeriod from '../Graph/Performance/TimePeriods/useTimePeriod';
+import { resourceDetailsDecoder } from '../decoders';
 import {
   customTimePeriodAtom,
   getNewCustomTimePeriod,
   resourceDetailsUpdatedAtom,
   selectedTimePeriodAtom
 } from '../Graph/Performance/TimePeriods/timePeriodAtoms';
-
-import { ResourceDetails } from './models';
+import useTimePeriod from '../Graph/Performance/TimePeriods/useTimePeriod';
+import {
+  labelNoResourceFound,
+  labelSomethingWentWrong
+} from '../translatedLabels';
 import {
   clearSelectedResourceDerivedAtom,
   detailsAtom,
@@ -26,6 +24,7 @@ import {
   selectedResourcesDetailsAtom,
   selectedResourceUuidAtom
 } from './detailsAtoms';
+import { ResourceDetails } from './models';
 import { ChangeCustomTimePeriodProps } from './tabs/Graph/models';
 
 export interface DetailsState {
@@ -37,12 +36,15 @@ const useLoadDetails = (): DetailsState => {
   const { t } = useTranslation();
 
   const { sendRequest, sending } = useRequest<ResourceDetails>({
+    decoder: resourceDetailsDecoder,
     getErrorMessage: ifElse(
       pathEq(404, ['response', 'status']),
       always(t(labelNoResourceFound)),
       pathOr(t(labelSomethingWentWrong), ['response', 'data', 'message'])
     ),
-    request: getData
+    request: getData as unknown as (
+      token: import('axios').CancelToken
+    ) => (params?: unknown) => Promise<ResourceDetails>
   });
 
   const [customTimePeriod, setCustomTimePeriod] = useAtom(customTimePeriodAtom);
@@ -68,13 +70,18 @@ const useLoadDetails = (): DetailsState => {
     sendRequest({
       endpoint: selectedResourceDetailsEndpoint
     })
-      .then(setDetails)
+      .then((data) => {
+        setDetails(data);
+      })
       .catch(() => {
         clearSelectedResource();
       });
   };
 
-  const changeCustomTimePeriod = ({ date, property }): void => {
+  const changeCustomTimePeriod = ({
+    date,
+    property
+  }: ChangeCustomTimePeriodProps): void => {
     const newCustomTimePeriod = getNewCustomTimePeriod({
       ...customTimePeriod,
       [property]: date

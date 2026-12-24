@@ -1,68 +1,81 @@
 <?php
 
 /*
- * Copyright 2005-2021 Centreon
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
+use LDAP\Connection;
+
 /**
- * The utils class for LDAP
+ * Class
+ *
+ * @class CentreonLDAP
  */
 class CentreonLDAP
 {
+    /** @var CentreonLog|null */
     public $centreonLog;
+
+    /** @var Connection */
     private $ds;
-    private $db = null;
+
+    /** @var CentreonDB */
+    private $db;
+
+    /** @var string */
     private $linkId;
-    private $ldapHosts = array();
+
+    /** @var array */
+    private $ldapHosts = [];
+
+    /** @var array|null */
     private $ldap = null;
-    private $constuctCache = array();
+
+    /** @var array */
+    private $constuctCache = [];
+
+    /** @var array|null */
     private $userSearchInfo = null;
+
+    /** @var array|null */
     private $groupSearchInfo = null;
+
+    /** @var bool */
     private $debugImport = false;
-    private $debugPath = "";
+
+    /** @var string */
+    private $debugPath = '';
 
     /**
-     * Constructor
-     * @param \CentreonDB $pearDB The database connection
-     * @param \CentreonLog $centreonLog The logging object
-     * @param string|null $arId
+     * CentreonLDAP constructor
+     *
+     * @param CentreonDB $pearDB The database connection
+     * @param CentreonLog|null $centreonLog The logging object
+     * @param null $arId
+     *
+     * @throws PDOException
      */
     public function __construct($pearDB, $centreonLog = null, $arId = null)
     {
         $this->centreonLog = $centreonLog;
         $this->db = $pearDB;
 
-        /* Check if use service form DNS */
+        // Check if use service form DNS
         $use_dns_srv = 0;
         $dbResult = $this->db->query(
             "SELECT `ari_value`
@@ -103,12 +116,12 @@ class CentreonLDAP
 
         $searchTimeout = 5;
         $tempSearchTimeout = $this->getLdapHostParameters($arId, 'ldap_search_timeout');
-        if (!empty($tempSearchTimeout['ari_value'])) {
+        if (! empty($tempSearchTimeout['ari_value'])) {
             $searchTimeout = $tempSearchTimeout['ari_value'];
         }
 
-        /* Get the list of server ldap */
-        if ($use_dns_srv != "0") {
+        // Get the list of server ldap
+        if ($use_dns_srv != '0') {
             $dns_query = '_ldap._tcp';
             $dbResult = $this->db->query(
                 "SELECT `ari_value`
@@ -119,7 +132,7 @@ class CentreonLDAP
             $row = $dbResult->fetch();
             $dbResult->closeCursor();
             if ($row && trim($row['ari_value']) != '') {
-                $dns_query .= "." . $row['ari_value'];
+                $dns_query .= '.' . $row['ari_value'];
             }
             $list = dns_get_record($dns_query, DNS_SRV);
             foreach ($list as $entry) {
@@ -157,9 +170,10 @@ class CentreonLDAP
     }
 
     /**
-     *
      * @param int $arId
      * @param string $filter
+     *
+     * @throws PDOException
      * @return array<int, array<string, string>>
      */
     public function getLdapHostParameters($arId, $filter = ''): array
@@ -167,8 +181,8 @@ class CentreonLDAP
         // ldap_search_timeout
         $queryLdapHostParameters = 'SELECT * FROM auth_ressource_info WHERE ar_id = ' . (int) $arId;
 
-        if (!empty($filter)) {
-            $queryLdapHostParameters .= " AND `ari_name` = :filter";
+        if (! empty($filter)) {
+            $queryLdapHostParameters .= ' AND `ari_name` = :filter';
         }
 
         $statement = $this->db->prepare($queryLdapHostParameters);
@@ -194,9 +208,9 @@ class CentreonLDAP
     public function connect(): bool
     {
         foreach ($this->ldapHosts as $ldap) {
-            $port = "";
+            $port = '';
             if (isset($ldap['info']['port'])) {
-                $port = ":" . $ldap['info']['port'];
+                $port = ':' . $ldap['info']['port'];
             }
             if (isset($ldap['info']['use_ssl']) && $ldap['info']['use_ssl'] == 1) {
                 $url = 'ldaps://' . $ldap['host'] . $port . '/';
@@ -227,11 +241,14 @@ class CentreonLDAP
             }
             $this->debug('LDAP Connect : connection error');
         }
+
         return false;
     }
 
     /**
      * Close LDAP Connexion
+     *
+     * @return void
      */
     public function close(): void
     {
@@ -243,6 +260,7 @@ class CentreonLDAP
     /**
      * Rebind with the default bind_dn
      *
+     * @throws PDOException
      * @return bool If the connection is good
      */
     public function rebind(): bool
@@ -250,9 +268,9 @@ class CentreonLDAP
         $this->setErrorHandler();
         if (
             isset($this->ldap['info']['bind_dn'])
-            && $this->ldap['info']['bind_dn'] != ""
+            && $this->ldap['info']['bind_dn'] != ''
             && isset($this->ldap['info']['bind_pass'])
-            && $this->ldap['info']['bind_pass'] != ""
+            && $this->ldap['info']['bind_pass'] != ''
         ) {
             $this->debug('LDAP Connect : Credentials : ' . $this->ldap['info']['bind_dn']);
             $bindResult = @ldap_bind($this->ds, $this->ldap['info']['bind_dn'], $this->ldap['info']['bind_pass']);
@@ -264,17 +282,19 @@ class CentreonLDAP
             $this->linkId = $this->ldap['id'];
             $this->loadSearchInfo($this->ldap['id']);
             restore_error_handler();
+
             return true;
         }
         $this->debug('LDAP Connect : Bind : ' . ldap_error($this->ds));
         restore_error_handler();
+
         return false;
     }
 
     /**
      * Send back the ldap resource
      *
-     * @return \LDAP\Connection|resource
+     * @return Connection
      */
     public function getDs()
     {
@@ -282,15 +302,26 @@ class CentreonLDAP
     }
 
     /**
-     * Transform user, group name for filter
+     * Escape special characters in LDAP filter value for username and group
+     * @see https://datatracker.ietf.org/doc/html/rfc4515#section-3
      *
-     * @param string $name the atrribute
-     * @return string The string changed
+     * @param string $name The attribute to escape
+     * @return string The escaped string
      */
-    public function replaceFilter($name): string
+    public function escapeLdapFilterSpecialChars($name): string
     {
-        $name = str_replace('(', "\\(", $name);
-        $name = str_replace(')', "\\)", $name);
+        $specialChars = [
+            '\\' => '\\5C',
+            '*' => '\\2A',
+            '(' => '\\28',
+            ')' => '\\29',
+            '\0' => '\\00',
+        ];
+
+        foreach ($specialChars as $char => $replace) {
+            $name = str_replace($char, $replace, $name);
+        }
+
         return $name;
     }
 
@@ -300,13 +331,13 @@ class CentreonLDAP
      * @param string $username The username
      * @return string|bool The dn string or false if not found
      */
-    public function findUserDn($username)
+    public function findUserDn($username): string|false
     {
         if (trim($this->userSearchInfo['filter']) == '') {
             return false;
         }
         $this->setErrorHandler();
-        $filter = preg_replace('/%s/', $this->replaceFilter($username), $this->userSearchInfo['filter']);
+        $filter = preg_replace('/%s/', $this->escapeLdapFilterSpecialChars($username), $this->userSearchInfo['filter']);
         $result = ldap_search($this->ds, $this->userSearchInfo['base_search'], $filter);
         // no results were returned using this base_search
         if ($result === false) {
@@ -317,6 +348,7 @@ class CentreonLDAP
         if ($entries['count'] === 0) {
             return false;
         }
+
         return $entries[0]['dn'];
     }
 
@@ -326,20 +358,24 @@ class CentreonLDAP
      * @param string $group The group
      * @return string|bool The dn string or false if not found
      */
-    public function findGroupDn($group)
+    public function findGroupDn($group): string|false
     {
         if (trim($this->groupSearchInfo['filter']) == '') {
             return false;
         }
         $this->setErrorHandler();
-        $filter = preg_replace('/%s/', $this->replaceFilter($group), $this->groupSearchInfo['filter']);
+        $escapedGroup = ldap_escape($group, '', LDAP_ESCAPE_FILTER);
+        $filter = preg_replace('/%s/', $escapedGroup, $this->groupSearchInfo['filter']);
         $result = ldap_search($this->ds, $this->groupSearchInfo['base_search'], $filter);
         $entries = ldap_get_entries($this->ds, $result);
         restore_error_handler();
         if ($entries['count'] === 0) {
             return false;
         }
-        return $entries[0]['dn'];
+
+        $dn = $entries[0]['dn'] ?? null;
+
+        return is_string($dn) && trim($dn) !== '' ? $dn : false;
     }
 
     /**
@@ -354,10 +390,12 @@ class CentreonLDAP
             return [];
         }
         $this->setErrorHandler();
-        $filter = preg_replace('/%s/', $pattern, $this->groupSearchInfo['filter']);
+        $escapedPattern = ldap_escape($pattern, '*', LDAP_ESCAPE_FILTER);
+        $filter = preg_replace('/%s/', $escapedPattern, $this->groupSearchInfo['filter']);
         $result = @ldap_search($this->ds, $this->groupSearchInfo['base_search'], $filter);
-        if (false === $result) {
+        if ($result === false) {
             restore_error_handler();
+
             return [];
         }
 
@@ -385,18 +423,20 @@ class CentreonLDAP
     public function listOfUsers($pattern = '*'): array
     {
         if (trim($this->userSearchInfo['filter']) == '') {
-            return array();
+            return [];
         }
         $this->setErrorHandler();
-        $filter = preg_replace('/%s/', $pattern, $this->userSearchInfo['filter']);
+        $escapedPattern = ldap_escape($pattern, '*', LDAP_ESCAPE_FILTER);
+        $filter = preg_replace('/%s/', $escapedPattern, $this->userSearchInfo['filter']);
         $result = ldap_search($this->ds, $this->userSearchInfo['base_search'], $filter);
         $entries = ldap_get_entries($this->ds, $result);
         $nbEntries = $entries['count'];
-        $list = array();
+        $list = [];
         for ($i = 0; $i < $nbEntries; $i++) {
             $list[] = $entries[$i][$this->userSearchInfo['alias']][0];
         }
         restore_error_handler();
+
         return $list;
     }
 
@@ -407,29 +447,31 @@ class CentreonLDAP
      * @param array $attr The list of attribute
      * @return array|bool The list of information, or false in error
      */
-    public function getEntry($dn, $attr = [])
+    public function getEntry($dn, $attr = []): array|false
     {
         $this->setErrorHandler();
-        if (!is_array($attr)) {
-            $attr = array($attr);
+        if (! is_array($attr)) {
+            $attr = [$attr];
         }
         $result = ldap_read($this->ds, $dn, '(objectClass=*)', $attr);
         if ($result === false) {
             restore_error_handler();
+
             return false;
         }
         $entry = ldap_get_entries($this->ds, $result);
         if ($entry['count'] === 0) {
             restore_error_handler();
+
             return false;
         }
-        $infos = array();
+        $infos = [];
         foreach ($entry[0] as $info => $value) {
             if (isset($value['count'])) {
                 if ($value['count'] === 1) {
                     $infos[$info] = $value[0];
                 } elseif ($value['count'] > 1) {
-                    $infos[$info] = array();
+                    $infos[$info] = [];
                     for ($i = 0; $i < $value['count']; $i++) {
                         $infos[$info][$i] = $value[$i];
                     }
@@ -437,6 +479,7 @@ class CentreonLDAP
             }
         }
         restore_error_handler();
+
         return $infos;
     }
 
@@ -451,23 +494,25 @@ class CentreonLDAP
         $this->setErrorHandler();
         if (trim($this->groupSearchInfo['filter']) === '') {
             restore_error_handler();
-            return array();
+
+            return [];
         }
-        $userdn = str_replace('\\', '\\\\', $userdn);
-        $filter = '(&' . preg_replace('/%s/', '*', $this->groupSearchInfo['filter']) .
-            '(' . $this->groupSearchInfo['member'] . '=' . $this->replaceFilter($userdn) . '))';
+        $filter = '(&' . preg_replace('/%s/', '*', $this->groupSearchInfo['filter'])
+            . '(' . $this->groupSearchInfo['member'] . '=' . ldap_escape($userdn, '', LDAP_ESCAPE_FILTER) . '))';
         $result = @ldap_search($this->ds, $this->groupSearchInfo['base_search'], $filter);
-        if (false === $result) {
+        if ($result === false) {
             restore_error_handler();
-            return array();
+
+            return [];
         }
         $entries = ldap_get_entries($this->ds, $result);
-        $nbEntries = $entries["count"];
-        $list = array();
+        $nbEntries = $entries['count'];
+        $list = [];
         for ($i = 0; $i < $nbEntries; $i++) {
             $list[] = $entries[$i][$this->groupSearchInfo['group_name']][0];
         }
         restore_error_handler();
+
         return $list;
     }
 
@@ -482,24 +527,25 @@ class CentreonLDAP
         $this->setErrorHandler();
         if (trim($this->userSearchInfo['filter']) == '') {
             restore_error_handler();
-            return array();
+
+            return [];
         }
-        $groupdn = str_replace('\\', '\\\\', $groupdn);
-        $list = array();
-        if (!empty($this->userSearchInfo['group'])) {
+        $list = [];
+        if (! empty($this->userSearchInfo['group'])) {
             /**
              * we have specific parameter for user to denote groups he belongs to
              */
-            $filter = '(&' . preg_replace('/%s/', '*', $this->userSearchInfo['filter']) .
-                '(' . $this->userSearchInfo['group'] . '=' . $this->replaceFilter($groupdn) . '))';
+            $filter = '(&' . preg_replace('/%s/', '*', $this->userSearchInfo['filter'])
+                . '(' . $this->userSearchInfo['group'] . '=' . ldap_escape($groupdn) . '))';
             $result = @ldap_search($this->ds, $this->userSearchInfo['base_search'], $filter);
 
-            if (false === $result) {
+            if ($result === false) {
                 restore_error_handler();
-                return array();
+
+                return [];
             }
             $entries = ldap_get_entries($this->ds, $result);
-            $nbEntries = $entries["count"];
+            $nbEntries = $entries['count'];
             for ($i = 0; $i < $nbEntries; $i++) {
                 $list[] = $entries[$i]['dn'];
             }
@@ -511,13 +557,14 @@ class CentreonLDAP
             $filter = preg_replace('/%s/', $this->getCnFromDn($groupdn), $this->groupSearchInfo['filter']);
             $result = @ldap_search($this->ds, $this->groupSearchInfo['base_search'], $filter);
 
-            if (false === $result) {
+            if ($result === false) {
                 restore_error_handler();
-                return array();
+
+                return [];
             }
             $entries = ldap_get_entries($this->ds, $result);
             $memberAttribute = $this->groupSearchInfo['member'];
-            $nbEntries = !empty($entries[0][$memberAttribute]['count']) ? $entries[0][$memberAttribute]['count'] : 0;
+            $nbEntries = ! empty($entries[0][$memberAttribute]['count']) ? $entries[0][$memberAttribute]['count'] : 0;
             for ($i = 0; $i < $nbEntries; $i++) {
                 $list[] = $entries[0][$memberAttribute][$i];
             }
@@ -550,6 +597,7 @@ class CentreonLDAP
             default:
                 return null;
         }
+
         return null;
     }
 
@@ -565,15 +613,8 @@ class CentreonLDAP
     public function search($filter, $basedn, $searchLimit, $searchTimeout): array
     {
         $this->setErrorHandler();
-        $attr = array(
-            $this->userSearchInfo['alias'],
-            $this->userSearchInfo['name'],
-            $this->userSearchInfo['email'],
-            $this->userSearchInfo['pager'],
-            $this->userSearchInfo['firstname'],
-            $this->userSearchInfo['lastname'],
-        );
-        /* Set default */
+        $attr = [$this->userSearchInfo['alias'], $this->userSearchInfo['name'], $this->userSearchInfo['email'], $this->userSearchInfo['pager'], $this->userSearchInfo['firstname'], $this->userSearchInfo['lastname']];
+        // Set default
         if (is_null($filter)) {
             $filter = $this->userSearchInfo['filter'];
         }
@@ -586,42 +627,44 @@ class CentreonLDAP
         if (is_null($searchTimeout)) {
             $searchTimeout = 0;
         }
-        /* Display debug */
+        // Display debug
         $this->debug('LDAP Search : Base DN : ' . $basedn);
         $this->debug('LDAP Search : Filter : ' . $filter);
         $this->debug('LDAP Search : Size Limit : ' . $searchLimit);
         $this->debug('LDAP Search : Timeout : ' . $searchTimeout);
-        /* Search */
+        // Search
         $filter = preg_replace('/%s/', '*', $filter);
         $sr = ldap_search($this->ds, $basedn, $filter, $attr, 0, $searchLimit, $searchTimeout);
 
-        /* Sort */
+        // Sort
         if ($sr !== false) {
             $numberReturned = ldap_count_entries($this->ds, $sr);
-            $this->debug("LDAP Search : " . (isset($numberReturned) ? $numberReturned : "0") . " entries found");
+            $this->debug('LDAP Search : ' . ($numberReturned ?? '0') . ' entries found');
         } else {
-            $this->debug("LDAP Search : cannot retrieve entries");
+            $this->debug('LDAP Search : cannot retrieve entries');
+
             return [];
         }
 
         $info = ldap_get_entries($this->ds, $sr);
-        $this->debug("LDAP Search : " . $info["count"]);
+        $this->debug('LDAP Search : ' . $info['count']);
         ldap_free_result($sr);
 
-        /* Format the result */
+        // Format the result
         $results = [];
         for ($i = 0; $i < $info['count']; $i++) {
             $result = [];
-            $result['dn'] = $info[$i]['dn'] ?? "";
-            $result['alias'] = $info[$i][$this->userSearchInfo['alias']][0] ?? "";
-            $result['name'] = $info[$i][$this->userSearchInfo['name']][0] ?? "";
-            $result['email'] = $info[$i][$this->userSearchInfo['email']][0] ?? "";
-            $result['pager'] = $info[$i][$this->userSearchInfo['pager']][0] ?? "";
-            $result['firstname'] = $info[$i][$this->userSearchInfo['firstname']][0] ?? "";
-            $result['lastname'] = $info[$i][$this->userSearchInfo['lastname']][0] ?? "";
+            $result['dn'] = $info[$i]['dn'] ?? '';
+            $result['alias'] = $info[$i][$this->userSearchInfo['alias']][0] ?? '';
+            $result['name'] = $info[$i][$this->userSearchInfo['name']][0] ?? '';
+            $result['email'] = $info[$i][$this->userSearchInfo['email']][0] ?? '';
+            $result['pager'] = $info[$i][$this->userSearchInfo['pager']][0] ?? '';
+            $result['firstname'] = $info[$i][$this->userSearchInfo['firstname']][0] ?? '';
+            $result['lastname'] = $info[$i][$this->userSearchInfo['lastname']][0] ?? '';
             $results[] = $result;
         }
         restore_error_handler();
+
         return $results;
     }
 
@@ -629,17 +672,229 @@ class CentreonLDAP
      * Validate the filter string
      *
      * @param string $filter The filter string to validate
-     * @return boolean
+     * @return bool
      */
     public static function validateFilterPattern($filter): bool
     {
-        return !(strpos($filter, '%s') === false);
+        return ! (! str_contains($filter, '%s'));
+    }
+
+    /**
+     * Set a relation between the LDAP's default contactgroup and the user
+     *
+     * @internal Method needed for the user's manual and auto import from the LDAP
+     * @since 18.10.4
+     *
+     * @param int|null $arId The Id of the chosen LDAP, from which we'll find the default contactgroup
+     * @param int|null $contactId The Id of the contact to be added
+     *
+     * @throws exception
+     * @return bool Return true to the parent if everything goes well. Needed for the method calling it
+     */
+    public function addUserToLdapDefaultCg(?int $arId = null, ?int $contactId = null): bool
+    {
+        $ldapCg = null;
+        try {
+            // Searching the default contactgroup chosen in the ldap configuration
+            $resLdap = $this->db->prepare(
+                'SELECT ari_value FROM auth_ressource_info '
+                . "WHERE ari_name LIKE 'ldap_default_cg' AND ar_id = :arId"
+            );
+            $resLdap->bindValue(':arId', $arId, PDO::PARAM_INT);
+            $resLdap->execute();
+            while ($result = $resLdap->fetch()) {
+                $ldapCg = $result['ari_value'];
+            }
+            unset($resLdap);
+            if (! $ldapCg) {
+                // No default contactgroup was set in the LDAP parameters
+                return true;
+            }
+
+            // Checking if the user isn't already linked to this contactgroup
+            $resCgExist = $this->db->prepare(
+                'SELECT COUNT(*) AS `exist` FROM contactgroup_contact_relation '
+                . 'WHERE contact_contact_id = :contactId '
+                . 'AND contactgroup_cg_id = :ldapCg'
+            );
+            $resCgExist->bindValue(':contactId', $contactId, PDO::PARAM_INT);
+            $resCgExist->bindValue(':ldapCg', $ldapCg, PDO::PARAM_INT);
+            $resCgExist->execute();
+            $row = $resCgExist->fetch();
+            unset($resCgExist);
+            if ($row['exist'] != 0) {
+                // User is already linked to this contactgroup
+                return true;
+            }
+
+            // Inserting the user to the chosen default contactgroup
+            $resCg = $this->db->prepare(
+                'INSERT INTO contactgroup_contact_relation '
+                . '(contactgroup_cg_id, contact_contact_id) '
+                . 'VALUES (:ldapDefaultCg, :contactId)'
+            );
+            $resCg->bindValue(':ldapDefaultCg', $ldapCg, PDO::PARAM_INT);
+            $resCg->bindValue(':contactId', $contactId, PDO::PARAM_INT);
+            $resCg->execute();
+            unset($resCg);
+        } catch (PDOException $e) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Update user's LDAP last sync in the contact table
+     *
+     * @param array<string, mixed> $currentUser User's alias and Id are needed
+     * @throws Exception
+     * @return void
+     */
+    public function setUserCurrentSyncTime(array $currentUser): void
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE contact SET
+               `contact_ldap_last_sync` = :currentTime,
+               `contact_ldap_required_sync` = '0'
+            WHERE contact_id = :contactId"
+        );
+        try {
+            $stmt->bindValue(':currentTime', time(), PDO::PARAM_INT);
+            $stmt->bindValue(':contactId', $currentUser['contact_id'], PDO::PARAM_INT);
+            $stmt->execute();
+        } catch (PDOException $e) {
+            $this->centreonLog->insertLog(
+                3,
+                "LDAP MANUAL SYNC : Failed to update ldap_last_sync's values for " . $currentUser['contact_alias']
+            );
+        }
+    }
+
+    /**
+     * If the option is disabled in the LDAP parameter's form, we don't sync the LDAP user's modifications on login
+     * unless it's required
+     * If it's enabled, we need to wait until the next synchronization
+     *
+     * @param int $arId Id of the current LDAP
+     * @param int $contactId Id the contact
+     * @return bool
+     * @internal Needed on user's login and when manually requesting an update of user's LDAP data
+     */
+    public function isSyncNeededAtLogin(int $arId, int $contactId): bool
+    {
+        try {
+            // checking if an override was manually set on this contact
+            $stmtManualRequest = $this->db->prepare(
+                'SELECT `contact_name`, `contact_ldap_required_sync`, `contact_ldap_last_sync`
+                FROM contact WHERE contact_id = :contactId'
+            );
+            $stmtManualRequest->bindValue(':contactId', $contactId, PDO::PARAM_INT);
+            $stmtManualRequest->execute();
+            $contactData = $stmtManualRequest->fetch();
+            // check if a manual override was set for this user
+            if ($contactData !== false && $contactData['contact_ldap_required_sync'] === '1') {
+                $this->centreonLog->insertLog(
+                    3,
+                    'LDAP AUTH : LDAP synchronization was requested manually for ' . $contactData['contact_name']
+                );
+
+                return true;
+            }
+
+            // getting the synchronization options
+            $stmtSyncState = $this->db->prepare(
+                "SELECT ari_name, ari_value FROM auth_ressource_info
+                WHERE ari_name IN ('ldap_auto_sync', 'ldap_sync_interval')
+                AND ar_id = :arId"
+            );
+            $stmtSyncState->bindValue(':arId', $arId, PDO::PARAM_INT);
+            $stmtSyncState->execute();
+            $syncState = [];
+            while ($row = $stmtSyncState->fetch()) {
+                $syncState[$row['ari_name']] = $row['ari_value'];
+            }
+
+            if ($syncState['ldap_auto_sync'] || $contactData['contact_ldap_last_sync'] === 0) {
+                // getting the base date reference set in the LDAP parameters
+                $stmtLdapBaseSync = $this->db->prepare(
+                    'SELECT ar_sync_base_date AS `referenceDate` FROM auth_ressource
+                    WHERE ar_id = :arId'
+                );
+                $stmtLdapBaseSync->bindValue(':arId', $arId, PDO::PARAM_INT);
+                $stmtLdapBaseSync->execute();
+                $ldapBaseSync = $stmtLdapBaseSync->fetch();
+
+                // checking if the interval between two synchronizations is reached
+                $currentTime = time();
+
+                if (
+                    ($syncState['ldap_sync_interval'] * 3600 + $contactData['contact_ldap_last_sync']) <= $currentTime
+                    && $contactData['contact_ldap_last_sync'] < $ldapBaseSync['referenceDate']
+                ) {
+                    // synchronization is expected
+                    $this->centreonLog->insertLog(
+                        3,
+                        'LDAP AUTH : Updating user DN of ' . $contactData['contact_name']
+                    );
+
+                    return true;
+                }
+            }
+        } catch (PDOException $e) {
+            $this->centreonLog->insertLog(
+                3,
+                'Error while getting automatic synchronization value for LDAP Id : ' . $arId
+            );
+
+            // assuming it needs to be synchronized
+            return true;
+        }
+        $this->centreonLog->insertLog(
+            3,
+            'LDAP AUTH : Synchronization was skipped. For more details, check your LDAP parameters in Administration'
+        );
+
+        return false;
+    }
+
+    /**
+     * Override the custom errorHandler to avoid false errors in the log,
+     *
+     * @param int $errno The error num
+     * @param string $errstr The error message
+     * @param string $errfile The error file
+     * @param int $errline The error line
+     * @return bool
+     */
+    public function errorLdapHandler($errno, $errstr, $errfile, $errline): bool
+    {
+        if ($errno === 2 && ldap_errno($this->ds) === 4) {
+            /*
+            Silencing : 'size limit exceeded' warnings in the logs
+            As the $searchLimit value needs to be consistent with the ldap server's configuration and
+            as the size limit error thrown is not related with the results.
+                ldap_errno : 4 = LDAP_SIZELIMIT_EXCEEDED
+                $errno     : 2 = PHP_WARNING
+            */
+            $this->debug('LDAP Error : Size limit exceeded error. This error was not added to php log. '
+                . "Kindly, check your LDAP server's configuration and your Centreon's LDAP parameters.");
+
+            return true;
+        }
+
+        // throwing all errors
+        $this->debug('LDAP Error : ' . ldap_error($this->ds));
+
+        return false;
     }
 
     /**
      * Load the search information
      *
-     * @param int $ldapHostId
+     * @param null $ldapHostId
+     *
+     * @throws PDOException
      * @return void
      */
     private function loadSearchInfo($ldapHostId = null): void
@@ -655,8 +910,8 @@ class CentreonLDAP
                 'user_firstname', 'user_lastname', 'group_filter', 'group_base_search', 'group_name', 'group_member')
             AND ari.ar_id = " . (int) $ldapHostId
         );
-        $user = array();
-        $group = array();
+        $user = [];
+        $group = [];
         while ($row = $dbResult->fetch()) {
             switch ($row['ari_name']) {
                 case 'user_filter':
@@ -664,9 +919,7 @@ class CentreonLDAP
                     break;
                 case 'user_base_search':
                     $user['base_search'] = $row['ari_value'];
-                    /*
-                     * Fix for domino
-                     */
+                    // Fix for domino
                     if (trim($user['base_search']) == '') {
                         $user['base_search'] = '';
                     }
@@ -697,9 +950,7 @@ class CentreonLDAP
                     break;
                 case 'group_base_search':
                     $group['base_search'] = $row['ari_value'];
-                    /*
-                     * Fix for domino
-                     */
+                    // Fix for domino
                     if (trim($group['base_search']) == '') {
                         $group['base_search'] = ' ';
                     }
@@ -724,28 +975,32 @@ class CentreonLDAP
      * Get the information from the database for a ldap connection
      *
      * @param int $id | id of ldap host
+     *
+     * @throws PDOException
      * @return array<string, mixed>
      */
     private function getInfoConnect($id): array
     {
         $dbResult = $this->db->query(
-            "SELECT use_ssl, use_tls, host_port as port
+            'SELECT use_ssl, use_tls, host_port as port
             FROM auth_ressource_host
-            WHERE ldap_host_id = " . (int) $id
+            WHERE ldap_host_id = ' . (int) $id
         );
+
         return $dbResult->fetch();
     }
 
     /**
      * Get the information from the database for a ldap connection
      *
+     * @throws PDOException
      * @return array<string, string>
      */
     private function getInfoUseDnsConnect(): array
     {
         $query = "SELECT `key`, `value` FROM `options` WHERE `key` IN ('ldap_dns_use_ssl', 'ldap_dns_use_tls')";
         $dbResult = $this->db->query($query);
-        $infos = array();
+        $infos = [];
         while ($row = $dbResult->fetch()) {
             if ($row['key'] == 'ldap_dns_use_ssl') {
                 $infos['use_ssl'] = $row['value'];
@@ -754,6 +1009,7 @@ class CentreonLDAP
             }
         }
         $dbResult->closeCursor();
+
         return $infos;
     }
 
@@ -761,6 +1017,8 @@ class CentreonLDAP
      * Get bind information for connection
      *
      * @param int $id The auth resource id
+     *
+     * @throws PDOException
      * @return array<string, string>
      */
     private function getBindInfo($id): array
@@ -773,12 +1031,13 @@ class CentreonLDAP
                  WHERE ari_name IN ('bind_dn', 'bind_pass', 'protocol_version') 
                  AND ar_id = " . (int) $id;
         $dbResult = $this->db->query($query);
-        $infos = array();
+        $infos = [];
         while ($row = $dbResult->fetch()) {
             $infos[$row['ari_name']] = $row['ari_value'];
         }
         $dbResult->closeCursor();
         $this->constuctCache[$id] = $infos;
+
         return $infos;
     }
 
@@ -790,37 +1049,8 @@ class CentreonLDAP
     private function debug($msg): void
     {
         if ($this->debugImport) {
-            error_log("[" . date("d/m/Y H:i") . "] " . $msg . "\n", 3, $this->debugPath . "ldapsearch.log");
+            error_log('[' . date('d/m/Y H:i') . '] ' . $msg . "\n", 3, $this->debugPath . 'ldapsearch.log');
         }
-    }
-
-    /**
-     * Override the custom errorHandler to avoid false errors in the log,
-     *
-     * @param int $errno The error num
-     * @param string $errstr The error message
-     * @param string $errfile The error file
-     * @param int $errline The error line
-     * @return boolean
-     */
-    private function errorLdapHandler($errno, $errstr, $errfile, $errline): bool
-    {
-        if ($errno === 2 && ldap_errno($this->ds) === 4) {
-            /*
-            Silencing : 'size limit exceeded' warnings in the logs
-            As the $searchLimit value needs to be consistent with the ldap server's configuration and
-            as the size limit error thrown is not related with the results.
-                ldap_errno : 4 = LDAP_SIZELIMIT_EXCEEDED
-                $errno     : 2 = PHP_WARNING
-            */
-            $this->debug("LDAP Error : Size limit exceeded error. This error was not added to php log. "
-                . "Kindly, check your LDAP server's configuration and your Centreon's LDAP parameters.");
-            return true;
-        }
-
-        // throwing all errors
-        $this->debug("LDAP Error : " . ldap_error($this->ds));
-        return false;
     }
 
     /**
@@ -829,7 +1059,7 @@ class CentreonLDAP
      */
     private function setErrorHandler(): void
     {
-        set_error_handler(array($this, 'errorLdapHandler'));
+        set_error_handler([$this, 'errorLdapHandler']);
     }
 
     /**
@@ -838,186 +1068,12 @@ class CentreonLDAP
      * @param string $dn
      * @return string|bool
      */
-    private function getCnFromDn($dn)
+    private function getCnFromDn($dn): string|false
     {
         if (preg_match('/(?i:(?<=cn=)).*?(?=,[A-Za-z]{0,2}=|$)/', $dn, $dnArray)) {
-            return !empty($dnArray) ? $dnArray[0] : false;
+            return $dnArray !== [] ? $dnArray[0] : false;
         }
-        return false;
-    }
 
-    /**
-     * Set a relation between the LDAP's default contactgroup and the user
-     *
-     * @internal Method needed for the user's manual and auto import from the LDAP
-     * @since 18.10.4
-     *
-     * @param int|null $arId The Id of the chosen LDAP, from which we'll find the default contactgroup
-     * @param int|null $contactId The Id of the contact to be added
-     *
-     * @return bool Return true to the parent if everything goes well. Needed for the method calling it
-     * @throws exception
-     */
-    public function addUserToLdapDefaultCg(int $arId = null, int $contactId = null): bool
-    {
-        $ldapCg = null;
-        try {
-            // Searching the default contactgroup chosen in the ldap configuration
-            $resLdap = $this->db->prepare(
-                "SELECT ari_value FROM auth_ressource_info " .
-                "WHERE ari_name LIKE 'ldap_default_cg' AND ar_id = :arId"
-            );
-            $resLdap->bindValue(':arId', $arId, \PDO::PARAM_INT);
-            $resLdap->execute();
-            while ($result = $resLdap->fetch()) {
-                $ldapCg = $result['ari_value'];
-            }
-            unset($resLdap);
-            if (!$ldapCg) {
-                // No default contactgroup was set in the LDAP parameters
-                return true;
-            }
-
-            // Checking if the user isn't already linked to this contactgroup
-            $resCgExist = $this->db->prepare(
-                "SELECT COUNT(*) AS `exist` FROM contactgroup_contact_relation " .
-                "WHERE contact_contact_id = :contactId " .
-                "AND contactgroup_cg_id = :ldapCg"
-            );
-            $resCgExist->bindValue(':contactId', $contactId, \PDO::PARAM_INT);
-            $resCgExist->bindValue(':ldapCg', $ldapCg, \PDO::PARAM_INT);
-            $resCgExist->execute();
-            $row = $resCgExist->fetch();
-            unset($resCgExist);
-            if ($row['exist'] != 0) {
-                // User is already linked to this contactgroup
-                return true;
-            }
-
-            // Inserting the user to the chosen default contactgroup
-            $resCg = $this->db->prepare(
-                "INSERT INTO contactgroup_contact_relation " .
-                "(contactgroup_cg_id, contact_contact_id) " .
-                "VALUES (:ldapDefaultCg, :contactId)"
-            );
-            $resCg->bindValue(':ldapDefaultCg', $ldapCg, \PDO::PARAM_INT);
-            $resCg->bindValue(':contactId', $contactId, \PDO::PARAM_INT);
-            $resCg->execute();
-            unset($resCg);
-        } catch (\PDOException $e) {
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Update user's LDAP last sync in the contact table
-     *
-     * @param array<string, mixed> $currentUser User's alias and Id are needed
-     * @return void
-     * @throws Exception
-     */
-    public function setUserCurrentSyncTime(array $currentUser): void
-    {
-        $stmt = $this->db->prepare(
-            "UPDATE contact SET
-               `contact_ldap_last_sync` = :currentTime,
-               `contact_ldap_required_sync` = '0'
-            WHERE contact_id = :contactId"
-        );
-        try {
-            $stmt->bindValue(':currentTime', time(), \PDO::PARAM_INT);
-            $stmt->bindValue(':contactId', $currentUser['contact_id'], \PDO::PARAM_INT);
-            $stmt->execute();
-        } catch (\PDOException $e) {
-            $this->centreonLog->insertLog(
-                3,
-                "LDAP MANUAL SYNC : Failed to update ldap_last_sync's values for " . $currentUser['contact_alias']
-            );
-        }
-    }
-
-    /**
-     * If the option is disabled in the LDAP parameter's form, we don't sync the LDAP user's modifications on login
-     * unless it's required
-     * If it's enabled, we need to wait until the next synchronization
-     *
-     * @param int $arId Id of the current LDAP
-     * @param int $contactId Id the contact
-     * @return bool
-     * @internal Needed on user's login and when manually requesting an update of user's LDAP data
-     *
-     */
-    public function isSyncNeededAtLogin(int $arId, int $contactId): bool
-    {
-        try {
-            // checking if an override was manually set on this contact
-            $stmtManualRequest = $this->db->prepare(
-                'SELECT `contact_name`, `contact_ldap_required_sync`, `contact_ldap_last_sync`
-                FROM contact WHERE contact_id = :contactId'
-            );
-            $stmtManualRequest->bindValue(':contactId', $contactId, \PDO::PARAM_INT);
-            $stmtManualRequest->execute();
-            $contactData = $stmtManualRequest->fetch();
-            // check if a manual override was set for this user
-            if ($contactData !== false && $contactData['contact_ldap_required_sync'] === '1') {
-                $this->centreonLog->insertLog(
-                    3,
-                    'LDAP AUTH : LDAP synchronization was requested manually for ' . $contactData['contact_name']
-                );
-                return true;
-            }
-
-            // getting the synchronization options
-            $stmtSyncState = $this->db->prepare(
-                "SELECT ari_name, ari_value FROM auth_ressource_info
-                WHERE ari_name IN ('ldap_auto_sync', 'ldap_sync_interval')
-                AND ar_id = :arId"
-            );
-            $stmtSyncState->bindValue(':arId', $arId, \PDO::PARAM_INT);
-            $stmtSyncState->execute();
-            $syncState = array();
-            while ($row = $stmtSyncState->fetch()) {
-                $syncState[$row['ari_name']] = $row['ari_value'];
-            }
-
-            if ($syncState['ldap_auto_sync'] || $contactData['contact_ldap_last_sync'] === 0) {
-                // getting the base date reference set in the LDAP parameters
-                $stmtLdapBaseSync = $this->db->prepare(
-                    'SELECT ar_sync_base_date AS `referenceDate` FROM auth_ressource
-                    WHERE ar_id = :arId'
-                );
-                $stmtLdapBaseSync->bindValue(':arId', $arId, \PDO::PARAM_INT);
-                $stmtLdapBaseSync->execute();
-                $ldapBaseSync = $stmtLdapBaseSync->fetch();
-
-                // checking if the interval between two synchronizations is reached
-                $currentTime = time();
-
-                if (
-                    ($syncState['ldap_sync_interval'] * 3600 + $contactData['contact_ldap_last_sync']) <= $currentTime
-                    && $contactData['contact_ldap_last_sync'] < $ldapBaseSync['referenceDate']
-                ) {
-                    // synchronization is expected
-                    $this->centreonLog->insertLog(
-                        3,
-                        'LDAP AUTH : Updating user DN of ' . $contactData['contact_name']
-                    );
-                    return true;
-                }
-            }
-        } catch (\PDOException $e) {
-            $this->centreonLog->insertLog(
-                3,
-                'Error while getting automatic synchronization value for LDAP Id : ' . $arId
-            );
-            // assuming it needs to be synchronized
-            return true;
-        }
-        $this->centreonLog->insertLog(
-            3,
-            'LDAP AUTH : Synchronization was skipped. For more details, check your LDAP parameters in Administration'
-        );
         return false;
     }
 }

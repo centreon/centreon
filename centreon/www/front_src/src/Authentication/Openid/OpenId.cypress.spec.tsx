@@ -1,4 +1,4 @@
-import { TestQueryProvider, Method } from '@centreon/ui';
+import { Method, TestQueryProvider } from '@centreon/ui';
 
 import {
   accessGroupsEndpoint,
@@ -6,19 +6,18 @@ import {
   contactGroupsEndpoint,
   contactTemplatesEndpoint
 } from '../api/endpoints';
-import { Provider } from '../models';
 import {
-  labelActivation,
-  labelAuthenticationConditions,
-  labelAutoImportUsers,
-  labelGroupsMapping,
-  labelIdentityProvider
-} from '../translatedLabels';
+  labelDoYouWantToResetTheForm,
+  labelReset,
+  labelResetTheForm,
+  labelSave
+} from '../Local/translatedLabels';
+import { Provider } from '../models';
 import {
   labelAclAccessGroup,
   labelApplyOnlyFirtsRole,
-  labelConditionValue,
   labelConditionsAttributePath,
+  labelConditionValue,
   labelContactGroup,
   labelContactTemplate,
   labelDeleteRelation,
@@ -31,12 +30,13 @@ import {
   labelRolesMapping
 } from '../shared/translatedLabels';
 import {
-  labelDoYouWantToResetTheForm,
-  labelReset,
-  labelResetTheForm,
-  labelSave
-} from '../Local/translatedLabels';
-
+  labelActivation,
+  labelAuthenticationConditions,
+  labelAutoImportUsers,
+  labelGroupsMapping,
+  labelIdentityProvider
+} from '../translatedLabels';
+import OpenidConfigurationForm from '.';
 import {
   labelAuthorizationEndpoint,
   labelBaseUrl,
@@ -65,8 +65,6 @@ import {
   labelUseBasicAuthenticatonForTokenEndpointAuthentication,
   labelUserInformationEndpoint
 } from './translatedLabels';
-
-import OpenidConfigurationForm from '.';
 
 const retrievedOpenidConfiguration = {
   authentication_conditions: {
@@ -185,11 +183,13 @@ const initialize = (): void => {
 };
 
 const unfoldPanels = (): void => {
-  cy.findByLabelText(labelGroupsMapping).click();
-  cy.findByLabelText(labelRolesMapping).click();
-  cy.findByLabelText(labelAutoImportUsers).click();
-  cy.findByLabelText(labelAuthenticationConditions).click();
-  cy.findByLabelText(labelIdentityProvider).click();
+  cy.get(`[data-section-group-form-id="${labelGroupsMapping}"]`).click();
+  cy.get(`[data-section-group-form-id="${labelRolesMapping}"]`).click();
+  cy.get(`[data-section-group-form-id="${labelAutoImportUsers}"]`).click();
+  cy.get(
+    `[data-section-group-form-id="${labelAuthenticationConditions}"]`
+  ).click();
+  cy.get(`[data-section-group-form-id="${labelIdentityProvider}"]`).click();
 };
 
 describe('Open ID', () => {
@@ -310,6 +310,7 @@ describe('Open ID', () => {
 
     cy.findByLabelText(labelBaseUrl)
       .clear()
+      // biome-ignore lint: test purpose
       .type('http://localhost:8081/login');
 
     cy.contains(labelSave).should('be.enabled');
@@ -325,17 +326,16 @@ describe('Open ID', () => {
     cy.contains(labelSave).click();
 
     cy.waitForRequest('@updateOpenidConfiguration').then(({ request }) => {
-      expect(request.body).to.deep.equal(
-        JSON.stringify({
-          ...retrievedOpenidConfiguration,
-          base_url: 'http://localhost:8081/login',
-          groups_mapping: {
-            ...retrievedOpenidConfiguration.groups_mapping,
-            relations: [{ contact_group_id: 2, group_value: 'groupValue' }]
-          },
-          redirect_url: null
-        })
-      );
+      expect(request.body).to.deep.equal({
+        ...retrievedOpenidConfiguration,
+        // biome-ignore lint: test purpose
+        base_url: 'http://localhost:8081/login',
+        groups_mapping: {
+          ...retrievedOpenidConfiguration.groups_mapping,
+          relations: [{ contact_group_id: 2, group_value: 'groupValue' }]
+        },
+        redirect_url: null
+      });
     });
 
     cy.makeSnapshot();
@@ -348,6 +348,7 @@ describe('Open ID', () => {
 
     cy.findByLabelText(labelBaseUrl)
       .clear()
+      // biome-ignore lint: test purpose
       .type('http://localhost:8081/login');
 
     cy.contains(labelReset).click();
@@ -425,6 +426,7 @@ describe('Open ID', () => {
 
     cy.findByLabelText(labelBaseUrl)
       .clear()
+      // biome-ignore lint: test purpose
       .type('http://localhost:8081/login');
 
     cy.contains(labelSave).should('be.enabled');

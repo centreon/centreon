@@ -1,34 +1,30 @@
-import { memo } from 'react';
-
-import { equals, props } from 'ramda';
-
 import { Tooltip } from '@mui/material';
 
-import { ListingVariant } from '@centreon/ui-context';
+import type { ListingVariant } from '@centreon/ui-context';
+
+import { equals, props } from 'ramda';
+import { memo } from 'react';
 
 import {
-  Column,
+  type Column,
   ColumnType,
-  ComponentColumnProps,
-  RowColorCondition
+  type ComponentColumnProps,
+  type RowColorCondition
 } from '../models';
 import useStyleTable from '../useStyleTable';
-
-import EllipsisTypography from './EllipsisTypography';
-import { useStyles } from './DataCell.styles';
-
 import Cell from '.';
+import EllipsisTypography from './EllipsisTypography';
 
 interface Props {
   column: Column;
-  disableRowCondition: (row) => boolean;
-  getHighlightRowCondition?: (row) => boolean;
+  disableRowCondition: (row: Record<string, unknown>) => boolean;
+  getHighlightRowCondition?: (row: Record<string, unknown>) => boolean;
   isRowHovered: boolean;
   isRowSelected: boolean;
   labelCollapse?: string;
   labelExpand?: string;
   listingVariant?: ListingVariant;
-  row?;
+  row: Record<string, unknown>;
   rowColorConditions?: Array<RowColorCondition>;
   subItemsRowProperty?: string;
 }
@@ -46,7 +42,6 @@ const DataCell = ({
   labelCollapse,
   labelExpand
 }: Props): JSX.Element | null => {
-  const { classes } = useStyles();
   const { dataStyle } = useStyleTable({ listingVariant });
 
   const commonCellProps = {
@@ -64,7 +59,7 @@ const DataCell = ({
 
   const cellByColumnType = {
     [ColumnType.string]: (): JSX.Element => {
-      const { getFormattedString, isTruncated, getColSpan } = column;
+      const { getFormattedString, isTruncated, getColSpan, align } = column;
 
       const colSpan = getColSpan?.(isRowSelected);
 
@@ -77,16 +72,18 @@ const DataCell = ({
           dataStyle={dataStyle}
           disableRowCondition={disableRowCondition(row)}
           formattedString={formattedString}
+          isRowHighlighted={isRowHighlighted}
           isRowHovered={isRowHovered}
         />
       );
 
       return (
         <Cell
-          className={classes.cell}
+          className="flex items-center h-full overflow-hidden whitespace-nowrap"
           isRowHighlighted={isRowHighlighted}
           listingVariant={listingVariant}
           style={{
+            alignItems: align,
             gridColumn
           }}
           {...commonCellProps}
@@ -99,7 +96,7 @@ const DataCell = ({
       );
     },
     [ColumnType.component]: (): JSX.Element | null => {
-      const { getHiddenCondition, clickable } = column;
+      const { getHiddenCondition, clickable, align } = column;
       const Component = column.Component as (
         props: ComponentColumnProps
       ) => JSX.Element;
@@ -109,14 +106,13 @@ const DataCell = ({
       if (isCellHidden) {
         return (
           <Cell
-            className={classes.cell}
+            className="flex items-center h-full overflow-hidden whitespace-nowrap"
             isRowHighlighted={isRowHighlighted}
             listingVariant={listingVariant}
             onClick={(e): void => {
               if (!clickable) {
                 return;
               }
-              e.preventDefault();
               e.stopPropagation();
             }}
             {...commonCellProps}
@@ -126,15 +122,17 @@ const DataCell = ({
 
       return (
         <Cell
-          className={classes.cell}
+          className={`flex align-items h-full overflow-hidden whitespace-nowrap ${clickable && 'cursor-default'}`}
           isRowHighlighted={isRowHighlighted}
           listingVariant={listingVariant}
           onClick={(e): void => {
             if (!clickable) {
               return;
             }
-            e.preventDefault();
             e.stopPropagation();
+          }}
+          style={{
+            alignItems: align
           }}
           {...commonCellProps}
         >
@@ -151,6 +149,7 @@ const DataCell = ({
                   dataStyle={dataStyle}
                   disableRowCondition={disableRowCondition(row)}
                   formattedString={formattedString}
+                  isRowHighlighted={isRowHighlighted}
                   isRowHovered={isRowHovered}
                 />
               );
@@ -276,4 +275,4 @@ const MemoizedDataCell = memo<Props>(
 );
 
 export default MemoizedDataCell;
-export { useStyles, Props };
+export type { Props };

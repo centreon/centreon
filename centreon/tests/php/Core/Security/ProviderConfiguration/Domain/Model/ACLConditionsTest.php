@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2022 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -15,23 +15,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
- *  For more information : contact@centreon.com
+ * For more information : contact@centreon.com
+ *
  */
 
 declare(strict_types=1);
 
 namespace Tests\Core\Security\ProviderConfiguration\Application\WebSSO\UseCase\FindWebSSOConfiguration;
 
+use Core\Security\ProviderConfiguration\Domain\Model\ACLConditions;
 use Core\Security\ProviderConfiguration\Domain\Model\Endpoint;
 use Core\Security\ProviderConfiguration\Domain\OpenId\Exceptions\ACLConditionsException;
-use Core\Security\ProviderConfiguration\Domain\Model\ACLConditions;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->custom_relative_url = '/info';
     $this->custom_url = 'https://domain.com/info';
 });
 
-it('should return a default ACLConditions instance', function () {
+it('should return a default ACLConditions instance', function (): void {
     $aclConditions = new ACLConditions(
         false,
         false,
@@ -47,7 +48,7 @@ it('should return a default ACLConditions instance', function () {
         ->and($aclConditions->getRelations())->toBeArray()->toHaveLength(0);
 });
 
-it('should throw an exception for missing parameter attribute_path', function () {
+it('should throw an exception for missing parameter attribute_path', function (): void {
     (new ACLConditions(
         true,
         false,
@@ -60,7 +61,7 @@ it('should throw an exception for missing parameter attribute_path', function ()
     ACLConditionsException::missingFields(['attribute_path'])->getMessage()
 );
 
-it('it should throw an exception for missing parameter endpoint', function () {
+it('it should throw an exception for missing parameter endpoint', function (): void {
     (new ACLConditions(
         true,
         false,
@@ -75,7 +76,7 @@ it('it should throw an exception for missing parameter endpoint', function () {
 
 it(
     'it should throw an exception for missing parameter relations when applyOnlyFirstRole is enabled',
-    function () {
+    function (): void {
         (new ACLConditions(
             true,
             true,
@@ -89,7 +90,7 @@ it(
     ACLConditionsException::missingFields(['relations'])->getMessage()
 );
 
-it('it should throw an exception for all missing parameters', function () {
+it('it should throw an exception for all missing parameters', function (): void {
     (new ACLConditions(
         true,
         true,

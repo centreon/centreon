@@ -1,13 +1,12 @@
-import { useState, useEffect } from 'react';
-
-import { gte, isNil, not } from 'ramda';
-import { atomWithStorage } from 'jotai/utils';
-import { useAtom } from 'jotai';
-
 import { getData, useRequest } from '@centreon/ui';
 
+import { useAtom } from 'jotai';
+import { atomWithStorage } from 'jotai/utils';
+import { gte, isNil, not } from 'ramda';
+import { useEffect, useState } from 'react';
+
 import initPendo from './initPendo';
-import { CeipData } from './models';
+import type { CeipData } from './models';
 
 const oneDayInMs = 24 * 60 * 60 * 1000;
 
@@ -19,7 +18,9 @@ const centreonPlatformDataAtom = atomWithStorage<CeipData | null>(
 const usePendo = (): void => {
   const [isCeipEnabled, setIsCeipEnabled] = useState(false);
   const { sendRequest } = useRequest<CeipData>({
-    request: getData
+    request: getData as unknown as (
+      token: import('axios').CancelToken
+    ) => (params?: unknown) => Promise<CeipData>
   });
 
   const [centreonPlatformData, setCentreonPlatformData] = useAtom(
@@ -77,7 +78,7 @@ const usePendo = (): void => {
       }
 
       initPendo(centreonPlatformData);
-    } catch (e) {
+    } catch (_error) {
       setIsCeipEnabled(true);
     }
   };

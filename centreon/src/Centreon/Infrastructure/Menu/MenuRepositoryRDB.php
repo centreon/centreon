@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -23,10 +23,10 @@ declare(strict_types=1);
 
 namespace Centreon\Infrastructure\Menu;
 
-use Centreon\Infrastructure\DatabaseConnection;
-use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
 use Centreon\Domain\Menu\Interfaces\MenuRepositoryInterface;
 use Centreon\Domain\Menu\Model\Page;
+use Centreon\Infrastructure\DatabaseConnection;
+use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
 
 class MenuRepositoryRDB extends AbstractRepositoryDRB implements MenuRepositoryInterface
 {
@@ -47,7 +47,7 @@ class MenuRepositoryRDB extends AbstractRepositoryDRB implements MenuRepositoryI
         $this->db->query(
             "UPDATE topology SET topology_show = '0'
             WHERE topology_page IN ('21003', '601', '602', '60304', '608', '604', '617', '650', '609', '610', '50111',
-            '50102', '50707', '50120')
+            '50102', '50707', '50120', '618', '60905')
             OR topology_parent IN ('601', '602', '608', '604', '617', '650', '609', '610')"
         );
     }
@@ -60,7 +60,7 @@ class MenuRepositoryRDB extends AbstractRepositoryDRB implements MenuRepositoryI
         $this->db->query(
             "UPDATE topology SET topology_show = '1'
             WHERE topology_page IN ('21003', '601', '602', '60304', '608', '604', '617', '650', '609', '610', '50111',
-            '50102', '50707', '50120')
+            '50102', '50707', '50120', '618', '60905')
             OR topology_parent IN ('601', '602', '608', '604', '617', '650', '609', '610')"
         );
     }
@@ -72,8 +72,8 @@ class MenuRepositoryRDB extends AbstractRepositoryDRB implements MenuRepositoryI
     {
         $statement = $this->db->prepare(
             $this->translateDbName(
-                "SELECT topology_id, topology_url, is_react, topology_url_opt FROM `:db`.topology " .
-                "WHERE topology_page = :topologyPage"
+                'SELECT topology_id, topology_url, is_react, topology_url_opt FROM `:db`.topology '
+                . 'WHERE topology_page = :topologyPage'
             )
         );
         $statement->bindValue(':topologyPage', $pageNumber, \PDO::PARAM_INT);
@@ -83,6 +83,7 @@ class MenuRepositoryRDB extends AbstractRepositoryDRB implements MenuRepositoryI
         if ($result === false) {
             return null;
         }
+
         return (
             new Page((int) $result['topology_id'], $result['topology_url'], $pageNumber, $result['is_react'] === '1')
         )

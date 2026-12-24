@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,7 +27,6 @@ use Centreon\Application\Controller\AbstractController;
 use Centreon\Domain\Log\LoggerTrait;
 use Core\Notification\Application\UseCase\FindNotifiableRule\FindNotifiableRule;
 use Core\Notification\Application\UseCase\FindNotifiableRule\FindNotifiableRulePresenterInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -37,7 +36,6 @@ final class FindNotifiableRuleController extends AbstractController
 
     /**
      * @param int $notificationId
-     * @param Request $request
      * @param FindNotifiableRule $useCase
      * @param FindNotifiableRulePresenter $presenter
      *
@@ -47,9 +45,8 @@ final class FindNotifiableRuleController extends AbstractController
      */
     public function __invoke(
         int $notificationId,
-        Request $request,
         FindNotifiableRule $useCase,
-        FindNotifiableRulePresenterInterface $presenter
+        FindNotifiableRulePresenterInterface $presenter,
     ): Response {
         $this->denyAccessUnlessGrantedForApiConfiguration();
 

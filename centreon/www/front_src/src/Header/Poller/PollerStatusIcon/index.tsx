@@ -1,11 +1,11 @@
-import { makeStyles } from 'tss-react/mui';
-import { CSSObject } from 'tss-react';
-
-import StorageIcon from '@mui/icons-material/Storage';
 import LatencyIcon from '@mui/icons-material/Speed';
+import StorageIcon from '@mui/icons-material/Storage';
 import { Avatar } from '@mui/material';
 
 import { getStatusColors, SeverityCode } from '@centreon/ui';
+
+import { CSSObject } from 'tss-react';
+import { makeStyles } from 'tss-react/mui';
 
 export interface PollerStatusIconProps {
   iconSeverities: {
@@ -25,58 +25,55 @@ interface StyleProps {
   latencySeverity: SeverityCode;
 }
 
-const useStatusStyles = makeStyles<StyleProps>()((
-  theme,
-  { databaseSeverity, latencySeverity }
-) => {
-  const getSeverityColor = (severityCode): CSSObject => ({
-    background: getStatusColors({
-      severityCode,
-      theme
-    }).backgroundColor,
-    color: getStatusColors({
-      severityCode,
-      theme
-    }).color
-  });
+const useStatusStyles = makeStyles<StyleProps>()(
+  (theme, { databaseSeverity, latencySeverity }) => {
+    const getSeverityColor = (severityCode: SeverityCode): CSSObject => {
+      const { backgroundColor, color } = getStatusColors({
+        severityCode,
+        theme
+      });
 
-  return {
-    avatar: {
-      fontSize: theme.typography.body1.fontSize,
-      height: theme.spacing(2.125),
-      width: theme.spacing(2.125)
-    },
-    container: {
-      display: 'flex',
-      gap: theme.spacing(0.5),
-      [theme.breakpoints.up(768)]: {
-        minHeight: theme.spacing(0.3)
+      return {
+        background: backgroundColor,
+        color
+      };
+    };
+
+    return {
+      avatar: {
+        fontSize: theme.typography.body1.fontSize,
+        height: theme.spacing(2),
+        width: theme.spacing(2)
       },
-
-      [theme.breakpoints.down(768)]: {
-        bottom: 0,
-        flexFlow: 'column wrap',
-        gap: theme.spacing(0.3),
-        right: theme.spacing(1)
+      container: {
+        alignItems: 'center',
+        display: 'flex',
+        gap: theme.spacing(0.5),
+        [theme.breakpoints.down(768)]: {
+          bottom: 0,
+          flexFlow: 'column wrap',
+          gap: theme.spacing(0.3),
+          right: theme.spacing(1)
+        }
+      },
+      database: getSeverityColor(databaseSeverity),
+      icon: {
+        height: theme.spacing(1.5),
+        width: theme.spacing(1.5)
+      },
+      latency: getSeverityColor(latencySeverity),
+      visuallyHiddenText: {
+        clip: 'rect(0 0 0 0)',
+        clipPath: 'inset(50%)',
+        height: '1px',
+        overflow: 'hidden',
+        position: 'absolute',
+        whiteSpace: 'nowrap',
+        width: '1px'
       }
-    },
-    database: getSeverityColor(databaseSeverity),
-    icon: {
-      height: theme.spacing(1.75),
-      width: theme.spacing(1.75)
-    },
-    latency: getSeverityColor(latencySeverity),
-    visuallyHiddenText: {
-      clip: 'rect(0 0 0 0)',
-      clipPath: 'inset(50%)',
-      height: '1px',
-      overflow: 'hidden',
-      position: 'absolute',
-      whiteSpace: 'nowrap',
-      width: '1px'
-    }
-  };
-});
+    };
+  }
+);
 
 const PollerStatusIcon = ({
   iconSeverities
@@ -93,7 +90,6 @@ const PollerStatusIcon = ({
       <Avatar
         aria-label="database"
         className={cx(classes.database, classes.avatar)}
-        role="status"
       >
         <p className={classes.visuallyHiddenText}>{database.label}</p>
         <StorageIcon className={classes.icon} />
@@ -101,7 +97,6 @@ const PollerStatusIcon = ({
       <Avatar
         aria-label="latency"
         className={cx(classes.latency, classes.avatar)}
-        role="status"
       >
         <p className={classes.visuallyHiddenText}>{latency.label}</p>
         <LatencyIcon className={classes.icon} />

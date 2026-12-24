@@ -1,5 +1,3 @@
-import React, { forwardRef, ReactElement, RefObject, useMemo } from 'react';
-
 import {
   Card as MuiCard,
   CardActionArea as MuiCardActionArea,
@@ -7,32 +5,23 @@ import {
   CardContent as MuiCardContent,
   Typography as MuiTypography
 } from '@mui/material';
-import {
-  Delete as DeleteIcon,
-  Settings as SettingsIcon,
-  Share as ShareIcon
-} from '@mui/icons-material';
 
-import { IconButton } from '../../Button';
-import { ConfirmationTooltip } from '../../Tooltip/ConfirmationTooltip';
+import React, {
+  forwardRef,
+  type ReactElement,
+  type RefObject,
+  useMemo
+} from 'react';
 
 import { useStyles } from './DataTableItem.styles';
 
 export interface DataTableItemProps {
+  Actions?: JSX.Element;
   description?: string;
   hasActions?: boolean;
   hasCardAction?: boolean;
-  labelsDelete?: {
-    cancel: string;
-    confirm: {
-      label: string;
-      secondaryLabel?: string;
-    };
-  };
   onClick?: () => void;
-  onDelete?: () => void;
-  onEdit?: () => void;
-  onEditAccessRights?: () => void;
+  thumbnail?: string | null;
   title: string;
 }
 
@@ -44,10 +33,8 @@ const DataTableItem = forwardRef(
       hasCardAction = false,
       hasActions = false,
       onClick,
-      onEdit,
-      onDelete,
-      onEditAccessRights,
-      labelsDelete
+      Actions,
+      thumbnail
     }: DataTableItemProps,
     ref
   ): ReactElement => {
@@ -66,53 +53,30 @@ const DataTableItem = forwardRef(
         variant="outlined"
       >
         <ActionArea aria-label="view" onClick={() => onClick?.()}>
-          <MuiCardContent>
+          {thumbnail && (
+            <img
+              alt={`thumbnail-${title}-${description}`}
+              className={classes.thumbnail}
+              data-testid={`thumbnail-${title}-${description}`}
+              loading="lazy"
+              src={thumbnail}
+            />
+          )}
+          <MuiCardContent className={classes.cardContent}>
             <MuiTypography fontWeight={500} variant="h5">
               {title}
             </MuiTypography>
-            {description && <MuiTypography>{description}</MuiTypography>}
+            {description && (
+              <MuiTypography className={classes.description}>
+                {description}
+              </MuiTypography>
+            )}
           </MuiCardContent>
         </ActionArea>
         {hasActions && (
-          <MuiCardActions>
-            <span>
-              {onDelete && labelsDelete && (
-                <ConfirmationTooltip
-                  confirmVariant="error"
-                  labels={labelsDelete}
-                  onConfirm={onDelete}
-                >
-                  {(openTooltip) => (
-                    <IconButton
-                      aria-label="delete"
-                      data-testid="delete"
-                      icon={<DeleteIcon />}
-                      size="small"
-                      variant="ghost"
-                      onClick={openTooltip}
-                    />
-                  )}
-                </ConfirmationTooltip>
-              )}
-            </span>
-            <span>
-              <IconButton
-                aria-label="edit access rights"
-                data-testid="edit-access-rights"
-                icon={<ShareIcon />}
-                size="small"
-                variant="primary"
-                onClick={() => onEditAccessRights?.()}
-              />
-              <IconButton
-                aria-label="edit"
-                data-testid="edit"
-                icon={<SettingsIcon />}
-                size="small"
-                variant="primary"
-                onClick={() => onEdit?.()}
-              />
-            </span>
+          <MuiCardActions className={classes.cardActions}>
+            <span />
+            <span>{Actions}</span>
           </MuiCardActions>
         )}
       </MuiCard>

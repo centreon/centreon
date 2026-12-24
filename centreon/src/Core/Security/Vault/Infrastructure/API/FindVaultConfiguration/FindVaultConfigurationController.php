@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,49 +24,24 @@ declare(strict_types=1);
 namespace Core\Security\Vault\Infrastructure\API\FindVaultConfiguration;
 
 use Centreon\Application\Controller\AbstractController;
-use Core\Infrastructure\Common\Api\DefaultPresenter;
-use Core\Security\Vault\Application\UseCase\FindVaultConfiguration\{
-    FindVaultConfiguration,
-    FindVaultConfigurationRequest
-};
+use Core\Security\Vault\Application\UseCase\FindVaultConfiguration\FindVaultConfiguration;
 
 final class FindVaultConfigurationController extends AbstractController
 {
     /**
-     * @param int $vaultId
-     * @param int $vaultConfigurationId
      * @param FindVaultConfiguration $useCase
-     * @param DefaultPresenter $presenter
+     * @param FindVaultConfigurationPresenter $presenter
      *
      * @return object
      */
     public function __invoke(
-        int $vaultId,
-        int $vaultConfigurationId,
         FindVaultConfiguration $useCase,
-        DefaultPresenter $presenter
+        FindVaultConfigurationPresenter $presenter,
     ): object {
         $this->denyAccessUnlessGrantedForApiConfiguration();
 
-        $findVaultConfigurationRequest = $this->createDtoRequest($vaultId, $vaultConfigurationId);
-
-        $useCase($presenter, $findVaultConfigurationRequest);
+        $useCase($presenter);
 
         return $presenter->show();
-    }
-
-    /**
-     * @param int $vaultId
-     * @param int $vaultConfigurationId
-     *
-     * @return FindVaultConfigurationRequest
-     */
-    private function createDtoRequest(int $vaultId, int $vaultConfigurationId): FindVaultConfigurationRequest
-    {
-        $findVaultConfigurationRequest = new FindVaultConfigurationRequest();
-        $findVaultConfigurationRequest->vaultId = $vaultId;
-        $findVaultConfigurationRequest->vaultConfigurationId = $vaultConfigurationId;
-
-        return $findVaultConfigurationRequest;
     }
 }

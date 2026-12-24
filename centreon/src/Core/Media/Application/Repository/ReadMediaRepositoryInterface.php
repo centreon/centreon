@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,12 +19,14 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Application\Repository;
 
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
+use Core\Common\Domain\Exception\RepositoryException;
 use Core\Media\Domain\Model\Media;
+use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 
 interface ReadMediaRepositoryInterface
 {
@@ -42,16 +44,61 @@ interface ReadMediaRepositoryInterface
     /**
      * @throws \Throwable
      *
-     * @return \Iterator<int, Media>&\Countable
+     * @return \Traversable<int, Media>&\Countable
      */
-    public function findAll(): \Iterator&\Countable;
+    public function findAll(): \Traversable&\Countable;
 
     /**
      * @param RequestParametersInterface $requestParameters
      *
-     * @throws \Throwable
+     * @throws RepositoryException
      *
      * @return \Traversable<int, Media>
      */
     public function findByRequestParameters(RequestParametersInterface $requestParameters): \Traversable;
+
+    /**
+     * Find the media of the image folders granted to the access groups, plus those of the system
+     * folders, which are always readable (see ImageFolder::SYSTEM_FOLDER_NAMES).
+     *
+     * @param RequestParametersInterface $requestParameters
+     * @param AccessGroup[] $accessGroups
+     *
+     * @throws RepositoryException
+     *
+     * @return \Traversable<int, Media>
+     */
+    public function findByRequestParametersAndAccessGroups(RequestParametersInterface $requestParameters, array $accessGroups): \Traversable;
+
+    /**
+     * @param int $mediaId
+     *
+     * @throws \Throwable
+     *
+     * @return Media|null
+     */
+    public function findById(int $mediaId): ?Media;
+
+    /**
+     * Return the medias by their ids.
+     *
+     * @param int[] $mediaIds
+     *
+     * @throws \Throwable
+     *
+     * @return array<int,Media>
+     */
+    public function findByIds(array $mediaIds): array;
+
+    /**
+     * Return true if media is found the provided access groups
+     *
+     * @param int $mediaId
+     * @param AccessGroup[] $accessGroups
+     *
+     * @throws \Throwable
+     *
+     * @return bool
+     */
+    public function existsByAccessGroups(int $mediaId, array $accessGroups): bool;
 }

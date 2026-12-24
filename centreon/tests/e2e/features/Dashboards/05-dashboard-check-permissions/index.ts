@@ -1,4 +1,6 @@
-import { Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
+import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
+import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
+import { PAGES } from 'fixtures/shared/constants/pages';
 import { last } from 'ramda';
 
 import dashboards from '../../../fixtures/dashboards/check-permissions/dashboards.json';
@@ -8,22 +10,22 @@ import dashboardCreatorUser from '../../../fixtures/users/user-dashboard-creator
 import dashboardViewerUser from '../../../fixtures/users/user-dashboard-viewer.json';
 
 before(() => {
-  cy.startWebContainer();
+  cy.startContainers();
   cy.enableDashboardFeature();
   cy.executeCommandsViaClapi(
     'resources/clapi/config-ACL/dashboard-check-permissions.json'
   );
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/internal.php?object=centreon_topology&action=navigationList'
+    url: INTERCEPTORS.api.navigation_list
   }).as('getNavigationList');
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/latest/configuration/dashboards?'
+    url: `${INTERCEPTORS.api.dashboard_configuration}**`
   }).as('listAllDashboards');
   cy.intercept({
     method: 'POST',
-    url: '/centreon/api/latest/configuration/dashboards'
+    url: INTERCEPTORS.api.dashboard_configuration
   }).as('createDashboard');
   cy.loginByTypeOfUser({
     jsonName: adminUser.login,
@@ -48,15 +50,15 @@ before(() => {
 beforeEach(() => {
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/internal.php?object=centreon_topology&action=navigationList'
+    url: INTERCEPTORS.api.navigation_list
   }).as('getNavigationList');
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/latest/configuration/dashboards?'
+    url: `${INTERCEPTORS.api.dashboard_configuration}**`
   }).as('listAllDashboards');
   cy.intercept({
     method: 'POST',
-    url: '/centreon/api/latest/configuration/dashboards'
+    url: INTERCEPTORS.api.dashboard_configuration
   }).as('createDashboard');
 });
 
@@ -65,12 +67,12 @@ after(() => {
     database: 'centreon',
     query: 'DELETE FROM dashboard'
   });
-  cy.stopWebContainer();
+  cy.stopContainers();
 });
 
 afterEach(() => {
-  cy.visit('/centreon/home/dashboards');
-  cy.logout();
+  cy.visitDashboards();
+  cy.logoutViaAPI();
 });
 
 Given('an admin user is logged in on a platform with dashboards', () => {
@@ -81,42 +83,22 @@ Given('an admin user is logged in on a platform with dashboards', () => {
 });
 
 When('the admin user accesses the dashboards library', () => {
-  cy.visit('/centreon/home/dashboards');
+  cy.visitDashboards();
 });
 
 Then(
   'the admin user can view all the dashboards configured on the platform',
   () => {
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromAdminUser.name)
-      .should('exist');
+    cy.contains(dashboards.fromAdminUser.name).should('exist');
 
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardAdministratorUser.name)
-      .should('exist');
+    cy.contains(dashboards.fromDashboardAdministratorUser.name).should('exist');
 
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardCreatorUser.name)
-      .should('exist');
+    cy.contains(dashboards.fromDashboardCreatorUser.name).should('exist');
   }
 );
 
 When('the admin user clicks on a dashboard', () => {
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.fromAdminUser.name)
-    .click();
+  cy.contains(dashboards.fromAdminUser.name).click();
 });
 
 Then(
@@ -156,17 +138,20 @@ Then(
 Then("the admin user is allowed to update the dashboard's properties", () => {
   cy.getByLabel({ label: 'edit', tag: 'button' }).click();
 
-  cy.getByLabel({ label: 'Name', tag: 'input' }).type(
-    `{selectall}{backspace}${dashboards.fromAdminUser.name}-edited`
-  );
+  cy.contains('div.MuiDialog-container', 'Update dashboard').within(() => {
+    cy.get('input[aria-label="Name"]').type(
+      `{selectall}{backspace}${dashboards.fromAdminUser.name}-edited`
+    );
 
-  cy.getByLabel({ label: 'Description', tag: 'textarea' }).type(
-    `{selectall}{backspace}${dashboards.fromAdminUser.description}, edited by ${adminUser.login}`
-  );
+    cy.get('textarea[aria-label="Description"]').type(
+      `{selectall}{backspace}${dashboards.fromAdminUser.description}, edited by ${adminUser.login}`
+    );
 
-  cy.getByLabel({ label: 'Update', tag: 'button' }).should('be.enabled');
+    cy.getByLabel({ label: 'Update', tag: 'button' })
+      .should('be.enabled')
+      .click();
+  });
 
-  cy.getByLabel({ label: 'Update', tag: 'button' }).click();
   cy.getByLabel({ label: 'page header title' })
     .should('contain.text', `${dashboards.fromAdminUser.name}-edited`)
     .should('be.visible');
@@ -187,8 +172,8 @@ Given('an admin user on the dashboards library', () => {
 });
 
 When('the admin user creates a new dashboard', () => {
-  cy.visit('/centreon/home/dashboards');
-  cy.getByLabel({ label: 'create', tag: 'button' }).click();
+  cy.visitDashboards();
+  cy.getByTestId({ testId: 'create-dashboard' }).eq(0).click();
   cy.getByLabel({ label: 'Name', tag: 'input' }).type(
     dashboards.fromCurrentUser.name
   );
@@ -213,7 +198,10 @@ Then(
     cy.getByLabel({ label: 'Cancel', tag: 'button' }).click();
     cy.getByLabel({ label: 'share', tag: 'button' }).click();
     cy.contains('admin admin').should('be.visible');
-    cy.getByTestId({ testId: 'role-input' }).should('contain.text', 'editor');
+    cy.getByTestId({ testId: 'role-admin admin' }).should(
+      'have.value',
+      'editor'
+    );
     cy.getByLabel({ label: 'Cancel', tag: 'button' }).click();
   }
 );
@@ -221,38 +209,31 @@ Then(
 Given('an admin user who has just created a dashboard', () => {
   cy.loginByTypeOfUser({
     jsonName: adminUser.login,
-    loginViaApi: false
+    loginViaApi: true
   });
 
-  cy.visit('/centreon/home/dashboards');
+  cy.visitDashboards();
 
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.fromCurrentUser.name)
-    .should('exist');
+  cy.contains(dashboards.fromCurrentUser.name).should('exist');
 });
 
 When('the admin user deletes the newly created dashboard', () => {
   cy.contains(dashboards.fromCurrentUser.name)
     .parent()
-    .find('button[aria-label="delete"]')
+    .parent()
+    .find('button[aria-label="More actions"]')
     .click();
 
   cy.getByLabel({ label: 'Delete', tag: 'li' }).click();
+
+  cy.getByLabel({ label: 'Delete', tag: 'button' }).click();
   cy.wait('@listAllDashboards');
 });
 
 Then(
   "the admin's dashboard is deleted and does not appear anymore in the dashboards library",
   () => {
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromCurrentUser.name)
-      .should('not.exist');
+    cy.contains(dashboards.fromCurrentUser.name).should('not.exist');
   }
 );
 
@@ -267,42 +248,22 @@ Given(
 );
 
 When('the dashboard administrator user accesses the dashboards library', () => {
-  cy.visit('/centreon/home/dashboards');
+  cy.visitDashboards();
 });
 
 Then(
   'the dashboard administrator user can consult all the dashboards configured on the platform',
   () => {
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromAdminUser.name)
-      .should('exist');
+    cy.contains(dashboards.fromAdminUser.name).should('exist');
 
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardAdministratorUser.name)
-      .should('exist');
+    cy.contains(dashboards.fromDashboardAdministratorUser.name).should('exist');
 
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardCreatorUser.name)
-      .should('exist');
+    cy.contains(dashboards.fromDashboardCreatorUser.name).should('exist');
   }
 );
 
 When('the dashboard administrator user clicks on a dashboard', () => {
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.fromDashboardAdministratorUser.name)
-    .click();
+  cy.contains(dashboards.fromDashboardAdministratorUser.name).click();
 });
 
 Then(
@@ -344,16 +305,18 @@ Then(
   () => {
     cy.getByLabel({ label: 'edit', tag: 'button' }).click();
 
-    cy.getByLabel({ label: 'Name', tag: 'input' }).type(
-      `{selectall}{backspace}${dashboards.fromDashboardAdministratorUser.name}-edited`
-    );
+    cy.contains('div.MuiDialog-container', 'Update dashboard').within(() => {
+      cy.get('input[aria-label="Name"]').type(
+        `{selectall}{backspace}${dashboards.fromDashboardAdministratorUser.name}-edited`
+      );
 
-    cy.getByLabel({ label: 'Description', tag: 'textarea' }).type(
-      `{selectall}{backspace}${dashboards.fromDashboardAdministratorUser.description}, edited by ${dashboardAdministratorUser.login}`
-    );
+      cy.get('textarea[aria-label="Description"]').type(
+        `{selectall}{backspace}${dashboards.fromDashboardAdministratorUser.description}, edited by ${dashboardAdministratorUser.login}`
+      );
 
-    cy.getByLabel({ label: 'Update', tag: 'button' }).should('be.enabled');
-    cy.getByLabel({ label: 'Update', tag: 'button' }).click();
+      cy.get('button[aria-label="Update"]').should('be.enabled').click();
+    });
+
     cy.getByLabel({ label: 'page header title' })
       .should('be.visible')
       .should(
@@ -381,8 +344,8 @@ Given(
 );
 
 When('the dashboard administrator user creates a new dashboard', () => {
-  cy.visit('/centreon/home/dashboards');
-  cy.getByLabel({ label: 'create', tag: 'button' }).click();
+  cy.visitDashboards();
+  cy.getByTestId({ testId: 'create-dashboard' }).eq(0).click();
   cy.getByLabel({ label: 'Name', tag: 'input' }).type(
     dashboards.fromCurrentUser.name
   );
@@ -407,7 +370,9 @@ Then(
     cy.getByLabel({ label: 'Cancel', tag: 'button' }).click();
     cy.getByLabel({ label: 'share', tag: 'button' }).click();
     cy.contains(`${dashboardAdministratorUser.login}`).should('be.visible');
-    cy.getByTestId({ testId: 'role-input' }).should('contain.text', 'editor');
+    cy.getByTestId({
+      testId: `role-${dashboardAdministratorUser.login}`
+    }).should('have.value', 'editor');
     cy.getByLabel({ label: 'Cancel', tag: 'button' }).click();
   }
 );
@@ -415,17 +380,11 @@ Then(
 Given('a dashboard administrator user who has just created a dashboard', () => {
   cy.loginByTypeOfUser({
     jsonName: dashboardAdministratorUser.login,
-    loginViaApi: false
+    loginViaApi: true
   });
 
-  cy.visit('/centreon/home/dashboards');
-
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.fromCurrentUser.name)
-    .should('exist');
+  cy.visitDashboards();
+  cy.contains(dashboards.fromCurrentUser.name).should('exist');
 });
 
 When(
@@ -433,10 +392,13 @@ When(
   () => {
     cy.contains(dashboards.fromCurrentUser.name)
       .parent()
-      .find('button[aria-label="delete"]')
+      .parent()
+      .find('button[aria-label="More actions"]')
       .click();
 
     cy.getByLabel({ label: 'Delete', tag: 'li' }).click();
+
+    cy.getByLabel({ label: 'Delete', tag: 'button' }).click();
     cy.wait('@listAllDashboards');
   }
 );
@@ -444,12 +406,7 @@ When(
 Then(
   "the dashboard administrator's dashboard is deleted and does not appear anymore in the dashboards library",
   () => {
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromCurrentUser.name)
-      .should('not.exist');
+    cy.contains(dashboards.fromCurrentUser.name).should('not.exist');
   }
 );
 
@@ -464,42 +421,24 @@ Given(
 );
 
 When('the dashboard editor user accesses the dashboards library', () => {
-  cy.visit('/centreon/home/dashboards');
+  cy.visitDashboards();
 });
 
 Then(
   'a list of the dashboards the dashboard editor user has access to is displayed',
   () => {
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromAdminUser.name)
-      .should('not.exist');
+    cy.contains(dashboards.fromAdminUser.name).should('not.exist');
 
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardAdministratorUser.name)
-      .should('not.exist');
+    cy.contains(dashboards.fromDashboardAdministratorUser.name).should(
+      'not.exist'
+    );
 
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardCreatorUser.name)
-      .should('exist');
+    cy.contains(dashboards.fromDashboardCreatorUser.name).should('exist');
   }
 );
 
 When('the dashboard editor user clicks on a dashboard', () => {
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.fromDashboardCreatorUser.name)
-    .click();
+  cy.contains(dashboards.fromDashboardCreatorUser.name).click();
 });
 
 Then(
@@ -533,6 +472,7 @@ Then(
     cy.location('search').should('include', 'edit=true');
     cy.get('button[type=button]').contains('Add a widget').should('exist');
     cy.getByLabel({ label: 'Cancel', tag: 'button' }).click();
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('be.visible');
   }
 );
 
@@ -541,17 +481,18 @@ Then(
   () => {
     cy.getByLabel({ label: 'edit', tag: 'button' }).click();
 
-    cy.getByLabel({ label: 'Name', tag: 'input' }).type(
-      `{selectall}{backspace}${dashboards.fromDashboardCreatorUser.name}-edited`
-    );
+    cy.contains('div.MuiDialog-container', 'Update dashboard').within(() => {
+      cy.get('input[aria-label="Name"]').type(
+        `{selectall}{backspace}${dashboards.fromDashboardCreatorUser.name}-edited`
+      );
 
-    cy.getByLabel({ label: 'Description', tag: 'textarea' }).type(
-      `{selectall}{backspace}${dashboards.fromDashboardCreatorUser.description}, edited by ${dashboardCreatorUser.login}`
-    );
+      cy.get('textarea[aria-label="Description"]').type(
+        `{selectall}{backspace}${dashboards.fromDashboardCreatorUser.description}, edited by ${dashboardCreatorUser.login}`
+      );
 
-    cy.getByLabel({ label: 'Update', tag: 'button' }).should('be.enabled');
+      cy.get('button[aria-label="Update"]').should('be.enabled').click();
+    });
 
-    cy.getByLabel({ label: 'Update', tag: 'button' }).click();
     cy.getByLabel({ label: 'page header title' })
       .should(
         'contain.text',
@@ -576,8 +517,9 @@ Given('a non-admin user with the editor role on the dashboard feature', () => {
 });
 
 When('the dashboard editor user creates a new dashboard', () => {
-  cy.visit('/centreon/home/dashboards');
-  cy.getByLabel({ label: 'create', tag: 'button' }).click();
+  cy.visit(PAGES.monitoring.dashboards);
+  cy.wait('@listAllDashboards');
+  cy.getByTestId({ testId: 'create-dashboard' }).eq(0).click();
   cy.getByLabel({ label: 'Name', tag: 'input' }).type(
     dashboards.fromCurrentUser.name
   );
@@ -602,7 +544,10 @@ Then(
     cy.getByLabel({ label: 'Cancel', tag: 'button' }).click();
     cy.getByLabel({ label: 'share', tag: 'button' }).click();
     cy.contains(`${dashboardCreatorUser.login}`).should('be.visible');
-    cy.getByTestId({ testId: 'role-input' }).should('contain.text', 'editor');
+    cy.getByTestId({ testId: `role-${dashboardCreatorUser.login}` }).should(
+      'have.value',
+      'editor'
+    );
     cy.getByLabel({ label: 'Cancel', tag: 'button' }).click();
   }
 );
@@ -612,58 +557,44 @@ Given('a dashboard editor user who has just created a dashboard', () => {
     jsonName: dashboardCreatorUser.login,
     loginViaApi: false
   });
+  cy.visitDashboards();
 
-  cy.visit('/centreon/home/dashboards');
-
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.fromCurrentUser.name)
-    .should('exist');
+  cy.contains(dashboards.fromCurrentUser.name).should('exist');
 });
 
 When('the dashboard editor user deletes the newly created dashboard', () => {
   cy.contains(dashboards.fromCurrentUser.name)
     .parent()
-    .find('button[aria-label="delete"]')
+    .parent()
+    .find('button[aria-label="More actions"]')
     .click();
 
   cy.getByLabel({ label: 'Delete', tag: 'li' }).click();
+
+  cy.getByLabel({ label: 'Delete', tag: 'button' }).click();
   cy.wait('@listAllDashboards');
 });
 
 Then(
   "the dashboard editor's dashboard is deleted and does not appear anymore in the dashboards library",
   () => {
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromCurrentUser.name)
-      .should('not.exist');
+    cy.contains(dashboards.fromCurrentUser.name).should('not.exist');
   }
 );
 
 Given(
-  'a non-admin user with the dashboard viewer role is logged in on a platform with dashboards',
+  'a non-admin user with the dashboard viewer role is logged in on a platform',
   () => {
     cy.loginByTypeOfUser({
       jsonName: dashboardAdministratorUser.login,
       loginViaApi: true
     });
-    cy.visit('/centreon/home/dashboards');
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardCreatorUser.name)
-      .click();
+    cy.visitDashboard(dashboards.fromDashboardCreatorUser.name);
     cy.getByLabel({ label: 'share', tag: 'button' }).click();
     cy.getByLabel({ label: 'Open', tag: 'button' }).click();
     cy.contains(dashboardViewerUser.login).click();
     cy.getByTestId({ testId: 'add' }).click();
-    cy.getByLabel({ label: 'Update', tag: 'button' })
+    cy.getByLabel({ label: 'Save', tag: 'button' })
       .should('be.enabled')
       .click();
     cy.logoutViaAPI();
@@ -675,42 +606,24 @@ Given(
 );
 
 When('the dashboard viewer user accesses the dashboards library', () => {
-  cy.visit('/centreon/home/dashboards');
+  cy.visit(PAGES.monitoring.dashboards);
 });
 
 Then(
   'a list of the dashboards the dashboard viewer user has access to is displayed',
   () => {
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromAdminUser.name)
-      .should('not.exist');
+    cy.contains(dashboards.fromAdminUser.name).should('not.exist');
 
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardAdministratorUser.name)
-      .should('not.exist');
+    cy.contains(dashboards.fromDashboardAdministratorUser.name).should(
+      'not.exist'
+    );
 
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.fromDashboardCreatorUser.name)
-      .should('exist');
+    cy.contains(dashboards.fromDashboardCreatorUser.name).should('exist');
   }
 );
 
 When('the dashboard viewer user clicks on a dashboard', () => {
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.fromDashboardCreatorUser.name)
-    .click();
+  cy.contains(dashboards.fromDashboardCreatorUser.name).click();
 });
 
 Then(
@@ -752,29 +665,25 @@ Given('a non-admin user with the viewer role on the dashboard feature', () => {
 });
 
 When('the dashboard viewer accesses the dashboards library', () => {
-  cy.visit('/centreon/home/dashboards');
+  cy.visit(PAGES.monitoring.dashboards);
+  cy.wait('@listAllDashboards');
 });
 
 Then('the option to create a new dashboard is not displayed', () => {
-  cy.getByLabel({ label: 'create', tag: 'button' }).should('not.exist');
+  cy.getByTestId({ testId: 'create-dashboard' }).should('not.exist');
 });
 
 Given('a dashboard viewer user who could not create a dashboard', () => {
   cy.loginByTypeOfUser({
     jsonName: dashboardViewerUser.login,
-    loginViaApi: false
+    loginViaApi: true
   });
 
-  cy.visit('/centreon/home/dashboards');
+  cy.visitDashboards();
 });
 
 When('the dashboard viewer user tries to delete a dashboard', () => {
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.fromDashboardCreatorUser.name)
-    .should('exist');
+  cy.contains(dashboards.fromDashboardCreatorUser.name).should('exist');
 });
 
 Then('the button to delete a dashboard does not appear', () => {

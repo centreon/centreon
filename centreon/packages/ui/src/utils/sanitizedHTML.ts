@@ -1,5 +1,5 @@
-import sanitizeHtml, { IOptions } from 'sanitize-html';
-import ReactHtmlParser from 'react-html-parser';
+import ReactHtmlParser from 'html-react-parser';
+import sanitizeHtml, { type IOptions } from 'sanitize-html';
 
 interface UseSanitizedHTMLProps {
   initialContent: string;
@@ -12,7 +12,7 @@ const sanitizedHTML = ({
 }: UseSanitizedHTMLProps): JSX.Element => {
   const sanitizedContent = sanitizeHtml(initialContent, sanitizeOptions);
 
-  return ReactHtmlParser(sanitizedContent);
+  return ReactHtmlParser(sanitizedContent) as JSX.Element;
 };
 
 export { sanitizedHTML };

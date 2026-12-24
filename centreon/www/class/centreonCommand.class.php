@@ -1,61 +1,45 @@
 <?php
 
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ValueObject\QueryParameter;
+
+/**
+ * Class
+ *
+ * @class CentreonCommand
+ */
 class CentreonCommand
 {
+    /** @var string[] */
+    public $aTypeMacro = ['1' => 'HOST', '2' => 'SERVICE'];
+
+    /** @var array[] */
+    public $aTypeCommand = ['host' => ['key' => '$_HOST', 'preg' => '/\$_HOST([\w_-]+)\$/'], 'service' => ['key' => '$_SERVICE', 'preg' => '/\$_SERVICE([\w_-]+)\$/']];
+
+    /** @var CentreonDB */
     protected $db;
 
-    public $aTypeMacro = array(
-        '1' => 'HOST',
-        '2' => 'SERVICE'
-    );
-
-    public $aTypeCommand = array(
-        'host' => array(
-            'key' => '$_HOST',
-            'preg' => '/\$_HOST([\w_-]+)\$/'
-        ),
-        'service' => array(
-            'key' => '$_SERVICE',
-            'preg' => '/\$_SERVICE([\w_-]+)\$/'
-        ),
-    );
-
     /**
-     * Constructor
+     * CentreonCommand constructor
      *
      * @param CentreonDB $db
      */
@@ -65,32 +49,9 @@ class CentreonCommand
     }
 
     /**
-     * @param $commandType
-     * @return array
-     * @throws Exception
-     */
-    protected function getCommandList($commandType)
-    {
-        $query = 'SELECT command_id, command_name ' .
-            'FROM command ' .
-            'WHERE command_type = :type ' .
-            'ORDER BY command_name';
-        $stmt = $this->db->prepare($query);
-        $stmt->bindParam(':type', $commandType, PDO::PARAM_INT);
-        $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception("An error occured");
-        }
-        $arr = array();
-        while ($row = $stmt->fetch()) {
-            $arr[$row['command_id']] = $row['command_name'];
-        }
-        return $arr;
-    }
-
-    /**
      * Get list of check commands
      *
+     * @throws Exception
      * @return array
      */
     public function getCheckCommands()
@@ -101,6 +62,7 @@ class CentreonCommand
     /**
      * Get list of notification commands
      *
+     * @throws Exception
      * @return array
      */
     public function getNotificationCommands()
@@ -111,6 +73,7 @@ class CentreonCommand
     /**
      * Get list of misc commands
      *
+     * @throws Exception
      * @return array
      */
     public function getMiscCommands()
@@ -121,18 +84,20 @@ class CentreonCommand
     /**
      * Returns array of locked commands
      *
+     * @throws PDOException
      * @return array
      */
     public function getLockedCommands()
     {
         static $arr = null;
         if (is_null($arr)) {
-            $arr = array();
+            $arr = [];
             $res = $this->db->query('SELECT command_id FROM command WHERE command_locked = 1');
             while ($row = $res->fetch()) {
                 $arr[$row['command_id']] = true;
             }
         }
+
         return $arr;
     }
 
@@ -140,44 +105,43 @@ class CentreonCommand
      * @param $iIdCommand
      * @param $sType
      * @param int $iWithFormatData
-     * @return array
      * @throws Exception
+     * @return array
      */
     public function getMacroByIdAndType($iIdCommand, $sType, $iWithFormatData = 1)
     {
-        $macroToFilter = array("SNMPVERSION", "SNMPCOMMUNITY");
-        if (empty($iIdCommand) || !array_key_exists($sType, $this->aTypeCommand)) {
-            return array();
+        $macroToFilter = ['SNMPVERSION', 'SNMPCOMMUNITY'];
+        if (empty($iIdCommand) || ! array_key_exists($sType, $this->aTypeCommand)) {
+            return [];
         }
         $aDescription = $this->getMacroDescription($iIdCommand);
-        $query = 'SELECT command_id, command_name, command_line ' .
-            'FROM command ' .
-            'WHERE command_type = 2 ' .
-            'AND command_id = :id ' .
-            'AND command_line like :command ' .
-            'ORDER BY command_name';
+        $query = 'SELECT command_id, command_name, command_line '
+            . 'FROM command '
+            . 'WHERE command_type = 2 '
+            . 'AND command_id = :id '
+            . 'AND command_line like :command '
+            . 'ORDER BY command_name';
         $stmt = $this->db->prepare($query);
         $stmt->bindParam(':id', $iIdCommand, PDO::PARAM_INT);
         $commandLine = '%' . $this->aTypeCommand[$sType]['key'] . '%';
         $stmt->bindParam(':command', $commandLine, PDO::PARAM_STR);
         $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception("An error occured");
+        if (! $dbResult) {
+            throw new Exception('An error occured');
         }
 
-        $arr = array();
+        $arr = [];
         $i = 0;
         if ($iWithFormatData == 1) {
             while ($row = $stmt->fetch()) {
                 preg_match_all($this->aTypeCommand[$sType]['preg'], $row['command_line'], $matches, PREG_SET_ORDER);
 
                 foreach ($matches as $match) {
-                    if (!in_array($match[1], $macroToFilter)) {
+                    if (! in_array($match[1], $macroToFilter)) {
                         $sName = $match[1];
-                        $sDesc = isset($aDescription[$sName]['description']) ?
-                            $aDescription[$sName]['description'] : "";
+                        $sDesc = $aDescription[$sName]['description'] ?? '';
                         $arr[$i]['macroInput_#index#'] = $sName;
-                        $arr[$i]['macroValue_#index#'] = "";
+                        $arr[$i]['macroValue_#index#'] = '';
                         $arr[$i]['macroPassword_#index#'] = null;
                         $arr[$i]['macroDescription_#index#'] = $sDesc;
                         $arr[$i]['macroDescription'] = $sDesc;
@@ -191,23 +155,24 @@ class CentreonCommand
                 $arr[$row['command_id']] = $row['command_name'];
             }
         }
+
         return $arr;
     }
 
     /**
      * @param $iIdCmd
-     * @return array
      * @throws Exception
+     * @return array
      */
     public function getMacroDescription($iIdCmd)
     {
-        $aReturn = array();
+        $aReturn = [];
         $query = 'SELECT * FROM `on_demand_macro_command` WHERE `command_command_id` = :command';
         $stmt = $this->db->prepare($query);
         $stmt->bindParam(':command', $iIdCmd, PDO::PARAM_INT);
         $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception("An error occured");
+        if (! $dbResult) {
+            throw new Exception('An error occured');
         }
         while ($row = $stmt->fetch()) {
             $arr['id'] = $row['command_macro_id'];
@@ -218,6 +183,7 @@ class CentreonCommand
             $aReturn[$row['command_macro_name']] = $arr;
         }
         $stmt->closeCursor();
+
         return $aReturn;
     }
 
@@ -225,28 +191,28 @@ class CentreonCommand
      * @param $iCommandId
      * @param $aMacro
      * @param $sType
-     * @return array
      * @throws Exception
+     * @return array
      */
     public function getMacrosCommand($iCommandId, $aMacro, $sType)
     {
-        $aReturn = array();
+        $aReturn = [];
 
         if (count($aMacro) > 0 && array_key_exists($sType, $this->aTypeMacro)) {
-            $queryValues = array();
+            $queryValues = [];
             $explodedValues = '';
 
-            $query = 'SELECT * FROM `on_demand_macro_command` ' .
-                'WHERE command_command_id = ? ' .
-                'AND command_macro_type = ? ' .
-                'AND command_macro_name IN (';
+            $query = 'SELECT * FROM `on_demand_macro_command` '
+                . 'WHERE command_command_id = ? '
+                . 'AND command_macro_type = ? '
+                . 'AND command_macro_name IN (';
 
-            $queryValues[] = (int)$iCommandId;
-            $queryValues[] = (string)$sType;
-            if (!empty($aMacro)) {
+            $queryValues[] = (int) $iCommandId;
+            $queryValues[] = (string) $sType;
+            if (! empty($aMacro)) {
                 foreach ($aMacro as $k => $v) {
                     $explodedValues .= '?,';
-                    $queryValues[] = (string)$v;
+                    $queryValues[] = (string) $v;
                 }
                 $explodedValues = rtrim($explodedValues, ',');
             } else {
@@ -255,8 +221,8 @@ class CentreonCommand
             $query .= $explodedValues . ')';
             $stmt = $this->db->prepare($query);
             $dbResult = $stmt->execute($queryValues);
-            if (!$dbResult) {
-                throw new \Exception("An error occured");
+            if (! $dbResult) {
+                throw new Exception('An error occured');
             }
 
             while ($row = $stmt->fetch()) {
@@ -268,6 +234,7 @@ class CentreonCommand
             }
             $stmt->closeCursor();
         }
+
         return $aReturn;
     }
 
@@ -275,12 +242,14 @@ class CentreonCommand
      * @param $iCommandId
      * @param $sStr
      * @param $sType
+     *
+     * @throws Exception
      * @return array
      */
     public function matchObject($iCommandId, $sStr, $sType)
     {
-        $macros = array();
-        $macrosDesc = array();
+        $macros = [];
+        $macrosDesc = [];
 
         if (array_key_exists($sType, $this->aTypeMacro)) {
             preg_match_all(
@@ -294,51 +263,54 @@ class CentreonCommand
                 $macros[] = $match[1];
             }
 
-            if (count($macros) > 0) {
+            if ($macros !== []) {
                 $macrosDesc = $this->getMacrosCommand($iCommandId, $macros, $sType);
                 $aNames = array_column($macrosDesc, 'name');
 
                 foreach ($macros as $detail) {
-                    if (!in_array($detail, $aNames) && !empty($detail)) {
-                        $arr['id'] = "";
+                    if (! in_array($detail, $aNames) && ! empty($detail)) {
+                        $arr['id'] = '';
                         $arr['name'] = $detail;
-                        $arr['description'] = "";
+                        $arr['description'] = '';
                         $arr['type'] = $sType;
                         $macrosDesc[] = $arr;
                     }
                 }
             }
         }
+
         return $macrosDesc;
     }
 
     /**
      * @param array $values
      * @param array $options
+     *
+     * @throws PDOException
      * @return array
      */
-    public function getObjectForSelect2($values = array(), $options = array())
+    public function getObjectForSelect2($values = [], $options = [])
     {
-        $items = array();
+        $items = [];
         $listValues = '';
-        $queryValues = array();
-        if (!empty($values)) {
+        $queryValues = [];
+        if (! empty($values)) {
             foreach ($values as $k => $v) {
                 $listValues .= ':command' . $v . ',';
-                $queryValues['command' . $v] = (int)$v;
+                $queryValues['command' . $v] = (int) $v;
             }
             $listValues = rtrim($listValues, ',');
         } else {
             $listValues .= '""';
         }
 
-        # get list of selected connectors
-        $query = 'SELECT command_id, command_name FROM command ' .
-            'WHERE command_id IN (' . $listValues . ') ' .
-            'ORDER BY command_name ';
+        // get list of selected connectors
+        $query = 'SELECT command_id, command_name FROM command '
+            . 'WHERE command_id IN (' . $listValues . ') '
+            . 'ORDER BY command_name ';
         $stmt = $this->db->prepare($query);
 
-        if (!empty($queryValues)) {
+        if ($queryValues !== []) {
             foreach ($queryValues as $key => $id) {
                 $stmt->bindValue(':' . $key, $id, PDO::PARAM_INT);
             }
@@ -346,77 +318,39 @@ class CentreonCommand
         $stmt->execute();
 
         while ($row = $stmt->fetch()) {
-            $items[] = array(
-                'id' => $row['command_id'],
-                'text' => $row['command_name']
-            );
+            $items[] = ['id' => $row['command_id'], 'text' => $row['command_name']];
         }
+
         return $items;
     }
 
     /**
-     * @param $id
-     * @param array $parameters
-     * @return array|mixed
-     * @throws Exception
-     */
-    public function getParameters($id, $parameters = array())
-    {
-        $queryValues = array();
-        $explodedValues = '';
-        $arr = array();
-        if (empty($id)) {
-            return array();
-        }
-        if (count($parameters) > 0) {
-            foreach ($parameters as $k => $v) {
-                $explodedValues .= "`$v`,";
-            }
-            $explodedValues = rtrim($explodedValues, ',');
-        } else {
-            $explodedValues = "*";
-        }
-
-        $query = 'SELECT ' . $explodedValues . ' FROM command WHERE command_id = ?';
-        $queryValues[] = (int)$id;
-        $stmt = $this->db->prepare($query);
-        $dbResult = $stmt->execute($queryValues);
-        if (!$dbResult) {
-            throw new \Exception("An error occured");
-        }
-
-        if ($stmt->rowCount()) {
-            $arr = $stmt->fetch();
-        }
-        return $arr;
-    }
-
-    /**
      * @param $name
-     * @return array|mixed
      * @throws Exception
+     * @return array|mixed
      */
     public function getCommandByName($name)
     {
-        $arr = array();
+        $arr = [];
         $query = 'SELECT * FROM command WHERE command_name = :commandName';
         $stmt = $this->db->prepare($query);
         $stmt->bindParam(':commandName', $name, PDO::PARAM_STR);
         $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception("An error occured");
+        if (! $dbResult) {
+            throw new Exception('An error occured');
         }
 
         if ($stmt->rowCount()) {
             $arr = $stmt->fetch();
         }
+
         return $arr;
     }
 
     /**
      * @param $name
-     * @return int|null
      * @throws Exception
+     * @return int|null
      */
     public function getCommandIdByName($name)
     {
@@ -424,14 +358,15 @@ class CentreonCommand
         $stmt = $this->db->prepare($query);
         $stmt->bindParam(':commandName', $name, PDO::PARAM_STR);
         $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception("An error occured");
+        if (! $dbResult) {
+            throw new Exception('An error occured');
         }
 
-        if (!$stmt->rowCount()) {
+        if (! $stmt->rowCount()) {
             return null;
         }
         $row = $stmt->fetch();
+
         return $row['command_id'];
     }
 
@@ -440,43 +375,60 @@ class CentreonCommand
      * @param bool $locked
      * @throws Exception
      */
-    public function insert($parameters, $locked = false)
+    public function insert($parameters, $locked = false): void
     {
-        $queryValues = array();
-        $sQuery = 'INSERT INTO command ' .
-            '(command_name, command_line, command_type, command_locked) ' .
-            'VALUES (';
+        try {
+            $cmaConnectorId = null;
+            if (
+                str_contains($parameters['command_name'] ?? '', '-CMA-')
+                || str_contains($parameters['command_name'] ?? '', 'Centreon-Monitoring-Agent')
+            ) {
+                $cmaConnectorId = $this->db->fetchOne(
+                    'SELECT id FROM connector WHERE name = :name',
+                    QueryParameters::create([
+                        QueryParameter::string('name', 'Centreon Monitoring Agent'),
+                    ])
+                );
+                if ($cmaConnectorId === false) {
+                    CentreonLog::create()->warning(
+                        logTypeId: CentreonLog::TYPE_PLUGIN_PACK_MANAGER,
+                        message: 'CMA Connector not found while inserting command '
+                            . ($parameters['command_name'] ?? '') . 'command will be inserted without connector',
+                        customContext: [
+                            'command_name' => $parameters['command_name'] ?? '',
+                            'command_line' => $parameters['command_line'] ?? '',
+                        ],
+                    );
+                    $cmaConnectorId = null;
+                }
+            }
 
-        if (isset($parameters['command_name']) && $parameters['command_name'] != "") {
-            $sQuery .= '?, ';
-            $queryValues[] = (string)$parameters['command_name'];
-        } else {
-            $sQuery .= '"", ';
-        }
-        if (isset($parameters['command_line']) && $parameters['command_line'] != "") {
-            $sQuery .= '?, ';
-            $queryValues[] = (string)$parameters['command_line'];
-        } else {
-            $sQuery .= '"", ';
-        }
-        if (isset($parameters['command_type']) && $parameters['command_type'] != "") {
-            $sQuery .= '?, ';
-            $queryValues[] = (int)$parameters['command_type'];
-        } else {
-            $sQuery .= "2, ";
-        }
+            $query = <<<'SQL'
+                INSERT INTO command (command_name, command_line, command_type, command_locked, connector_id)
+                VALUES (:command_name, :command_line, :command_type, :command_locked, :connector_id)
+                SQL;
+            $queryParameters = QueryParameters::create([
+                QueryParameter::string('command_name', $parameters['command_name'] ?? ''),
+                QueryParameter::string('command_line', $parameters['command_line'] ?? ''),
+                QueryParameter::int('command_type', $parameters['command_type'] ?? 2),
+                QueryParameter::int('command_locked', $locked ? 1 : 0),
+                QueryParameter::int('connector_id', $cmaConnectorId),
+            ]);
 
-        if ($locked === true) {
-            $sQuery .= '1';
-        } else {
-            $sQuery .= '0';
-        }
+            $this->db->executeStatement($query, $queryParameters);
 
-        $sQuery .= ")";
-        $stmt = $this->db->prepare($sQuery);
-        $dbResult = $stmt->execute($queryValues);
-        if (!$dbResult) {
-            throw new \Exception('Error while insert command ' . $parameters['command_name']);
+        } catch (Exception $e) {
+            CentreonLog::create()->error(
+                logTypeId: CentreonLog::TYPE_PLUGIN_PACK_MANAGER,
+                message: 'Error while inserting command ' . ($parameters['command_name'] ?? ''),
+                customContext: [
+                    'command_name' => $parameters['command_name'] ?? '',
+                    'command_line' => $parameters['command_line'] ?? '',
+                ],
+                exception: $e
+            );
+
+            throw new Exception('Error while inserting command ' . $parameters['command_name']);
         }
     }
 
@@ -485,7 +437,7 @@ class CentreonCommand
      * @param $command
      * @throws Exception
      */
-    public function update($commandId, $command)
+    public function update($commandId, $command): void
     {
         $sQuery = 'UPDATE `command` SET `command_line` = :line, `command_type` = :cType WHERE `command_id` = :id';
         $stmt = $this->db->prepare($sQuery);
@@ -493,8 +445,8 @@ class CentreonCommand
         $stmt->bindParam(':cType', $command['command_type'], PDO::PARAM_INT);
         $stmt->bindParam(':id', $commandId, PDO::PARAM_INT);
         $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception('Error while update command ' . $command['command_name']);
+        if (! $dbResult) {
+            throw new Exception('Error while update command ' . $command['command_name']);
         }
     }
 
@@ -502,82 +454,101 @@ class CentreonCommand
      * @param $commandName
      * @throws Exception
      */
-    public function deleteCommandByName($commandName)
+    public function deleteCommandByName($commandName): void
     {
         $sQuery = 'DELETE FROM command WHERE command_name = :commandName';
         $stmt = $this->db->prepare($sQuery);
         $stmt->bindParam(':commandName', $commandName, PDO::PARAM_STR);
         $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception('Error while delete command ' . $commandName);
+        if (! $dbResult) {
+            throw new Exception('Error while delete command ' . $commandName);
         }
     }
 
     /**
      * @param $commandName
      * @param bool $checkTemplates
-     * @return array
      * @throws Exception
+     * @return array
      */
     public function getLinkedServicesByName($commandName, $checkTemplates = true)
     {
-        if ($checkTemplates) {
-            $register = 0;
-        } else {
-            $register = 1;
-        }
+        $register = $checkTemplates ? 0 : 1;
 
-        $linkedCommands = array();
-        $query = 'SELECT DISTINCT s.service_description ' .
-            'FROM service s, command c ' .
-            'WHERE s.command_command_id = c.command_id ' .
-            'AND s.service_register = :register ' .
-            'AND c.command_name = :commandName ';
+        $linkedCommands = [];
+        $query = 'SELECT DISTINCT s.service_description '
+            . 'FROM service s, command c '
+            . 'WHERE s.command_command_id = c.command_id '
+            . 'AND s.service_register = :register '
+            . 'AND c.command_name = :commandName ';
         $stmt = $this->db->prepare($query);
         $stmt->bindParam(':register', $register, PDO::PARAM_STR);
         $stmt->bindParam(':commandName', $commandName, PDO::PARAM_STR);
         $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception('Error while getting linked services of ' . $commandName);
+        if (! $dbResult) {
+            throw new Exception('Error while getting linked services of ' . $commandName);
         }
 
         while ($row = $stmt->fetch()) {
             $linkedCommands[] = $row['service_description'];
         }
+
         return $linkedCommands;
     }
 
     /**
      * @param $commandName
      * @param bool $checkTemplates
-     * @return array
      * @throws Exception
+     * @return array
      */
     public function getLinkedHostsByName($commandName, $checkTemplates = true)
     {
-        if ($checkTemplates) {
-            $register = 0;
-        } else {
-            $register = 1;
-        }
+        $register = $checkTemplates ? 0 : 1;
 
-        $linkedCommands = array();
-        $query = 'SELECT DISTINCT h.host_name ' .
-            'FROM host h, command c ' .
-            'WHERE h.command_command_id = c.command_id ' .
-            'AND h.host_register = :register ' .
-            'AND c.command_name = :commandName ';
+        $linkedCommands = [];
+        $query = 'SELECT DISTINCT h.host_name '
+            . 'FROM host h, command c '
+            . 'WHERE h.command_command_id = c.command_id '
+            . 'AND h.host_register = :register '
+            . 'AND c.command_name = :commandName ';
         $stmt = $this->db->prepare($query);
         $stmt->bindParam(':register', $register, PDO::PARAM_STR);
         $stmt->bindParam(':commandName', $commandName, PDO::PARAM_STR);
         $dbResult = $stmt->execute();
-        if (!$dbResult) {
-            throw new \Exception('Error while getting linked hosts of ' . $commandName);
+        if (! $dbResult) {
+            throw new Exception('Error while getting linked hosts of ' . $commandName);
         }
 
         while ($row = $stmt->fetch()) {
             $linkedCommands[] = $row['host_name'];
         }
+
         return $linkedCommands;
+    }
+
+    /**
+     * @param $commandType
+     * @throws Exception
+     * @return array
+     */
+    protected function getCommandList($commandType)
+    {
+        $query = 'SELECT command_id, command_name '
+            . 'FROM command '
+            . 'WHERE command_type = :type '
+            . 'ORDER BY command_name';
+        $stmt = $this->db->prepare($query);
+        $stmt->bindParam(':type', $commandType, PDO::PARAM_INT);
+        $dbResult = $stmt->execute();
+        if (! $dbResult) {
+            throw new Exception('An error occured');
+        }
+        $arr = [];
+        while ($row = $stmt->fetch()) {
+            $arr[$row['command_id']] = $row['command_name'];
+        }
+
+        return $arr;
     }
 }

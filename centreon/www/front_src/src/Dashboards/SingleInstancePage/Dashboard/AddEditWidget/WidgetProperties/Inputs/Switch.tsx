@@ -1,29 +1,29 @@
-import { ChangeEvent, useMemo } from 'react';
-
-import { useTranslation } from 'react-i18next';
-import { useFormikContext } from 'formik';
-
 import { Box, FormControlLabel, Typography } from '@mui/material';
 
 import { Switch } from '@centreon/ui/components';
 
-import { Widget, WidgetPropertyProps } from '../../models';
-import { editProperties } from '../../../hooks/useCanEditDashboard';
+import { useFormikContext } from 'formik';
+import { ChangeEvent, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { getProperty } from './utils';
+import Subtitle from '../../../components/Subtitle';
+import { useCanEditProperties } from '../../../hooks/useCanEditDashboard';
+import { Widget, WidgetPropertyProps } from '../../models';
 import { useSwitchStyles } from './Inputs.styles';
+import { getProperty } from './utils';
 
 const WidgetSwitch = ({
   propertyName,
   label,
-  endAdornment
+  endAdornment,
+  secondaryLabel
 }: WidgetPropertyProps): JSX.Element => {
   const { t } = useTranslation();
   const { classes } = useSwitchStyles();
 
   const { values, setFieldValue } = useFormikContext<Widget>();
 
-  const { canEditField } = editProperties.useCanEditProperties();
+  const { canEditField } = useCanEditProperties();
 
   const value = useMemo<boolean | undefined>(
     () => getProperty({ obj: values, propertyName }),
@@ -35,24 +35,29 @@ const WidgetSwitch = ({
   };
 
   return (
-    <FormControlLabel
-      control={
-        <Switch
-          checked={value}
-          inputProps={{
-            'aria-label': t(label) || ''
-          }}
-          onChange={changeSwitchValue}
-        />
-      }
-      disabled={!canEditField}
-      label={
-        <Box className={classes.switch}>
-          <Typography>{t(label)}</Typography>
-          {endAdornment}
-        </Box>
-      }
-    />
+    <>
+      {secondaryLabel && <Subtitle>{t(secondaryLabel)}</Subtitle>}
+      <FormControlLabel
+        control={
+          <Switch
+            checked={value}
+            onChange={changeSwitchValue}
+            slotProps={{
+              input: {
+                'aria-label': t(label) || ''
+              }
+            }}
+          />
+        }
+        disabled={!canEditField}
+        label={
+          <Box className={classes.switch}>
+            <Typography>{t(label)}</Typography>
+            {endAdornment}
+          </Box>
+        }
+      />
+    </>
   );
 };
 

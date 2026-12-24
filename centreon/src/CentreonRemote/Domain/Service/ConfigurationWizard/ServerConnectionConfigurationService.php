@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,48 +21,53 @@
 
 namespace CentreonRemote\Domain\Service\ConfigurationWizard;
 
+use App\Kernel;
 use Centreon\Infrastructure\CentreonLegacyDB\CentreonDBAdapter;
+use CentreonLog;
 use CentreonRemote\Domain\Resources\RemoteConfig\BamBrokerCfgInfo;
 use CentreonRemote\Domain\Resources\RemoteConfig\CfgNagios;
 use CentreonRemote\Domain\Resources\RemoteConfig\CfgNagiosBrokerModule;
 use CentreonRemote\Domain\Resources\RemoteConfig\CfgNagiosLogger;
 use CentreonRemote\Domain\Resources\RemoteConfig\NagiosServer;
+use Core\AgentConfiguration\Application\UseCase\DeployDefaultAgentConfigurationForPoller\DeployDefaultAgentConfigurationForPoller;
+use Core\AgentConfiguration\Application\UseCase\DeployDefaultAgentConfigurationForPoller\DeployDefaultAgentConfigurationForPollerRequest;
+use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
+use Core\Common\Application\UseCase\VaultTrait;
+use Core\Common\Infrastructure\FeatureFlags;
+use Core\Common\Infrastructure\Repository\AbstractVaultRepository;
+use Core\Security\Vault\Application\Repository\ReadVaultConfigurationRepositoryInterface;
 
 abstract class ServerConnectionConfigurationService
 {
-    /** @var CentreonDBAdapter */
-    protected $dbAdapter;
+    use VaultTrait;
 
-    /** @var string|null */
-    protected $serverIp;
+    protected string|null $serverIp = null;
 
-    /** @var string|null */
-    protected $centralIp;
+    protected string|null $centralIp = null;
 
-    /** @var string|null */
-    protected $dbUser;
+    protected string $dbHost = 'localhost';
 
-    /** @var string|null */
-    protected $dbPassword;
+    protected string|null $dbUser = null;
 
-    /** @var string|null */
-    protected $name;
+    protected string|null $dbPassword = null;
 
-    /** @var bool */
-    protected $onePeerRetention = false;
+    protected string|null $name = null;
 
-    /** @var bool */
-    protected $shouldInsertBamBrokers = false;
+    protected bool $onePeerRetention = false;
 
-    /** @var bool */
-    protected $isLinkedToCentralServer = false;
+    protected bool $shouldInsertBamBrokers = false;
 
-    /** @var int|null */
-    protected $brokerID = null;
+    protected bool $isLinkedToCentralServer = false;
 
-    public function __construct(CentreonDBAdapter $dbAdapter)
-    {
-        $this->dbAdapter = $dbAdapter;
+    protected int|null $brokerID = null;
+
+    protected string|null $gorgoneCommunicationType = null;
+
+    protected int|null $gorgonePort = null;
+
+    public function __construct(
+        protected CentreonDBAdapter $dbAdapter,
+    ) {
     }
 
     /**
@@ -87,6 +92,11 @@ abstract class ServerConnectionConfigurationService
     public function setCentralIp($ip): void
     {
         $this->centralIp = $ip;
+    }
+
+    public function setDbHost(string $host): void
+    {
+        $this->dbHost = $host;
     }
 
     /**
@@ -116,12 +126,32 @@ abstract class ServerConnectionConfigurationService
     }
 
     /**
+     * Override the gorgone communication type stored on the nagios_server row.
+     *
+     * @param string $gorgoneCommunicationType value matching NagiosServer::ZMQ|SSH|PULL|PULLWSS
+     */
+    public function setGorgoneCommunicationType(string $gorgoneCommunicationType): void
+    {
+        $this->gorgoneCommunicationType = $gorgoneCommunicationType;
+    }
+
+    /**
+     * Override the gorgone port stored on the nagios_server row.
+     */
+    public function setGorgonePort(int $gorgonePort): void
+    {
+        $this->gorgonePort = $gorgonePort;
+    }
+
+    /**
      * @throws \Exception
      *
      * @return int
      */
     public function insert(): int
     {
+        global $centreon;
+
         $this->getDbAdapter()->beginTransaction();
 
         $serverID = $this->insertNagiosServer();
@@ -141,6 +171,23 @@ abstract class ServerConnectionConfigurationService
         }
 
         $this->getDbAdapter()->commit();
+
+        $kernel = Kernel::createForWeb();
+        $deployAgentConfiguration = $kernel->getContainer()
+            ->get(DeployDefaultAgentConfigurationForPoller::class);
+        if (! $deployAgentConfiguration instanceof DeployDefaultAgentConfigurationForPoller) {
+            CentreonLog::create()->warning(
+                CentreonLog::TYPE_BUSINESS_LOG,
+                'DeployDefaultAgentConfigurationForPoller service not found, skipping default agent configuration deployment'
+            );
+        } else {
+            $request = new DeployDefaultAgentConfigurationForPollerRequest(
+                pollerId: $serverID,
+                creatorId: $centreon->user->user_id,
+                creatorName: $centreon->user->alias,
+            );
+            $deployAgentConfiguration($request);
+        }
 
         return $serverID;
     }
@@ -164,7 +211,15 @@ abstract class ServerConnectionConfigurationService
 
     protected function insertNagiosServer(): int
     {
-        return $this->insertWithAdapter('nagios_server', NagiosServer::getConfiguration($this->name, $this->serverIp));
+        return $this->insertWithAdapter(
+            'nagios_server',
+            NagiosServer::getConfiguration(
+                $this->name,
+                $this->serverIp,
+                $this->gorgoneCommunicationType,
+                $this->gorgonePort,
+            ),
+        );
     }
 
     /**
@@ -181,7 +236,6 @@ abstract class ServerConnectionConfigurationService
         $configBroker = CfgNagiosBrokerModule::getConfiguration($configID, $this->name);
 
         $this->insertWithAdapter('cfg_nagios_broker_module', $configBroker[0]);
-        $this->insertWithAdapter('cfg_nagios_broker_module', $configBroker[1]);
 
         return $configID;
     }
@@ -241,6 +295,7 @@ abstract class ServerConnectionConfigurationService
 
         $bamBrokerInfoData = BamBrokerCfgInfo::getConfiguration($conf_centreon['password']);
 
+        $bamBrokerInfoData = $this->saveCredentialInVault($bamBrokerInfoData);
         foreach ($bamBrokerInfoData['monitoring'] as $row) {
             $row['config_id'] = $this->brokerID;
             $this->insertWithAdapter('cfg_centreonbroker_info', $row);
@@ -276,5 +331,74 @@ abstract class ServerConnectionConfigurationService
     protected function isRemote(): bool
     {
         return false;
+    }
+
+    /**
+     * @param array<string, array<int, string[]>> $brokerInfos
+     *
+     * @throws \Throwable
+     *
+     * @return array<string, array<int, string[]>>
+     */
+    protected function saveCredentialInVault(array $brokerInfos): array
+    {
+        $kernel = Kernel::createForWeb();
+        /** @var ReadVaultConfigurationRepositoryInterface $readVaultConfigurationRepository */
+        $readVaultConfigurationRepository = $kernel->getContainer()->get(
+            ReadVaultConfigurationRepositoryInterface::class
+        );
+        /** @var FeatureFlags $featureFlags */
+        $featureFlags = $kernel->getContainer()->get(FeatureFlags::class);
+
+        /** @var WriteVaultRepositoryInterface $writeVaultRepository */
+        $writeVaultRepository = $kernel->getContainer()->get(WriteVaultRepositoryInterface::class);
+
+        $writeVaultRepository->setCustomPath(AbstractVaultRepository::BROKER_VAULT_PATH);
+        $vaultConfiguration = $readVaultConfigurationRepository->find();
+
+        if (
+            ! $featureFlags->isEnabled('vault')
+            || ! $featureFlags->isEnabled('vault_broker')
+            || $vaultConfiguration === null
+        ) {
+            return $brokerInfos;
+        }
+
+        foreach ($brokerInfos as $key => $inputOutput) {
+            $inputOutputName = null;
+            $credentialKey = null;
+            $credentialValue = null;
+            foreach ($inputOutput as $index => $row) {
+                if (isset($row['config_key']) && $row['config_key'] === 'name') {
+                    $inputOutputName = $row['config_value'];
+                }
+                if (isset($row['config_key']) && $row['config_key'] === 'db_password') {
+                    $credentialKey = $index;
+                    $credentialValue = $row['config_value'];
+                }
+            }
+
+            if (
+                $inputOutputName === null
+                || $credentialKey === null
+                || $credentialValue === null
+            ) {
+                continue;
+            }
+
+            $paths = $writeVaultRepository->upsert(
+                $this->uuid,
+                ["{$inputOutputName}_db_password" => $credentialValue]
+            );
+
+            $path = end($paths);
+            if ($path !== false) {
+                $this->uuid = $this->getUuidFromPath($path);
+            }
+
+            $brokerInfos[$key][$credentialKey]['config_value'] = $paths["{$inputOutputName}_db_password"];
+        }
+
+        return $brokerInfos;
     }
 }

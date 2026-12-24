@@ -1,11 +1,11 @@
-import { cond, equals, keys } from 'ramda';
-
 import { Box } from '@mui/material';
 
 import { ComponentColumnProps, SeverityCode } from '@centreon/ui';
 
-import useStyles from './SubItem.styles';
+import { cond, equals, isNil, keys } from 'ramda';
+
 import StatusChip from './StatusChip';
+import useStyles from './SubItem.styles';
 
 export const getStatus = cond([
   [equals('ok'), () => ({ label: 'O', severity: SeverityCode.OK })],
@@ -17,29 +17,41 @@ export const getStatus = cond([
 ]);
 
 const SubItem = ({ row }: ComponentColumnProps): JSX.Element => {
-  const statusCount = row?.childrenCount;
   const { classes } = useStyles({});
+
+  const typedRow = row as unknown as {
+    children?: unknown;
+    childrenCount?: Record<string, number>;
+    resource_name?: string;
+    status: { name: string };
+  };
+
+  const statusCount = typedRow?.childrenCount;
+  const isNestedRow = isNil(typedRow?.children);
 
   return (
     <Box className={classes.statusCount}>
-      {row?.resource_name && (
-        <Box className={classes.status}>
+      {typedRow?.resource_name && isNestedRow && (
+        <Box className={classes.nestedStatus}>
           <StatusChip
-            content={getStatus(row?.status.name.toLowerCase())?.label}
-            severityCode={getStatus(row?.status.name.toLowerCase())?.severity}
+            content={getStatus(typedRow?.status.name.toLowerCase())?.label}
+            severityCode={
+              getStatus(typedRow?.status.name.toLowerCase())?.severity
+            }
           />
-          <p>{row?.resource_name}</p>
+          <p>{typedRow?.resource_name}</p>
         </Box>
       )}
-      {keys(statusCount)?.map((item) => {
-        if (statusCount?.[item]) {
+
+      {keys(statusCount ?? {})?.map((item) => {
+        if (statusCount?.[item as string]) {
           return (
             <Box className={classes.status} key={item as string}>
               <StatusChip
                 content={getStatus(item as string).label}
                 severityCode={getStatus(item as string).severity}
               />
-              <p>({statusCount?.[item]})</p>
+              <p>({statusCount?.[item as string]})</p>
             </Box>
           );
         }

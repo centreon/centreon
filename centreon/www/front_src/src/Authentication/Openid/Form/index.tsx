@@ -1,23 +1,22 @@
-import { FormikValues } from 'formik';
-import { useTranslation } from 'react-i18next';
-import { isEmpty, isNil, pick, pipe, values, or, all, not } from 'ramda';
+import { Form, Method, useMutationQuery, useSnackbar } from '@centreon/ui';
+
 import { useQueryClient } from '@tanstack/react-query';
+import type { FormikHelpers, FormikValues } from 'formik';
+import { all, isEmpty, isNil, not, or, pick, pipe, values } from 'ramda';
+import { useTranslation } from 'react-i18next';
 
-import { useSnackbar, Form, Method, useMutationQuery } from '@centreon/ui';
-
-import useValidationSchema from '../useValidationSchema';
+import { adaptOpenidConfigurationToAPI } from '../../api/adapters';
+import { authenticationProvidersEndpoint } from '../../api/endpoints';
+import FormButtons from '../../FormButtons';
+import { groups } from '../../groups';
+import { Provider } from '../../models';
+import { OpenidConfiguration, OpenidConfigurationToAPI } from '../models';
 import {
   labelFailedToSaveOpenidConfiguration,
   labelOpenIDConnectConfigurationSaved,
   labelRequired
 } from '../translatedLabels';
-import { OpenidConfiguration, OpenidConfigurationToAPI } from '../models';
-import FormButtons from '../../FormButtons';
-import { groups } from '../../groups';
-import { Provider } from '../../models';
-import { adaptOpenidConfigurationToAPI } from '../../api/adapters';
-import { authenticationProvidersEndpoint } from '../../api/endpoints';
-
+import useValidationSchema from '../useValidationSchema';
 import { inputs } from './inputs';
 
 interface Props {
@@ -26,7 +25,8 @@ interface Props {
   loadOpenidConfiguration: () => void;
 }
 
-const isNilOrEmpty = (value): boolean => or(isNil(value), isEmpty(value));
+const isNilOrEmpty = (value: unknown): boolean =>
+  or(isNil(value), isEmpty(value));
 
 const OpenidForm = ({
   initialValues,
@@ -50,9 +50,11 @@ const OpenidForm = ({
 
   const submit = (
     formikValues: OpenidConfiguration,
-    { setSubmitting }
+    { setSubmitting }: FormikHelpers<OpenidConfiguration>
   ): Promise<void> =>
-    mutateAsync(adaptOpenidConfigurationToAPI(formikValues))
+    mutateAsync({
+      payload: adaptOpenidConfigurationToAPI(formikValues)
+    })
       .then(() => {
         queryClient.invalidateQueries({ queryKey: [Provider.Openid] });
         loadOpenidConfiguration();
@@ -79,11 +81,11 @@ const OpenidForm = ({
 
   return (
     <Form<OpenidConfiguration>
-      isCollapsible
       Buttons={FormButtons}
       groups={groups}
       initialValues={initialValues}
       inputs={inputs}
+      isCollapsible
       isLoading={isLoading}
       submit={submit}
       validate={validate}

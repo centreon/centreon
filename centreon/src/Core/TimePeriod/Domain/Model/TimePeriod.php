@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,13 +25,14 @@ namespace Core\TimePeriod\Domain\Model;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\Common\Assertion\Assertion;
+use Core\TimePeriod\Domain\Rules\TimePeriodRuleStrategyInterface;
 
 class TimePeriod
 {
-    public const MIN_ALIAS_LENGTH = 1,
-                 MAX_ALIAS_LENGTH = 200,
-                 MIN_NAME_LENGTH = 1,
-                 MAX_NAME_LENGTH = 200;
+    public const MIN_ALIAS_LENGTH = 1;
+    public const MAX_ALIAS_LENGTH = 200;
+    public const MIN_NAME_LENGTH = 1;
+    public const MAX_NAME_LENGTH = 200;
 
     private string $name;
 
@@ -191,5 +192,28 @@ class TimePeriod
         foreach ($days as $day) {
             $this->addDay($day);
         }
+    }
+
+    /**
+     * @param \DateTimeInterface $dateTime
+     * @param TimePeriodRuleStrategyInterface[] $strategies
+     *
+     * @return bool
+     */
+    public function isDateTimeIncludedInPeriod(\DateTimeInterface $dateTime, array $strategies): bool
+    {
+        foreach ($strategies as $strategy) {
+            foreach ($this->getDays() as $day) {
+                $ranges = $day->getTimeRange()->getRanges();
+                if (
+                    $strategy->supports($ranges)
+                    && $strategy->isIncluded($dateTime, $day->getDay(), $ranges)
+                ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

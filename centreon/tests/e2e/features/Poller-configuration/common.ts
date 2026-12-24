@@ -1,4 +1,3 @@
-/* eslint-disable cypress/no-unnecessary-waiting */
 import { insertFixture } from '../../commons';
 
 const waitToExport = 10000;
@@ -19,20 +18,18 @@ const insertHost = (): Cypress.Chainable => {
 
 const getPoller = (pollerName: string): Cypress.Chainable => {
   const query = `SELECT id FROM nagios_server WHERE name = '${pollerName}'`;
-  const command = `docker exec -i ${Cypress.env(
-    'dockerName'
-  )} mysql -ucentreon -pcentreon centreon -e "${query}"`;
 
   return cy
-    .exec(command, { failOnNonZeroExit: true, log: true })
-    .then(({ code, stdout, stderr }) => {
-      if (!stderr && code === 0) {
-        const pollerId = parseInt(stdout.split('\n')[1], 10);
-
-        return cy.wrap(pollerId || '0');
+    .requestOnDatabase({
+      database: 'centreon',
+      query
+    })
+    .then(([rows]) => {
+      if (rows.length) {
+        return cy.wrap(Number.parseInt(rows[0].id, 10));
       }
 
-      return cy.log(`Can't execute command on database.`);
+      return cy.log('Cannot execute command on database.');
     });
 };
 
@@ -91,64 +88,122 @@ const checkIfMethodIsAppliedToPollers = (method: string): void => {
 
   cy.wait(waitToExport);
 
-  cy.exec(
-    `docker exec -i ${Cypress.env(
-      'dockerName'
-    )} sh -c "grep '${logToSearch}' /var/log/centreon-engine/centengine.log | tail -1"`
-  ).then(({ stdout }): Cypress.Chainable<null> | null => {
-    if (stdout) {
+  cy.execInContainer({
+    command: `grep '${logToSearch}' /var/log/centreon-engine/centengine.log | tail -1`,
+    name: 'web'
+  }).then(({ output }): Cypress.Chainable<null> | null => {
+    if (output) {
       return null;
     }
 
-    throw new Error(`Method has not been applied to pollers`);
+    throw new Error('Method has not been applied to pollers');
   });
 };
 
 const clearCentengineLogs = (): Cypress.Chainable => {
   return cy
-    .exec(
-      `docker exec -i ${Cypress.env(
-        'dockerName'
-      )} truncate -s 0 /var/log/centreon-engine/centengine.log`
-    )
-    .exec(
-      `docker exec -i ${Cypress.env(
-        'dockerName'
-      )} truncate -s 0 /etc/centreon-engine/hosts.cfg`
-    );
+    .execInContainer({
+      command: 'truncate -s 0 /var/log/centreon-engine/centengine.log',
+      name: 'web'
+    })
+    .execInContainer({
+      command: 'truncate -s 0 /etc/centreon-engine/hosts.cfg',
+      name: 'web'
+    });
 };
 
 const breakSomePollers = (): Cypress.Chainable => {
-  return cy.exec(
-    `docker exec -i ${Cypress.env(
-      'dockerName'
-    )} sh -c "chmod a-rwx  /var/cache/centreon/config/engine/1/"`
-  );
-};
-
-const checkIfConfigurationIsNotExported = (): void => {
-  cy.exec(
-    `docker exec -i ${Cypress.env(
-      'dockerName'
-    )} sh -c "grep '${testHostName}' /etc/centreon-engine/hosts.cfg | tail -1"`
-  ).then(({ stdout }): Cypress.Chainable<null> | null => {
-    if (!stdout) {
-      return null;
-    }
-
-    throw new Error(`The configuration has been exported`);
+  return cy.execInContainer({
+    command: 'chmod a-rwx /var/cache/centreon/config/engine/1/',
+    name: 'web'
   });
 };
 
+const checkIfConfigurationIsNotExported = (): void => {
+  cy.execInContainer({
+    command: `grep '${testHostName}' /etc/centreon-engine/hosts.cfg | tail -1`,
+    name: 'web'
+  }).then(({ output }): Cypress.Chainable<null> | null => {
+    if (!output) {
+      return null;
+    }
+
+    throw new Error('The configuration has been exported');
+  });
+};
+
+const pollerName = 'QA-poller';
+const pollerUid = 900000001;
+const legacyPollerName = 'QA-legacy-poller';
+const legacyPollerUid = 900000002;
+const remotePollerName = 'Poller-1';
+const remotePollerInstanceId = 900000003;
+const duplicatedPollerName = 'Poller-1_1';
+const duplicatedPollerInstanceId = 900000004;
+
+const buildInsertPollerQuery = (name: string, uid: number): string =>
+  `INSERT INTO nagios_server (name, localhost, ns_activate, ssh_port, uid) VALUES ('${name}', '0', '1', 22, ${uid})`;
+
+const buildInsertRunningInstanceQuery = (
+  instanceId: number,
+  name: string
+): string =>
+  `INSERT INTO instances (instance_id, name, running, last_alive, deleted) VALUES (${instanceId}, '${name}', 1, UNIX_TIMESTAMP(), 0)`;
+
+// A poller missing from instances makes the web image restart gorgoned
+const registerRunningInstance = (
+  instanceId: number,
+  name: string
+): Cypress.Chainable => {
+  return cy.requestOnDatabase({
+    database: 'centreon_storage',
+    query: buildInsertRunningInstanceQuery(instanceId, name)
+  });
+};
+
+const buildDeleteInstanceByNameQuery = (name: string): string =>
+  `DELETE FROM instances WHERE name = '${name}'`;
+
+const buildDeletePollerByNameQuery = (name: string): string =>
+  `DELETE FROM nagios_server WHERE name = '${name}'`;
+
+const isRunningColumnIndex = 4;
+
+const assertPollerIsRunning = (name: string): void => {
+  cy.wait(waitPollerListToLoad);
+
+  cy.getIframeBody()
+    .contains('td', name)
+    .parent('tr')
+    .find('td')
+    .eq(isRunningColumnIndex)
+    .find('.service_ok')
+    .should('exist');
+};
+
 export {
-  insertPollerConfigUserAcl,
-  getPoller,
-  insertHost,
-  removeFixtures,
+  assertPollerIsRunning,
+  breakSomePollers,
+  buildDeleteInstanceByNameQuery,
+  buildDeletePollerByNameQuery,
+  buildInsertPollerQuery,
+  buildInsertRunningInstanceQuery,
+  checkIfConfigurationIsNotExported,
   checkIfMethodIsAppliedToPollers,
   clearCentengineLogs,
-  breakSomePollers,
-  waitPollerListToLoad,
-  checkIfConfigurationIsNotExported,
-  testHostName
+  duplicatedPollerInstanceId,
+  duplicatedPollerName,
+  getPoller,
+  insertHost,
+  insertPollerConfigUserAcl,
+  legacyPollerName,
+  legacyPollerUid,
+  pollerName,
+  pollerUid,
+  registerRunningInstance,
+  remotePollerInstanceId,
+  remotePollerName,
+  removeFixtures,
+  testHostName,
+  waitPollerListToLoad
 };

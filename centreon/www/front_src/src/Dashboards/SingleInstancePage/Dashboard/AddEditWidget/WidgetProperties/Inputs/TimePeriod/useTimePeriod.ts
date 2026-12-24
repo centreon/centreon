@@ -1,23 +1,30 @@
-import { ChangeEvent, useEffect, useMemo } from 'react';
-
-import { useFormikContext } from 'formik';
-import { equals } from 'ramda';
-import dayjs from 'dayjs';
-
 import { SelectEntry } from '@centreon/ui';
 
+import dayjs from 'dayjs';
+import { useFormikContext } from 'formik';
+import { equals } from 'ramda';
+import { ChangeEvent, useEffect, useMemo } from 'react';
+
 import {
-  labelLast12Months,
+  labelCustomize,
+  labelLast2Months,
+  labelLast3Hours,
+  labelLast3Months,
+  labelLast6Hours,
+  labelLast6Months,
   labelLast7Days,
+  labelLast12Hours,
+  labelLast12Months,
+  labelLast14Days,
   labelLast24Hours,
   labelLast30Days,
-  labelLast3Months,
-  labelLast6Months,
-  labelLastHour,
-  labelCustomize
+  labelLastHour
 } from '../../../../translatedLabels';
 import { Widget } from '../../../models';
 import { getProperty } from '../utils';
+
+const day = 24;
+const month = 30;
 
 export const options: Array<SelectEntry> = [
   {
@@ -25,27 +32,47 @@ export const options: Array<SelectEntry> = [
     name: labelLastHour
   },
   {
-    id: 24,
+    id: day / 8,
+    name: labelLast3Hours
+  },
+  {
+    id: day / 4,
+    name: labelLast6Hours
+  },
+  {
+    id: day / 2,
+    name: labelLast12Hours
+  },
+  {
+    id: day,
     name: labelLast24Hours
   },
   {
-    id: 7 * 24,
+    id: 7 * day,
     name: labelLast7Days
   },
   {
-    id: 30 * 24,
+    id: 14 * day,
+    name: labelLast14Days
+  },
+  {
+    id: month * day,
     name: labelLast30Days
   },
   {
-    id: 3 * 30 * 24,
+    id: 2 * month * day,
+    name: labelLast2Months
+  },
+  {
+    id: 3 * month * day,
     name: labelLast3Months
   },
   {
-    id: 6 * 30 * 24,
+    id: 6 * month * day,
     name: labelLast6Months
   },
   {
-    id: 12 * 30 * 24,
+    id: 12 * month * day,
     name: labelLast12Months
   },
   {
@@ -81,8 +108,8 @@ const useTimePeriod = (propertyName: string): UseTimePeriodState => {
 
     if (equals(newType, -1)) {
       setFieldValue(`options.${propertyName}`, {
-        end: dayjs(),
-        start: dayjs().subtract(1, 'hour'),
+        end: dayjs().toISOString(),
+        start: dayjs().subtract(1, 'hour').toISOString(),
         timePeriodType: newType
       });
 

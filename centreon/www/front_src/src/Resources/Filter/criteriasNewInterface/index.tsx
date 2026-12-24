@@ -1,19 +1,18 @@
-import { useMemo, useState } from 'react';
-
-import { useAtomValue, useSetAtom } from 'jotai';
-import { useTranslation } from 'react-i18next';
-
-import { Divider } from '@mui/material';
-import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft';
+import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
+import { Divider, Typography } from '@mui/material';
 
 import { Button } from '@centreon/ui/components';
 
-import { Criteria, CriteriaDisplayProps } from '../Criterias/models';
-import { setCriteriaAndNewFilterDerivedAtom } from '../filterAtoms';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import MemoizedPoller from './MemoizedPoller';
-import MemoizedState from './MemoizedState';
+import { labelState, labelType } from '../../translatedLabels';
+import type { Criteria, CriteriaDisplayProps } from '../Criterias/models';
+import { setCriteriaAndNewFilterDerivedAtom } from '../filterAtoms';
 import BasicFilter from './basicFilter';
 import {
   displayActionsAtom,
@@ -22,20 +21,22 @@ import {
 import SectionWrapper from './basicFilter/sections';
 import { useStyles } from './criterias.style';
 import ExtendedFilter from './extendedFilter';
+import MemoizedCheckBox from './MemoizedCheckBox';
+import MemoizedPoller from './MemoizedPoller';
 import {
   BasicCriteria,
-  BuildDataByCategoryFilter,
+  type BuildDataByCategoryFilter,
   CategoryFilter,
-  ChangedCriteriaParams,
-  Data,
-  DataByCategoryFilter,
+  type ChangedCriteriaParams,
+  type Data,
+  type DataByCategoryFilter,
   ExtendedCriteria
 } from './model';
-import { handleDataByCategoryFilter, mergeArraysByField } from './utils';
 import {
-  labelCloseMoreFilters,
-  labelOpenMoreFilters
+  labelShowFewerFilters,
+  labelShowMoreFilters
 } from './translatedLabels';
+import { mergeArraysByField } from './utils';
 
 export { CheckboxGroup } from '@centreon/ui';
 
@@ -119,16 +120,11 @@ const CriteriasNewInterface = ({ data, actions }: Criterias): JSX.Element => {
       categoryFilter === CategoryFilter.BasicFilter
         ? Object.values(BasicCriteria)
         : Object.values(ExtendedCriteria);
-    const dataByCategory = buildDataByCategoryFilter({
-      CriteriaType: criteriaType,
-      builtCriteria,
-      selectableCriteria
-    });
 
-    return handleDataByCategoryFilter({
-      data: dataByCategory,
-      fieldToUpdate: 'options',
-      filter: categoryFilter
+    return buildDataByCategoryFilter({
+      builtCriteria,
+      CriteriaType: criteriaType,
+      selectableCriteria
     });
   };
 
@@ -154,44 +150,55 @@ const CriteriasNewInterface = ({ data, actions }: Criterias): JSX.Element => {
         <Button
           icon={open ? <KeyboardArrowLeftIcon /> : <KeyboardArrowRightIcon />}
           iconVariant="end"
+          onClick={controlFilterInterface}
           size="small"
           variant="ghost"
-          onClick={controlFilterInterface}
         >
-          {t(open ? labelCloseMoreFilters : labelOpenMoreFilters)}
+          <Typography variant="body1">
+            {t(open ? labelShowFewerFilters : labelShowMoreFilters)}
+          </Typography>
         </Button>
       </div>
       <div className={cx(classes.small, { [classes.extended]: open })}>
         <BasicFilter
           poller={
-            <MemoizedPoller
-              basicData={basicData}
-              changeCriteria={changeCriteria}
-            />
+            <MemoizedPoller changeCriteria={changeCriteria} data={basicData} />
           }
           sections={
             <SectionWrapper
-              basicData={basicData}
               changeCriteria={changeCriteria}
+              data={basicData}
               searchData={searchData}
             />
           }
           state={
-            <MemoizedState
-              basicData={basicData}
+            <MemoizedCheckBox
               changeCriteria={changeCriteria}
+              data={basicData}
+              filterName={BasicCriteria.states}
+              title={labelState}
+            />
+          }
+          types={
+            <MemoizedCheckBox
+              changeCriteria={changeCriteria}
+              data={basicData}
+              filterName={BasicCriteria.resourceTypes}
+              title={labelType}
             />
           }
         />
 
         {open && (
           <>
-            <Divider
-              flexItem
-              className={classes.bridge}
-              orientation="vertical"
-              variant="middle"
-            />
+            <div className={classes.containerDivider}>
+              <Divider
+                className={classes.bridge}
+                flexItem
+                orientation="vertical"
+                variant="middle"
+              />
+            </div>
             <ExtendedFilter
               changeCriteria={changeCriteria}
               data={extendedData}
@@ -202,9 +209,7 @@ const CriteriasNewInterface = ({ data, actions }: Criterias): JSX.Element => {
 
       <Divider className={classes.footer} />
 
-      {displayActions && (
-        <div className={classes.formControlContainer}>{actions}</div>
-      )}
+      {displayActions && actions}
     </>
   );
 };

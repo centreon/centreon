@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
- * 
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -20,20 +21,49 @@
 
 namespace ConfigGenerateRemote;
 
-use \PDO;
 use ConfigGenerateRemote\Abstracts\AbstractService;
+use Exception;
+use PDO;
 
+/**
+ * Class
+ *
+ * @class ServiceTemplate
+ * @package ConfigGenerateRemote
+ */
 class ServiceTemplate extends AbstractService
 {
-    protected $hosts = null;
-    protected $table = 'service';
-    protected $generateFilename = 'serviceTemplates.infile';
+    /** @var */
+    public $loop_stpl;
+
+    /** @var array */
     public $serviceCache = [];
+
+    /** @var int|null */
     public $currentHostId = null;
+
+    /** @var string|null */
     public $currentHostName = null;
+
+    /** @var string|null */
     public $currentServiceDescription = null;
+
+    /** @var int|null */
     public $currentServiceId = null;
+
+    /** @var array|null */
+    protected $hosts = null;
+
+    /** @var string */
+    protected $table = 'service';
+
+    /** @var string */
+    protected $generateFilename = 'serviceTemplates.infile';
+
+    /** @var array */
     protected $loopTpl = [];
+
+    /** @var string */
     protected $attributesSelect = '
         service_id,
         service_template_model_stm_id,
@@ -65,6 +95,8 @@ class ServiceTemplate extends AbstractService
         service_acknowledgement_timeout,
         graph_id
     ';
+
+    /** @var string[] */
     protected $attributesWrite = [
         'service_id',
         'service_template_model_stm_id',
@@ -92,81 +124,11 @@ class ServiceTemplate extends AbstractService
     ];
 
     /**
-     * Get linked service groups and generate relations
-     *
-     * @param integer $serviceId
-     * @return void
-     */
-    private function getServiceGroups(int $serviceId)
-    {
-        $host = Host::getInstance($this->dependencyInjector);
-        $servicegroup = ServiceGroup::getInstance($this->dependencyInjector);
-        $this->serviceCache[$serviceId]['sg'] = $servicegroup->getServiceGroupsForStpl($serviceId);
-        foreach ($this->serviceCache[$serviceId]['sg'] as &$sg) {
-            if ($host->isHostTemplate($this->currentHostId, $sg['host_host_id'])) {
-                $servicegroup->addServiceInSg(
-                    $sg['servicegroup_sg_id'],
-                    $this->currentServiceId,
-                    $this->currentServiceDescription,
-                    $this->currentHostId,
-                    $this->currentHostName
-                );
-                Relations\ServiceGroupRelation::getInstance($this->dependencyInjector)->addRelationHostService(
-                    $sg['servicegroup_sg_id'],
-                    $sg['host_host_id'],
-                    $serviceId
-                );
-            }
-        }
-    }
-
-    /**
-     * Get service template from id
-     *
-     * @param integer $serviceId
-     * @return void
-     */
-    private function getServiceFromId(int $serviceId)
-    {
-        if (is_null($this->stmtService)) {
-            $this->stmtService = $this->backendInstance->db->prepare(
-                "SELECT $this->attributesSelect
-                FROM service
-                LEFT JOIN extended_service_information
-                ON extended_service_information.service_service_id = service.service_id
-                WHERE service_id = :service_id AND service_activate = '1'"
-            );
-        }
-        $this->stmtService->bindParam(':service_id', $serviceId, PDO::PARAM_INT);
-        $this->stmtService->execute();
-        $results = $this->stmtService->fetchAll(PDO::FETCH_ASSOC);
-        $this->serviceCache[$serviceId] = array_pop($results);
-    }
-
-    /**
-     * Get severity from service id
-     *
-     * @param integer $serviceId
-     * @return void|int
-     */
-    private function getSeverity(int $serviceId)
-    {
-        if (isset($this->serviceCache[$serviceId]['severity_id'])) {
-            return 0;
-        }
-
-        $this->serviceCache[$serviceId]['severity_id'] =
-            ServiceCategory::getInstance($this->dependencyInjector)->getServiceSeverityByServiceId($serviceId);
-        if (!is_null($this->serviceCache[$serviceId]['severity_id'])) {
-            Relations\ServiceCategoriesRelation::getInstance($this->dependencyInjector)
-                ->addRelation($this->serviceCache[$serviceId]['severity_id'], $serviceId);
-        }
-    }
-
-    /**
      * Generate service template
      *
-     * @param null|integer $serviceId
+     * @param null|int $serviceId
+     *
+     * @throws Exception
      * @return void
      */
     public function generateFromServiceId(?int $serviceId)
@@ -175,7 +137,7 @@ class ServiceTemplate extends AbstractService
             return null;
         }
 
-        if (!isset($this->serviceCache[$serviceId])) {
+        if (! isset($this->serviceCache[$serviceId])) {
             $this->getServiceFromId($serviceId);
         }
 
@@ -183,12 +145,13 @@ class ServiceTemplate extends AbstractService
             return null;
         }
         if ($this->checkGenerate($serviceId)) {
-            if (!isset($this->loopTpl[$serviceId])) {
+            if (! isset($this->loopTpl[$serviceId])) {
                 $this->loopTpl[$serviceId] = 1;
                 // Need to go in only to check servicegroup <-> stpl link
                 $this->getServiceTemplates($this->serviceCache[$serviceId]);
                 $this->getServiceGroups($serviceId);
             }
+
             return $this->serviceCache[$serviceId]['service_alias'];
         }
 
@@ -227,7 +190,7 @@ class ServiceTemplate extends AbstractService
      *
      * @return void
      */
-    public function resetLoop()
+    public function resetLoop(): void
     {
         $this->loopTpl = [];
     }
@@ -235,7 +198,9 @@ class ServiceTemplate extends AbstractService
     /**
      * Reset object
      *
-     * @param boolean $createfile
+     * @param bool $createfile
+     *
+     * @throws Exception
      * @return void
      */
     public function reset($createfile = false): void
@@ -246,5 +211,77 @@ class ServiceTemplate extends AbstractService
         $this->currentServiceId = null;
         $this->loop_stpl = [];
         parent::reset($createfile);
+    }
+
+    /**
+     * Get linked service groups and generate relations
+     *
+     * @param int $serviceId
+     * @return void
+     */
+    private function getServiceGroups(int $serviceId): void
+    {
+        $host = Host::getInstance($this->dependencyInjector);
+        $servicegroup = ServiceGroup::getInstance($this->dependencyInjector);
+        $this->serviceCache[$serviceId]['sg'] = $servicegroup->getServiceGroupsForStpl($serviceId);
+        foreach ($this->serviceCache[$serviceId]['sg'] as &$sg) {
+            if ($host->isHostTemplate($this->currentHostId, $sg['host_host_id'])) {
+                $servicegroup->addServiceInSg(
+                    $sg['servicegroup_sg_id'],
+                    $this->currentServiceId,
+                    $this->currentServiceDescription,
+                    $this->currentHostId,
+                    $this->currentHostName
+                );
+                Relations\ServiceGroupRelation::getInstance($this->dependencyInjector)->addRelationHostService(
+                    $sg['servicegroup_sg_id'],
+                    $sg['host_host_id'],
+                    $serviceId
+                );
+            }
+        }
+    }
+
+    /**
+     * Get service template from id
+     *
+     * @param int $serviceId
+     * @return void
+     */
+    private function getServiceFromId(int $serviceId): void
+    {
+        if (is_null($this->stmtService)) {
+            $this->stmtService = $this->backendInstance->db->prepare(
+                "SELECT {$this->attributesSelect}
+                FROM service
+                LEFT JOIN extended_service_information
+                ON extended_service_information.service_service_id = service.service_id
+                WHERE service_id = :service_id AND service_activate = '1'"
+            );
+        }
+        $this->stmtService->bindParam(':service_id', $serviceId, PDO::PARAM_INT);
+        $this->stmtService->execute();
+        $results = $this->stmtService->fetchAll(PDO::FETCH_ASSOC);
+        $this->serviceCache[$serviceId] = array_pop($results);
+    }
+
+    /**
+     * Get severity from service id
+     *
+     * @param int $serviceId
+     * @return void|int
+     */
+    private function getSeverity(int $serviceId)
+    {
+        if (isset($this->serviceCache[$serviceId]['severity_id'])) {
+            return 0;
+        }
+
+        $this->serviceCache[$serviceId]['severity_id']
+            = ServiceCategory::getInstance($this->dependencyInjector)->getServiceSeverityByServiceId($serviceId);
+        if (! is_null($this->serviceCache[$serviceId]['severity_id'])) {
+            Relations\ServiceCategoriesRelation::getInstance($this->dependencyInjector)
+                ->addRelation($this->serviceCache[$serviceId]['severity_id'], $serviceId);
+        }
     }
 }

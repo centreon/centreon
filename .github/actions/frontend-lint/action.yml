@@ -14,39 +14,58 @@ inputs:
     description: The eslint command
     required: false
     default: eslint
+  pat:
+    description: "The personal access token"
+    required: true
+  lint_path:
+    required: false
+    description: "The path to lint"
+    default: '.'
 
 runs:
   using: "composite"
 
   steps:
-    - uses: pnpm/action-setup@d882d12c64e032187b2edb46d3a0d003b7a43598 # v2.4.0
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       with:
-        version: 8
+        version: 10
         run_install: false
 
-    - uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec7 # v3.8.2
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
       with:
-        node-version: 20
-        cache: pnpm
-        cache-dependency-path: ${{ inputs.dependencies_lock_file }}
+        node-version: 24
+
+    - uses: ./.github/actions/pnpm-cache
+      with:
+        dependencies_lock_file: ${{ inputs.dependencies_lock_file }}
 
     - name: Install dependencies
-      run: pnpm install --frozen-lockfile
-      working-directory: ${{ inputs.frontend_directory }}
+      run: |
+        pnpm install \
+          --frozen-lockfile \
+          --config.trustPolicy=no-downgrade \
+          --config.minimumReleaseAge=2880 \
+          --config.blockExoticSubdeps=true
+      working-directory: ${{ env.FRONTEND_DIRECTORY }}
       shell: bash
       env:
+        FRONTEND_DIRECTORY: ${{ inputs.frontend_directory }}
         CYPRESS_INSTALL_BINARY: "0"
         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
 
-    - name: Run ESLint
-      run: pnpm eslint -f json -o eslint-report.json --max-warnings 0
-      working-directory: ${{ inputs.frontend_directory }}
-      shell: bash
-
-    - if: failure()
-      uses: ./.github/actions/publish-report
+    - name: Setup Biome CLI
+      uses: biomejs/setup-biome@77af1e9ce0cc32955e83b0c3e30c28ae3b81cab7 # v2.8.0
       with:
-        path: ${{ inputs.frontend_directory }}/eslint-report.json
-        format: eslint
-        check_name: ${{ inputs.module_name }}-eslint-report
+        working-dir: ${{ inputs.frontend_directory }}
+        token: ${{ inputs.pat }}
+        version: 2.5.14
+
+    - uses: mongolyy/reviewdog-action-biome@ab2fed5c54d20c21319c5384cd8ea3b50e8d59d4 # v2.14.0
+      with:
+        workdir: ${{ inputs.frontend_directory }}
+        github_token: ${{ inputs.pat }}
+        reporter: github-pr-check
+        filter_mode: nofilter
+        fail_level: error
+        biome_flags: --diagnostic-level=warn ${{ inputs.lint_path }}

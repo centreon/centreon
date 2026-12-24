@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,20 +24,22 @@ declare(strict_types=1);
 namespace Tests\Core\Dashboard\Application\UseCase\DeleteContactDashboardShare;
 
 use Centreon\Domain\Contact\Contact;
-use Core\Dashboard\Domain\Model\Dashboard;
-use Core\Dashboard\Domain\Model\DashboardRights;
-use Core\Application\Common\UseCase\NotFoundResponse;
+use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Centreon\Domain\Contact\Interfaces\ContactRepositoryInterface;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\NoContentResponse;
-use Core\Dashboard\Domain\Model\Refresh;
-use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Core\Application\Common\UseCase\NotFoundResponse;
+use Core\Contact\Application\Repository\ReadContactRepositoryInterface;
 use Core\Dashboard\Application\Exception\DashboardException;
-use Centreon\Domain\Contact\Interfaces\ContactRepositoryInterface;
-use Core\Dashboard\Domain\Model\Refresh\RefreshType;
 use Core\Dashboard\Application\Repository\ReadDashboardRepositoryInterface;
 use Core\Dashboard\Application\Repository\ReadDashboardShareRepositoryInterface;
 use Core\Dashboard\Application\Repository\WriteDashboardShareRepositoryInterface;
 use Core\Dashboard\Application\UseCase\DeleteContactDashboardShare\DeleteContactDashboardShare;
+use Core\Dashboard\Domain\Model\Dashboard;
+use Core\Dashboard\Domain\Model\DashboardRights;
+use Core\Dashboard\Domain\Model\Refresh;
+use Core\Dashboard\Domain\Model\Refresh\RefreshType;
+use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 
 beforeEach(closure: function (): void {
     $this->presenter = new DeleteContactDashboardSharePresenterStub();
@@ -48,12 +50,14 @@ beforeEach(closure: function (): void {
         $this->contactRepository = $this->createMock(ContactRepositoryInterface::class),
         $this->rights = $this->createMock(DashboardRights::class),
         $this->contact = $this->createMock(ContactInterface::class),
+        $this->readAccessGroupRepository = $this->createMock(ReadAccessGroupRepositoryInterface::class),
+        $this->readContactRepository = $this->createMock(ReadContactRepositoryInterface::class),
+        $this->isCloudPlatform = false
     );
 
     $this->testedDashboard = new Dashboard(
         random_int(1, 1_000_000),
         uniqid('dashboard_', true),
-        '',
         null,
         null,
         new \DateTimeImmutable(),
@@ -71,7 +75,7 @@ it(
     'should present a ForbiddenResponse when the user has no rights',
     function (): void {
         $this->rights->expects($this->once())->method('hasAdminRole')->willReturn(false);
-        $this->rights->expects($this->once())->method('canAccess')->willReturn(false);
+        $this->rights->expects($this->once())->method('canCreate')->willReturn(false);
 
         ($this->useCase)(
             $this->testedDashboard->getId(),
@@ -165,8 +169,10 @@ it(
     'should present a proper NoContentResponse as a user with allowed ROLE',
     function (): void {
         $this->rights->expects($this->once())->method('hasAdminRole')->willReturn(false);
-        $this->rights->expects($this->once())->method('canAccess')->willReturn(true);
+        $this->rights->expects($this->once())->method('canCreate')->willReturn(true);
         $this->rights->expects($this->once())->method('canDeleteShare')->willReturn(true);
+        $this->readContactRepository->expects($this->once())->method('existInAccessGroups')
+            ->willReturn(true);
         $this->readDashboardRepository->expects($this->once())
             ->method('findOneByContact')->willReturn($this->testedDashboard);
         $this->contactRepository->expects($this->once())->method('findById')
@@ -188,7 +194,7 @@ it(
     'should present a proper ForbiddenResponse as a user with NOT allowed ROLE',
     function (): void {
         $this->rights->expects($this->once())->method('hasAdminRole')->willReturn(false);
-        $this->rights->expects($this->once())->method('canAccess')->willReturn(true);
+        $this->rights->expects($this->once())->method('canCreate')->willReturn(true);
         $this->rights->expects($this->once())->method('canDeleteShare')->willReturn(false);
         $this->readDashboardRepository->expects($this->once())
             ->method('findOneByContact')->willReturn($this->testedDashboard);

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,23 +28,24 @@ use Core\Resources\Application\UseCase\FindResourcesByParent\Response\ResourcesB
 
 final class FindResourcesByParentFactory
 {
-    private const STATUS_CODE_OK = 0,
-        STATUS_CODE_WARNING = 1,
-        STATUS_CODE_CRITICAL = 2,
-        STATUS_CODE_UNKNOWN = 3,
-        STATUS_CODE_PENDING = 4;
+    private const STATUS_CODE_OK = 0;
+    private const STATUS_CODE_WARNING = 1;
+    private const STATUS_CODE_CRITICAL = 2;
+    private const STATUS_CODE_UNKNOWN = 3;
+    private const STATUS_CODE_PENDING = 4;
 
     /**
      * @param list<ResourceResponseDto> $parents
      * @param list<ResourceResponseDto> $children
+     * @param array<string, array<mixed, mixed>> $extraData
      *
      * @return FindResourcesByParentResponse
      */
-    public static function createResponse(array $parents, array $children): FindResourcesByParentResponse
+    public static function createResponse(array $parents, array $children, array $extraData): FindResourcesByParentResponse
     {
         $resources = [];
         foreach ($parents as $parent) {
-            $found = null === $parent->id ? [] : self::findChildrenAmongResponse($parent->id, $children);
+            $found = $parent->id === null ? [] : self::findChildrenAmongResponse($parent->id, $children);
             $resources[] = new ResourcesByParentResponseDto(
                 $parent,
                 array_values($found),
@@ -57,7 +58,7 @@ final class FindResourcesByParentFactory
             );
         }
 
-        return new FindResourcesByParentResponse($resources);
+        return new FindResourcesByParentResponse($resources, $extraData);
     }
 
     /**
@@ -72,7 +73,7 @@ final class FindResourcesByParentFactory
     {
         return array_filter(
             $children,
-            static fn(ResourceResponseDto $child) => $child->parent?->id === $parentId
+            static fn (ResourceResponseDto $child) => $child->parent?->id === $parentId
         );
     }
 
@@ -88,7 +89,7 @@ final class FindResourcesByParentFactory
     {
         $childrenInStatus = array_filter(
             $children,
-            static fn(ResourceResponseDto $resource) => $resource->status?->code === $statusCode
+            static fn (ResourceResponseDto $resource) => $resource->status?->code === $statusCode
         );
 
         return count($childrenInStatus);

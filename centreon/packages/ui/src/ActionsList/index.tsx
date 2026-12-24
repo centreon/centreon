@@ -1,28 +1,28 @@
-/* eslint-disable react/no-array-index-key */
-import { useTranslation } from 'react-i18next';
-import { equals } from 'ramda';
-
 import {
-  MenuList,
-  MenuItem,
-  ListItemText,
-  ListItemIcon,
   Divider,
-  SvgIconTypeMap
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  MenuList,
+  type SvgIconTypeMap
 } from '@mui/material';
-import { OverridableComponent } from '@mui/material/OverridableComponent';
+import type { OverridableComponent } from '@mui/material/OverridableComponent';
+
+import { equals } from 'ramda';
+import { useTranslation } from 'react-i18next';
 
 import { sanitizedHTML } from '..';
-
 import { useStyles } from './ActionsList.styles';
-import { ActionVariants } from './models';
+import type { ActionVariants } from './models';
 
 interface ActionsType {
+  // A stable id for analytics and tests; the label stays the fallback.
+  dataTestId?: string;
   Icon?: OverridableComponent<SvgIconTypeMap<object, 'svg'>> & {
     muiName: string;
   };
   label: string;
-  onClick?: (e?) => void;
+  onClick?: (e?: React.MouseEvent) => void;
   secondaryLabel?: string;
   variant?: ActionVariants;
 }
@@ -50,18 +50,20 @@ const ActionsList = ({
     <MenuList className={cx(classes.list, className)}>
       {actions?.map((action, idx) => {
         if (equals(action, ActionsListActionDivider.divider)) {
+          // biome-ignore lint/suspicious/noArrayIndexKey: need it
           return <Divider key={`divider_${idx}`} />;
         }
 
-        const { label, Icon, onClick, variant, secondaryLabel } =
+        const { dataTestId, label, Icon, onClick, variant, secondaryLabel } =
           action as ActionsType;
 
         return (
           <MenuItem
             aria-label={label}
             className={classes.item}
+            data-testid={dataTestId ?? label}
             data-variant={variant}
-            id={label}
+            id={dataTestId ?? label}
             key={label}
             onClick={onClick}
           >

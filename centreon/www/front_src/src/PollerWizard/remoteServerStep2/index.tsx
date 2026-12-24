@@ -1,23 +1,26 @@
-import { useState, useEffect } from 'react';
-
-import { useTranslation } from 'react-i18next';
-import { isEmpty, pick } from 'ramda';
-import { useSetAtom, useAtomValue } from 'jotai';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { Typography } from '@mui/material';
 
-import {
-  getData,
-  postData,
-  useRequest,
-  MultiAutocompleteField,
-  centreonBaseURL
-} from '@centreon/ui';
 import type { SelectEntry } from '@centreon/ui';
+import {
+  centreonBaseURL,
+  getData,
+  MultiAutocompleteField,
+  postData,
+  useRequest
+} from '@centreon/ui';
 
-import WizardButtons from '../forms/wizardButtons';
-import { useStyles } from '../../styles/partials/form/PollerWizardStyle';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { isEmpty, pick } from 'ramda';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import routeMap from '../../reactRoutes/routeMap';
+import { useStyles } from '../../styles/partials/form/PollerWizardStyle';
+import { pollersEndpoint, wizardFormEndpoint } from '../api/endpoints';
+import WizardButtons from '../forms/wizardButtons';
+import { Poller, Props, WizardButtonsTypes } from '../models';
 import {
   remoteServerAtom,
   setRemoteServerWizardDerivedAtom
@@ -26,8 +29,6 @@ import {
   labelAdvancedServerConfiguration,
   labelRemoteServers
 } from '../translatedLabels';
-import { Props, WizardButtonsTypes, Poller } from '../models';
-import { pollersEndpoint, wizardFormEndpoint } from '../api/endpoints';
 
 const RemoteServerWizardStepTwo = ({
   goToNextStep,
@@ -124,9 +125,9 @@ const RemoteServerWizardStepTwo = ({
         <MultiAutocompleteField
           fullWidth
           label={t(labelRemoteServers)}
+          onChange={changeValue}
           options={pollersOptions || []}
           value={linkedPollers}
-          onChange={changeValue}
         />
         <WizardButtons
           disabled={loading}

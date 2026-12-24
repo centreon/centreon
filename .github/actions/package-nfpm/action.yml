@@ -1,11 +1,11 @@
 name: package-nfpm
-description: Package module using nfpm
+description: Prepare a module of this repository, then package it with the shared nfpm action
 inputs:
   nfpm_file_pattern:
     description: The pattern of the nfpm configuration file(s)
     required: true
-  package_extension:
-    description: The package extension (deb or rpm)
+  module_name:
+    description: The name of the module to be packaged
     required: true
   distrib:
     description: The package distrib
@@ -37,78 +37,62 @@ inputs:
   rpm_gpg_signing_passphrase:
     description: The rpm gpg signing passphrase
     required: true
+  php_version:
+    description: "PHP version to use (e.g. 8.2 or 8.4). Overrides the distrib-based PHP_MIN_VERSION."
+    required: true
+  upload_artifacts:
+    description: "Upload packages as artifacts"
+    required: false
+    default: "false"
 
 runs:
   using: composite
 
   steps:
-    - name: Import gpg key
+    - name: Remove lockfiles and development files
       env:
-        RPM_GPG_SIGNING_KEY: ${{ inputs.rpm_gpg_key }}
-      run: echo -n "$RPM_GPG_SIGNING_KEY" > key.gpg
+        MODULE_NAME: ${{ inputs.module_name }}
+      run: |
+        find "$MODULE_NAME" -type f -name "compose*.*" -not -path "*vendor*" -delete
+        find "$MODULE_NAME" -type f -name "package*.*" -not -path "*vendor*" -delete
+        find "$MODULE_NAME" -type f -name "pnpm*.*" -not -path "*vendor*" -delete
+        find "$MODULE_NAME" -type f -name "symfony.lock" -delete
       shell: bash
 
-    - name: Build ${{ inputs.package_extension }} files
+    # nfpm reads PHP_MIN_VERSION and PHP_MAX_VERSION in the package definitions; the
+    # installation scripts are not read by nfpm, the version is written in them here
+    - name: Set the PHP versions of the packages
       env:
-        RPM_GPG_SIGNING_KEY_ID: ${{ inputs.rpm_gpg_signing_key_id }}
-        RPM_GPG_SIGNING_PASSPHRASE: ${{ inputs.rpm_gpg_signing_passphrase }}
+        INPUT_PHP_VERSION: ${{ inputs.php_version }}
+        INPUT_NFPM_FILE_PATTERN: ${{ inputs.nfpm_file_pattern }}
       run: |
-        export MAJOR_VERSION="${{ inputs.major_version }}"
-        export VERSION="${{ inputs.major_version }}.${{ inputs.minor_version }}"
-        export RELEASE="${{ inputs.release }}"
-        export ARCH="${{ inputs.arch }}"
+        PHP_MINOR=$(echo "$INPUT_PHP_VERSION" | cut -d'.' -f2)
+        {
+          echo "PHP_MIN_VERSION=${INPUT_PHP_VERSION}"
+          echo "PHP_MAX_VERSION=8.$((PHP_MINOR + 1))"
+        } >> "$GITHUB_ENV"
 
-        if  [ "${{ inputs.package_extension }}" = "rpm" ]; then
-          export DIST=".${{ inputs.distrib }}"
-          export APACHE_USER="apache"
-          export APACHE_GROUP="apache"
-        else
-          export DIST=""
-          export APACHE_USER="www-data"
-          export APACHE_GROUP="www-data"
-        fi
-
-        MAJOR_LEFT=$( echo $MAJOR_VERSION | cut -d "." -f1 )
-        MAJOR_RIGHT=$( echo $MAJOR_VERSION | cut -d "-" -f1 | cut -d "." -f2 )
-        BUMP_MAJOR_RIGHT=$(( MAJOR_RIGHT_PART + 1 ))
-        if [ "$MAJOR_RIGHT" = "04" ]; then
-          BUMP_MAJOR_LEFT="$MAJOR_LEFT"
-          BUMP_MAJOR_RIGHT="10"
-        else
-          BUMP_MAJOR_LEFT=$(( $MAJOR_LEFT + 1 ))
-          BUMP_MAJOR_RIGHT="04"
-        fi
-
-        export NEXT_MAJOR_VERSION="$BUMP_MAJOR_LEFT.$BUMP_MAJOR_RIGHT"
-
-        export RPM_SIGNING_KEY_FILE="$(pwd)/key.gpg"
-        export RPM_SIGNING_KEY_ID="$RPM_GPG_SIGNING_KEY_ID"
-        export NFPM_RPM_PASSPHRASE="$RPM_GPG_SIGNING_PASSPHRASE"
-
-        for FILE in ${{ inputs.nfpm_file_pattern }}; do
-          DIRNAME=$(dirname $FILE)
-          BASENAME=$(basename $FILE)
-          cd $DIRNAME
-          sed -i "s/@APACHE_USER@/$APACHE_USER/g" $BASENAME
-          sed -i "s/@APACHE_GROUP@/$APACHE_GROUP/g" $BASENAME
-          sed -i "s/@COMMIT_HASH@/${{ inputs.commit_hash }}/g" $BASENAME
-          nfpm package --config $BASENAME --packager ${{ inputs.package_extension }}
-          cd -
-          mv $DIRNAME/*.${{ inputs.package_extension }} ./
+        for FILE in $INPUT_NFPM_FILE_PATTERN; do
+          grep -rl "@PHP_MIN_VERSION@" "$(dirname "$FILE")" 2>/dev/null | xargs -r sed -i "s/@PHP_MIN_VERSION@/${INPUT_PHP_VERSION}/g" || true
         done
       shell: bash
 
-    - name: Cache packages
-      uses: actions/cache/save@704facf57e6136b1bc63b828d79edcd491f0ee84 # v3.3.2
+    # unsigned rpm packages are only accepted where the signing key cannot be read
+    - name: Package
+      uses: centreon/github-actions/packaging/nfpm@packaging/v1
       with:
-        path: ./*.${{ inputs.package_extension }}
-        key: ${{ inputs.cache_key }}
-
-    # Update if condition to true to get packages as artifacts
-    - if: ${{ false }}
-      name: Upload package artifacts
-      uses: actions/upload-artifact@a8a3f3ad30e3422c9c7b888a15615d19a852ae32 # v3.1.3
-      with:
-        name: packages-${{ inputs.distrib }}
-        path: ./*.${{ inputs.package_extension}}
-        retention-days: 1
+        nfpm_file_pattern: ${{ inputs.nfpm_file_pattern }}
+        distrib: ${{ inputs.distrib }}
+        major_version: ${{ inputs.major_version }}
+        minor_version: ${{ inputs.minor_version }}
+        release: ${{ inputs.release }}
+        arch: ${{ inputs.arch }}
+        commit_hash: ${{ inputs.commit_hash }}
+        deb_copyright: "true"
+        rpm_gpg_key: ${{ inputs.rpm_gpg_key }}
+        rpm_gpg_signing_key_id: ${{ inputs.rpm_gpg_signing_key_id }}
+        rpm_gpg_signing_passphrase: ${{ inputs.rpm_gpg_signing_passphrase }}
+        allow_unsigned: ${{ (github.event.pull_request.head.repo.fork == true || github.actor == 'dependabot[bot]') && 'true' || 'false' }}
+        cache_key: ${{ inputs.cache_key }}
+        upload_artifacts: ${{ inputs.upload_artifacts }}
+        artifact_name: ${{ inputs.module_name }}-${{ inputs.arch != '' && format('packages-{0}-{1}', inputs.distrib, inputs.arch) || format('packages-{0}', inputs.distrib) }}

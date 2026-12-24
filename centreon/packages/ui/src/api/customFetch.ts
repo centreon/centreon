@@ -1,5 +1,5 @@
 import { equals, isNil, startsWith } from 'ramda';
-import { JsonDecoder } from 'ts.data.json';
+import type { JsonDecoder } from 'ts.data.json';
 
 import { Method } from './useMutationQuery';
 
@@ -9,8 +9,8 @@ interface ApiErrorResponse {
 }
 
 export interface ResponseError {
-  additionalInformation?;
-  data?;
+  additionalInformation?: unknown;
+  data?: unknown;
   isError: boolean;
   message: string;
   statusCode: number;
@@ -30,7 +30,7 @@ interface CustomFetchProps<T> {
   headers?: Headers;
   isMutation?: boolean;
   method?: string;
-  payload?;
+  payload?: unknown;
   signal?: AbortSignal;
 }
 
@@ -55,10 +55,13 @@ export const customFetch = <T>({
       ? `${baseEndpoint}${endpoint}`
       : endpoint;
 
+  const isFormData = payload instanceof FormData;
+
   const options = isMutation
     ? {
         ...defaultOptions,
-        body: payload instanceof FormData ? payload : JSON.stringify(payload)
+        body: isFormData ? payload : JSON.stringify(payload),
+        headers: isFormData ? undefined : headers
       }
     : defaultOptions;
 
@@ -71,8 +74,13 @@ export const customFetch = <T>({
         };
       }
 
-      return response
-        .json()
+      const responseParsingMethod = response.headers
+        .get('Content-Type')
+        ?.startsWith('text')
+        ? 'text'
+        : 'json';
+
+      return response[responseParsingMethod]()
         .then((data) => {
           if (!response.ok) {
             const defaultError = {
@@ -88,15 +96,6 @@ export const customFetch = <T>({
               additionalInformation: data,
               isError: true,
               message: data.message || defaultFailureMessage,
-              statusCode: response.status
-            };
-          }
-
-          if (equals(response.status, 207)) {
-            return {
-              data: data.results,
-              isError: false,
-              message: '',
               statusCode: response.status
             };
           }

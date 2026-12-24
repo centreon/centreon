@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,9 @@ namespace Core\Resources\Infrastructure\API\FindResourcesByParent;
 
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Core\Application\Common\UseCase\AbstractPresenter;
+use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ResponseStatusInterface;
+use Core\Common\Infrastructure\ExceptionLogger\ExceptionLogger;
 use Core\Infrastructure\Common\Api\HttpUrlTrait;
 use Core\Infrastructure\Common\Presenter\PresenterFormatterInterface;
 use Core\Infrastructure\Common\Presenter\PresenterTrait;
@@ -34,51 +36,60 @@ use Core\Resources\Application\UseCase\FindResources\Response\ResourceResponseDt
 use Core\Resources\Application\UseCase\FindResourcesByParent\FindResourcesByParentPresenterInterface;
 use Core\Resources\Application\UseCase\FindResourcesByParent\FindResourcesByParentResponse;
 use Core\Resources\Application\UseCase\FindResourcesByParent\Response\ResourcesByParentResponseDto;
+use Core\Resources\Infrastructure\API\ExtraDataNormalizer\ExtraDataNormalizerInterface;
 
 class FindResourcesByParentPresenter extends AbstractPresenter implements FindResourcesByParentPresenterInterface
 {
     use HttpUrlTrait;
     use PresenterTrait;
-    private const IMAGE_DIRECTORY = '/img/media/',
-        HOST_RESOURCE_TYPE = 'host',
-        SERVICE_RESOURCE_TYPE = 'service';
+    private const IMAGE_DIRECTORY = '/img/media/';
+    private const HOST_RESOURCE_TYPE = 'host';
+    private const SERVICE_RESOURCE_TYPE = 'service';
 
     /**
      * @param HypermediaCreator $hypermediaCreator
      * @param RequestParametersInterface $requestParameters
      * @param PresenterFormatterInterface $presenterFormatter
+     * @param \Traversable<ExtraDataNormalizerInterface> $extraDataNormalizers
      */
     public function __construct(
         private readonly HypermediaCreator $hypermediaCreator,
         protected RequestParametersInterface $requestParameters,
         PresenterFormatterInterface $presenterFormatter,
+        private readonly \Traversable $extraDataNormalizers,
+        private readonly ExceptionLogger $exceptionLogger,
     ) {
         parent::__construct($presenterFormatter);
     }
 
     /**
-     * @param FindResourcesByParentResponse|ResponseStatusInterface $data
+     * @param FindResourcesByParentResponse|ResponseStatusInterface $response
      */
-    public function presentResponse(FindResourcesByParentResponse|ResponseStatusInterface $data): void
+    public function presentResponse(FindResourcesByParentResponse|ResponseStatusInterface $response): void
     {
-        if ($data instanceof FindResourcesByParentResponse) {
-            $result = [];
-            foreach ($data->resources as $resourcesByParent) {
-                $parent = $this->createResourceFromResponse($resourcesByParent->parent);
-                $parent['children']['resources'] = $this->createChildrenFromResponse($resourcesByParent->children);
-                $parent['children']['total'] = $resourcesByParent->total;
-                $parent['children']['status_count'] = $this->createStatusesCountFromResponse($resourcesByParent);
-
-                $result[] = $parent;
+        if ($response instanceof ResponseStatusInterface) {
+            if ($response instanceof ErrorResponse && ! is_null($response->getException())) {
+                $this->exceptionLogger->log($response->getException());
             }
+            $this->setResponseStatus($response);
 
-            $this->present([
-                'result' => $result,
-                'meta' => $this->requestParameters->toArray(),
-            ]);
-        } else {
-            $this->setResponseStatus($data);
+            return;
         }
+
+        $result = [];
+        foreach ($response->resources as $resourcesByParent) {
+            $parent = $this->createResourceFromResponse($resourcesByParent->parent, $response->extraData);
+            $parent['children']['resources'] = $this->createChildrenFromResponse($resourcesByParent->children, $response->extraData);
+            $parent['children']['total'] = $resourcesByParent->total;
+            $parent['children']['status_count'] = $this->createStatusesCountFromResponse($resourcesByParent);
+
+            $result[] = $parent;
+        }
+
+        $this->present([
+            'result' => $result,
+            'meta' => $this->requestParameters->toArray(),
+        ]);
     }
 
     /**
@@ -99,23 +110,25 @@ class FindResourcesByParentPresenter extends AbstractPresenter implements FindRe
 
     /**
      * @param ResourceResponseDto[] $children
+     * @param array<string, array<mixed, mixed>> $extraData
      *
      * @return array<int, array<string, mixed>>
      */
-    private function createChildrenFromResponse(array $children): array
+    private function createChildrenFromResponse(array $children, array $extraData): array
     {
         return array_map(
-            fn (ResourceResponseDto $resource) => $this->createResourceFromResponse($resource),
+            fn (ResourceResponseDto $resource) => $this->createResourceFromResponse($resource, $extraData),
             $children
         );
     }
 
     /**
      * @param ResourceResponseDto $response
+     * @param array<string, array<mixed, mixed>> $extraData
      *
      * @return array<string, mixed>
      */
-    private function createResourceFromResponse(ResourceResponseDto $response): array
+    private function createResourceFromResponse(ResourceResponseDto $response, array $extraData): array
     {
         $duration = $response->lastStatusChange !== null
             ? \CentreonDuration::toString(time() - $response->lastStatusChange->getTimestamp())
@@ -167,7 +180,7 @@ class FindResourcesByParentPresenter extends AbstractPresenter implements FindRe
                 'downtime' => $endpoints['downtime'],
                 'check' => $endpoints['check'],
                 'forced_check' => $endpoints['forced_check'],
-                'metrics' => $endpoints['metrics'],
+                'metrics' => $endpoints['metrics'] ?? null,
             ],
             'uris' => $this->hypermediaCreator->createInternalUris($parameters),
             'externals' => [
@@ -201,6 +214,8 @@ class FindResourcesByParentPresenter extends AbstractPresenter implements FindRe
             ],
             'is_in_downtime' => $response->isInDowntime,
             'is_acknowledged' => $response->isAcknowledged,
+            'is_in_flapping' => $response->isInFlapping,
+            'percent_state_change' => $response->percentStateChange,
             'has_active_checks_enabled' => $response->withActiveChecks,
             'has_passive_checks_enabled' => $response->withPassiveChecks,
             'last_status_change' => $this->formatDateToIso8601($response->lastStatusChange),
@@ -212,15 +227,49 @@ class FindResourcesByParentPresenter extends AbstractPresenter implements FindRe
             'links' => $links,
         ];
 
-        if ($response->type === self::HOST_RESOURCE_TYPE) {
+        if (
+            $response->type === self::HOST_RESOURCE_TYPE
+            && $response->parent !== null
+        ) {
             $resource['name'] = $response->name;
             $resource['parent'] = null;
+            $resource['children'] = [];
+            $resource['extra'] = $response->parent->resourceId !== null
+                ? $this->normalizeExtraDataForResource($response->parent->resourceId, $extraData)
+                : [];
         } else {
             $resource['resource_name'] = $response->name;
             $resource['parent'] = ['id' => $response->hostId];
+            $resource['parent']['extra'] = $response->resourceId !== null
+                ? $this->normalizeExtraDataForResource($response->resourceId, $extraData)
+                : [];
         }
 
         return $resource;
+    }
+
+    /**
+     * @param int $resourceId
+     * @param array<string, array<mixed, mixed>> $extraData
+     *
+     * @return mixed[]
+     */
+    private function normalizeExtraDataForResource(int $resourceId, array $extraData): array
+    {
+        $data = [];
+        foreach ($extraData as $sourceName => $sourceData) {
+            foreach (iterator_to_array($this->extraDataNormalizers) as $provider) {
+                if ($provider->isValidFor($sourceName)) {
+                    if (array_key_exists($resourceId, $sourceData)) {
+                        $data[$sourceName] = $provider->normalizeExtraDataForResource(
+                            $sourceData[$resourceId],
+                        );
+                    }
+                }
+            }
+        }
+
+        return $data;
     }
 
     /**

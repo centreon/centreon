@@ -1,21 +1,20 @@
 /* eslint-disable no-alert */
 /* eslint-disable react/prop-types */
-import { useState } from 'react';
-
-import { Meta, StoryObj } from '@storybook/react';
-import { equals, prop } from 'ramda';
-import { makeStyles } from 'tss-react/mui';
+import '../ThemeProvider/tailwindcss.css';
 
 import { Button } from '@mui/material';
 import { grey } from '@mui/material/colors';
 
 import { ListingVariant } from '@centreon/ui-context';
 
-import { ListingProps } from '..';
+import type { Meta, StoryObj } from '@storybook/react';
+import { equals, prop } from 'ramda';
+import { useState } from 'react';
+import { makeStyles } from 'tss-react/mui';
 
-import { Column, ColumnType, SortOrder } from './models';
-
+import type { ListingProps } from '..';
 import Listing from '.';
+import { type Column, ColumnType, type SortOrder } from './models';
 
 const meta: Meta<typeof Listing> = {
   argTypes: {
@@ -40,7 +39,7 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 const ComponentColumn = ({ row, isSelected }): JSX.Element => (
-  <>
+  <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
     <span>
       {'I am '}
       <b>{`${isSelected ? 'selected' : 'not selected'}`}</b>
@@ -50,11 +49,11 @@ const ComponentColumn = ({ row, isSelected }): JSX.Element => (
       {'I am '}
       <b>{`${row.active ? 'active' : 'not active'}`}</b>
     </span>
-  </>
+  </div>
 );
 
 const ButtonColumn = ({ row }): JSX.Element => (
-  <Button size="small" onClick={() => alert(JSON.stringify(row))}>
+  <Button onClick={() => alert(JSON.stringify(row))} size="small">
     Click to reveal details about {row.name}
   </Button>
 );
@@ -162,13 +161,13 @@ const StoryTemplate = ({
         disableRowCheckCondition={(row): boolean => row.disableCheckbox}
         disableRowCondition={(row): boolean => row.disableRow}
         limit={listing.length}
+        onSelectRows={setSelected}
         predefinedRowsSelection={predefinedRowsSelection}
         rowColorConditions={rowColorConditions}
         rows={props.rows ?? listing}
         selectedRows={selected}
         totalRows={listing.length}
         viewerModeConfiguration={viewerModeConfiguration}
-        onSelectRows={setSelected}
         {...props}
       />
     </div>
@@ -291,12 +290,12 @@ const ListingWithEditableColumns = (): JSX.Element => {
         sortable: true
       }}
       columns={editableColumns}
-      rows={sortedRows}
-      sortField={sortParams.sortField}
-      sortOrder={sortParams.sortOrder as SortOrder}
       onResetColumns={resetColumns}
       onSelectColumns={setSelectedColumnIds}
       onSort={onSort}
+      rows={sortedRows}
+      sortField={sortParams.sortField}
+      sortOrder={sortParams.sortOrder as SortOrder}
     />
   );
 };
@@ -331,7 +330,7 @@ const listingWithSubItems = [...tenElements].map((_, index) => ({
   selected: false,
   subItems:
     index % 2 === 0
-      ? [...tenElements].map((__, subIndex) => ({
+      ? [...tenElements].map((_, subIndex) => ({
           active: false,
           description: `Sub item ${subIndex + (index + 10) * 10} description`,
           disableCheckbox: false,
@@ -391,6 +390,29 @@ export const ListingWithSubItems = {
       labelCollapse: 'Collapse',
       labelExpand: 'Expand'
     },
+    totalRows: 10
+  },
+  render: TemplateSubItems
+};
+
+export const ListingWithResponsive = {
+  args: {
+    checkable: true,
+    columns: [
+      ...defaultColumns,
+      {
+        Component: ComponentColumn,
+        id: '##',
+        label: 'Responsive',
+        type: ColumnType.component,
+        width: '140px'
+      }
+    ],
+    currentPage: 1,
+    isResponsive: true,
+    limit: 10,
+    loading: false,
+    rows: listingWithSubItems,
     totalRows: 10
   },
   render: TemplateSubItems

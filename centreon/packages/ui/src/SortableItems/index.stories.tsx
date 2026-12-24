@@ -1,20 +1,22 @@
-import * as React from 'react';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import { Grid, IconButton, Paper, Typography } from '@mui/material';
 
-import { ComponentMeta, ComponentStory } from '@storybook/react';
-import { DraggableSyntheticListeners, rectIntersection } from '@dnd-kit/core';
+import {
+  type DraggableSyntheticListeners,
+  rectIntersection
+} from '@dnd-kit/core';
 import {
   horizontalListSortingStrategy,
   rectSortingStrategy,
-  SortingStrategy,
+  type SortingStrategy,
   verticalListSortingStrategy
 } from '@dnd-kit/sortable';
+import type { ComponentMeta, ComponentStory } from '@storybook/react';
 import { not } from 'ramda';
+import type { RefObject } from 'react';
 import { makeStyles } from 'tss-react/mui';
 
-import { Paper, Typography, Grid, IconButton } from '@mui/material';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
-
-import SortableItems, { RootComponentProps } from '.';
+import SortableItems, { type RootComponentProps } from '.';
 
 export default {
   component: SortableItems,
@@ -89,7 +91,7 @@ const useContentStyles = makeStyles<StylesProps>()((theme, { isDragging }) => ({
 interface ContentProps extends Entity {
   attributes;
   isDragging: boolean;
-  itemRef: React.RefObject<HTMLDivElement>;
+  itemRef: RefObject<HTMLDivElement>;
   listeners: DraggableSyntheticListeners;
   style;
 }
@@ -231,7 +233,7 @@ const ContentWithGrid = ({
   const { classes } = useContentStyles({ isDragging });
 
   return (
-    <Grid item style={style} xs={xs} {...listeners} {...attributes}>
+    <Grid item size={xs} style={style} {...listeners} {...attributes}>
       <Paper className={classes.content} ref={itemRef}>
         <Typography>{name as string}</Typography>
       </Paper>
@@ -245,7 +247,7 @@ const RootComponent = ({
 }: RootComponentProps): JSX.Element => (
   <Grid container spacing={1} style={{ width: '550px' }}>
     {not(isInDragOverlay) && (
-      <Grid item xs={12}>
+      <Grid item size={12}>
         <Typography align="center">This item cannot move</Typography>
       </Grid>
     )}
@@ -260,10 +262,10 @@ const StoryWithRootComponent = (): JSX.Element => {
     <div className={classes.verticalContainer}>
       <SortableItems
         Content={ContentWithGrid}
-        RootComponent={RootComponent}
         collisionDetection={rectIntersection}
         itemProps={['name', 'xs']}
         items={items}
+        RootComponent={RootComponent}
         sortingStrategy={rectSortingStrategy}
       />
     </div>
@@ -276,8 +278,8 @@ export const gridWithRootComponent = (): JSX.Element => (
 
 export const gridWithHandlers = (): JSX.Element => (
   <Story
-    handler
     direction="gridContainer"
+    handler
     sortingStrategy={rectSortingStrategy}
   />
 );

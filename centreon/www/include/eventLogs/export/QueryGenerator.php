@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2022 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -29,52 +29,80 @@ use PDOStatement;
 
 class QueryGenerator
 {
-    /**
-     * @var array<array<int,mixed>>
-     */
+    /** @var array<array<int,mixed>> */
     private array $queryValues = [];
-    private ?int $is_admin;
+
+    private ?int $is_admin = null;
+
     private string $openid = '';
+
     private string $output = '';
+
     private CentreonACL $access;
+
     private int $start;
+
     private int $end;
+
     private string $up;
+
     private string $down;
+
     private string $unreachable;
+
     private string $ok;
+
     private string $warning;
+
     private string $critical;
+
     private string $unknown;
+
+    private string $acknowledgement;
+
     private string $notification;
+
     private string $alert;
+
     private string $error;
+
     private string $oh;
-    /**
-     * @var String[]
-     */
+
+    /** @var string[] */
     private array $hostMsgStatusSet = [];
-    /**
-     * @var String[]
-     */
+
+    /** @var string[] */
     private array $svcMsgStatusSet = [];
-    /**
-     * @var String[]
-     */
+
+    /** @var string[] */
     private array $tabHostIds = [];
+
     private string $searchHost = '';
-    /**
-     * @var array<mixed>
-     */
+
+    /** @var array<mixed> */
     private array $tabSvc;
+
     private string $searchService = '';
+
     private string $engine;
+
     private string|int $export;
+
     private int $num = 0;
-    private ?int $limit;
+
+    private ?int $limit = null;
 
     public function __construct(private CentreonDB $pearDBO)
     {
+    }
+
+    /**
+     * @param string $up
+     * @return void
+     */
+    public function setUp(string $up): void
+    {
+        $this->up = $up;
     }
 
     /**
@@ -129,15 +157,6 @@ class QueryGenerator
     public function setEnd(int $end): void
     {
         $this->end = $end;
-    }
-
-    /**
-     * @param string $up
-     * @return void
-     */
-    public function setUp(string $up): void
-    {
-        $this->up = $up;
     }
 
     /**
@@ -231,7 +250,7 @@ class QueryGenerator
     }
 
     /**
-     * @param String[] $hostMsgStatusSet
+     * @param string[] $hostMsgStatusSet
      * @return void
      */
     public function setHostMsgStatusSet(array $hostMsgStatusSet): void
@@ -249,7 +268,7 @@ class QueryGenerator
     }
 
     /**
-     * @param String[] $tabHostIds
+     * @param string[] $tabHostIds
      * @return void
      */
     public function setTabHostIds(array $tabHostIds): void
@@ -267,7 +286,7 @@ class QueryGenerator
     }
 
     /**
-     * @param String[] $tabSvc
+     * @param string[] $tabSvc
      * @return void
      */
     public function setTabSvc(array $tabSvc): void
@@ -321,6 +340,14 @@ class QueryGenerator
     }
 
     /**
+     * @param string $acknowledgement
+     */
+    public function setAcknowledgement(string $acknowledgement): void
+    {
+        $this->acknowledgement = $acknowledgement;
+    }
+
+    /**
      * Generates executable PROStatement for all database records
      * @return PDOStatement
      */
@@ -348,7 +375,7 @@ class QueryGenerator
         $msg_req = $this->generateMsgHost();
 
         // Build final request
-        $req = "SELECT SQL_CALC_FOUND_ROWS " . (!$this->is_admin ? "DISTINCT" : "") . "
+        $req = 'SELECT SQL_CALC_FOUND_ROWS ' . (! $this->is_admin ? 'DISTINCT' : '') . '
             1 AS REALTIME,
             logs.ctime,
             logs.host_id,
@@ -363,98 +390,94 @@ class QueryGenerator
             logs.status,
             logs.type,
             logs.instance_name
-            FROM logs " . $this->generateInnerJoinQuery()
-            . (
-            !$this->is_admin ?
-                " INNER JOIN centreon_acl acl ON (logs.host_id = acl.host_id AND (acl.service_id IS NULL OR "
-                . " acl.service_id = logs.service_id)) "
-                . " WHERE acl.group_id IN (" . $this->access->getAccessGroupsString() . ") AND " :
-                "WHERE "
-            )
+            FROM logs ' . $this->generateInnerJoinQuery()
+            . $this->generateAclQuery()
             . " logs.ctime > '{$this->start}' AND logs.ctime <= '{$this->end}' {$whereOutput} {$msg_req}";
 
-        /*
-         * Add Host
-         */
-        $str_unitH = "";
-        $str_unitH_append = "";
-        $host_search_sql = "";
+        // Add Host
+        $str_unitH = '';
+        $str_unitH_append = '';
+        $host_search_sql = '';
         if (count($this->tabHostIds) == 0 && count($this->tabSvc) == 0) {
-            if ($this->engine == "false") {
+            if ($this->engine == 'false') {
                 $req .= " AND `msg_type` NOT IN ('4','5') ";
                 $req .= " AND logs.host_name NOT LIKE '\\_Module\\_BAM%' ";
             }
         } else {
             foreach ($this->tabHostIds as $host_id) {
-                if ($host_id != "") {
-                    $str_unitH .= $str_unitH_append . "'$host_id'";
-                    $str_unitH_append = ", ";
+                if ($host_id != '') {
+                    $str_unitH .= $str_unitH_append . "'{$host_id}'";
+                    $str_unitH_append = ', ';
                 }
             }
-            if ($str_unitH != "") {
-                $str_unitH = "(logs.host_id IN ($str_unitH) AND (logs.service_id IS NULL OR logs.service_id = 0))";
-                if (isset($this->searchHost) && $this->searchHost != "") {
-                    $host_search_sql =
-                        " AND logs.host_name LIKE '%" . $this->pearDBO->escape($this->searchHost) . "%' ";
+            if ($str_unitH != '') {
+                $str_unitH = "(logs.host_id IN ({$str_unitH}) AND (logs.service_id IS NULL OR logs.service_id = 0))";
+                if (isset($this->searchHost) && $this->searchHost != '') {
+                    $host_search_sql
+                        = " AND logs.host_name LIKE '%" . $this->pearDBO->escape($this->searchHost) . "%' ";
                 }
             }
 
-            /*
-             * Add services
-             */
+            // Add services
             $flag = 0;
-            $str_unitSVC = "";
-            $service_search_sql = "";
+            $str_unitSVC = '';
+            $service_search_sql = '';
             if (
-                (count($this->tabSvc) || count($this->tabHostIds)) &&
-                (
-                    $this->up == 'true' ||
-                    $this->down == 'true' ||
-                    $this->unreachable == 'true' ||
-                    $this->ok == 'true' || $this->warning == 'true' ||
-                    $this->critical == 'true' ||
-                    $this->unknown == 'true'
+                (count($this->tabSvc) || count($this->tabHostIds))
+                && (
+                    $this->up == 'true'
+                    || $this->down == 'true'
+                    || $this->unreachable == 'true'
+                    || $this->ok == 'true' || $this->warning == 'true'
+                    || $this->critical == 'true'
+                    || $this->unknown == 'true'
+                    || $this->acknowledgement == 'true'
                 )
             ) {
-                $req_append = "";
+                $req_append = '';
+                $serviceIndex = 0;
                 foreach ($this->tabSvc as $host_id => $services) {
-                    $str = "";
-                    $str_append = "";
+                    $str = '';
+                    $str_append = '';
                     foreach ($services as $svc_id => $svc_name) {
-                        if ($svc_id != "") {
-                            $str .= $str_append . $svc_id;
-                            $str_append = ", ";
+                        if ($svc_id != '') {
+                            $placeholder = ':serviceId' . $serviceIndex++;
+                            $this->queryValues[$placeholder] = [\PDO::PARAM_INT => (int) $svc_id];
+                            $str .= $str_append . $placeholder;
+                            $str_append = ', ';
                         }
                     }
-                    if ($str != "") {
+                    if ($str != '') {
                         if ($host_id === '_Module_Meta') {
                             $str_unitSVC .= $req_append . " (logs.host_name = '" . $host_id . "' "
-                                . "AND logs.service_id IN (" . $str . ")) ";
+                                . 'AND logs.service_id IN (' . $str . ')) ';
                         } else {
-                            $str_unitSVC .= $req_append .
-                                " (logs.host_id = '" . $host_id . "' AND logs.service_id IN ($str)) ";
+                            $str_unitSVC .= $req_append
+                                . " (logs.host_id = '" . $host_id . "' AND logs.service_id IN ({$str})) ";
                         }
-                        $req_append = " OR";
+                        $req_append = ' OR';
                     }
                 }
-                if (isset($this->searchService) && $this->searchService != "") {
-                    $service_search_sql =
-                        " AND logs.service_description LIKE '%" . $this->pearDBO->escape($this->searchService) . "%' ";
+                if (isset($this->searchService) && $this->searchService != '') {
+                    $service_search_sql
+                        = " AND logs.service_description LIKE '%" . $this->pearDBO->escape($this->searchService) . "%' ";
                 }
-                if ($str_unitH != "" && $str_unitSVC != "") {
-                    $str_unitSVC = " OR " . $str_unitSVC;
+                if ($str_unitH != '' && $str_unitSVC != '') {
+                    $str_unitSVC = ' OR ' . $str_unitSVC;
                 }
-                if ($str_unitH != "" || $str_unitSVC != "") {
-                    $req .= " AND (" . $str_unitH . $str_unitSVC . ")";
+                if ($str_unitH != '' || $str_unitSVC != '') {
+                    $req .= ' AND (' . $str_unitH . $str_unitSVC . ')';
+                } else {
+                    $req .= ' AND 0 ';
                 }
             } else {
-                $req .= "AND 0 ";
+                $req .= 'AND 0 ';
             }
             $req .= " AND logs.host_name NOT LIKE '\\_Module\\_BAM%' ";
             $req .= $host_search_sql . $service_search_sql;
         }
 
-        $limit = ($this->export !== "1" && $this->num) ? $this->generateLimit() : '';
+        $limit = ($this->export !== '1' && $this->num) ? $this->generateLimit() : '';
 
         $req .= ' ORDER BY ctime DESC ' . $limit;
 
@@ -475,7 +498,56 @@ class QueryGenerator
         $this->queryValues['offset'] = [\PDO::PARAM_INT => $offset];
         $this->queryValues['limit'] = [\PDO::PARAM_INT => $this->limit];
 
-        return " LIMIT :offset, :limit";
+        return ' LIMIT :offset, :limit';
+    }
+
+    /**
+     * Generates the ACL join and the start of the WHERE clause for non-admin users
+     *
+     * The returned string always ends with "WHERE " or "AND ", so the caller must append a condition.
+     * In engine mode, also registers the :aclPollerIdN bind values.
+     *
+     * @return string
+     */
+    private function generateAclQuery(): string
+    {
+        if ($this->is_admin) {
+            return 'WHERE ';
+        }
+
+        if ($this->engine == 'true') {
+            // Engine messages have no host_id, so the host-based centreon_acl join would hide them: keep engine
+            // messages only, whatever the requested filters, and restrict them to the pollers allowed by the ACL
+            // (see CentreonACL::getPollerRuntimeIds()). Users without access to the System Logs page get nothing.
+            $aclPollerIds = $this->access->page('20302') === CentreonACL::ACL_ACCESS_NONE
+                ? []
+                : $this->access->getPollerRuntimeIds();
+            if ($aclPollerIds === []) {
+                return ' WHERE 0 = 1 AND ';
+            }
+
+            $placeholders = [];
+            foreach ($aclPollerIds as $index => $pollerId) {
+                $key = ':aclPollerId' . $index;
+                $this->queryValues[$key] = [\PDO::PARAM_INT => $pollerId];
+                $placeholders[] = $key;
+            }
+
+            // When pollers are selected, check the ACL on the instance row picked by generateInnerJoinQuery():
+            // instance names are not unique, so a name-only match could pair it with another, allowed row
+            $selectedInstanceCondition = $this->getSelectedPollerIds() !== []
+                ? ' AND acl_i.instance_id = i.instance_id'
+                : '';
+
+            return " WHERE logs.msg_type IN ('4','5')"
+                . ' AND EXISTS (SELECT 1 FROM instances acl_i WHERE acl_i.name = logs.instance_name'
+                . ' AND acl_i.instance_id IN (' . implode(',', $placeholders) . ')'
+                . $selectedInstanceCondition . ') AND ';
+        }
+
+        return ' INNER JOIN centreon_acl acl ON (logs.host_id = acl.host_id AND (acl.service_id IS NULL OR '
+            . ' acl.service_id = logs.service_id)) '
+            . ' WHERE acl.group_id IN (' . $this->access->getAccessGroupsString() . ') AND ';
     }
 
     /**
@@ -484,26 +556,37 @@ class QueryGenerator
      */
     private function generateInnerJoinQuery(): string
     {
-        $innerJoinEngineLog = '';
-        if ($this->engine == "true" && isset($this->openid) && $this->openid != "") {
-            // filtering poller ids and keeping only real ids
-            $pollerIds = explode(',', $this->openid);
-            $filteredIds = array_filter($pollerIds, function ($id) {
-                return is_numeric($id);
-            });
-
-            if (count($filteredIds) > 0) {
-                foreach ($filteredIds as $index => $filteredId) {
-                    $key = ':pollerId' . $index;
-                    $this->queryValues[$key] = [\PDO::PARAM_INT => $filteredId];
-                    $pollerIds[] = $key;
-                }
-                $innerJoinEngineLog = ' INNER JOIN instances i ON i.name = logs.instance_name'
-                    . ' AND i.instance_id IN ( ' . implode(',', array_values($pollerIds)) . ')';
-            }
+        $filteredIds = $this->getSelectedPollerIds();
+        if ($filteredIds === []) {
+            return '';
         }
 
-        return $innerJoinEngineLog;
+        $placeholders = [];
+        foreach ($filteredIds as $index => $filteredId) {
+            $key = ':pollerId' . $index;
+            $this->queryValues[$key] = [\PDO::PARAM_INT => $filteredId];
+            $placeholders[] = $key;
+        }
+
+        return ' INNER JOIN instances i ON i.name = logs.instance_name'
+            . ' AND i.instance_id IN ( ' . implode(',', $placeholders) . ')';
+    }
+
+    /**
+     * Poller ids selected in the filter, in engine mode only
+     *
+     * Only positive integers are kept: with no poller selected, Request::getOpenid() falls back to '-1',
+     * which must not be turned into an instance filter.
+     *
+     * @return string[]
+     */
+    private function getSelectedPollerIds(): array
+    {
+        if ($this->engine != 'true' || $this->openid === '') {
+            return [];
+        }
+
+        return array_filter(explode(',', $this->openid), 'ctype_digit');
     }
 
     /**
@@ -512,10 +595,10 @@ class QueryGenerator
      */
     private function generateWhere(): string
     {
-        $whereOutput = "";
-        if (isset($this->output) && $this->output != "") {
+        $whereOutput = '';
+        if (isset($this->output) && $this->output != '') {
             $this->queryValues[':output'] = [\PDO::PARAM_STR => '%' . $this->output . '%'];
-            $whereOutput = " AND logs.output like :output ";
+            $whereOutput = ' AND logs.output like :output ';
         }
 
         return $whereOutput;
@@ -532,59 +615,59 @@ class QueryGenerator
         $flag_begin = 0;
 
         if ($this->notification == 'true') {
-            if (count($this->hostMsgStatusSet)) {
-                $msg_req .= "(";
+            if ($this->hostMsgStatusSet !== []) {
+                $msg_req .= '(';
                 $flag_begin = 1;
                 $msg_req .= " (`msg_type` = '3' ";
-                $msg_req .= " AND `status` IN (" . implode(',', $this->hostMsgStatusSet) . "))";
-                $msg_req .= ") ";
+                $msg_req .= ' AND `status` IN (' . implode(',', $this->hostMsgStatusSet) . '))';
+                $msg_req .= ') ';
             }
-            if (count($this->svcMsgStatusSet)) {
+            if ($this->svcMsgStatusSet !== []) {
                 if ($flag_begin == 0) {
-                    $msg_req .= "(";
+                    $msg_req .= '(';
                 } else {
-                    $msg_req .= " OR ";
+                    $msg_req .= ' OR ';
                 }
                 $msg_req .= " (`msg_type` = '2' ";
-                $msg_req .= " AND `status` IN (" . implode(',', $this->svcMsgStatusSet) . "))";
+                $msg_req .= ' AND `status` IN (' . implode(',', $this->svcMsgStatusSet) . '))';
                 if ($flag_begin == 0) {
-                    $msg_req .= ") ";
+                    $msg_req .= ') ';
                 }
                 $flag_begin = 1;
             }
         }
 
         if ($this->alert == 'true') {
-            if (count($this->hostMsgStatusSet)) {
+            if ($this->hostMsgStatusSet !== []) {
                 if ($flag_begin) {
-                    $msg_req .= " OR ";
+                    $msg_req .= ' OR ';
                 }
                 if ($this->oh == true) {
-                    $msg_req .= " ( ";
+                    $msg_req .= ' ( ';
                     $flag_oh = true;
                 }
                 $flag_begin = 1;
                 $msg_req .= " ((`msg_type` IN ('1', '10', '11') ";
-                $msg_req .= " AND `status` IN (" . implode(',', $this->hostMsgStatusSet) . ")) ";
-                $msg_req .= ") ";
+                $msg_req .= ' AND `status` IN (' . implode(',', $this->hostMsgStatusSet) . ')) ';
+                $msg_req .= ') ';
             }
-            if (count($this->svcMsgStatusSet)) {
+            if ($this->svcMsgStatusSet !== []) {
                 if ($flag_begin) {
-                    $msg_req .= " OR ";
+                    $msg_req .= ' OR ';
                 }
-                if ($this->oh == true && !isset($flag_oh)) {
-                    $msg_req .= " ( ";
+                if ($this->oh == true && ! isset($flag_oh)) {
+                    $msg_req .= ' ( ';
                 }
                 $flag_begin = 1;
                 $msg_req .= " ((`msg_type` IN ('0', '10', '11') ";
-                $msg_req .= " AND `status` IN (" . implode(',', $this->svcMsgStatusSet) . ")) ";
-                $msg_req .= ") ";
+                $msg_req .= ' AND `status` IN (' . implode(',', $this->svcMsgStatusSet) . ')) ';
+                $msg_req .= ') ';
             }
             if ($flag_begin) {
-                $msg_req .= ")";
+                $msg_req .= ')';
             }
             if ((count($this->hostMsgStatusSet) || count($this->svcMsgStatusSet)) && $this->oh == 'true') {
-                $msg_req .= " AND ";
+                $msg_req .= ' AND ';
             }
             if ($this->oh == 'true') {
                 $flag_begin = 1;
@@ -594,14 +677,14 @@ class QueryGenerator
         // Error filter is only used in the engine log page.
         if ($this->error == 'true') {
             if ($flag_begin == 0) {
-                $msg_req .= "AND ";
+                $msg_req .= 'AND ';
             } else {
-                $msg_req .= " OR ";
+                $msg_req .= ' OR ';
             }
             $msg_req .= " `msg_type` IN ('4','5') ";
         }
         if ($flag_begin) {
-            $msg_req = " AND (" . $msg_req . ") ";
+            $msg_req = ' AND (' . $msg_req . ') ';
         }
 
         return $msg_req;

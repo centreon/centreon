@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,13 +39,13 @@ class Healthcheck
     /** @var array|null Collect a custom action after check */
     protected $customAction;
 
-    /** @var \DateTime|null Collect date and time of a license expiration */
+    /** @var DateTime|null Collect date and time of a license expiration */
     protected $licenseExpiration;
 
     /**
      * Construct.
      *
-     * @param \Psr\Container\ContainerInterface $services
+     * @param ContainerInterface $services
      */
     public function __construct(ContainerInterface $services)
     {
@@ -176,7 +176,7 @@ class Healthcheck
     /**
      * Reset collected data after check.
      */
-    public function reset()
+    public function reset(): void
     {
         $this->messages = null;
         $this->customAction = null;
@@ -216,7 +216,7 @@ class Healthcheck
         &$customAction,
         &$warning,
         &$critical,
-        &$licenseExpiration
+        &$licenseExpiration,
     ) {
         global $centreon_path;
         require_once $checklistDir . 'requirements.php';

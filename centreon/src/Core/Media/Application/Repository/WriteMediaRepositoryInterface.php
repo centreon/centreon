@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,10 +19,11 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Application\Repository;
 
+use Core\Media\Domain\Model\Media;
 use Core\Media\Domain\Model\NewMedia;
 
 interface WriteMediaRepositoryInterface
@@ -35,4 +36,18 @@ interface WriteMediaRepositoryInterface
      * @return int
      */
     public function add(NewMedia $media): int;
+
+    /**
+     * @param Media $media
+     *
+     * @throws \Throwable
+     */
+    public function delete(Media $media): void;
+
+    /**
+     * @param Media $media
+     *
+     * @throws \Throwable
+     */
+    public function update(Media $media): void;
 }

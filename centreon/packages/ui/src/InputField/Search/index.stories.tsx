@@ -1,7 +1,6 @@
-import RegexpHelpTooltip from './RegexpHelpTooltip';
-import PersistentTooltip from './PersistentTooltip';
-
 import SearchInput from '.';
+import PersistentTooltip from './PersistentTooltip';
+import RegexpHelpTooltip from './RegexpHelpTooltip';
 
 export default { title: 'InputField/Search' };
 

@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,11 +22,23 @@
 namespace ConfigGenerateRemote\Relations;
 
 use ConfigGenerateRemote\Abstracts\AbstractObject;
+use Exception;
 
+/**
+ * Class
+ *
+ * @class NagiosServer
+ * @package ConfigGenerateRemote\Relations
+ */
 class NagiosServer extends AbstractObject
 {
+    /** @var string */
     protected $table = 'nagios_server';
+
+    /** @var string */
     protected $generateFilename = 'nagios_server.infile';
+
+    /** @var string[] */
     protected $attributesWrite = [
         'id',
         'name',
@@ -55,14 +68,17 @@ class NagiosServer extends AbstractObject
         'engine_version',
         'centreonbroker_logs_path',
         'remote_id',
-        'remote_server_use_as_proxy'
+        'remote_server_use_as_proxy',
+        'uid',
     ];
 
     /**
      * Add relation
      *
      * @param array $object
-     * @param integer $id
+     * @param int $id
+     *
+     * @throws Exception
      * @return void
      */
     public function add(array $object, int $id)

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Infrastructure\Repository;
 
@@ -27,9 +27,13 @@ use Assert\AssertionFailedException;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
+use Core\Common\Domain\Exception\RepositoryException;
 use Core\Common\Infrastructure\Repository\AbstractRepositoryRDB;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Media\Application\Repository\ReadMediaRepositoryInterface;
+use Core\Media\Domain\Model\ImageFolder\ImageFolder;
 use Core\Media\Domain\Model\Media;
+use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -42,11 +46,215 @@ use Psr\Log\LoggerInterface;
  */
 class DbReadMediaRepository extends AbstractRepositoryRDB implements ReadMediaRepositoryInterface
 {
+    use SqlMultipleBindTrait;
     private const MAX_ITEMS_BY_REQUEST = 100;
 
     public function __construct(DatabaseConnection $db, readonly private LoggerInterface $logger)
     {
         $this->db = $db;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByRequestParametersAndAccessGroups(
+        RequestParametersInterface $requestParameters,
+        array $accessGroups,
+    ): \Traversable {
+        $accessGroupIds = array_map(
+            static fn (AccessGroup $accessGroup): int => $accessGroup->getId(),
+            $accessGroups
+        );
+
+        try {
+            [$systemFolderBindValues, $systemFolderBindQuery] = $this->createMultipleBindQuery(
+                ImageFolder::SYSTEM_FOLDER_NAMES,
+                ':system_folder_',
+            );
+
+            // The system folders are readable whatever the access groups, even when there are none.
+            // Binary comparison: their names must match exactly, as GetMedia checks them, whereas
+            // the column collation would also accept "PPM" or "Dashboards". CAST rather than the
+            // BINARY operator, deprecated by MySQL.
+            // EXISTS rather than a join: a folder granted by several access groups must not
+            // return its media several times.
+            $bindValues = [];
+            $grantedFolderCondition = '';
+            if ($accessGroupIds !== []) {
+                [$bindValues, $bindQuery] = $this->createMultipleBindQuery($accessGroupIds, ':access_group_id');
+                $grantedFolderCondition = <<<SQL
+                    OR EXISTS (
+                        SELECT 1
+                        FROM `:db`.acl_resources_image_folder_relations amdr
+                        INNER JOIN `:db`.acl_res_group_relations argr
+                            ON argr.acl_res_id = amdr.acl_res_id
+                            AND argr.acl_group_id IN ({$bindQuery})
+                        WHERE amdr.dir_id = dir.dir_id
+                    )
+                    SQL;
+            }
+
+            $sqlTranslator = new SqlRequestParametersTranslator($requestParameters);
+            $sqlTranslator->setConcordanceArray([
+                'id' => 'img_id',
+                'name' => 'img_path',
+                'directory' => 'dir_name',
+            ]);
+            $request = <<<SQL_WRAP
+                SELECT SQL_CALC_FOUND_ROWS
+                    `img`.img_id,
+                    `img`.img_path,
+                    `img`.img_comment,
+                    `dir`.dir_name
+                FROM `:db`.`view_img` img
+                INNER JOIN `:db`.`view_img_dir_relation` rel
+                    ON rel.img_img_id = img.img_id
+                INNER JOIN `:db`.`view_img_dir` dir
+                    ON dir.dir_id = rel.dir_dir_parent_id
+                WHERE (
+                    CAST(dir.dir_name AS BINARY) IN ({$systemFolderBindQuery})
+                    {$grantedFolderCondition}
+                )
+                SQL_WRAP;
+
+            $searchRequest = $sqlTranslator->translateSearchParameterToSql(prependWhere: false);
+            if ($searchRequest !== null) {
+                $request .= $searchRequest;
+            }
+
+            // Handle sort
+            $sortRequest = $sqlTranslator->translateSortParameterToSql();
+            $request .= $sortRequest ?? ' ORDER BY img_id';
+            $request .= $sqlTranslator->translatePaginationToSql();
+            $statement = $this->db->prepare($this->translateDbName($request));
+
+            foreach ($sqlTranslator->getSearchValues() as $key => $data) {
+                /** @var int $type */
+                $type = key($data);
+                $value = $data[$type];
+                $statement->bindValue($key, $value, $type);
+            }
+
+            foreach ($bindValues as $bindKey => $bindValue) {
+                $statement->bindValue($bindKey, $bindValue, \PDO::PARAM_INT);
+            }
+
+            foreach ($systemFolderBindValues as $bindKey => $bindValue) {
+                $statement->bindValue($bindKey, $bindValue, \PDO::PARAM_STR);
+            }
+
+            $statement->setFetchMode(\PDO::FETCH_ASSOC);
+            $statement->execute();
+
+            $result = $this->db->query('SELECT FOUND_ROWS()');
+
+            if ($result !== false && ($total = $result->fetchColumn()) !== false) {
+                $sqlTranslator->getRequestParameters()->setTotal((int) $total);
+            }
+
+            return new class ($statement, $this->createMedia(...)) implements \IteratorAggregate {
+                public function __construct(
+                    readonly private \PDOStatement $statement,
+                    readonly private \Closure $factory,
+                ) {
+                }
+
+                public function getIterator(): \Traversable
+                {
+                    foreach ($this->statement as $result) {
+                        yield ($this->factory)($result);
+                    }
+                }
+            };
+        } catch (\Exception $e) {
+            throw new RepositoryException(
+                message: 'An error occurred while fetching media by request parameters and access groups.',
+                context: [
+                    'request_parameters' => $requestParameters->toArray(),
+                    'access_groups' => $accessGroupIds,
+                ],
+                previous: $e,
+            );
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findById(int $mediaId): ?Media
+    {
+        $request = <<<'SQL'
+            SELECT
+                `img`.img_id,
+                `img`.img_path,
+                `img`.img_comment,
+                `dir`.dir_name
+            FROM `:db`.`view_img` img
+            INNER JOIN `:db`.`view_img_dir_relation` rel
+                ON rel.img_img_id = img.img_id
+            INNER JOIN `:db`.`view_img_dir` dir
+                ON dir.dir_id = rel.dir_dir_parent_id
+            WHERE `img`.img_id = :mediaId
+            SQL;
+
+        $statement = $this->db->prepare($this->translateDbName($request));
+        $statement->bindValue(':mediaId', $mediaId, \PDO::PARAM_INT);
+
+        $statement->execute();
+
+        /** @var _Media|false */
+        $record = $statement->fetch(\PDO::FETCH_ASSOC);
+
+        if ($record === false) {
+            return null;
+        }
+
+        return $this->createMedia($record);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByIds(array $mediaIds): array
+    {
+        if ($mediaIds === []) {
+            return [];
+        }
+
+        [$bindValues, $bindQuery] = $this->createMultipleBindQuery(
+            $mediaIds,
+            ':mediaId_',
+        );
+
+        $request = <<<SQL
+            SELECT
+                `img`.img_id,
+                `img`.img_path,
+                `img`.img_comment,
+                `dir`.dir_name
+            FROM `:db`.`view_img` img
+            INNER JOIN `:db`.`view_img_dir_relation` rel
+                ON rel.img_img_id = img.img_id
+            INNER JOIN `:db`.`view_img_dir` dir
+                ON dir.dir_id = rel.dir_dir_parent_id
+            WHERE `img`.img_id IN ({$bindQuery})
+            SQL;
+
+        $statement = $this->db->prepare($this->translateDbName($request));
+        foreach ($bindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+
+        $statement->execute();
+
+        $result = [];
+        foreach ($statement as $record) {
+            /** @var _Media $record */
+            $result[$record['img_id']] = $this->createMedia($record);
+        }
+
+        return $result;
     }
 
     /**
@@ -60,16 +268,17 @@ class DbReadMediaRepository extends AbstractRepositoryRDB implements ReadMediaRe
         }
 
         $statement = $this->db->prepare(
-            $this->translateDbName(<<<'SQL'
-                SELECT 1
-                FROM `:db`.`view_img` img
-                INNER JOIN `:db`.`view_img_dir_relation` rel
-                    ON rel.img_img_id = img.img_id
-                INNER JOIN `:db`.`view_img_dir` dir
-                    ON dir.dir_id = rel.dir_dir_parent_id
-                WHERE img_path = :media_name
-                    AND dir.dir_name = :media_path
-                SQL
+            $this->translateDbName(
+                <<<'SQL'
+                    SELECT 1
+                    FROM `:db`.`view_img` img
+                    INNER JOIN `:db`.`view_img_dir_relation` rel
+                        ON rel.img_img_id = img.img_id
+                    INNER JOIN `:db`.`view_img_dir` dir
+                        ON dir.dir_id = rel.dir_dir_parent_id
+                    WHERE img_path = :media_name
+                        AND dir.dir_name = :media_path
+                    SQL
             )
         );
         $statement->bindValue(':media_name', $pathInfo['basename']);
@@ -85,152 +294,92 @@ class DbReadMediaRepository extends AbstractRepositoryRDB implements ReadMediaRe
      *
      * {@inheritDoc}
      */
-    public function findAll(): \Iterator&\Countable
+    public function findAll(): \Traversable&\Countable
     {
-        return new class ($this->db, self::MAX_ITEMS_BY_REQUEST, $this->createMedia(...), $this->logger)
-            extends AbstractRepositoryRDB
-            implements \Iterator, \Countable
-        {
-            /** @var callable */
-            protected $createMedia;
+        $request = <<<'SQL_WRAP'
+            SELECT SQL_CALC_FOUND_ROWS
+                `img`.img_id,
+                `img`.img_path,
+                `img`.img_comment,
+                `dir`.dir_name
+            FROM `:db`.`view_img` img
+            INNER JOIN `:db`.`view_img_dir_relation` rel
+                ON rel.img_img_id = img.img_id
+            INNER JOIN `:db`.`view_img_dir` dir
+                ON dir.dir_id = rel.dir_dir_parent_id
+            ORDER BY img_id
+            LIMIT :from, :max_item_by_request
+            SQL_WRAP;
+        $index = 0;
+        $statement = $this->db->prepare($this->translateDbName($request));
+        $statement->bindParam(':from', $index, \PDO::PARAM_INT);
+        $statement->bindValue(':max_item_by_request', self::MAX_ITEMS_BY_REQUEST, \PDO::PARAM_INT);
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
 
-            private int $position = 0;
+        $result = $this->db->query('SELECT FOUND_ROWS()');
 
-            private int $requestIndex = 0;
+        /** @var int<0,max> $totalItems */
+        $totalItems = ($result !== false && ($total = $result->fetchColumn()) !== false)
+            ? (int) $total
+            : 0;
 
-            private int $totalItems = 0;
-
-            private \PDOStatement|false $statement = false;
+        return new class (
+            $statement,
+            $index,
+            $totalItems,
+            self::MAX_ITEMS_BY_REQUEST,
+            $this->createMedia(...),
+            $this->logger
+        ) implements \IteratorAggregate, \Countable {
+            /** @var list<Media> */
+            private array $findAllCache = [];
 
             /**
-             * @var array{
-             *    img_id: int,
-             *    img_path: string,
-             *    img_comment: string,
-             *    dir_name: string
-             *  }|false
+             * @param int<0, max> $totalItem
              */
-            private array|false $currentItem;
-
             public function __construct(
-                protected DatabaseConnection $db,
-                readonly private int $maxItemByRequest,
-                callable $createMedia,
-                readonly private LoggerInterface $logger
+                private readonly \PDOStatement $statement,
+                private int &$index,
+                private readonly int $totalItem,
+                private readonly int $maxItemByRequest,
+                private readonly \Closure $factory,
+                private readonly LoggerInterface $logger,
             ) {
-                $this->createMedia = $createMedia;
             }
 
-            public function current(): Media
+            public function getIterator(): \Traversable
             {
-                return ($this->createMedia)($this->currentItem);
-            }
-
-            public function next(): void
-            {
-                $this->position++;
-                if (! $this->statement || ($nextItem = $this->statement->fetch()) === false) {
-                    if ($this->valid()) {
-                        // There are still some items to be retrieved from the database
-                        $this->requestIndex += $this->maxItemByRequest;
-                        $this->loadDatabase();
+                if ($this->findAllCache !== []) {
+                    foreach ($this->findAllCache as $media) {
+                        yield $media;
                     }
                 } else {
-                    /**
-                     * @var array{
-                     *     img_id: int,
-                     *     img_path: string,
-                     *     dir_name: string,
-                     *     img_comment: string,
-                     * } $nextItem
-                     */
-                    $this->currentItem = $nextItem;
+                    $itemCounter = 0;
+                    do {
+                        $this->logger->debug(
+                            sprintf('Loading media from %d/%d', $this->index, $this->maxItemByRequest)
+                        );
+                        foreach ($this->statement as $result) {
+                            $itemCounter++;
+
+                            $this->findAllCache[] = ($this->factory)($result);
+                        }
+                        $this->index += $this->maxItemByRequest;
+                        $this->statement->execute();
+                    } while ($itemCounter < $this->totalItem);
+                    foreach ($this->findAllCache as $media) {
+                        yield $media;
+                    }
                 }
             }
 
-            public function key(): int
-            {
-                return $this->position;
-            }
-
-            public function valid(): bool
-            {
-                return $this->position < $this->totalItems;
-            }
-
-            public function rewind(): void
-            {
-                $this->position = 0;
-                $this->requestIndex = 0;
-                $this->totalItems = 0;
-                $this->loadDatabase();
-            }
-
+            /**
+             * @return int<0, max>
+             */
             public function count(): int
             {
-                if (! $this->statement) {
-                    $request = <<<'SQL'
-                        SELECT COUNT(*)
-                        FROM `:db`.`view_img` img
-                        INNER JOIN `:db`.`view_img_dir_relation` rel
-                            ON rel.img_img_id = img.img_id
-                        INNER JOIN `:db`.`view_img_dir` dir
-                            ON dir.dir_id = rel.dir_dir_parent_id
-                        SQL;
-
-                    $this->statement = $this->db->query($this->translateDbName($request))
-                        ?: throw new \Exception('Impossible to retrieve a PDO Statement');
-                    $this->totalItems = (int) $this->statement->fetchColumn();
-                }
-
-                return $this->totalItems;
-            }
-
-            private function loadDatabase(): void
-            {
-                $this->logger->debug(
-                    sprintf(
-                        'Loading media from %d/%d',
-                        $this->requestIndex,
-                        $this->maxItemByRequest
-                    )
-                );
-                $request = <<<'SQL'
-                    SELECT SQL_CALC_FOUND_ROWS
-                        `img`.img_id,
-                        `img`.img_path,
-                        `img`.img_comment,
-                        `dir`.dir_name
-                    FROM `:db`.`view_img` img
-                    INNER JOIN `:db`.`view_img_dir_relation` rel
-                        ON rel.img_img_id = img.img_id
-                    INNER JOIN `:db`.`view_img_dir` dir
-                        ON dir.dir_id = rel.dir_dir_parent_id
-                    ORDER BY img_id
-                    LIMIT :from, :max_item_by_request
-                    SQL;
-
-                $this->statement = $this->db->prepare($this->translateDbName($request));
-                $this->statement->bindValue(':from', $this->requestIndex, \PDO::PARAM_INT);
-                $this->statement->bindValue(':max_item_by_request', $this->maxItemByRequest, \PDO::PARAM_INT);
-                $this->statement->setFetchMode(\PDO::FETCH_ASSOC);
-                $this->statement->execute();
-
-                $result = $this->db->query('SELECT FOUND_ROWS()');
-
-                if ($result !== false && ($total = $result->fetchColumn()) !== false) {
-                    $this->totalItems = (int) $total;
-                }
-                /**
-                 * @var array{
-                 *     img_id: int,
-                 *     img_path: string,
-                 *     dir_name: string,
-                 *     img_comment: string,
-                 * } $result|false
-                 */
-                $result = $this->statement->fetch();
-                $this->currentItem = $result;
+                return $this->totalItem;
             }
         };
     }
@@ -243,10 +392,10 @@ class DbReadMediaRepository extends AbstractRepositoryRDB implements ReadMediaRe
         $sqlTranslator = new SqlRequestParametersTranslator($requestParameters);
         $sqlTranslator->setConcordanceArray([
             'id' => 'img_id',
-            'filename' => 'img_path',
+            'name' => 'img_path',
             'directory' => 'dir_name',
         ]);
-        $request = <<<'SQL'
+        $request = <<<'SQL_WRAP'
             SELECT SQL_CALC_FOUND_ROWS
                 `img`.img_id,
                 `img`.img_path,
@@ -257,7 +406,7 @@ class DbReadMediaRepository extends AbstractRepositoryRDB implements ReadMediaRe
                 ON rel.img_img_id = img.img_id
             INNER JOIN `:db`.`view_img_dir` dir
                 ON dir.dir_id = rel.dir_dir_parent_id
-            SQL;
+            SQL_WRAP;
 
         $searchRequest = $sqlTranslator->translateSearchParameterToSql();
         if ($searchRequest !== null) {
@@ -266,7 +415,7 @@ class DbReadMediaRepository extends AbstractRepositoryRDB implements ReadMediaRe
 
         // Handle sort
         $sortRequest = $sqlTranslator->translateSortParameterToSql();
-        $request .= $sortRequest !== null ? $sortRequest : ' ORDER BY img_id';
+        $request .= $sortRequest ?? ' ORDER BY img_id';
         $request .= $sqlTranslator->translatePaginationToSql();
         $statement = $this->db->prepare($this->translateDbName($request));
         foreach ($sqlTranslator->getSearchValues() as $key => $data) {
@@ -283,7 +432,7 @@ class DbReadMediaRepository extends AbstractRepositoryRDB implements ReadMediaRe
             $sqlTranslator->getRequestParameters()->setTotal((int) $total);
         }
 
-        return new class($statement, $this->createMedia(...)) implements \IteratorAggregate {
+        return new class ($statement, $this->createMedia(...)) implements \IteratorAggregate {
             public function __construct(
                 readonly private \PDOStatement $statement,
                 readonly private \Closure $factory,
@@ -297,6 +446,54 @@ class DbReadMediaRepository extends AbstractRepositoryRDB implements ReadMediaRe
                 }
             }
         };
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function existsByAccessGroups(
+        int $mediaId,
+        array $accessGroups,
+    ): bool {
+        if ($accessGroups === []) {
+            $this->logger->debug('Access groups array empty');
+
+            return false;
+        }
+
+        $accessGroupIds = array_map(
+            static fn (AccessGroup $accessGroup): int => $accessGroup->getId(),
+            $accessGroups
+        );
+
+        [$bindValues, $bindQuery] = $this->createMultipleBindQuery($accessGroupIds, ':access_group_id');
+
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<SQL
+                SELECT 1
+                FROM `:db`.`view_img` img
+                INNER JOIN `:db`.`view_img_dir_relation` rel
+                    ON rel.img_img_id = img.img_id
+                INNER JOIN `:db`.`view_img_dir` dir
+                    ON dir.dir_id = rel.dir_dir_parent_id
+                INNER JOIN `:db`.acl_resources_image_folder_relations amdr
+                    ON amdr.dir_id = dir.dir_id
+                INNER JOIN `:db`.acl_res_group_relations argr
+                    ON argr.acl_res_id = amdr.acl_res_id
+                    AND argr.acl_group_id IN ({$bindQuery})
+                WHERE `img`.img_id = :mediaId
+                LIMIT 1
+                SQL
+        ));
+
+        $statement->bindValue(':mediaId', $mediaId, \PDO::PARAM_INT);
+        foreach ($bindValues as $bindKey => $bindValue) {
+            $statement->bindValue($bindKey, $bindValue, \PDO::PARAM_INT);
+        }
+
+        $statement->execute();
+
+        return (bool) $statement->fetchColumn();
     }
 
     /**

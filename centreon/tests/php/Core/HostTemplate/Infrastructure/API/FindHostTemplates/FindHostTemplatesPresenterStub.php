@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,12 +25,13 @@ namespace Tests\Core\HostTemplate\Infrastructure\API\FindHostTemplates;
 
 use Core\Application\Common\UseCase\AbstractPresenter;
 use Core\Application\Common\UseCase\ResponseStatusInterface;
-use Core\HostTemplate\Application\UseCase\FindHostTemplates\FindHostTemplatesResponse;
 use Core\HostTemplate\Application\UseCase\FindHostTemplates\FindHostTemplatesPresenterInterface;
+use Core\HostTemplate\Application\UseCase\FindHostTemplates\FindHostTemplatesResponse;
 
 class FindHostTemplatesPresenterStub extends AbstractPresenter implements FindHostTemplatesPresenterInterface
 {
     public ResponseStatusInterface|FindHostTemplatesResponse $response;
+
     public function presentResponse(ResponseStatusInterface|FindHostTemplatesResponse $response): void
     {
         $this->response = $response;

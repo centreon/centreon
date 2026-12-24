@@ -1,10 +1,10 @@
-import { useTranslation } from 'react-i18next';
-import { useFormikContext } from 'formik';
-
 import { Modal } from '@centreon/ui/components';
 
+import { useFormikContext } from 'formik';
+import { useTranslation } from 'react-i18next';
+
+import { useCanEditProperties } from '../hooks/useCanEditDashboard';
 import { labelCancel, labelSave } from '../translatedLabels';
-import { editProperties } from '../hooks/useCanEditDashboard';
 
 interface Props {
   closeModal: (shouldAskForClosingConfirmation: boolean) => void;
@@ -13,20 +13,20 @@ interface Props {
 const Actions = ({ closeModal }: Props): JSX.Element | null => {
   const { t } = useTranslation();
 
-  const { handleSubmit, isValid, dirty } = useFormikContext();
+  const { handleSubmit, isValid, dirty, isSubmitting } = useFormikContext();
 
-  const { canEdit, canEditField } = editProperties.useCanEditProperties();
+  const { canEdit, canEditField } = useCanEditProperties();
 
   if (!canEdit || !canEditField) {
     return null;
   }
 
-  const isDisabled = !dirty || !isValid;
+  const isDisabled = isSubmitting || !dirty || !isValid;
 
   return (
     <Modal.Actions
-      isFixed
       disabled={isDisabled}
+      isFixed
       labels={{
         cancel: t(labelCancel),
         confirm: t(labelSave)

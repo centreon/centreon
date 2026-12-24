@@ -1,10 +1,11 @@
+import dayjs from 'dayjs';
 import { find, propEq } from 'ramda';
 
 import {
-  CustomTimePeriod,
-  TimePeriod,
-  TimePeriodById,
-  lastDayPeriod
+  type CustomTimePeriod,
+  lastDayPeriod,
+  type TimePeriod,
+  type TimePeriodById
 } from '../models';
 
 export const defaultTimePeriod = lastDayPeriod;
@@ -24,3 +25,11 @@ export const getTimePeriodById = ({
   timePeriods
 }: TimePeriodById): TimePeriod =>
   find<TimePeriod>(propEq(id, 'id'))(timePeriods) as TimePeriod;
+
+export const isInvalidDate = ({
+  startDate,
+  endDate
+}: {
+  startDate: Date | null;
+  endDate: Date | null;
+}): boolean => dayjs(startDate).isSameOrAfter(dayjs(endDate), 'minute');

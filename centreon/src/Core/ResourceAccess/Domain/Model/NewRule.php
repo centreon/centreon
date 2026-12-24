@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace Core\ResourceAccess\Domain\Model;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\Common\Assertion\Assertion;
+use Core\ResourceAccess\Domain\Model\DatasetFilter\DatasetFilter;
 
 class NewRule
 {
@@ -33,7 +34,9 @@ class NewRule
     /**
      * @param string $name
      * @param null|string $description
+     * @param bool $applyToAllContacts
      * @param int[] $linkedContactIds
+     * @param bool $applyToAllContactGroups
      * @param int[] $linkedContactGroupIds
      * @param DatasetFilter[] $datasetFilters
      * @param bool $isEnabled
@@ -43,10 +46,12 @@ class NewRule
     public function __construct(
         protected string $name,
         protected ?string $description = null,
+        protected bool $applyToAllContacts = false,
         protected array $linkedContactIds = [],
+        protected bool $applyToAllContactGroups = false,
         protected array $linkedContactGroupIds = [],
         protected array $datasetFilters = [],
-        protected bool $isEnabled = true
+        protected bool $isEnabled = true,
     ) {
         $shortName = (new \ReflectionClass($this))->getShortName();
 
@@ -54,10 +59,15 @@ class NewRule
 
         Assertion::notEmptyString($this->name, "{$shortName}::name");
         Assertion::maxLength($this->name, self::MAX_NAME_LENGTH, "{$shortName}::name");
-        Assertion::notEmpty($this->linkedContactIds, "{$shortName}::linkedContactIds");
-        Assertion::arrayOfTypeOrNull('int', $this->linkedContactIds, "{$shortName}::linkedContactIds");
-        Assertion::notEmpty($this->linkedContactGroupIds, "{$shortName}::linkedContactGroupIds");
-        Assertion::arrayOfTypeOrNull('int', $this->linkedContactGroupIds, "{$shortName}::linkedContactGroupIds");
+
+        if ($linkedContactIds !== []) {
+            Assertion::arrayOfTypeOrNull('int', $this->linkedContactIds, "{$shortName}::linkedContactIds");
+        }
+
+        if ($linkedContactGroupIds !== []) {
+            Assertion::arrayOfTypeOrNull('int', $this->linkedContactGroupIds, "{$shortName}::linkedContactGroupIds");
+        }
+
         Assertion::notEmpty($this->datasetFilters, "{$shortName}::datasetFilters");
     }
 
@@ -118,5 +128,20 @@ class NewRule
     {
         return $this->datasetFilters;
     }
-}
 
+    /**
+     * @return bool
+     */
+    public function doesApplyToAllContacts(): bool
+    {
+        return $this->applyToAllContacts;
+    }
+
+    /**
+     * @return bool
+     */
+    public function doesApplyToAllContactGroups(): bool
+    {
+        return $this->applyToAllContactGroups;
+    }
+}

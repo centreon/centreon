@@ -1,0 +1,43 @@
+type: object
+properties:
+  id:
+    type: integer
+  name:
+    type: string
+  unit:
+    type: string
+  current_value:
+    type:
+      - number
+      - 'null'
+    format: float
+  warning_high_threshold:
+    type:
+      - number
+      - 'null'
+    format: float
+  warning_low_threshold:
+    type:
+      - number
+      - 'null'
+    format: float
+  critical_high_threshold:
+    type:
+      - number
+      - 'null'
+    format: float
+  critical_low_threshold:
+    type:
+      - number
+      - 'null'
+    format: float
+  min:
+    type:
+      - number
+      - 'null'
+    format: float
+  max:
+    type:
+      - number
+      - 'null'
+    format: float

@@ -1,15 +1,13 @@
-import { lazy, useState, Suspense, useRef, useEffect } from 'react';
-
-import { equals, isNil, path } from 'ramda';
-import { makeStyles } from 'tss-react/mui';
-
 import { Box } from '@mui/material';
 
-import { ServerType, WizardFormProps } from '../../PollerWizard/models';
-import BaseWizard from '../../PollerWizard/forms/baseWizard';
-import ProgressBar from '../../components/progressBar';
-import LoadingSkeleton from '../../PollerWizard/LoadingSkeleton';
+import { equals, isNil, path } from 'ramda';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { makeStyles } from 'tss-react/mui';
 
+import ProgressBar from '../../components/progressBar';
+import BaseWizard from '../../PollerWizard/forms/baseWizard';
+import LoadingSkeleton from '../../PollerWizard/LoadingSkeleton';
+import { ServerType, WizardFormProps } from '../../PollerWizard/models';
 import {
   labelAddAdvancedConfiguration,
   labelConfigureServer,

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace Core\ResourceAccess\Domain\Model;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\Common\Assertion\Assertion;
+use Core\ResourceAccess\Domain\Model\DatasetFilter\DatasetFilter;
 
 class Rule extends NewRule
 {
@@ -38,6 +39,8 @@ class Rule extends NewRule
      * @param int[] $linkedContactGroups
      * @param DatasetFilter[] $datasets
      * @param bool $isEnabled
+     * @param bool $applyToAllContacts
+     * @param bool $applyToAllContactGroups
      *
      * @throws AssertionFailedException
      */
@@ -45,10 +48,12 @@ class Rule extends NewRule
         private readonly int $id,
         string $name,
         ?string $description = null,
+        bool $applyToAllContacts = false,
         array $linkedContacts = [],
+        bool $applyToAllContactGroups = false,
         array $linkedContactGroups = [],
         array $datasets = [],
-        bool $isEnabled = true
+        bool $isEnabled = true,
     ) {
         $this->shortName = (new \ReflectionClass($this))->getShortName();
 
@@ -57,7 +62,9 @@ class Rule extends NewRule
         parent::__construct(
             name: $name,
             description: $description,
+            applyToAllContacts: $applyToAllContacts,
             linkedContactIds: $linkedContacts,
+            applyToAllContactGroups: $applyToAllContactGroups,
             linkedContactGroupIds: $linkedContactGroups,
             datasetFilters: $datasets,
             isEnabled: $isEnabled
@@ -118,6 +125,22 @@ class Rule extends NewRule
     }
 
     /**
+     * @param bool $applyToAllContacts
+     */
+    public function setApplyToAllContacts(bool $applyToAllContacts): void
+    {
+        $this->applyToAllContacts = $applyToAllContacts;
+    }
+
+    /**
+     * @param bool $applyToAllContactGroups
+     */
+    public function setApplyToAllContactGroups(bool $applyToAllContactGroups): void
+    {
+        $this->applyToAllContactGroups = $applyToAllContactGroups;
+    }
+
+    /**
      * @param DatasetFilter $datasetFilter
      */
     public function addDataset(DatasetFilter $datasetFilter): void
@@ -135,4 +158,3 @@ class Rule extends NewRule
         }
     }
 }
-

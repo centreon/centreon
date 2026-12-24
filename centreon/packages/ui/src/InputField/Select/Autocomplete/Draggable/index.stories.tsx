@@ -1,17 +1,14 @@
-import { useState } from 'react';
-
-import { isNil, not } from 'ramda';
-
 import { Tooltip, Typography } from '@mui/material';
 
-import { SelectEntry } from '../..';
+import { isNil, not } from 'ramda';
+import { useState } from 'react';
+
 import { buildListingEndpoint } from '../../../..';
-import { Listing } from '../../../../api/models';
-
-import MultiDraggableConnectedAutocompleteField from './MultiConnected';
+import type { Listing } from '../../../../api/models';
+import type { SelectEntry } from '../..';
+import type { ItemActionProps } from '.';
 import MultiDraggableAutocompleteField from './Multi';
-
-import { ItemActionProps } from '.';
+import MultiDraggableConnectedAutocompleteField from './MultiConnected';
 
 export default {
   title: 'InputField/Autocomplete/Draggable'
@@ -49,7 +46,7 @@ const mockSearch = (page: number): object => ({
   response: (request): Listing<SelectEntry> => {
     const { searchParams } = request;
 
-    return buildResult(parseInt(searchParams.page || '0', 10));
+    return buildResult(Number.parseInt(searchParams.page || '0', 10));
   },
   status: 200,
   url: `/endpoint?page=${page}&search=`
@@ -62,7 +59,7 @@ const getMockData = (): Array<object> => [
     response: (request): Listing<SelectEntry> => {
       const { searchParams } = request;
 
-      return buildResult(parseInt(searchParams.page || '0', 10));
+      return buildResult(Number.parseInt(searchParams.page || '0', 10));
     },
     status: 200,
     url: '/endpoint?page='
@@ -74,9 +71,9 @@ const getMockData = (): Array<object> => [
 ];
 
 const options = [
-  { id: `0`, name: 'First Entity' },
-  { id: `1`, name: 'Second Entity' },
-  { id: `2`, name: 'Third Entity' }
+  { id: '0', name: 'First Entity' },
+  { id: '1', name: 'Second Entity' },
+  { id: '2', name: 'Third Entity' }
 ];
 
 const MultiDraggable = (): JSX.Element => (
@@ -125,10 +122,10 @@ export const draggableWithError = (): JSX.Element => <MultiDraggableError />;
 
 const MultiDraggableRequired = (): JSX.Element => (
   <MultiDraggableAutocompleteField
-    required
     label="Draggable Autocomplete"
     options={options}
     placeholder="Type here..."
+    required
   />
 );
 
@@ -156,10 +153,10 @@ const MultiDraggableClickAndHoverItem = (): JSX.Element => {
   return (
     <div>
       <Tooltip
+        open={not(isNil(hoveredItem?.anchorElement))}
         PopperProps={{
           anchorEl: hoveredItem?.anchorElement
         }}
-        open={not(isNil(hoveredItem?.anchorElement))}
         title={hoveredItem?.item.name || ''}
       >
         <MultiDraggableAutocompleteField

@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -20,17 +21,30 @@
 
 namespace ConfigGenerateRemote;
 
-use \PDO;
 use ConfigGenerateRemote\Abstracts\AbstractObject;
+use Exception;
+use PDO;
+use PDOStatement;
+use Pimple\Container;
 
+/**
+ * Class
+ *
+ * @class MacroService
+ * @package ConfigGenerateRemote
+ */
 class MacroService extends AbstractObject
 {
-    private $useCache = 1;
-    private $doneCache = 0;
-    private $macroServiceCache = [];
+    /** @var PDOStatement|null */
     protected $stmtService = null;
+
+    /** @var string */
     protected $table = 'on_demand_macro_service';
+
+    /** @var string */
     protected $generateFilename = 'on_demand_macro_service.infile';
+
+    /** @var string[] */
     protected $attributesWrite = [
         'svc_svc_id',
         'svc_macro_name',
@@ -39,64 +53,32 @@ class MacroService extends AbstractObject
         'description',
     ];
 
+    /** @var int */
+    private $useCache = 1;
+
+    /** @var int */
+    private $doneCache = 0;
+
+    /** @var array */
+    private $macroServiceCache = [];
+
     /**
-     * Constructor
+     * MacroService constructor
      *
-     * @param \Pimple\Container $dependencyInjector
+     * @param Container $dependencyInjector
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         parent::__construct($dependencyInjector);
         $this->buildCache();
     }
 
     /**
-     * Build cache of service macros
-     *
-     * @return void
-     */
-    private function cacheMacroService()
-    {
-        $stmt = $this->backendInstance->db->prepare(
-            "SELECT svc_macro_id, svc_svc_id, svc_macro_name, svc_macro_value, is_password, description
-            FROM on_demand_macro_service"
-        );
-        $stmt->execute();
-        while (($macro = $stmt->fetch(PDO::FETCH_ASSOC))) {
-            if (!isset($this->macroServiceCache[$macro['svc_svc_id']])) {
-                $this->macroServiceCache[$macro['svc_svc_id']] = [];
-            }
-            $this->macroServiceCache[$macro['svc_svc_id']][$macro['svc_macro_id']] = [
-                'svc_svc_id' => $macro['svc_svc_id'],
-                'svc_macro_name' => $macro['svc_macro_name'],
-                'svc_macro_value' => $macro['svc_macro_value'],
-                'is_password' => $macro['is_password'],
-                'description' => $macro['description'],
-            ];
-        }
-    }
-
-    /**
-     * Generate service macros
-     *
-     * @param integer $serviceId
-     * @return null|void
-     */
-    private function writeMacrosService(int $serviceId)
-    {
-        if ($this->checkGenerate($serviceId)) {
-            return null;
-        }
-
-        foreach ($this->macroServiceCache[$serviceId] as $value) {
-            $this->generateObjectInFile($value, $serviceId);
-        }
-    }
-
-    /**
      * Get service macro from service id
      *
-     * @param integer $serviceId
+     * @param int $serviceId
+     *
+     * @throws Exception
      * @return null|array
      */
     public function getServiceMacroByServiceId(int $serviceId)
@@ -104,6 +86,7 @@ class MacroService extends AbstractObject
         // Get from the cache
         if (isset($this->macroServiceCache[$serviceId])) {
             $this->writeMacrosService($serviceId);
+
             return $this->macroServiceCache[$serviceId];
         }
         if ($this->doneCache == 1) {
@@ -113,9 +96,9 @@ class MacroService extends AbstractObject
         // We get unitary
         if (is_null($this->stmtService)) {
             $this->stmtService = $this->backendInstance->db->prepare(
-                "SELECT svc_macro_id, svc_macro_name, svc_macro_value, is_password, description
+                'SELECT svc_macro_id, svc_macro_name, svc_macro_value, is_password, description
                 FROM on_demand_macro_service
-                WHERE svc_svc_id = :service_id"
+                WHERE svc_svc_id = :service_id'
             );
         }
 
@@ -135,6 +118,51 @@ class MacroService extends AbstractObject
         $this->writeMacrosService($serviceId);
 
         return $this->macroServiceCache[$serviceId];
+    }
+
+    /**
+     * Build cache of service macros
+     *
+     * @return void
+     */
+    private function cacheMacroService(): void
+    {
+        $stmt = $this->backendInstance->db->prepare(
+            'SELECT svc_macro_id, svc_svc_id, svc_macro_name, svc_macro_value, is_password, description
+            FROM on_demand_macro_service'
+        );
+        $stmt->execute();
+        while (($macro = $stmt->fetch(PDO::FETCH_ASSOC))) {
+            if (! isset($this->macroServiceCache[$macro['svc_svc_id']])) {
+                $this->macroServiceCache[$macro['svc_svc_id']] = [];
+            }
+            $this->macroServiceCache[$macro['svc_svc_id']][$macro['svc_macro_id']] = [
+                'svc_svc_id' => $macro['svc_svc_id'],
+                'svc_macro_name' => $macro['svc_macro_name'],
+                'svc_macro_value' => $macro['svc_macro_value'],
+                'is_password' => $macro['is_password'],
+                'description' => $macro['description'],
+            ];
+        }
+    }
+
+    /**
+     * Generate service macros
+     *
+     * @param int $serviceId
+     *
+     * @throws Exception
+     * @return null|void
+     */
+    private function writeMacrosService(int $serviceId)
+    {
+        if ($this->checkGenerate($serviceId)) {
+            return null;
+        }
+
+        foreach ($this->macroServiceCache[$serviceId] as $value) {
+            $this->generateObjectInFile($value, $serviceId);
+        }
     }
 
     /**

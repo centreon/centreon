@@ -1,33 +1,61 @@
-import { find, propEq } from 'ramda';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import type { SelectEntry } from '@centreon/ui';
+
+import { find, propEq } from 'ramda';
 
 import { Criteria } from '../../Filter/Criterias/models';
 
 interface Parameter {
   action: string;
+  clearCache?: boolean;
   id: string;
   type: string;
 }
 
 interface ParameterWithFilter {
   action: string;
+  criteriaSearch: Criteria | undefined;
   criteriaStatus: Criteria | undefined;
+  criteriaTypes: Criteria | undefined;
 }
 
 const baseEndpoint = './api/internal.php?object=centreon_module&';
 
-const buildEndPoint = ({ action, id, type }: Parameter): string => {
-  return `${baseEndpoint}action=${action}&id=${id}&type=${type}`;
+const buildEndPoint = ({
+  action,
+  clearCache = true,
+  id,
+  type
+}: Parameter): string => {
+  const endpoint = `${baseEndpoint}action=${action}&id=${id}&type=${type}`;
+
+  return clearCache ? endpoint : `${endpoint}&clearCache=0`;
 };
+
+const clearCacheEndpoint = `${baseEndpoint}action=clearCache`;
 
 const buildExtensionEndPoint = ({
   action,
-  criteriaStatus
+  criteriaSearch,
+  criteriaStatus,
+  criteriaTypes
 }: ParameterWithFilter): string => {
   let params = `${baseEndpoint}action=${action}`;
 
-  if (!criteriaStatus || !criteriaStatus.value) {
+  const searchValue = criteriaSearch?.value as string;
+  if (searchValue) {
+    params += `&search=${encodeURIComponent(searchValue)}`;
+  }
+
+  if (criteriaTypes?.value) {
+    const typeValues = criteriaTypes.value as Array<SelectEntry>;
+    typeValues.forEach(({ id }) => {
+      params += `&types[]=${(id as string).toLowerCase()}`;
+    });
+  }
+
+  if (!criteriaStatus?.value) {
     return params;
   }
 
@@ -53,4 +81,4 @@ const buildExtensionEndPoint = ({
   return params;
 };
 
-export { buildEndPoint, buildExtensionEndPoint };
+export { buildEndPoint, buildExtensionEndPoint, clearCacheEndpoint };

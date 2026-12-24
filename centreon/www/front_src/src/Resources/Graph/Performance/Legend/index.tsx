@@ -1,44 +1,43 @@
 /* eslint-disable hooks/sort */
-import { MouseEvent } from 'react';
 
+import BarChartIcon from '@mui/icons-material/BarChart';
+import {
+  alpha,
+  Box,
+  Button,
+  Tooltip,
+  Typography,
+  useTheme
+} from '@mui/material';
+
+import { useAtomValue } from 'jotai';
 import {
   equals,
   find,
   gt,
   includes,
+  isEmpty,
   isNil,
   length,
   slice,
-  split,
-  isEmpty
+  split
 } from 'ramda';
+import { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAtomValue } from 'jotai';
 import { makeStyles } from 'tss-react/mui';
 
-import {
-  Typography,
-  useTheme,
-  alpha,
-  Tooltip,
-  Box,
-  Button
-} from '@mui/material';
-import BarChartIcon from '@mui/icons-material/BarChart';
-
-import { Line, TimeValue } from '../models';
+import { panelWidthStorageAtom } from '../../../Details/detailsAtoms';
 import memoizeComponent from '../../../memoizedComponent';
-import formatMetricValue from '../formatMetricValue/index';
 import {
   labelAvg,
   labelDisplayCompleteGraph,
   labelMax,
   labelMin
 } from '../../../translatedLabels';
+import formatMetricValue from '../formatMetricValue/index';
 import { timeValueAtom } from '../Graph/mouseTimeValueAtoms';
+import { Line, TimeValue } from '../models';
 import { getLineForMetric, getMetrics } from '../timeSeries';
-import { panelWidthStorageAtom } from '../../../Details/detailsAtoms';
-
 import LegendMarker from './Marker';
 
 interface MakeStylesProps {
@@ -331,7 +330,7 @@ const LegendContent = ({
                   ) : (
                     <div className={classes.minMaxAvgContainer}>
                       {minMaxAvg.map(({ label, value }) => (
-                        <div aria-label={t(label)} key={label}>
+                        <div key={label}>
                           <Typography variant="caption">
                             {t(label)}:{' '}
                           </Typography>
@@ -355,10 +354,10 @@ const LegendContent = ({
         </div>
         {hasMoreLines && (
           <Button
-            fullWidth
             color="primary"
-            size="small"
+            fullWidth
             onClick={displayCompleteGraph}
+            size="small"
           >
             <BarChartIcon fontSize="small" />
             {t(labelDisplayCompleteGraph)}

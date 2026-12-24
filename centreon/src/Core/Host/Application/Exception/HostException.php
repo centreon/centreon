@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,15 @@ namespace Core\Host\Application\Exception;
 class HostException extends \Exception
 {
     public const CODE_CONFLICT = 1;
+    public const CODE_INVALID_ARGUMENT = 2;
+
+    /**
+     * @return self
+     */
+    public static function accessNotAllowedForRealTime(): self
+    {
+        return new self(_('You are not allowed to access hosts in the real time context'));
+    }
 
     /**
      * @return self
@@ -186,5 +195,37 @@ class HostException extends \Exception
     public static function errorWhileSearchingForHosts(\Throwable $ex): self
     {
         return new self(_('Error while searching for host configurations'));
+    }
+
+    /**
+     * @return HostException
+     */
+    public static function errorWhileRetrievingHostStatusesCount(): self
+    {
+        return new self(_('Error while retrieving host statuses distribution'));
+    }
+
+    /**
+     * @return self
+     */
+    public static function accessNotAllowed(): self
+    {
+        return new self(_('You are not allowed to access hosts'));
+    }
+
+    /**
+     * @param int[] $templateIds
+     *
+     * @return self
+     */
+    public static function templatesNotLicensed(array $templateIds): self
+    {
+        return new self(
+            sprintf(
+                _("The license does not allow the host templates with ID(s) '%s': they come from or inherit from licensed Monitoring Connectors, and the license is invalid or its host limit is reached"),
+                implode(',', $templateIds)
+            ),
+            self::CODE_INVALID_ARGUMENT
+        );
     }
 }

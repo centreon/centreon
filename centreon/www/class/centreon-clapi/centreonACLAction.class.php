@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2022 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,121 +21,91 @@
 
 namespace CentreonClapi;
 
-require_once "centreonObject.class.php";
-require_once __DIR__ . "/../../../lib/Centreon/Object/Acl/Group.php";
-require_once __DIR__ . "/../../../lib/Centreon/Object/Acl/Action.php";
-require_once __DIR__ . "/../../../lib/Centreon/Object/Relation/Acl/Group/Action.php";
-require_once __DIR__ . "/Repository/AclGroupRepository.php";
-require_once __DIR__ . "/Repository/SessionRepository.php";
+require_once 'centreonObject.class.php';
+require_once __DIR__ . '/../../../lib/Centreon/Object/Acl/Group.php';
+require_once __DIR__ . '/../../../lib/Centreon/Object/Acl/Action.php';
+require_once __DIR__ . '/../../../lib/Centreon/Object/Relation/Acl/Group/Action.php';
+require_once __DIR__ . '/Repository/AclGroupRepository.php';
+require_once __DIR__ . '/Repository/SessionRepository.php';
 
-use CentreonClapi\Repository\SessionRepository;
+use App\Kernel;
+use Centreon_Object_Acl_Action;
+use Centreon_Object_Acl_Group;
+use Centreon_Object_Relation_Acl_Group_Action;
 use CentreonClapi\Repository\AclGroupRepository;
+use CentreonClapi\Repository\SessionRepository;
 use Core\Application\Common\Session\Repository\ReadSessionRepositoryInterface;
+use Exception;
+use InvalidArgumentException;
+use LogicException;
+use PDOException;
+use Pimple\Container;
+use Symfony\Component\DependencyInjection\Exception\ServiceCircularReferenceException;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
+use Throwable;
 
 /**
- * Class for managing ACL Actions
- * @author sylvestre
+ * Class
  *
+ * @class CentreonACLAction
+ * @package CentreonClapi
+ * @description Class for managing ACL Actions
  */
 class CentreonACLAction extends CentreonObject
 {
-    const ORDER_UNIQUENAME = 0;
-    const ORDER_DESCRIPTION = 1;
-    const UNKNOWN_ACTION = "Unknown action";
-    protected $relObject;
-    protected $aclGroupObj;
-    protected $availableActions;
+    public const ORDER_UNIQUENAME = 0;
+    public const ORDER_DESCRIPTION = 1;
+    public const UNKNOWN_ACTION = 'Unknown action';
 
-    /**
-     * @var AclGroupRepository
-     */
+    /** @var Centreon_Object_Relation_Acl_Group_Action */
+    protected $relObject;
+
+    /** @var Centreon_Object_Acl_Group */
+    protected $aclGroupObj;
+
+    /** @var string[] */
+    protected $availableActions = ['generate_cfg', 'create_edit_poller_cfg', 'delete_poller_cfg', 'generate_trap', 'global_event_handler', 'global_flap_detection', 'global_host_checks', 'global_host_obsess', 'global_host_passive_checks', 'global_notifications', 'global_perf_data', 'global_restart', 'global_service_checks', 'global_service_obsess', 'global_service_passive_checks', 'global_shutdown', 'host_acknowledgement', 'host_checks', 'host_checks_for_services', 'host_comment', 'host_disacknowledgement', 'host_event_handler', 'host_flap_detection', 'host_notifications', 'host_notifications_for_services', 'host_schedule_check', 'host_schedule_downtime', 'host_schedule_forced_check', 'host_submit_result', 'poller_listing', 'poller_stats', 'service_acknowledgement', 'service_checks', 'service_comment', 'service_disacknowledgement', 'service_display_command', 'service_event_handler', 'service_flap_detection', 'service_notifications', 'service_passive_checks', 'service_schedule_check', 'service_schedule_downtime', 'service_schedule_forced_check', 'service_submit_result', 'top_counter', 'manage_tokens', 'see_check_commands', 'manage_check_commands', 'see_notification_commands', 'manage_notification_commands', 'see_discovery_commands', 'manage_discovery_commands', 'see_miscellaneous_commands', 'manage_miscellaneous_commands'];
+
+    /** @var AclGroupRepository */
     private AclGroupRepository $aclGroupRepository;
 
-    /**
-     * @var SessionRepository
-     */
+    /** @var SessionRepository */
     private SessionRepository $sessionRepository;
 
     /**
-     * Constructor
+     * CentreonACLAction constructor
      *
-     * @return void
+     * @param Container $dependencyInjector
+     *
+     * @throws PDOException
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         parent::__construct($dependencyInjector);
-        $db = $dependencyInjector["configuration_db"];
+        $db = $dependencyInjector['configuration_db'];
         $this->aclGroupRepository = new AclGroupRepository($db);
         $this->sessionRepository = new SessionRepository($db);
-        $this->object = new \Centreon_Object_Acl_Action($dependencyInjector);
-        $this->aclGroupObj = new \Centreon_Object_Acl_Group($dependencyInjector);
-        $this->relObject = new \Centreon_Object_Relation_Acl_Group_Action($dependencyInjector);
-        $this->params = array('acl_action_activate' => '1');
+        $this->object = new Centreon_Object_Acl_Action($dependencyInjector);
+        $this->aclGroupObj = new Centreon_Object_Acl_Group($dependencyInjector);
+        $this->relObject = new Centreon_Object_Relation_Acl_Group_Action($dependencyInjector);
+        $this->params = ['acl_action_activate' => '1'];
         $this->nbOfCompulsoryParams = 2;
-        $this->availableActions = array(
-            'generate_cfg',
-            'create_edit_poller_cfg',
-            'delete_poller_cfg',
-            'generate_trap',
-            'global_event_handler',
-            'global_flap_detection',
-            'global_host_checks',
-            'global_host_obsess',
-            'global_host_passive_checks',
-            'global_notifications',
-            'global_perf_data',
-            'global_restart',
-            'global_service_checks',
-            'global_service_obsess',
-            'global_service_passive_checks',
-            'global_shutdown',
-            'host_acknowledgement',
-            'host_checks',
-            'host_checks_for_services',
-            'host_comment',
-            'host_disacknowledgement',
-            'host_event_handler',
-            'host_flap_detection',
-            'host_notifications',
-            'host_notifications_for_services',
-            'host_schedule_check',
-            'host_schedule_downtime',
-            'host_schedule_forced_check',
-            'host_submit_result',
-            'poller_listing',
-            'poller_stats',
-            'service_acknowledgement',
-            'service_checks',
-            'service_comment',
-            'service_disacknowledgement',
-            'service_display_command',
-            'service_event_handler',
-            'service_flap_detection',
-            'service_notifications',
-            'service_passive_checks',
-            'service_schedule_check',
-            'service_schedule_downtime',
-            'service_schedule_forced_check',
-            'service_submit_result',
-            'top_counter',
-            'manage_tokens',
-        );
-        $this->activateField = "acl_action_activate";
-        $this->action = "ACLACTION";
+        $this->activateField = 'acl_action_activate';
+        $this->action = 'ACLACTION';
     }
 
     /**
      * @param $parameters
-     * @return mixed|void
      * @throws CentreonClapiException
+     * @return void
      */
-    public function initInsertParameters($parameters)
+    public function initInsertParameters($parameters): void
     {
         $params = explode($this->delim, $parameters);
         if (count($params) < $this->nbOfCompulsoryParams) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        $addParams = array();
+        $addParams = [];
         $addParams[$this->object->getUniqueLabelField()] = $params[self::ORDER_UNIQUENAME];
         $addParams['acl_action_description'] = $params[self::ORDER_DESCRIPTION];
         $this->params = array_merge($this->params, $addParams);
@@ -144,8 +114,8 @@ class CentreonACLAction extends CentreonObject
 
     /**
      * @param $parameters
-     * @return array
      * @throws CentreonClapiException
+     * @return array
      */
     public function initUpdateParameters($parameters)
     {
@@ -156,31 +126,34 @@ class CentreonACLAction extends CentreonObject
 
         $objectId = $this->getObjectId($params[self::ORDER_UNIQUENAME]);
         if ($objectId != 0) {
-            $params[1] = "acl_action_" . $params[1];
-            $updateParams = array($params[1] => $params[2]);
+            $params[1] = 'acl_action_' . $params[1];
+            $updateParams = [$params[1] => $params[2]];
             $updateParams['objectId'] = $objectId;
+
             return $updateParams;
-        } else {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[self::ORDER_UNIQUENAME]);
         }
+
+        throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[self::ORDER_UNIQUENAME]);
     }
 
     /**
      * @param null $parameters
      * @param array $filters
+     *
+     * @throws Exception
      */
-    public function show($parameters = null, $filters = array())
+    public function show($parameters = null, $filters = []): void
     {
-        $filters = array();
+        $filters = [];
         if (isset($parameters)) {
-            $filters = array($this->object->getUniqueLabelField() => "%" . $parameters . "%");
+            $filters = [$this->object->getUniqueLabelField() => '%' . $parameters . '%'];
         }
-        $params = array("acl_action_id", "acl_action_name", "acl_action_description", "acl_action_activate");
-        $paramString = str_replace("acl_action_", "", implode($this->delim, $params));
+        $params = ['acl_action_id', 'acl_action_name', 'acl_action_description', 'acl_action_activate'];
+        $paramString = str_replace('acl_action_', '', implode($this->delim, $params));
         echo $paramString . "\n";
         $elements = $this->object->getList($params, -1, 0, null, null, $filters);
         foreach ($elements as $tab) {
-            $str = "";
+            $str = '';
             foreach ($tab as $key => $value) {
                 $str .= $value . $this->delim;
             }
@@ -190,38 +163,20 @@ class CentreonACLAction extends CentreonObject
     }
 
     /**
-     * @param $parameters
-     * @return array
-     * @throws CentreonClapiException
-     */
-    protected function splitParams($parameters)
-    {
-        $params = explode($this->delim, $parameters);
-        if (count($params) < 2) {
-            throw new CentreonClapiException(self::MISSINGPARAMETER);
-        }
-        $aclActionId = $this->object->getIdByParameter($this->object->getUniqueLabelField(), array($params[0]));
-        if (!count($aclActionId)) {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $params[0]);
-        }
-        return array($aclActionId[0], $params[1]);
-    }
-
-    /**
      * @param $aclActionName
      * @throws CentreonClapiException
      */
-    public function getaclgroup($aclActionName)
+    public function getaclgroup($aclActionName): void
     {
-        if (!isset($aclActionName) || !$aclActionName) {
+        if (! isset($aclActionName) || ! $aclActionName) {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        $aclActionId = $this->object->getIdByParameter($this->object->getUniqueLabelField(), array($aclActionName));
-        if (!count($aclActionId)) {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $aclActionName);
+        $aclActionId = $this->object->getIdByParameter($this->object->getUniqueLabelField(), [$aclActionName]);
+        if (! count($aclActionId)) {
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $aclActionName);
         }
         $groupIds = $this->relObject->getacl_group_idFromacl_action_id($aclActionId[0]);
-        echo "id;name" . "\n";
+        echo 'id;name' . "\n";
         if (count($groupIds)) {
             foreach ($groupIds as $groupId) {
                 $result = $this->aclGroupObj->getParameters($groupId, $this->aclGroupObj->getUniqueLabelField());
@@ -232,31 +187,35 @@ class CentreonACLAction extends CentreonObject
 
     /**
      * @param $parameters
+     *
      * @throws CentreonClapiException
+     * @throws InvalidArgumentException
+     * @throws PDOException
+     * @throws Throwable
      */
-    public function grant($parameters)
+    public function grant($parameters): void
     {
-        list($aclActionId, $action) = $this->splitParams($parameters);
-        if ($action == "*") {
+        [$aclActionId, $action] = $this->splitParams($parameters);
+        if ($action == '*') {
             $actions = $this->availableActions;
         } else {
-            $actions = explode("|", $action);
+            $actions = explode('|', $action);
             foreach ($actions as $act) {
-                if (!in_array($act, $this->availableActions)) {
-                    throw new CentreonClapiException(self::UNKNOWN_ACTION . ":" . $act);
+                if (! in_array($act, $this->availableActions)) {
+                    throw new CentreonClapiException(self::UNKNOWN_ACTION . ':' . $act);
                 }
             }
         }
         foreach ($actions as $act) {
             $res = $this->db->query(
-                "SELECT COUNT(*) as nb FROM acl_actions_rules WHERE acl_action_rule_id = ? AND acl_action_name = ?",
-                array($aclActionId, $act)
+                'SELECT COUNT(*) as nb FROM acl_actions_rules WHERE acl_action_rule_id = ? AND acl_action_name = ?',
+                [$aclActionId, $act]
             );
             $row = $res->fetchAll();
-            if (!$row[0]['nb']) {
+            if (! $row[0]['nb']) {
                 $this->db->query(
-                    "INSERT INTO acl_actions_rules (acl_action_rule_id, acl_action_name) VALUES (?, ?)",
-                    array($aclActionId, $act)
+                    'INSERT INTO acl_actions_rules (acl_action_rule_id, acl_action_name) VALUES (?, ?)',
+                    [$aclActionId, $act]
                 );
             }
             unset($res);
@@ -266,27 +225,31 @@ class CentreonACLAction extends CentreonObject
 
     /**
      * @param $parameters
+     *
      * @throws CentreonClapiException
+     * @throws InvalidArgumentException
+     * @throws PDOException
+     * @throws Throwable
      */
-    public function revoke($parameters)
+    public function revoke($parameters): void
     {
-        list($aclActionId, $action) = $this->splitParams($parameters);
-        if ($action == "*") {
+        [$aclActionId, $action] = $this->splitParams($parameters);
+        if ($action == '*') {
             $this->db->query(
-                "DELETE FROM acl_actions_rules WHERE acl_action_rule_id = ?",
-                array($aclActionId)
+                'DELETE FROM acl_actions_rules WHERE acl_action_rule_id = ?',
+                [$aclActionId]
             );
         } else {
-            $actions = explode("|", $action);
+            $actions = explode('|', $action);
             foreach ($actions as $act) {
-                if (!in_array($act, $this->availableActions)) {
-                    throw new CentreonClapiException(self::UNKNOWN_ACTION . ":" . $act);
+                if (! in_array($act, $this->availableActions)) {
+                    throw new CentreonClapiException(self::UNKNOWN_ACTION . ':' . $act);
                 }
             }
             foreach ($actions as $act) {
                 $this->db->query(
-                    "DELETE FROM acl_actions_rules WHERE acl_action_rule_id = ? AND acl_action_name = ?",
-                    array($aclActionId, $act)
+                    'DELETE FROM acl_actions_rules WHERE acl_action_rule_id = ? AND acl_action_name = ?',
+                    [$aclActionId, $act]
                 );
             }
         }
@@ -295,17 +258,19 @@ class CentreonACLAction extends CentreonObject
 
     /**
      * @param null $filterName
+     *
+     * @throws Exception
      * @return bool|void
      */
     public function export($filterName = null)
     {
-        if (!$this->canBeExported($filterName)) {
+        if (! $this->canBeExported($filterName)) {
             return false;
         }
 
         $labelField = $this->object->getUniqueLabelField();
-        $filters = array();
-        if (!is_null($filterName)) {
+        $filters = [];
+        if (! is_null($filterName)) {
             $filters[$labelField] = $filterName;
         }
         $aclActionRuleList = $this->object->getList(
@@ -339,41 +304,22 @@ class CentreonACLAction extends CentreonObject
     }
 
     /**
-     * @param $aclActionRuleId
-     * @param $aclActionName
-     * @return string
-     */
-    private function exportGrantActions($aclActionRuleId, $aclActionName)
-    {
-        $grantActions = '';
-        $query = 'SELECT * FROM acl_actions_rules WHERE acl_action_rule_id = :ruleId';
-        $stmt = $this->db->prepare($query);
-        $stmt->bindParam(':ruleId', $aclActionRuleId);
-        $stmt->execute();
-        $aclActionList = $stmt->fetchAll();
-
-        foreach ($aclActionList as $aclAction) {
-            $grantActions .= $this->action . $this->delim . 'GRANT' . $this->delim .
-                $aclActionName . $this->delim .
-                $aclAction['acl_action_name'] . $this->delim . "\n";
-        }
-
-        return $grantActions;
-    }
-
-    /**
      * Del Action
      *
      * @param string $objectName
+     *
      * @throws CentreonClapiException
+     * @throws InvalidArgumentException
+     * @throws Throwable
+     * @return void
      */
     public function del($objectName): void
     {
         // $ids will always be an array of 1 or 0 elements as we cannot delete multiple action acl at the same time.
-        $ids = $this->object->getIdByParameter($this->object->getUniqueLabelField(), array($objectName));
+        $ids = $this->object->getIdByParameter($this->object->getUniqueLabelField(), [$objectName]);
 
         if (empty($ids)) {
-            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ":" . $objectName);
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $objectName);
         }
 
         $id = (int) $ids[0];
@@ -386,17 +332,16 @@ class CentreonACLAction extends CentreonObject
 
     /**
      * @param array $parameters
+     *
      * @throws CentreonClapiException
+     * @throws InvalidArgumentException
+     * @throws Throwable
      */
-    public function setparam($parameters = array()): void
+    public function setparam($parameters = []): void
     {
-        if (method_exists($this, "initUpdateParameters")) {
-            $params = $this->initUpdateParameters($parameters);
-        } else {
-            $params = $parameters;
-        }
+        $params = method_exists($this, 'initUpdateParameters') ? $this->initUpdateParameters($parameters) : $parameters;
 
-        if (!empty($params)) {
+        if (! empty($params)) {
             $uniqueLabel = $this->object->getUniqueLabelField();
             $objectId = $params['objectId'];
             unset($params['objectId']);
@@ -408,7 +353,7 @@ class CentreonACLAction extends CentreonObject
             }
 
             $this->object->update($objectId, $params);
-            if (array_key_exists("acl_action_activate", $params)) {
+            if (array_key_exists('acl_action_activate', $params)) {
                 $this->updateAclActionsForAuthentifiedUsers((int) $objectId);
             }
             $p = $this->object->getParameters($objectId, $uniqueLabel);
@@ -425,9 +370,56 @@ class CentreonACLAction extends CentreonObject
     }
 
     /**
+     * @param $parameters
+     * @throws CentreonClapiException
+     * @return array
+     */
+    protected function splitParams($parameters)
+    {
+        $params = explode($this->delim, $parameters);
+        if (count($params) < 2) {
+            throw new CentreonClapiException(self::MISSINGPARAMETER);
+        }
+        $aclActionId = $this->object->getIdByParameter($this->object->getUniqueLabelField(), [$params[0]]);
+        if (! count($aclActionId)) {
+            throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ':' . $params[0]);
+        }
+
+        return [$aclActionId[0], $params[1]];
+    }
+
+    /**
+     * @param $aclActionRuleId
+     * @param $aclActionName
+     *
+     * @throws PDOException
+     * @return string
+     */
+    private function exportGrantActions($aclActionRuleId, $aclActionName)
+    {
+        $grantActions = '';
+        $query = 'SELECT * FROM acl_actions_rules WHERE acl_action_rule_id = :ruleId';
+        $stmt = $this->db->prepare($query);
+        $stmt->bindParam(':ruleId', $aclActionRuleId);
+        $stmt->execute();
+        $aclActionList = $stmt->fetchAll();
+
+        foreach ($aclActionList as $aclAction) {
+            $grantActions .= $this->action . $this->delim . 'GRANT' . $this->delim
+                . $aclActionName . $this->delim
+                . $aclAction['acl_action_name'] . $this->delim . "\n";
+        }
+
+        return $grantActions;
+    }
+
+    /**
      * Updates ACL actions for an authentified user from ACL Action ID
      *
-     * @param integer $aclActionId
+     * @param int $aclActionId
+     *
+     * @throws InvalidArgumentException
+     * @throws Throwable
      */
     private function updateAclActionsForAuthentifiedUsers(int $aclActionId): void
     {
@@ -439,6 +431,9 @@ class CentreonACLAction extends CentreonObject
      * This method flags updated ACL for authentified users.
      *
      * @param int[] $aclGroupIds
+     *
+     * @throws InvalidArgumentException
+     * @throws Throwable
      */
     private function flagUpdatedAclForAuthentifiedUsers(array $aclGroupIds): void
     {
@@ -453,15 +448,17 @@ class CentreonACLAction extends CentreonObject
     /**
      * This method gets SessionRepository from Service container
      *
+     * @throws LogicException
+     * @throws ServiceCircularReferenceException
+     * @throws ServiceNotFoundException
      * @return ReadSessionRepositoryInterface
      */
     private function getReadSessionRepository(): ReadSessionRepositoryInterface
     {
-        $kernel = \App\Kernel::createForWeb();
-        $readSessionRepository = $kernel->getContainer()->get(
+        $kernel = Kernel::createForWeb();
+
+        return $kernel->getContainer()->get(
             ReadSessionRepositoryInterface::class
         );
-
-        return $readSessionRepository;
     }
 }

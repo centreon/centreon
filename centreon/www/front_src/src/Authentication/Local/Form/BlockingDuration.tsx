@@ -1,34 +1,32 @@
-import { useMemo } from 'react';
-
-import { FormikValues, useFormikContext } from 'formik';
-import { useTranslation } from 'react-i18next';
-import { isNil, lte, not } from 'ramda';
-import dayjs from 'dayjs';
-import { makeStyles } from 'tss-react/mui';
-
 import { FormHelperText, FormLabel, useTheme } from '@mui/material';
 
 import { useMemoComponent } from '@centreon/ui';
 
-import TimeInputs from '../TimeInputs';
-import {
-  labelTimeThatMustPassBeforeNewConnection,
-  labelGood,
-  labelStrong,
-  labelThisWillNotBeUsedBecauseNumberOfAttemptsIsNotDefined,
-  labelWeak
-} from '../translatedLabels';
+import dayjs from 'dayjs';
+import { FormikValues, useFormikContext } from 'formik';
+import { isNil, lte, not } from 'ramda';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
+
+import { TimeInputConfiguration } from '../models';
 import StrengthProgress from '../StrengthProgress';
+import TimeInputs from '../TimeInputs';
 import {
   goodBlockingDuration,
   sevenDays,
   strongBlockingDuration,
   weakBlockingDuration
 } from '../timestamps';
-import { TimeInputConfiguration } from '../models';
-
-import { getField } from './utils';
+import {
+  labelGood,
+  labelStrong,
+  labelThisWillNotBeUsedBecauseNumberOfAttemptsIsNotDefined,
+  labelTimeThatMustPassBeforeNewConnection,
+  labelWeak
+} from '../translatedLabels';
 import { attemptsFieldName } from './Attempts';
+import { getField } from './utils';
 
 const blockingDurationFieldName = 'blockingDuration';
 
@@ -125,9 +123,9 @@ const BlockingDuration = (): JSX.Element => {
           baseName={blockingDurationFieldName}
           inputLabel={labelTimeThatMustPassBeforeNewConnection}
           maxDuration={sevenDays}
+          onChange={change}
           timeInputConfigurations={timeInputConfigurations}
           timeValue={blockingDurationValue}
-          onChange={change}
         />
         {blockingDurationError && (
           <FormHelperText error>{blockingDurationError}</FormHelperText>

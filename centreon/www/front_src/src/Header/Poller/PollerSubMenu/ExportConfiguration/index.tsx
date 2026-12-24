@@ -1,11 +1,11 @@
-import { useState } from 'react';
-
-import { useTranslation } from 'react-i18next';
-
 import { Button, Typography } from '@mui/material';
 
-import { getData, useRequest, useSnackbar, Dialog } from '@centreon/ui';
+import { Dialog, getData, useRequest, useSnackbar } from '@centreon/ui';
 
+import { ReactElement, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { exportAndReloadConfigurationEndpoint } from '../../../api/endpoints';
 import {
   labelCancel,
   labelConfigurationExportedAndReloaded,
@@ -16,19 +16,20 @@ import {
   labelFailedToExportAndReloadConfiguration,
   labelThisWillExportAndReloadOnAllOfYourPlatform
 } from '../../translatedLabels';
-import { exportAndReloadConfigurationEndpoint } from '../../../api/endpoints';
 
 interface Props {
   closeSubMenu: () => void;
 }
 
-const ExportConfiguration = ({ closeSubMenu }: Props): JSX.Element | null => {
+const ExportConfiguration = ({ closeSubMenu }: Props): ReactElement | null => {
   const { t } = useTranslation();
   const [askingBeforeExportConfiguration, setAskingBeforeExportConfiguration] =
     useState(false);
   const { sendRequest, sending } = useRequest({
     defaultFailureMessage: t(labelFailedToExportAndReloadConfiguration),
-    request: getData
+    request: getData as unknown as (
+      token: import('axios').CancelToken
+    ) => (params?: unknown) => Promise<unknown>
   });
   const { showInfoMessage, showSuccessMessage } = useSnackbar();
 
@@ -55,12 +56,12 @@ const ExportConfiguration = ({ closeSubMenu }: Props): JSX.Element | null => {
   return (
     <>
       <Button
-        fullWidth
         data-testid={labelExportConfiguration}
         disabled={disableButton}
+        fullWidth
+        onClick={askBeforeExportConfiguration}
         size="small"
         variant="outlined"
-        onClick={askBeforeExportConfiguration}
       >
         {t(labelExportConfiguration)}
       </Button>
@@ -68,10 +69,10 @@ const ExportConfiguration = ({ closeSubMenu }: Props): JSX.Element | null => {
         labelCancel={t(labelCancel) as string}
         labelConfirm={t(labelExportAndReload) as string}
         labelTitle={t(labelExportAndReloadTheConfiguration) as string}
-        open={askingBeforeExportConfiguration}
         onCancel={closeConfirmDialog}
         onClose={closeConfirmDialog}
         onConfirm={confirmExportAndReload}
+        open={askingBeforeExportConfiguration}
       >
         <div>
           <Typography>

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,9 @@ namespace Core\Macro\Application\Repository;
 
 use Core\Macro\Domain\Model\Macro;
 
+/**
+ * This interface is designed to read macros for both services and service templates.
+ */
 interface ReadServiceMacroRepositoryInterface
 {
     /**
@@ -37,4 +40,31 @@ interface ReadServiceMacroRepositoryInterface
      * @return Macro[]
      */
     public function findByServiceIds(int ...$serviceIds): array;
+
+    /**
+     * Find password macros.
+     *
+     * @throws \Throwable
+     *
+     * @return Macro[]
+     */
+    public function findPasswords(): array;
+
+    /**
+     * Find macros for services only.
+     *
+     * @param int $pollerId
+     *
+     * @return Macro[]
+     */
+    public function findServicesMacrosWithEncryptionReady(int $pollerId): array;
+
+    /**
+     * Find macros for service templates only.
+     *
+     * @param int $pollerId
+     *
+     * @return Macro[]
+     */
+    public function findServiceTemplatesMacrosWithEncryptionReady(int $pollerId): array;
 }

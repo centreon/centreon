@@ -1,18 +1,16 @@
-import { useState } from 'react';
-
-import { useAtomValue, useSetAtom } from 'jotai';
-import { isNil, pipe, reject, sortBy } from 'ramda';
-import { useTranslation } from 'react-i18next';
-import { makeStyles } from 'tss-react/mui';
-
 import TuneIcon from '@mui/icons-material/Tune';
 import { Grid } from '@mui/material';
 
 import { PopoverMenu, useMemoComponent } from '@centreon/ui';
 
-import { hoveredNavigationItemsAtom } from '../../../Navigation/Sidebar/sideBarAtoms';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { isNil, pipe, reject, sortBy } from 'ramda';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
+
+import { isNavigationPopoverOpenAtom } from '../../../Navigation/navigationAtoms';
 import { labelSearchOptions } from '../../translatedLabels';
-import useActionFilter from '../Edit/EditButton/useActionFilter';
 import CriteriasNewInterface from '../criteriasNewInterface';
 import Actions from '../criteriasNewInterface/actions';
 import Save from '../criteriasNewInterface/actions/Save';
@@ -30,14 +28,13 @@ import {
   isCriteriasPanelOpenAtom
 } from '../filterAtoms';
 import useFilterByModule from '../useFilterByModule';
-
-import SaveActions from './SaveActions';
 import {
   CriteriaDisplayProps,
   Criteria as CriteriaModel,
   PopoverData,
   SearchDataPropsCriterias
 } from './models';
+import SaveActions from './SaveActions';
 import { criteriaNameSortOrder } from './searchQueryLanguage/models';
 
 interface Styles {
@@ -46,9 +43,10 @@ interface Styles {
 
 const useStyles = makeStyles<Styles>()((theme, { display }) => ({
   container: {
+    alignItems: 'center',
     display: !display ? 'none' : 'flex',
     marginTop: theme.spacing(1),
-    padding: theme.spacing(2)
+    padding: theme.spacing(2, 2, 2, 3)
   },
   searchButton: {
     marginTop: theme.spacing(1)
@@ -67,15 +65,10 @@ const CriteriasContent = ({
   const { classes } = useStyles({ display });
   const { t } = useTranslation();
   const [isCreatingFilter, setIsCreatingFilter] = useState(false);
-  const [isUpdatingFilter, setIsUpdatingFilter] = useState(false);
 
-  const hoveredNavigationItem = useAtomValue(hoveredNavigationItemsAtom);
-  const canOpenPopover = isNil(hoveredNavigationItem);
+  const isNavigationPopoverOpen = useAtomValue(isNavigationPopoverOpenAtom);
 
   const { newCriteriaValueName, newSelectableCriterias } = useFilterByModule();
-
-  const { canSaveFilter, loadFiltersAndUpdateCurrent, canSaveFilterAsNew } =
-    useActionFilter();
 
   const filterByInstalledModulesWithParsedSearch = useAtomValue(
     filterByInstalledModulesWithParsedSearchDerivedAtom
@@ -89,6 +82,7 @@ const CriteriasContent = ({
 
   const applyCurrentFilter = useSetAtom(applyCurrentFilterDerivedAtom);
   const setIsCriteriasPanelOpen = useSetAtom(isCriteriasPanelOpenAtom);
+  const canOpenPopover = !isNavigationPopoverOpen;
 
   const getSelectableCriterias = (): Array<CriteriaModel> => {
     const criteriasValue = filterByInstalledModulesWithParsedSearch({
@@ -96,7 +90,7 @@ const CriteriasContent = ({
     });
 
     const criterias = sortBy(
-      ({ name }) => criteriaNameSortOrder[name],
+      ({ name }) => (criteriaNameSortOrder as Record<string, number>)[name],
       criteriasValue.criterias
     );
 
@@ -123,10 +117,6 @@ const CriteriasContent = ({
     setIsCreatingFilter(boolean);
   };
 
-  const getIsUpdateFilter = (boolean: boolean): void => {
-    setIsUpdatingFilter(boolean);
-  };
-
   const getPopoverData = (data: PopoverData): void => {
     const { anchorEl } = data;
     if (anchorEl) {
@@ -151,39 +141,36 @@ const CriteriasContent = ({
         dataTestId={labelSearchOptions}
         getPopoverData={getPopoverData}
         icon={<TuneIcon fontSize="small" />}
-        popperPlacement="bottom-start"
-        title={t(labelSearchOptions) as string}
         onClose={onClose}
         onOpen={open}
+        popperPlacement="bottom-end"
+        title={t(labelSearchOptions) as string}
       >
-        {({ close }): JSX.Element => {
+        {({ close }: { close?: () => void } = {}): JSX.Element => {
           const closePopover = (): void => {
             setDisplayActions(false);
-            close();
+            close?.();
           };
 
           return (
             <Grid
-              container
               alignItems="stretch"
               className={classes.container}
+              container
               direction="column"
               spacing={1}
             >
               <CriteriasNewInterface
                 actions={
                   <Actions
-                    save={
-                      <Save
-                        canSaveFilter={canSaveFilter}
-                        canSaveFilterAsNew={canSaveFilterAsNew}
-                        closePopover={closePopover}
-                        getIsCreateFilter={getIsCreateFilter}
-                        getIsUpdateFilter={getIsUpdateFilter}
-                      />
-                    }
                     onClear={clearFilters}
                     onSearch={applyCurrentFilter}
+                    save={
+                      <Save
+                        closePopover={closePopover}
+                        getIsCreateFilter={getIsCreateFilter}
+                      />
+                    }
                   />
                 }
                 data={{
@@ -199,8 +186,6 @@ const CriteriasContent = ({
 
       <SaveActions
         dataCreateFilter={{ isCreatingFilter, setIsCreatingFilter }}
-        dataUpdateFilter={{ isUpdatingFilter, setIsUpdatingFilter }}
-        loadFiltersAndUpdateCurrent={loadFiltersAndUpdateCurrent}
       />
     </>
   );

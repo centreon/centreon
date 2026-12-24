@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,17 +19,14 @@
  *
  */
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Core\Media\Application\UseCase\AddMedia;
 
 use Assert\AssertionFailedException;
-use Centreon\Domain\Contact\Contact;
-use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\Repository\Interfaces\DataStorageEngineInterface;
 use Core\Application\Common\UseCase\ErrorResponse;
-use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\InvalidArgumentResponse;
 use Core\Media\Application\Exception\MediaException;
 use Core\Media\Application\Repository\ReadMediaRepositoryInterface;
@@ -49,12 +46,17 @@ final class AddMedia
     /** @var list<string> */
     private array $fileExtensionsAllowed;
 
+    /**
+     * @param WriteMediaRepositoryInterface $writeMediaRepository
+     * @param ReadMediaRepositoryInterface $readMediaRepository
+     * @param DataStorageEngineInterface $dataStorageEngine
+     * @param Sanitizer $svgSanitizer
+     */
     public function __construct(
-        readonly private WriteMediaRepositoryInterface $writeMediaRepository,
-        readonly private ReadMediaRepositoryInterface $readMediaRepository,
-        readonly private DataStorageEngineInterface $dataStorageEngine,
-        readonly private ContactInterface $user,
-        readonly private Sanitizer $svgSanitizer,
+        private readonly WriteMediaRepositoryInterface $writeMediaRepository,
+        private readonly ReadMediaRepositoryInterface $readMediaRepository,
+        private readonly DataStorageEngineInterface $dataStorageEngine,
+        private readonly Sanitizer $svgSanitizer,
     ) {
     }
 
@@ -65,16 +67,6 @@ final class AddMedia
     public function __invoke(AddMediaRequest $request, AddMediaPresenterInterface $presenter): void
     {
         try {
-            if (! $this->user->hasTopologyRole(Contact::ROLE_ADMINISTRATION_PARAMETERS_IMAGES_RW)) {
-                $this->error(
-                    "User doesn't have sufficient rights to add a media", ['user_id' => $this->user->getId()]
-                );
-                $presenter->presentResponse(
-                    new ForbiddenResponse(MediaException::addNotAllowed()->getMessage())
-                );
-
-                return;
-            }
             $this->addMimeTypeFilter('image/png', 'image/gif', 'image/jpeg', 'image/svg+xml');
             [$mediasRecorded, $errors] = $this->addMedias($this->createMedias($request));
             $presenter->presentResponse($this->createResponse($mediasRecorded, $errors));
@@ -88,7 +80,7 @@ final class AddMedia
             $this->error($ex->getMessage(), ['trace' => $ex->getTraceAsString()]);
         }
     }
-    
+
     /**
      * @param string $mimeType
      */
@@ -98,7 +90,7 @@ final class AddMedia
             $this->fileExtensionsAllowed[] = $oneMimeType;
         }
     }
-    
+
     private function addMimeTypeFilter(string ...$mimeTypes): void
     {
         foreach ($mimeTypes as $mimeType) {
@@ -129,13 +121,17 @@ final class AddMedia
 
                 /** @var NewMedia $media */
                 if (! $this->readMediaRepository->existsByPath(
-                        $media->getDirectory() . DIRECTORY_SEPARATOR . $media->getFilename()
-                    )
+                    $media->getDirectory() . DIRECTORY_SEPARATOR . $media->getFilename()
+                )
                 ) {
                     $fileContent = $media->getData();
-                    if (array_key_exists('extension',$fileInfo) && $fileInfo['extension'] === 'svg') {
+                    if (array_key_exists('extension', $fileInfo) && $fileInfo['extension'] === 'svg') {
                         $this->svgSanitizer->minify(true);
                         $fileContent = $this->svgSanitizer->sanitize($fileContent);
+                    }
+                    if ($fileContent === false) {
+                        $errors[] = $this->createMediaError($media, MediaException::errorWhileAddingMedia()->getMessage());
+                        continue;
                     }
                     $media->setData($fileContent);
                     $hash = $media->hash();
@@ -146,7 +142,7 @@ final class AddMedia
                     ]);
                     $mediaRecorded[] = [
                         'id' => $this->writeMediaRepository->add(
-                            new NewMedia($media->getFilename(),$media->getDirectory(), $fileContent)
+                            new NewMedia($media->getFilename(), $media->getDirectory(), $fileContent)
                         ),
                         'filename' => $media->getFilename(),
                         'directory' => $media->getDirectory(),
@@ -194,7 +190,7 @@ final class AddMedia
      */
     private function createMedias(AddMediaRequest $request): \Iterator
     {
-        return new class($request->medias, $request->directory) implements \Iterator {
+        return new class ($request->medias, $request->directory) implements \Iterator {
             private int $position = 0;
 
             /**

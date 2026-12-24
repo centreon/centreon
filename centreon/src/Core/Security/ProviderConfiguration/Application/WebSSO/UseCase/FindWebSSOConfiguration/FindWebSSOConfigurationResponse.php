@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,11 +38,11 @@ final class FindWebSSOConfigurationResponse
     public array $blacklistClientAddresses;
 
     /** @var string|null */
-    public ?string $loginHeaderAttribute;
+    public ?string $loginHeaderAttribute = null;
 
     /** @var string|null */
-    public ?string $patternMatchingLogin;
+    public ?string $patternMatchingLogin = null;
 
     /** @var string|null */
-    public ?string $patternReplaceLogin;
+    public ?string $patternReplaceLogin = null;
 }

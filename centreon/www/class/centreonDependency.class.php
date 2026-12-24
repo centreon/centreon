@@ -1,43 +1,32 @@
 <?php
+
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
- /*
-  *  Class for manage dependencies
-  */
+/**
+ * Class
+ *
+ * @class CentreonDependency
+ */
 class CentreonDependency
 {
+    /** @var CentreonDB|null */
     protected $db = null;
 
     /**
@@ -64,12 +53,12 @@ class CentreonDependency
         	WHERE dsp.dependency_dep_id = dsc.dependency_dep_id';
         try {
             $res = $this->db->query($query);
-        } catch (\PDOException $e) {
-            return array();
+        } catch (PDOException $e) {
+            return [];
         }
-        $listServices = array();
+        $listServices = [];
         while ($row = $res->fetchRow()) {
-            $listServices[$row['parent_host_id'] . ";" . $row['parent_service_id'] . ";" . $row['child_host_id'] . ";" . $row['child_service_id']] = $row;
+            $listServices[$row['parent_host_id'] . ';' . $row['parent_service_id'] . ';' . $row['child_host_id'] . ';' . $row['child_service_id']] = $row;
         }
         if ($withSg) {
             $querySg = 'SELECT dsgp.servicegroup_sg_id as parent_sg, dsgc.servicegroup_sg_id as child_sg
@@ -77,7 +66,7 @@ class CentreonDependency
             	WHERE dsgp.dependency_dep_id = dsgc.dependency_dep_id';
             try {
                 $res = $this->db->query($querySg);
-            } catch (\PDOException $e) {
+            } catch (PDOException $e) {
                 return $listServices;
             }
             $sgObj = new CentreonServicegroups($this->db);
@@ -86,16 +75,12 @@ class CentreonDependency
                 $sgcs = $sgObj->getServiceGroupServices($row['child_sg']);
                 foreach ($sgps as $sgp) {
                     foreach ($sgcs as $sgc) {
-                        $listServices[$sgp[0] . ";" . $sgp[1] . ";" . $sgc[0] . ";" . $sgc[1]] = array(
-                            'parent_host_id' => $sgp[0],
-                            'parent_service_id' => $sgp[1],
-                            'child_host_id' => $sgc[0],
-                            'child_service_id' => $sgc[1]
-                        );
+                        $listServices[$sgp[0] . ';' . $sgp[1] . ';' . $sgc[0] . ';' . $sgc[1]] = ['parent_host_id' => $sgp[0], 'parent_service_id' => $sgp[1], 'child_host_id' => $sgc[0], 'child_service_id' => $sgc[1]];
                     }
                 }
             }
         }
+
         return $listServices;
     }
 
@@ -112,10 +97,10 @@ class CentreonDependency
         	WHERE dhp.dependency_dep_id = dhc.dependency_dep_id';
         try {
             $res = $this->db->query($query);
-        } catch (\PDOException $e) {
-            return array();
+        } catch (PDOException $e) {
+            return [];
         }
-        $listHosts = array();
+        $listHosts = [];
         while ($row = $res->fetchRow()) {
             $listHosts[$row['parent_host_id'] . ';' . $row['child_host_id']] = $row;
         }
@@ -125,7 +110,7 @@ class CentreonDependency
             	WHERE dhgp.dependency_dep_id = dhgc.dependency_dep_id';
             try {
                 $res = $this->db->query($queryHg);
-            } catch (\PDOException $e) {
+            } catch (PDOException $e) {
                 return $listHosts;
             }
             $hgObj = new CentreonHostgroups($this->db);
@@ -134,12 +119,12 @@ class CentreonDependency
                 $hgcs = $hgObj->getHostGroupHosts($row['child_hg']);
                 foreach ($hgps as $hgp) {
                     foreach ($hgcs as $hgc) {
-                        $listHosts[$hgp . ";" . $hgc] = array('parent_host_id' => $hgp,
-                                             'child_host_id' => $hgc);
+                        $listHosts[$hgp . ';' . $hgc] = ['parent_host_id' => $hgp, 'child_host_id' => $hgc];
                     }
                 }
             }
         }
+
         return $listHosts;
     }
 
@@ -151,19 +136,20 @@ class CentreonDependency
      */
     public function getHostService()
     {
-        $query = "SELECT dhp.host_host_id as parent_host_id, dsc.host_host_id as child_host_id,
+        $query = 'SELECT dhp.host_host_id as parent_host_id, dsc.host_host_id as child_host_id,
             dsc.service_service_id as child_service_id
         	FROM dependency_hostParent_relation dhp, dependency_serviceChild_relation dsc
-            WHERE dhp.dependency_dep_id = dsc.dependency_dep_id";
+            WHERE dhp.dependency_dep_id = dsc.dependency_dep_id';
         try {
             $res = $this->db->query($query);
-        } catch (\PDOException $e) {
-            return array();
+        } catch (PDOException $e) {
+            return [];
         }
-        $listHostService = array();
+        $listHostService = [];
         while ($row = $res->fetchRow()) {
             $listHostService[] = $row;
         }
+
         return $listHostService;
     }
 
@@ -175,19 +161,20 @@ class CentreonDependency
      */
     public function getServiceHost()
     {
-        $query = "SELECT dsp.host_host_id as parent_host_id, dsp.service_service_id as parent_service_id,
+        $query = 'SELECT dsp.host_host_id as parent_host_id, dsp.service_service_id as parent_service_id,
             dhc.host_host_id as child_host_id
             FROM dependency_serviceParent_relation dsp, dependency_hostChild_relation dhc
-            WHERE dsp.dependency_dep_id = dhc.dependency_dep_id";
+            WHERE dsp.dependency_dep_id = dhc.dependency_dep_id';
         try {
             $res = $this->db->query($query);
-        } catch (\PDOException $e) {
-            return array();
+        } catch (PDOException $e) {
+            return [];
         }
-        $listServiceHost = array();
+        $listServiceHost = [];
         while ($row = $res->fetchRow()) {
             $listServiceHost[] = $row;
         }
+
         return $listServiceHost;
     }
 
@@ -195,10 +182,12 @@ class CentreonDependency
      * Purge obsolete dependencies that are no longer used
      *
      * @param CentreonDB $db
+     *
+     * @throws PDOException
      */
-    public static function purgeObsoleteDependencies($db)
+    public static function purgeObsoleteDependencies($db): void
     {
-        $sql = "DELETE FROM dependency WHERE dep_id NOT IN (
+        $sql = 'DELETE FROM dependency WHERE dep_id NOT IN (
             SELECT DISTINCT dep.dependency_dep_id from (
                 SELECT dependency_dep_id FROM dependency_hostChild_relation
                 UNION
@@ -220,18 +209,17 @@ class CentreonDependency
                 union
                 SELECT dependency_dep_id FROM dependency_servicegroupParent_relation
             ) dep
-        )";
+        )';
         $db->query($sql);
     }
-    
+
     /**
-     *
-     * @param integer $field
+     * @param int $field
      * @return array
      */
     public static function getDefaultValuesParameters($field)
     {
-        $parameters = array();
+        $parameters = [];
         $parameters['currentObject']['table'] = 'host';
         $parameters['currentObject']['id'] = 'host_id';
         $parameters['currentObject']['name'] = 'host_name';
@@ -344,7 +332,7 @@ class CentreonDependency
                 $parameters['relationObject']['comparator'] = 'dependency_dep_id';
                 break;
         }
-        
+
         return $parameters;
     }
 }

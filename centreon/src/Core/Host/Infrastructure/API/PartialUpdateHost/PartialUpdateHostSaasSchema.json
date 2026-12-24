@@ -5,13 +5,15 @@
     "additionalProperties": false,
     "properties": {
         "name": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
         },
         "alias": {
             "type": [
                 "null",
                 "string"
-            ]
+            ],
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
         },
         "snmp_version": {
             "type": [
@@ -29,7 +31,8 @@
             "type": [
                 "null",
                 "string"
-            ]
+            ],
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
         },
         "timezone_id": {
             "type": [
@@ -43,7 +46,55 @@
                 "integer"
             ]
         },
+        "check_command_id": {
+            "type": [
+                "null",
+                "integer"
+            ]
+        },
+        "check_command_args": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
         "check_timeperiod_id": {
+            "type": [
+                "null",
+                "integer"
+            ]
+        },
+        "freshness_checked": {
+            "type": [
+                "null",
+                "integer"
+            ],
+            "enum": [
+                null,
+                0,
+                1,
+                2
+            ]
+        },
+        "freshness_threshold": {
+            "type": [
+                "null",
+                "integer"
+            ]
+        },
+        "event_handler_enabled": {
+            "type": [
+                "null",
+                "integer"
+            ],
+            "enum": [
+                null,
+                0,
+                1,
+                2
+            ]
+        },
+        "event_handler_command_id": {
             "type": [
                 "null",
                 "integer"
@@ -53,19 +104,22 @@
             "type": [
                 "null",
                 "string"
-            ]
+            ],
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
         },
         "note": {
             "type": [
                 "null",
                 "string"
-            ]
+            ],
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
         },
         "action_url": {
             "type": [
                 "null",
                 "string"
-            ]
+            ],
+            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
         },
         "is_activated": {
             "type": [
@@ -102,6 +156,12 @@
                     "description"
                 ],
                 "properties": {
+                    "id": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ]
+                    },
                     "name": {
                         "type": "string"
                     },
@@ -161,5 +221,3 @@
         }
     }
 }
-
-

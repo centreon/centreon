@@ -1,27 +1,30 @@
-import { useAtomValue } from 'jotai';
-import { makeStyles } from 'tss-react/mui';
-import { equals } from 'ramda';
-import { useTranslation } from 'react-i18next';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
-import timezone from 'dayjs/plugin/timezone';
-
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+/** biome-ignore-all lint/a11y/useAriaPropsSupportedByRole: need it */
 import { Typography } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 
-import { userAtom } from '@centreon/ui-context';
+import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
+import { useAtomValue } from 'jotai';
+import { equals } from 'ramda';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
 
+import { useLocale } from '../../../utils';
 import DateTimePickerInput from '../../DateTimePickerInput';
+import { isInvalidDate } from '../../helpers';
 import {
   CustomTimePeriodProperty,
-  DateTimePickerInputModel
+  type DateTimePickerInputModel
 } from '../../models';
 import { errorTimePeriodAtom } from '../../timePeriodsAtoms';
-
 import ErrorText from './ErrorText';
-import { PickersData, PickersStartEndDateDirection } from './models';
-import { PickersStartEndDateModel } from './usePickersStartEndDate';
+import {
+  PickersStartEndDateDirection,
+  type PickersStartEndDateProps
+} from './models';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -36,9 +39,6 @@ const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(1),
     justifyItems: 'center',
     padding: 0
-  },
-  horizontalError: {
-    textAlign: 'left'
   },
   row: {
     alignItems: 'center',
@@ -81,24 +81,13 @@ const PickerDateWithLabel = ({
         changeDate={changeDate}
         date={date}
         disabled={disabled}
-        maxDate={maxDate}
-        minDate={minDate}
+        maxDate={maxDate as (Date & Dayjs) | undefined}
+        minDate={minDate as (Date & Dayjs) | undefined}
         property={property}
       />
     </div>
   );
 };
-
-interface DisabledPicker {
-  isDisabledEndPicker?: boolean;
-  isDisabledStartPicker?: boolean;
-}
-type PickersDate = Pick<PickersData, 'rangeEndDate' | 'rangeStartDate'>;
-
-interface Props extends PickersDate, PickersStartEndDateModel {
-  direction?: PickersStartEndDateDirection;
-  disabled?: DisabledPicker;
-}
 
 const PickersStartEndDate = ({
   startDate,
@@ -107,33 +96,28 @@ const PickersStartEndDate = ({
   changeDate,
   rangeStartDate,
   rangeEndDate,
-  direction = PickersStartEndDateDirection.column
-}: Props): JSX.Element => {
-  const { classes, cx } = useStyles();
-
-  const { locale } = useAtomValue(userAtom);
+  direction = PickersStartEndDateDirection.column,
+  className
+}: PickersStartEndDateProps): JSX.Element => {
+  const locale = useLocale();
   const error = useAtomValue(errorTimePeriodAtom);
+  const isError = error || isInvalidDate({ endDate, startDate });
 
   const maxStart = rangeStartDate?.max || endDate;
   const minStart = rangeStartDate?.min;
   const maxEnd = rangeEndDate?.max;
   const minEnd = rangeEndDate?.min || startDate;
 
-  const styleContainer = equals(direction, PickersStartEndDateDirection.column)
-    ? classes.verticalDirection
-    : classes.horizontalDirection;
-
-  const isHorizontalDirection = equals(
-    direction,
-    PickersStartEndDateDirection.row
-  );
+  const isColumn = equals(direction, PickersStartEndDateDirection.column);
 
   return (
     <LocalizationProvider
       adapterLocale={locale.substring(0, 2)}
       dateAdapter={AdapterDayjs}
     >
-      <div className={styleContainer}>
+      <div
+        className={`flex ${isColumn ? 'flex-col justify-center' : 'flex-row items-center py-2 px-4'} gap-2 ${className}`}
+      >
         <PickerDateWithLabel
           changeDate={changeDate}
           date={startDate}
@@ -156,12 +140,10 @@ const PickersStartEndDate = ({
         />
       </div>
 
-      {error && (
+      {isError && (
         <ErrorText
           message="The end date must be greater than the start date"
-          style={cx(classes.error, {
-            [classes.horizontalError]: isHorizontalDirection
-          })}
+          style="text-center"
         />
       )}
     </LocalizationProvider>

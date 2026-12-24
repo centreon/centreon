@@ -9,7 +9,7 @@ interface DataToUseForCheckForm {
 const millisecondsValueForSixMonth = 15901200;
 const millisecondsValueForFourHour = 14400;
 
-const initializeConfigACLAndGetLoginPage = (): Cypress.Chainable => {
+const initializeConfigAclAndGetLoginPage = (): Cypress.Chainable => {
   return cy
     .executeCommandsViaClapi(
       'resources/clapi/config-ACL/local-authentication-acl-user.json'
@@ -70,11 +70,11 @@ const checkDefaultsValueForm: Array<DataToUseForCheckForm> = [
     value: ''
   },
   {
-    selector: '#PasswordexpiresafterpasswordExpirationexpirationDelayMonth',
+    selector: '[data-testid="local_passwordExpirationMonths"]',
     value: '5'
   },
   {
-    selector: '#PasswordexpiresafterpasswordExpirationexpirationDelayDay',
+    selector: '[data-testid="local_passwordExpirationDays"]',
     value: '27'
   },
   {
@@ -87,11 +87,11 @@ const checkDefaultsValueForm: Array<DataToUseForCheckForm> = [
     value: ''
   },
   {
-    selector: '#MinimumtimebetweenpasswordchangesdelayBeforeNewPasswordDay',
+    selector: '[data-testid="local_timeBetweenPasswordChangesDays"]',
     value: '0'
   },
   {
-    selector: '#MinimumtimebetweenpasswordchangesdelayBeforeNewPasswordHour',
+    selector: '[data-testid="local_timeBetweenPasswordChangesHours"]',
     value: '1'
   },
   {
@@ -103,26 +103,23 @@ const checkDefaultsValueForm: Array<DataToUseForCheckForm> = [
     value: '5'
   },
   {
-    selector:
-      '#TimethatmustpassbeforenewconnectionisallowedblockingDurationDay',
+    selector: '[data-testid="local_blockingDurationDays"]',
     value: '0'
   },
   {
-    selector:
-      '#TimethatmustpassbeforenewconnectionisallowedblockingDurationHour',
+    selector: '[data-testid="local_blockingDurationHours"]',
     value: '0'
   },
   {
-    selector:
-      '#TimethatmustpassbeforenewconnectionisallowedblockingDurationMinute',
+    selector: '[data-testid="local_blockingDurationMinutes"]',
     value: '15'
   }
 ];
 
 export {
-  millisecondsValueForSixMonth,
-  millisecondsValueForFourHour,
-  initializeConfigACLAndGetLoginPage,
   checkDefaultsValueForm,
-  DataToUseForCheckForm
+  type DataToUseForCheckForm,
+  initializeConfigAclAndGetLoginPage,
+  millisecondsValueForFourHour,
+  millisecondsValueForSixMonth
 };

@@ -1,8 +1,7 @@
 import { always, cond, equals } from 'ramda';
 
-import { LoadingSkeleton } from '../..';
-
-import { InputProps, InputType } from './models';
+import LoadingSkeleton from '../../LoadingSkeleton';
+import { type InputProps, InputType } from './models';
 
 const getSkeleton = cond<Array<InputType>, JSX.Element>([
   [
@@ -12,6 +11,10 @@ const getSkeleton = cond<Array<InputType>, JSX.Element>([
   [
     equals(InputType.Radio) as (b: InputType) => boolean,
     always(<LoadingSkeleton height={104} />)
+  ],
+  [
+    equals(InputType.SegmentedButtons) as (b: InputType) => boolean,
+    always(<LoadingSkeleton height={56} />)
   ],
   [
     equals(InputType.Text) as (b: InputType) => boolean,
@@ -47,6 +50,10 @@ const getSkeleton = cond<Array<InputType>, JSX.Element>([
   ],
   [
     equals(InputType.Custom) as (b: InputType) => boolean,
+    always(<LoadingSkeleton height={52} />)
+  ],
+  [
+    equals(InputType.IconSelector) as (b: InputType) => boolean,
     always(<LoadingSkeleton height={52} />)
   ]
 ]);

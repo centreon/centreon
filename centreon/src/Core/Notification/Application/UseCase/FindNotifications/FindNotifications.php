@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,12 +30,13 @@ use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Centreon\Infrastructure\RequestParameters\RequestParametersTranslatorException;
 use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
+use Core\Contact\Domain\AdminResolver;
 use Core\Notification\Application\Exception\NotificationException;
 use Core\Notification\Application\Repository\NotificationResourceRepositoryInterface;
 use Core\Notification\Application\Repository\NotificationResourceRepositoryProviderInterface;
 use Core\Notification\Application\Repository\ReadNotificationRepositoryInterface;
+use Core\Notification\Domain\Model\Channel;
 use Core\Notification\Domain\Model\Notification;
-use Core\Notification\Domain\Model\NotificationChannel;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
 
 final class FindNotifications
@@ -48,11 +49,13 @@ final class FindNotifications
         private readonly NotificationResourceRepositoryProviderInterface $repositoryProvider,
         private readonly ReadAccessGroupRepositoryInterface $readAccessGroupRepository,
         private readonly RequestParametersInterface $requestParameters,
+        private readonly AdminResolver $adminResolver,
     ) {
     }
 
     public function __invoke(FindNotificationsPresenterInterface $presenter): void
     {
+        $this->info('Search for notifications', ['request_parameter' => $this->requestParameters->toArray()]);
         if (
             ! $this->user->hasTopologyRole(Contact::ROLE_CONFIGURATION_NOTIFICATIONS_READ_WRITE)
         ) {
@@ -68,27 +71,23 @@ final class FindNotifications
         }
 
         try {
-            $this->info('Search for notifications');
             $notifications = $this->notificationRepository->findAll($this->requestParameters);
-            if (empty($notifications)) {
+            if ($notifications === []) {
                 $presenter->presentResponse(new FindNotificationsResponse());
 
                 return;
             }
 
-            $notificationsIds = [];
-            foreach ($notifications as $notification) {
-                $notificationsIds[] = $notification->getId();
-            }
+            $notificationsIds = array_map(fn (Notification $notification) => $notification->getId(), $notifications);
             $this->info(
                 'Retrieving notification channels for notifications',
                 ['notifications' => implode(', ', $notificationsIds)]
             );
             $notificationChannelByNotifications = $this->notificationRepository
-                ->findNotificationChannelsByNotificationIds(
-                    $notificationsIds
-                );
-            $notificationCounts = $this->getCountByNotifications($notificationsIds);
+                ->findNotificationChannelsByNotificationIds($notificationsIds);
+
+            $notificationCounts = $this->countUsersAndResourcesPerNotification($notificationsIds);
+
             $presenter->presentResponse(
                 $this->createResponse($notifications, $notificationCounts, $notificationChannelByNotifications)
             );
@@ -104,7 +103,7 @@ final class FindNotifications
     }
 
     /**
-     * Retrieve the count of users, hostgroup resources, servicegroup resources for the listed notifications.
+     * Counts the number of users, host groups and service groups for given notifications.
      *
      * @param non-empty-array<int> $notificationsIds
      *
@@ -112,22 +111,40 @@ final class FindNotifications
      *
      * @return NotificationCounts
      */
-    private function getCountByNotifications(array $notificationsIds): NotificationCounts
+    private function countUsersAndResourcesPerNotification(array $notificationsIds): NotificationCounts
     {
-        $this->info('Retrieving user counts for notifications', ['notification' => implode(', ', $notificationsIds)]);
-        $notificationsUsersCount = $this->notificationRepository->findUsersCountByNotificationIds(
-            $notificationsIds
+        $this->debug(
+            'Retrieving user counts for notifications',
+            ['notification' => implode(', ', $notificationsIds)]
         );
+
+        $isAdmin = $this->adminResolver->isAdmin($this->user);
+
+        if ($isAdmin === true) {
+            $numberOfUsers = $this->notificationRepository->countContactsByNotificationIds($notificationsIds);
+        } else {
+            $accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
+            $numberOfUsers = $this->notificationRepository->countContactsByNotificationIdsAndAccessGroup(
+                $notificationsIds,
+                $this->user,
+                $accessGroups
+            );
+        }
+        $this->debug(sprintf('Found %d users for notifications', count($numberOfUsers)));
 
         $repositories = $this->repositoryProvider->getRepositories();
 
-        if (! $this->user->isAdmin()) {
-            $resourcesCount = $this->getResourcesCountWithACL($repositories, $notificationsIds);
-        } else {
-            $resourcesCount = $this->getResourcesCountForAdmin($repositories, $notificationsIds);
-        }
+        $this->debug(
+            'Retrieving resource counts for notifications',
+            ['notification' => implode(', ', $notificationsIds)]
+        );
+        $numberOfResources = $isAdmin === true
+            ? $this->countResourcesForAdmin($repositories, $notificationsIds)
+            : $this->countResourcesWithACL($repositories, $notificationsIds);
 
-        return new NotificationCounts($notificationsUsersCount, $resourcesCount);
+        $this->debug(sprintf('Found %d resources for notifications', count($numberOfResources)));
+
+        return new NotificationCounts($numberOfUsers, $numberOfResources);
     }
 
     /**
@@ -140,14 +157,17 @@ final class FindNotifications
      *
      * @return array<string, array<int,int>>
      */
-    private function getResourcesCountWithACL(array $repositories, array $notificationsIds): array
+    private function countResourcesWithACL(array $repositories, array $notificationsIds): array
     {
-        $this->info('Retrieving ACLs for user', ['user' => $this->user->getId()]);
+        $this->info(
+            'Retrieving host group resource counts for a non-admin user',
+            ['user' => $this->user->getId()]
+        );
         $accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
 
         $resourcesCount = [];
         foreach ($repositories as $repository) {
-            $count = $repository->findResourcesCountByNotificationIdsAndAccessGroups($notificationsIds, $accessGroups);
+            $count = $repository->countResourcesByNotificationIdsAndAccessGroups($notificationsIds, $accessGroups);
             $resourcesCount[$repository->resourceType()] = $count;
         }
 
@@ -164,12 +184,12 @@ final class FindNotifications
      *
      * @return array<string, array<int,int>>
      */
-    private function getResourcesCountForAdmin(array $repositories, array $notificationsIds): array
+    private function countResourcesForAdmin(array $repositories, array $notificationsIds): array
     {
-        $this->info('Retrieving hostgroup resource counts for an admin user', ['user' => $this->user->getId()]);
+        $this->info('Retrieving host group resource counts for an admin user', ['user' => $this->user->getId()]);
         $resourcesCount = [];
         foreach ($repositories as $repository) {
-            $count = $repository->findResourcesCountByNotificationIds($notificationsIds);
+            $count = $repository->countResourcesByNotificationIds($notificationsIds);
             $resourcesCount[$repository->resourceType()] = $count;
         }
 
@@ -181,14 +201,14 @@ final class FindNotifications
      *
      * @param Notification[] $notifications
      * @param NotificationCounts $notificationCounts
-     * @param array<int, NotificationChannel[]> $notificationChannelByNotifications
+     * @param array<int, Channel[]> $notificationChannelByNotifications
      *
      * @return FindNotificationsResponse
      */
     private function createResponse(
         array $notifications,
         NotificationCounts $notificationCounts,
-        array $notificationChannelByNotifications
+        array $notificationChannelByNotifications,
     ): FindNotificationsResponse {
         $response = new FindNotificationsResponse();
 
@@ -213,7 +233,7 @@ final class FindNotifications
             }
             $notificationDto->timeperiodId = $notification->getTimePeriod()->getId();
             $notificationDto->timeperiodName = $notification->getTimePeriod()->getName();
-            $notificationDto->notificationChannels = $notificationChannelByNotifications[$notification->getId()];
+            $notificationDto->notificationChannels = $notificationChannelByNotifications[$notification->getId()] ?? [];
 
             $notificationDtos[] = $notificationDto;
         }

@@ -1,87 +1,75 @@
 <?php
+
 /*
- * Copyright 2005-2015 CENTREON
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give CENTREON
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of CENTREON choice, provided that
- * CENTREON also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
+
+use Pimple\Container;
 
 /**
  * Abstract Centreon Object class
  */
 abstract class Centreon_ObjectRt
 {
-    /**
-     * Database Connector
-     */
+    /** @var string a column name, optionally qualified by a table name */
+    private const COLUMN_IDENTIFIER_PATTERN = '/^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)?$/';
+
+    /** @var string a select-list item: `*`, a column (optionally qualified and aliased) or the max() of a column */
+    private const SELECT_ITEM_PATTERN = '/^(\*|[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)?( as [a-zA-Z_][a-zA-Z0-9_]*)?|max\([a-zA-Z_][a-zA-Z0-9_]*\))$/i';
+
+    /** Database Connector */
     protected $dbMon;
 
-    /**
-     * Table name of the object
-     */
+    /** Table name of the object */
     protected $table = null;
 
-    /**
-     * Primary key name
-     */
+    /** Primary key name */
     protected $primaryKey = null;
 
-    /**
-     * Unique label field
-     */
+    /** Unique label field */
     protected $uniqueLabelField = null;
 
     /**
-     * Constructor
+     * Centreon_ObjectRt constructor
      *
-     * @return void
+     * @param Container $dependencyInjector
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         $this->dbMon = $dependencyInjector['realtime_db'];
     }
 
     /**
-     * Get result from sql query
+     * Generic method that allows to retrieve object ids
+     * from another object parameter
      *
-     * @param string $sqlQuery
-     * @param array $sqlParams
-     * @param string $fetchMethod
+     * @param string $name
+     * @param array $args
+     * @throws Exception
      * @return array
      */
-    protected function getResult($sqlQuery, $sqlParams = array(), $fetchMethod = "fetchAll")
+    public function __call($name, $args)
     {
-        $res = $this->dbMon->query($sqlQuery, $sqlParams);
-        $result = $res->{$fetchMethod}();
+        if (preg_match('/^getIdBy([a-zA-Z0-9_]+)/', $name, $matches)) {
+            return $this->getIdByParameter($matches[1], $args);
+        }
 
-        return $result;
+        throw new Exception('Unknown method');
     }
 
     /**
@@ -94,12 +82,16 @@ abstract class Centreon_ObjectRt
     public function getParameters($objectId, $parameterNames)
     {
         if (is_array($parameterNames)) {
-            $params = implode(",", $parameterNames);
+            $params = implode(',', array_map([$this, 'sanitizeSelectItem'], $parameterNames));
         } else {
-            $params = $parameterNames;
+            $params = $parameterNames !== '*' ? $this->sanitizeSelectItem($parameterNames) : $parameterNames;
         }
-        $sql = "SELECT $params FROM $this->table WHERE $this->primaryKey = ?";
-        return $this->getResult($sql, array($objectId), "fetch");
+        $sql = "SELECT {$params} FROM {$this->table} WHERE {$this->primaryKey} = :objectId";
+        $stmt = $this->dbMon->prepare($sql);
+        $stmt->bindValue(':objectId', $objectId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetch();
     }
 
     /**
@@ -114,49 +106,58 @@ abstract class Centreon_ObjectRt
      * @param string $sort
      * @param array $filters
      * @param string $filterType
-     * @return array
      * @throws Exception
+     * @return array
      */
     public function getList(
-        $parameterNames = "*",
+        $parameterNames = '*',
         $count = -1,
         $offset = 0,
         $order = null,
-        $sort = "ASC",
-        $filters = array(),
-        $filterType = "OR"
+        $sort = 'ASC',
+        $filters = [],
+        $filterType = 'OR',
     ) {
-        if ($filterType != "OR" && $filterType != "AND") {
+        if ($filterType != 'OR' && $filterType != 'AND') {
             throw new Exception('Unknown filter type');
         }
         if (is_array($parameterNames)) {
-            $params = implode(",", $parameterNames);
+            $params = implode(',', array_map([$this, 'sanitizeSelectItem'], $parameterNames));
         } else {
-            $params = $parameterNames;
+            $params = $parameterNames !== '*' ? $this->sanitizeSelectItem($parameterNames) : $parameterNames;
         }
-        $sql = "SELECT $params FROM $this->table ";
-        $filterTab = array();
-        if (count($filters)) {
-            foreach ($filters as $key => $rawvalue) {
-                if (!count($filterTab)) {
-                    $sql .= " WHERE $key LIKE ? ";
-                } else {
-                    $sql .= " $filterType $key LIKE ? ";
-                }
-                $value = trim($rawvalue);
-                $value = str_replace("\\", "\\\\", $value);
-                $value = str_replace("_", "\_", $value);
-                $value = str_replace(" ", "\ ", $value);
-                $filterTab[] = $value;
-            }
+        $sql = "SELECT {$params} FROM {$this->table} ";
+        $bindParams = [];
+        $filterIndex = 0;
+        $whereClauses = [];
+        foreach ($filters as $key => $rawvalue) {
+            $key = $this->sanitizeColumnIdentifier($key);
+            $paramName = ':filter_' . $filterIndex++;
+            $value = trim($rawvalue);
+            $value = str_replace('\\', '\\\\', $value);
+            $value = str_replace('_', "\_", $value);
+            $value = str_replace(' ', "\ ", $value);
+            $whereClauses[] = "{$key} LIKE {$paramName}";
+            $bindParams[$paramName] = $value;
         }
-        if (isset($order) && isset($sort) && (strtoupper($sort) == "ASC" || strtoupper($sort) == "DESC")) {
-            $sql .= " ORDER BY $order $sort ";
+        if ($whereClauses !== []) {
+            $sql .= ' WHERE ' . implode(" {$filterType} ", $whereClauses);
+        }
+        if (isset($order, $sort) && (strtoupper($sort) == 'ASC' || strtoupper($sort) == 'DESC')) {
+            $order = $this->sanitizeOrderByColumns($order);
+            $sql .= " ORDER BY {$order} {$sort} ";
         }
         if (isset($count) && $count != -1) {
             $sql = $this->dbMon->limit($sql, $count, $offset);
         }
-        return $this->getResult($sql, $filterTab, "fetchAll");
+
+        $stmt = $this->dbMon->prepare($sql);
+        foreach ($bindParams as $paramName => $paramValue) {
+            $stmt->bindValue($paramName, $paramValue);
+        }
+        $stmt->execute();
+
+        return $stmt->fetchAll();
     }
 
     /**
@@ -167,47 +168,37 @@ abstract class Centreon_ObjectRt
      * @param array $paramValues
      * @return array
      */
-    public function getIdByParameter($paramName, $paramValues = array())
+    public function getIdByParameter($paramName, $paramValues = [])
     {
-        $sql = "SELECT $this->primaryKey FROM $this->table WHERE ";
-        $condition = "";
-        if (!is_array($paramValues)) {
-            $paramValues = array($paramValues);
+        $paramName = $this->sanitizeColumnIdentifier($paramName);
+        if (! is_array($paramValues)) {
+            $paramValues = [$paramValues];
         }
-        foreach ($paramValues as $val) {
-            if ($condition != "") {
-                $condition .= " OR ";
-            }
-            $condition .= $paramName . " = ? ";
+        if ($paramValues === []) {
+            return [];
         }
-        if ($condition) {
-            $sql .= $condition;
-            $rows = $this->getResult($sql, $paramValues, "fetchAll");
-            $tab = array();
-            foreach ($rows as $val) {
-                $tab[] = $val[$this->primaryKey];
-            }
-            return $tab;
-        }
-        return array();
-    }
 
-    /**
-     * Generic method that allows to retrieve object ids
-     * from another object parameter
-     *
-     * @param string $name
-     * @param array $args
-     * @return array
-     * @throws Exception
-     */
-    public function __call($name, $args)
-    {
-        if (preg_match('/^getIdBy([a-zA-Z0-9_]+)/', $name, $matches)) {
-            return $this->getIdByParameter($matches[1], $args);
-        } else {
-            throw new Exception('Unknown method');
+        $conditions = [];
+        $bindParams = [];
+        foreach ($paramValues as $index => $val) {
+            $paramKey = ':val_' . $index;
+            $conditions[] = $paramName . ' = ' . $paramKey;
+            $bindParams[$paramKey] = $val;
         }
+
+        $sql = "SELECT {$this->primaryKey} FROM {$this->table} WHERE " . implode(' OR ', $conditions);
+        $stmt = $this->dbMon->prepare($sql);
+        foreach ($bindParams as $paramKey => $paramValue) {
+            $stmt->bindValue($paramKey, $paramValue);
+        }
+        $stmt->execute();
+
+        $tab = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $tab[] = $row[$this->primaryKey];
+        }
+
+        return $tab;
     }
 
     /**
@@ -238,5 +229,104 @@ abstract class Centreon_ObjectRt
     public function getTableName()
     {
         return $this->table;
+    }
+
+    /**
+     * @throws InvalidArgumentException
+     */
+    protected function sanitizeIdentifier(string $name): string
+    {
+        $name = trim(trim($name), '`');
+        if ($name === '' || preg_match('/[;\'"\\\\#]|--|\/\*/', $name) === 1) {
+            throw new InvalidArgumentException("Invalid identifier: {$name}");
+        }
+
+        return $name;
+    }
+
+    /**
+     * Validate a value used as a single column reference in a generated statement.
+     *
+     * sanitizeIdentifier() only rejects a set of characters, which still leaves
+     * room for anything else the SQL parser accepts. This accepts nothing but a
+     * column name, optionally qualified by a table name. Use it wherever the
+     * value is known to designate exactly one column: filter keys, relation keys
+     * and the column of getIdByParameter(). Select lists and ORDER BY lists take
+     * other shapes and have their own validation.
+     *
+     * @throws InvalidArgumentException
+     * @return string
+     */
+    protected function sanitizeColumnIdentifier(string $name): string
+    {
+        $name = $this->sanitizeIdentifier($name);
+        if (preg_match(self::COLUMN_IDENTIFIER_PATTERN, $name) !== 1) {
+            throw new InvalidArgumentException("Invalid column identifier: {$name}");
+        }
+
+        return $name;
+    }
+
+    /**
+     * Validate one item of a select list.
+     *
+     * Select lists carry more than column names: an alias (`host_name as host`),
+     * the max() of a column, or `*`. This accepts those shapes and nothing else,
+     * so that a select list never takes an arbitrary expression.
+     *
+     * @throws InvalidArgumentException
+     * @return string
+     */
+    protected function sanitizeSelectItem(string $name): string
+    {
+        $name = $this->sanitizeIdentifier($name);
+        if (preg_match(self::SELECT_ITEM_PATTERN, $name) !== 1) {
+            throw new InvalidArgumentException("Invalid select item: {$name}");
+        }
+
+        return $name;
+    }
+
+    /**
+     * Validate an ORDER BY column list and return it ready for interpolation.
+     *
+     * The list is validated column by column: sanitizeIdentifier() strips the
+     * backticks of the whole string, so applying it to a comma-separated list
+     * would unbalance the quoting of the individual columns. Backtick quoting is
+     * preserved per column, which callers rely on for reserved words such as
+     * `order`.
+     *
+     * @throws InvalidArgumentException
+     * @return string
+     */
+    protected function sanitizeOrderByColumns(string $order): string
+    {
+        $orderColumns = [];
+        foreach (explode(',', $order) as $orderColumn) {
+            $orderColumn = trim($orderColumn);
+            $isQuoted = str_starts_with($orderColumn, '`') && str_ends_with($orderColumn, '`');
+            $orderColumn = $this->sanitizeIdentifier($orderColumn);
+            if (preg_match(self::COLUMN_IDENTIFIER_PATTERN, $orderColumn) !== 1) {
+                throw new InvalidArgumentException("Invalid order column: {$orderColumn}");
+            }
+            $orderColumns[] = $isQuoted ? "`{$orderColumn}`" : $orderColumn;
+        }
+
+        return implode(',', $orderColumns);
+    }
+
+    /**
+     * Get result from sql query
+     *
+     * @param string $sqlQuery
+     * @param array $sqlParams
+     * @param string $fetchMethod
+     * @return array
+     */
+    protected function getResult($sqlQuery, $sqlParams = [], $fetchMethod = 'fetchAll')
+    {
+        $res = $this->dbMon->query($sqlQuery, $sqlParams);
+
+        return $res->{$fetchMethod}();
     }
 }

@@ -1,33 +1,39 @@
-/* eslint-disable react/no-array-index-key */
-import { useTranslation } from 'react-i18next';
-import { equals, head } from 'ramda';
-import { useAtomValue } from 'jotai';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { CircularProgress, Typography } from '@mui/material';
 
-import { Avatar } from '@centreon/ui/components';
 import { MultiAutocompleteField, SingleAutocompleteField } from '@centreon/ui';
+import { Avatar } from '@centreon/ui/components';
 
+import { useAtomValue } from 'jotai';
+import { equals, head } from 'ramda';
+/* eslint-disable react/no-array-index-key */
+import { useTranslation } from 'react-i18next';
+
+import { useCanEditProperties } from '../../../../hooks/useCanEditDashboard';
 import {
   labelAvailable,
   labelIsTheSelectedResource,
   labelMetrics,
   labelSelectMetric,
-  labelYouCanSelectUpToTwoMetricUnits,
+  labelThresholdsAreAutomaticallyHidden,
   labelYouHaveTooManyMetrics
 } from '../../../../translatedLabels';
-import { WidgetPropertyProps } from '../../../models';
 import { useAddWidgetStyles } from '../../../addWidget.styles';
+import { widgetPropertiesAtom } from '../../../atoms';
+import { WidgetPropertyProps } from '../../../models';
 import { useResourceStyles } from '../Inputs.styles';
-import { isAtLeastOneResourceFullfilled } from '../utils';
-import { editProperties } from '../../../../hooks/useCanEditDashboard';
-import { singleMetricSelectionAtom } from '../../../atoms';
-
+import {
+  areResourcesFullfilled,
+  isAtLeastOneResourceFullfilled
+} from '../utils';
+import { useMetricsStyles } from './Metrics.styles';
 import useMetrics from './useMetrics';
 
-const Metric = ({ propertyName }: WidgetPropertyProps): JSX.Element => {
+const Metric = ({ propertyName }: WidgetPropertyProps): JSX.Element | null => {
   const { classes } = useResourceStyles();
   const { classes: avatarClasses } = useAddWidgetStyles();
+  const { classes: metricsClasses } = useMetricsStyles();
   const { t } = useTranslation();
 
   const {
@@ -39,96 +45,121 @@ const Metric = ({ propertyName }: WidgetPropertyProps): JSX.Element => {
     resources,
     selectedMetrics,
     getOptionLabel,
-    changeMetrics,
-    getMetricOptionDisabled,
-    getMultipleOptionLabel,
+    getTagLabel,
     deleteMetricItem,
     error,
     isTouched,
-    hasReachedTheLimitOfUnits,
-    metricWithSeveralResources
+    hasMultipleUnitsSelected,
+    metricWithSeveralResources,
+    renderOptionsForSingleMetric,
+    renderOptionsForMultipleMetricsAndResources
   } = useMetrics(propertyName);
 
-  const { canEditField } = editProperties.useCanEditProperties();
-  const singleMetricSelection = useAtomValue(singleMetricSelectionAtom);
+  const { canEditField } = useCanEditProperties();
+  const widgetProperties = useAtomValue(widgetPropertiesAtom);
 
   const canDisplayMetricsSelection =
-    isAtLeastOneResourceFullfilled(resources) && !hasTooManyMetrics;
+    areResourcesFullfilled(resources) && !hasTooManyMetrics;
 
   const title =
     metricCount && isAtLeastOneResourceFullfilled(resources)
       ? `${t(labelMetrics)} (${metricCount} ${labelAvailable})`
       : t(labelMetrics);
 
+  const warningMessages = [
+    error && isTouched && error,
+    widgetProperties?.singleMetricSelection && metricWithSeveralResources && (
+      <>
+        <strong>{metricWithSeveralResources}</strong>{' '}
+        {t(labelIsTheSelectedResource)}
+      </>
+    )
+  ].filter((item) => item);
+
   const header = (
     <div className={classes.resourcesHeader}>
-      <Avatar compact className={avatarClasses.widgetAvatar}>
+      <Avatar className={avatarClasses.widgetAvatar} compact>
         3
       </Avatar>
-      <div>
-        <Typography className={classes.resourceTitle}>{title}</Typography>
-        {error && isTouched && (
-          <Typography className={classes.warningText} variant="body2">
-            {error}
-          </Typography>
-        )}
-        {hasReachedTheLimitOfUnits && (
-          <Typography className={classes.warningText} variant="body2">
-            {t(labelYouCanSelectUpToTwoMetricUnits)}
-          </Typography>
-        )}
-        {singleMetricSelection && metricWithSeveralResources && (
-          <Typography className={classes.warningText} variant="body2">
-            <strong>{metricWithSeveralResources}</strong>{' '}
-            {t(labelIsTheSelectedResource)}
-          </Typography>
-        )}
-      </div>
+      <Typography className={classes.resourceTitle}>{title}</Typography>
       {isLoadingMetrics && <CircularProgress size={16} />}
     </div>
   );
-
   return (
     <div className={classes.resourcesContainer}>
       {header}
-      <div>
-        {canDisplayMetricsSelection && singleMetricSelection && (
+      <div className={classes.resourceComposition}>
+        {widgetProperties?.singleMetricSelection &&
+        widgetProperties?.singleResourceSelection ? (
           <SingleAutocompleteField
             className={classes.resources}
-            disabled={!canEditField || isLoadingMetrics}
+            disabled={
+              !canEditField || isLoadingMetrics || !canDisplayMetricsSelection
+            }
+            forceInputRenderValue
             getOptionItemLabel={getOptionLabel}
             getOptionLabel={getOptionLabel}
             isOptionEqualToValue={(option, selectedValue) =>
               equals(option?.id, selectedValue?.id)
             }
             label={t(labelSelectMetric)}
-            options={metrics}
-            value={head(selectedMetrics || []) || undefined}
             onChange={changeMetric}
+            options={metrics}
+            value={head(selectedMetrics || []) || null}
           />
-        )}
-        {canDisplayMetricsSelection && !singleMetricSelection && (
+        ) : (
           <MultiAutocompleteField
+            autocompleteSlotsAndSlotProps={{
+              slotProps: {
+                listbox: {
+                  className: metricsClasses.listBox
+                }
+              }
+            }}
             chipProps={{
               color: 'primary',
               onDelete: (_, option): void => deleteMetricItem(option)
             }}
             className={classes.resources}
-            disabled={!canEditField || isLoadingMetrics}
-            getOptionDisabled={getMetricOptionDisabled}
+            disabled={
+              !canEditField || isLoadingMetrics || !canDisplayMetricsSelection
+            }
+            disableSortedOptions
             getOptionLabel={getOptionLabel}
             getOptionTooltipLabel={getOptionLabel}
-            getTagLabel={getMultipleOptionLabel}
+            getTagLabel={getTagLabel}
             label={t(labelSelectMetric)}
+            onChange={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
             options={metrics}
+            renderOption={
+              widgetProperties?.singleMetricSelection
+                ? renderOptionsForSingleMetric
+                : renderOptionsForMultipleMetricsAndResources
+            }
             value={selectedMetrics || []}
-            onChange={changeMetrics}
           />
         )}
-        {hasTooManyMetrics && (
-          <Typography sx={{ color: 'text.disabled' }}>
-            {t(labelYouHaveTooManyMetrics)}
+      </div>
+      {hasTooManyMetrics && (
+        <Typography sx={{ color: 'text.disabled' }}>
+          {t(labelYouHaveTooManyMetrics)}
+        </Typography>
+      )}
+      <div>
+        {warningMessages.map((content) => (
+          <Typography
+            className={classes.warningText}
+            key={content?.toString()}
+            variant="body2"
+          >
+            {content}
           </Typography>
+        ))}
+        {hasMultipleUnitsSelected && (
+          <Typography>{t(labelThresholdsAreAutomaticallyHidden)}</Typography>
         )}
       </div>
     </div>

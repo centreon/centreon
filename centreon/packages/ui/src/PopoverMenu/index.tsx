@@ -1,19 +1,20 @@
-import { Dispatch, SetStateAction, useEffect, useState } from 'react';
-
-import { makeStyles } from 'tss-react/mui';
-
 import {
   ClickAwayListener,
   Paper,
   Popper,
-  PopperPlacementType,
-  useTheme
+  type PopperPlacementType
 } from '@mui/material';
-import { PopperProps } from '@mui/material/Popper';
+import type { PopperProps } from '@mui/material/Popper';
+
+import { type Dispatch, type SetStateAction, useEffect, useState } from 'react';
+import { makeStyles } from 'tss-react/mui';
 
 import { IconButton } from '..';
 
-const useStyles = makeStyles()(() => ({
+const useStyles = makeStyles()((theme) => ({
+  popover: {
+    zIndex: theme.zIndex.tooltip
+  },
   popoverIconButton: {
     padding: 0,
     width: '100%'
@@ -27,8 +28,9 @@ interface PopoverData {
 
 interface Props {
   canOpen?: boolean;
-  children: (props?) => JSX.Element;
+  children: ((props?: { close?: () => void }) => JSX.Element) | JSX.Element;
   className?: string;
+  tooltipClassName?: string;
   dataTestId?: string;
   getPopoverData?: (data: PopoverData) => void;
   icon: JSX.Element;
@@ -50,14 +52,14 @@ const PopoverMenu = ({
   className,
   dataTestId,
   getPopoverData,
+  tooltipClassName,
   popperProps
 }: Props): JSX.Element => {
-  const theme = useTheme();
   const { classes, cx } = useStyles();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | undefined>();
   const isOpen = Boolean(anchorEl);
 
-  const close = (reason?): void => {
+  const close = (reason?: { type?: string }): void => {
     const isClosedByInputClick = reason?.type === 'mousedown';
     if (isClosedByInputClick) {
       return;
@@ -67,7 +69,7 @@ const PopoverMenu = ({
     setAnchorEl(undefined);
   };
 
-  const toggle = (event): void => {
+  const toggle = (event: React.MouseEvent<HTMLButtonElement>): void => {
     if (isOpen) {
       close();
 
@@ -79,14 +81,14 @@ const PopoverMenu = ({
   };
 
   useEffect(() => {
-    if (!canOpen) {
+    if (!canOpen && isOpen) {
       close();
     }
-  }, [canOpen]);
+  }, [canOpen, close, isOpen]);
 
   useEffect(() => {
     getPopoverData?.({ anchorEl, setAnchorEl });
-  }, [anchorEl]);
+  }, [anchorEl, getPopoverData]);
 
   return (
     <>
@@ -94,25 +96,24 @@ const PopoverMenu = ({
         ariaLabel={title}
         className={cx(classes.popoverIconButton, className)}
         data-testid={dataTestId}
+        onClick={toggle}
         size="large"
         title={title}
-        onClick={toggle}
       >
         {icon}
       </IconButton>
       {isOpen && (
         <ClickAwayListener onClickAway={close}>
           <Popper
-            open
             anchorEl={anchorEl}
-            nonce={undefined}
+            className={classes.popover}
+            open
             placement={popperPlacement}
-            style={{ zIndex: theme.zIndex.tooltip }}
-            onResize={(): undefined => undefined}
-            onResizeCapture={(): undefined => undefined}
             {...popperProps}
           >
-            <Paper>{children({ close })}</Paper>
+            <Paper className={tooltipClassName}>
+              {typeof children === 'function' ? children({ close }) : children}
+            </Paper>
           </Popper>
         </ClickAwayListener>
       )}

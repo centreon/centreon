@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,7 +46,7 @@ class DbReadNotifiableResourceRepository extends AbstractRepositoryRDB implement
         $requestProvidersAsArray = \is_array($notifiableResourceRequestProviders)
             ? $notifiableResourceRequestProviders
             : \iterator_to_array($notifiableResourceRequestProviders);
-        if (\count($requestProvidersAsArray) === 0) {
+        if ($requestProvidersAsArray === []) {
             throw new \InvalidArgumentException('There must be at least one notifiable resource request provider');
         }
         $this->notifiableResourceRequestProviders = $requestProvidersAsArray;
@@ -90,7 +90,7 @@ class DbReadNotifiableResourceRepository extends AbstractRepositoryRDB implement
     private function getRequestsFromProviders(): string
     {
         $requests = \array_map(
-            fn(NotifiableResourceRequestProviderInterface $provider) => $provider->getNotifiableResourceSubRequest(),
+            fn (NotifiableResourceRequestProviderInterface $provider) => $provider->getNotifiableResourceSubRequest(),
             $this->notifiableResourceRequestProviders
         );
 

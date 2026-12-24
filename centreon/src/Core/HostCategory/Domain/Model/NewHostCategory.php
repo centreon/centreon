@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,9 +27,9 @@ use Centreon\Domain\Common\Assertion\Assertion;
 
 class NewHostCategory
 {
-    public const MAX_NAME_LENGTH = 200,
-                MAX_ALIAS_LENGTH = 200,
-                MAX_COMMENT_LENGTH = 65535;
+    public const MAX_NAME_LENGTH = 200;
+    public const MAX_ALIAS_LENGTH = 200;
+    public const MAX_COMMENT_LENGTH = 65535;
 
     protected bool $isActivated = true;
 
@@ -41,7 +41,7 @@ class NewHostCategory
      */
     public function __construct(
         protected string $name,
-        protected string $alias
+        protected string $alias,
     ) {
         $this->name = trim($name);
         $this->alias = trim($alias);

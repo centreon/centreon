@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace Core\Host\Infrastructure\Repository;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\Log\LoggerTrait;
+use Centreon\Domain\Repository\RepositoryException;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
@@ -42,7 +43,6 @@ use Core\Host\Application\Repository\ReadHostRepositoryInterface;
 use Core\Host\Domain\Model\Host;
 use Core\Host\Domain\Model\HostNamesById;
 use Core\Host\Domain\Model\SnmpVersion;
-use Core\Host\Domain\Model\TinyHost;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Utility\SqlConcatenator;
 
@@ -126,6 +126,16 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
     }
 
     /**
+     * @param int $maxItemsByRequest
+     */
+    public function setMaxItemsByRequest(int $maxItemsByRequest): void
+    {
+        if ($maxItemsByRequest > 0) {
+            $this->maxItemsByRequest = $maxItemsByRequest;
+        }
+    }
+
+    /**
      * @inheritDoc
      */
     public function existsByName(string $hostName): bool
@@ -151,12 +161,13 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
      */
     public function exists(int $hostId): bool
     {
-        $request = $this->translateDbName(<<<'SQL'
-            SELECT 1
-            FROM `:db`.host
-            WHERE host_id = :host_id
-              AND host_register = '1'
-            SQL
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT 1
+                FROM `:db`.host
+                WHERE host_id = :host_id
+                  AND host_register = '1'
+                SQL
         );
 
         $statement = $this->db->prepare($request);
@@ -173,7 +184,7 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
     {
         $this->info('Check existence of hosts', ['host_ids' => $hostIds]);
 
-        if ([] === $hostIds) {
+        if ($hostIds === []) {
             return [];
         }
 
@@ -212,7 +223,7 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
      */
     public function existsByAccessGroups(int $hostId, array $accessGroups): bool
     {
-        if (empty($accessGroups)) {
+        if ($accessGroups === []) {
             $this->debug('Access groups array empty');
 
             return false;
@@ -327,6 +338,53 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
     /**
      * @inheritDoc
      */
+    public function findByIds(array $hostIds): array
+    {
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT
+                    h.host_id AS id,
+                    h.host_name AS name,
+                    h.host_alias AS alias,
+                    nsr.nagios_server_id AS monitoring_server_id
+                FROM `:db`.host h
+                LEFT JOIN `:db`.ns_host_relation nsr
+                    ON nsr.host_host_id = h.host_id
+                WHERE h.host_id IN (%s)
+                SQL
+        );
+
+        $hosts = [];
+        foreach (array_chunk($hostIds, $this->maxItemsByRequest) as $ids) {
+            [$bindValues, $hostIdsQuery] = $this->createMultipleBindQuery($ids, ':id_');
+            $finalRequest = sprintf($request, $hostIdsQuery);
+            $statement = $this->db->prepare($finalRequest);
+            foreach ($bindValues as $bindKey => $hostGroupId) {
+                $statement->bindValue($bindKey, $hostGroupId, \PDO::PARAM_INT);
+            }
+            $statement->setFetchMode(\PDO::FETCH_ASSOC);
+            $statement->execute();
+
+            /** @var array{id: int, name: string, alias: string|null, monitoring_server_id: int} $result */
+            foreach ($statement as $result) {
+                $hosts[$result['id']] = TinyHostFactory::createFromDb($result);
+            }
+        }
+
+        return $hosts;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByNames(array $hostNames): array
+    {
+        throw RepositoryException::notYetImplemented();
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function findParents(int $hostId): array
     {
         $this->info('Find parent IDs of host with ID #' . $hostId);
@@ -353,12 +411,57 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
     /**
      * @inheritDoc
      */
+    public function findParentsByHostIds(array $hostIds): array
+    {
+        if ($hostIds === []) {
+            return [];
+        }
+
+        [$bindValues, $hostIdsQuery] = $this->createMultipleBindQuery($hostIds, ':host_');
+
+        $request = $this->translateDbName(
+            <<<SQL
+                WITH RECURSIVE parents AS (
+                    SELECT * FROM `:db`.`host_template_relation`
+                    WHERE `host_host_id` IN ({$hostIdsQuery})
+                    UNION
+                    SELECT rel.* FROM `:db`.`host_template_relation` AS rel, parents AS p
+                    WHERE rel.`host_host_id` = p.`host_tpl_id`
+                )
+                SELECT `host_host_id` AS child_id, `host_tpl_id` AS parent_id, `order`
+                FROM parents
+                SQL
+        );
+
+        $statement = $this->db->prepare($request);
+        foreach ($bindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
+        $statement->execute();
+
+        /** @var array<array{child_id: int, parent_id: int, order: int}> $allParents */
+        $allParents = $statement->fetchAll(\PDO::FETCH_ASSOC);
+
+        $result = [];
+        foreach ($hostIds as $hostId) {
+            $result[$hostId] = $this->filterParentsForHost($hostId, $allParents);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function findNames(array $hostIds): HostNamesById
     {
         $concatenator = new SqlConcatenator();
+
+        $hostIds = array_unique($hostIds);
+
         $concatenator->defineSelect(
             <<<'SQL'
-                SELECT DISTINCT(h.host_id), h.host_name
+                SELECT h.host_id, h.host_name
                 FROM `:db`.host h
                 WHERE h.host_id IN (:hostIds)
                     AND h.host_register = '1'
@@ -386,7 +489,7 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
      */
     public function findByRequestParametersAndAccessGroups(
         RequestParametersInterface $requestParameters,
-        array $accessGroups
+        array $accessGroups,
     ): array {
         $sqlTranslator = new SqlRequestParametersTranslator($requestParameters);
         $sqlTranslator->setConcordanceArray([
@@ -408,7 +511,9 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
         $aclQuery = '';
         $accessGroupsBindValues = [];
         $hostGroupAcl = '';
+        $hostGroupAclSubquery = '';
         $hostCategoriesAcl = '';
+        $hostCategoriesAclSubquery = '';
         $hostSeveritiesAcl = '';
         $monitoringServersAcl = '';
         if ($accessGroups !== []) {
@@ -437,10 +542,39 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
                 )
                 SQL;
 
+            $hostGroupAclSubquery = <<<SQL
+
+                AND hgr_sub.hostgroup_hg_id IN (
+                    SELECT aclhgr.hg_hg_id AS id
+                    FROM `:db`.acl_resources_hg_relations aclhgr
+                    INNER JOIN `:db`.acl_resources aclr
+                        ON aclr.acl_res_id = aclhgr.acl_res_id
+                    INNER JOIN `:db`.acl_res_group_relations aclrgr
+                        ON aclrgr.acl_res_id = aclr.acl_res_id
+                        AND aclrgr.acl_group_id IN ({$accessGroupIdsQuery})
+                )
+                SQL;
+
             if ($this->hasHostCategoriesFilter($accessGroupIdsQuery, $accessGroupsBindValues)) {
                 $hostCategoriesAcl = <<<SQL
 
                     AND hc.hc_id IN (
+                        SELECT hc.hc_id AS id
+                        FROM `:db`.hostcategories hc
+                        INNER JOIN `:db`.acl_resources_hc_relations aclhcr_hc
+                            ON aclhcr_hc.hc_id = hc.hc_id
+                        INNER JOIN `:db`.acl_resources aclr_hc
+                            ON aclr_hc.acl_res_id = aclhcr_hc.acl_res_id
+                        INNER JOIN `:db`.acl_res_group_relations aclrgr_hc
+                            ON aclrgr_hc.acl_res_id = aclr_hc.acl_res_id
+                            AND aclrgr_hc.acl_group_id IN ({$accessGroupIdsQuery})
+                        WHERE hc.level IS NULL
+                    )
+                    SQL;
+
+                $hostCategoriesAclSubquery = <<<SQL
+
+                    AND hc_sub.hc_id IN (
                         SELECT hc.hc_id AS id
                         FROM `:db`.hostcategories hc
                         INNER JOIN `:db`.acl_resources_hc_relations aclhcr_hc
@@ -522,8 +656,19 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
                 ) AS severity_name,
                 ns.id AS monitoring_server_id,
                 ns.name AS monitoring_server_name,
-                GROUP_CONCAT(DISTINCT hc.hc_id) AS category_ids,
-                GROUP_CONCAT(DISTINCT hgr.hostgroup_hg_id) AS hostgroup_ids,
+                (
+                    SELECT GROUP_CONCAT(DISTINCT hcr_sub.hostcategories_hc_id)
+                    FROM `:db`.hostcategories_relation hcr_sub
+                    INNER JOIN `:db`.hostcategories hc_sub
+                        ON hc_sub.hc_id = hcr_sub.hostcategories_hc_id
+                    WHERE hcr_sub.host_host_id = h.host_id
+                        AND hc_sub.level IS NULL {$hostCategoriesAclSubquery}
+                ) AS category_ids,
+                (
+                    SELECT GROUP_CONCAT(DISTINCT hgr_sub.hostgroup_hg_id)
+                    FROM `:db`.hostgroup_relation hgr_sub
+                    WHERE hgr_sub.host_host_id = h.host_id {$hostGroupAclSubquery}
+                ) AS hostgroup_ids,
                 GROUP_CONCAT(DISTINCT htpl.host_tpl_id) AS template_ids
             FROM `:db`.host h {$aclQuery}
             LEFT JOIN `:db`.hostcategories_relation hcr
@@ -552,7 +697,7 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
         $request .= $search !== null
             ? ' AND h.host_register = \'1\''
             : ' WHERE h.host_register = \'1\'';
-        $request .= ' GROUP BY h.host_id';
+        $request .= ' GROUP BY h.host_id, ns.id, ns.name';
 
         // Sort
         $sortRequest = $sqlTranslator->translateSortParameterToSql();
@@ -593,7 +738,84 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
 
         foreach ($statement as $data) {
             /** @var _TinyHost $data */
-            $hosts[] = $this->createLittleHost($data);
+            $hosts[] = SmallHostFactory::createFromDb($data);
+        }
+
+        return $hosts;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findAll(): array
+    {
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT
+                    h.host_id,
+                    nsr.nagios_server_id as monitoring_server_id,
+                    h.host_name,
+                    h.host_address,
+                    h.host_alias,
+                    h.host_snmp_version,
+                    h.host_snmp_community,
+                    h.geo_coords,
+                    h.host_location,
+                    h.command_command_id,
+                    h.command_command_id_arg1,
+                    h.timeperiod_tp_id,
+                    h.host_max_check_attempts,
+                    h.host_check_interval,
+                    h.host_retry_check_interval,
+                    h.host_active_checks_enabled,
+                    h.host_passive_checks_enabled,
+                    h.host_notifications_enabled,
+                    h.host_notification_options,
+                    h.host_notification_interval,
+                    h.timeperiod_tp_id2,
+                    h.cg_additive_inheritance,
+                    h.contact_additive_inheritance,
+                    h.host_first_notification_delay,
+                    h.host_recovery_notification_delay,
+                    h.host_acknowledgement_timeout,
+                    h.host_check_freshness,
+                    h.host_freshness_threshold,
+                    h.host_flap_detection_enabled,
+                    h.host_low_flap_threshold,
+                    h.host_high_flap_threshold,
+                    h.host_event_handler_enabled,
+                    h.command_command_id2,
+                    h.command_command_id_arg2,
+                    h.host_comment,
+                    h.host_activate,
+                    ehi.ehi_notes_url,
+                    ehi.ehi_notes,
+                    ehi.ehi_action_url,
+                    ehi.ehi_icon_image,
+                    ehi.ehi_icon_image_alt,
+                    hc.hc_id as severity_id
+                FROM `:db`.host h
+                LEFT JOIN `:db`.extended_host_information ehi
+                    ON h.host_id = ehi.host_host_id
+                LEFT JOIN `:db`.ns_host_relation nsr
+                    ON nsr.host_host_id = h.host_id
+                LEFT JOIN `:db`.hostcategories_relation hcr
+                    ON hcr.host_host_id = h.host_id
+                LEFT JOIN `:db`.hostcategories hc
+                    ON hc.hc_id = hcr.hostcategories_hc_id
+                    AND hc.level IS NOT NULL
+                WHERE h.host_register = :hostType
+                SQL
+        );
+        $statement = $this->db->prepare($request);
+        $statement->bindValue(':hostType', HostType::Host->value, \PDO::PARAM_STR);
+        $statement->execute();
+
+        $hosts = [];
+
+        while ($result = $statement->fetch(\PDO::FETCH_ASSOC)) {
+            /** @var _Host $result */
+            $hosts[] = $this->createHostFromArray($result);
         }
 
         return $hosts;
@@ -607,6 +829,117 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
     public function findByRequestParameters(RequestParametersInterface $requestParameters): array
     {
         return $this->findByRequestParametersAndAccessGroups($requestParameters, []);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByHostGroup(int $hostGroupId): array
+    {
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<'SQL'
+                SELECT host_id, host_name FROM host
+                INNER JOIN hostgroup_relation
+                ON host_host_id = host_id
+                WHERE hostgroup_hg_id = :hostGroupId
+                AND host.host_register = '1'
+                SQL
+        ));
+
+        $statement->bindValue(':hostGroupId', $hostGroupId, \PDO::PARAM_INT);
+        $statement->execute();
+
+        $hostsByHostGroup = [];
+        while ($result = $statement->fetch(\PDO::FETCH_ASSOC)) {
+            /** @var array{host_id: int, host_name: string} $result */
+            $hostsByHostGroup[] = $this->createSimpleEntity($result['host_id'], $result['host_name']);
+        }
+
+        return $hostsByHostGroup;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByHostGroupAndAccessGroups(int $hostGroupId, array $accessGroups): array
+    {
+        if ($accessGroups === []) {
+            return [];
+        }
+
+        [$accessGroupsBindValues, $accessGroupIdsQuery] = $this->createMultipleBindQuery(
+            array_map(fn (AccessGroup $accessGroup) => $accessGroup->getId(), $accessGroups),
+            ':acl_'
+        );
+        $aclQuery = <<<SQL
+            INNER JOIN `:dbstg`.centreon_acl acl
+                ON acl.host_id = h.host_id
+                AND acl.service_id IS NULL
+                AND acl.group_id IN ({$accessGroupIdsQuery})
+            SQL;
+
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<SQL
+                SELECT h.host_id, h.host_name
+                FROM host h
+                INNER JOIN hostgroup_relation hgr
+                    ON hgr.host_host_id = h.host_id
+                {$aclQuery}
+                WHERE hostgroup_hg_id = :hostGroupId
+                AND h.host_register = '1'
+                GROUP BY h.host_id
+                SQL
+        ));
+
+        $statement->bindValue(':hostGroupId', $hostGroupId, \PDO::PARAM_INT);
+        foreach ($accessGroupsBindValues as $bindKey => $accessGroupId) {
+            $statement->bindValue($bindKey, $accessGroupId, \PDO::PARAM_INT);
+        }
+        $statement->execute();
+
+        $hostsByHostGroup = [];
+        while ($result = $statement->fetch(\PDO::FETCH_ASSOC)) {
+            /** @var array{host_id: int, host_name: string} $result */
+            $hostsByHostGroup[] = $this->createSimpleEntity($result['host_id'], $result['host_name']);
+        }
+
+        return $hostsByHostGroup;
+    }
+
+    /**
+     * Filter the global parent list to get only relations reachable from a specific host.
+     *
+     * @param int $hostId
+     * @param array<array{child_id: int|string, parent_id: int|string, order: int|string}> $allParents
+     *
+     * @return array<array{parent_id: int, child_id: int, order: int}>
+     */
+    private function filterParentsForHost(int $hostId, array $allParents): array
+    {
+        $relevant = [];
+        $idsToProcess = [$hostId];
+        $processed = [];
+
+        while ($idsToProcess !== []) {
+            $currentId = array_shift($idsToProcess);
+            if (isset($processed[$currentId])) {
+                continue;
+            }
+            $processed[$currentId] = true;
+
+            foreach ($allParents as $parent) {
+                if ((int) $parent['child_id'] === $currentId) {
+                    $relevant[] = [
+                        'parent_id' => (int) $parent['parent_id'],
+                        'child_id' => (int) $parent['child_id'],
+                        'order' => (int) $parent['order'],
+                    ];
+                    $idsToProcess[] = (int) $parent['parent_id'];
+                }
+            }
+        }
+
+        return $relevant;
     }
 
     /**
@@ -717,7 +1050,7 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
             iconId: $result['ehi_icon_image'],
             iconAlternative: (string) $result['ehi_icon_image_alt'],
             comment: (string) $result['host_comment'],
-            timezoneId: 0 === $result['host_location'] ? null : $result['host_location'],
+            timezoneId: $result['host_location'] === 0 ? null : $result['host_location'],
             severityId: $result['severity_id'],
             checkCommandId: $result['command_command_id'],
             checkTimeperiodId: $result['timeperiod_tp_id'],
@@ -752,87 +1085,14 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
     }
 
     /**
-     * @param _TinyHost $result
+     * @param int $id
+     * @param string $name
      *
      * @throws AssertionFailedException
-     *
-     * @return TinyHost
+     * @return SimpleEntity
      */
-    private function createLittleHost(array $result): TinyHost
+    private function createSimpleEntity(int $id, string $name): SimpleEntity
     {
-        $severity = $result['severity_id'] !== null && $result['severity_name'] !== null
-            ? new SimpleEntity(
-                (int) $result['severity_id'],
-                new TrimmedString($result['severity_name']),
-                'Host'
-            ) : null;
-
-        $checkTimePeriod
-            = $result['check_timeperiod_id'] !== null && $result['check_timeperiod_name'] !== null
-                ? new SimpleEntity(
-                    (int) $result['check_timeperiod_id'],
-                    new TrimmedString($result['check_timeperiod_name']),
-                    'Host'
-                ) : null;
-
-        $notificationTimePeriod
-            = $result['notification_timeperiod_id'] !== null && $result['notification_timeperiod_name'] !== null
-            ? new SimpleEntity(
-                (int) $result['notification_timeperiod_id'],
-                new TrimmedString($result['notification_timeperiod_name']),
-                'Host'
-            ) : null;
-
-        $host = new TinyHost(
-            (int) $result['id'],
-            new TrimmedString($result['name']),
-            $result['alias'] !== null ? new TrimmedString($result['alias']) : null ,
-            new TrimmedString($result['ip_address']),
-            $this->intOrNull($result, 'check_interval'),
-            $this->intOrNull($result, 'retry_check_interval'),
-            $result['is_activated'] === '1',
-            new SimpleEntity(
-                (int) $result['monitoring_server_id'],
-                new TrimmedString($result['monitoring_server_name']),
-                'Host'
-            ),
-            $checkTimePeriod,
-            $notificationTimePeriod,
-            $severity,
-        );
-
-        if ($result['category_ids'] !== null) {
-            $categoryIds = explode(',', $result['category_ids']);
-            foreach ($categoryIds as $categoryId) {
-                $host->addCategoryId((int) $categoryId);
-            }
-        }
-        if ($result['hostgroup_ids'] !== null) {
-            $groupIds = explode(',', $result['hostgroup_ids']);
-            foreach ($groupIds as $groupId) {
-                $host->addGroupId((int) $groupId);
-            }
-        }
-        if ($result['template_ids'] !== null) {
-            $templateIds = explode(',', $result['template_ids']);
-            foreach ($templateIds as $templateId) {
-                $host->addTemplateId((int) $templateId);
-            }
-        }
-
-        return $host;
-    }
-
-    /**
-     * @param _TinyHost $data
-     * @param string $property
-     *
-     * @return int|null
-     */
-    private function intOrNull(array $data, string $property): ?int
-    {
-        return array_key_exists($property, $data) && $data[$property] !== null
-            ? (int) $data[$property]
-            : null;
+        return new SimpleEntity($id, new TrimmedString($name), 'Host');
     }
 }

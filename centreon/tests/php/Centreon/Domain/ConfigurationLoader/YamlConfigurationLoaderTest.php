@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,6 +18,7 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Domain\ConfigurationLoader;
@@ -29,7 +30,7 @@ class YamlConfigurationLoaderTest extends TestCase
     /**
      * This test is designed to test the ability to load files and test include calls.
      */
-    public function testLoad()
+    public function testLoad(): void
     {
         $gcl = new YamlConfigurationLoader(__DIR__ . '/root_file.yaml');
         $configuration = $gcl->load();
@@ -61,7 +62,7 @@ class YamlConfigurationLoaderTest extends TestCase
     /**
      * This test is designed to detect a loop in file calls.
      */
-    public function testLoadWithLoop()
+    public function testLoadWithLoop(): void
     {
         $this->expectException(\Exception::class);
         $this->expectExceptionMessageMatches("/^Loop detected in file.*child5\.yaml$/");
@@ -69,10 +70,8 @@ class YamlConfigurationLoaderTest extends TestCase
         $gcl->load();
     }
 
-    /***
-     * This test is designed to test the Exception
-     */
-    public function testFileNotFound()
+    // This test is designed to test the Exception
+    public function testFileNotFound(): void
     {
         $this->expectException(\Exception::class);
         $this->expectExceptionMessageMatches("/^The configuration file '.*no_file\.yaml' does not exists$/");

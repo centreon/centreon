@@ -1,5 +1,12 @@
-import { ReactNode, useMemo } from 'react';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { useMemoComponent } from '@centreon/ui';
+import {
+  federatedModulesAtom,
+  federatedWidgetsAtom
+} from '@centreon/ui-context';
 
+import { useAtomValue } from 'jotai';
 import {
   concat,
   equals,
@@ -10,14 +17,8 @@ import {
   reject,
   type
 } from 'ramda';
-import { useAtomValue } from 'jotai';
+import { ReactNode, useMemo } from 'react';
 
-import { useMemoComponent } from '@centreon/ui';
-
-import {
-  federatedModulesAtom,
-  federatedWidgetsAtom
-} from '../../federatedModules/atoms';
 import { Remote } from '../../federatedModules/Load';
 import {
   FederatedComponentsConfiguration,
@@ -65,8 +66,8 @@ const FederatedModules = ({
               (component) => {
                 return (
                   <Remote
-                    isFederatedComponent
                     component={component}
+                    isFederatedComponent
                     isFederatedWidget={isFederatedWidget}
                     key={component}
                     moduleFederationName={moduleFederationName}

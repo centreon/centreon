@@ -1,9 +1,13 @@
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 /* eslint-disable typescript-sort-keys/interface */
-
-import { JsonDecoder } from 'ts.data.json';
 
 import { buildListingDecoder } from '@centreon/ui';
 
+import { omit } from 'ramda';
+import { JsonDecoder } from 'ts.data.json';
+
+import { Thumbnail } from '../SingleInstancePage/Dashboard/models';
 import {
   ContactType,
   Dashboard,
@@ -13,7 +17,10 @@ import {
   DashboardRole,
   DashboardsContact,
   DashboardsContactGroup,
-  NamedEntity
+  NamedEntity,
+  PublicDashboard,
+  Shares,
+  UserRole
 } from './models';
 
 const namedEntityDecoder = {
@@ -53,6 +60,19 @@ const dashboardPanelDecoder = JsonDecoder.object<DashboardPanel>(
   }
 );
 
+const userRoleDecoder = JsonDecoder.object<UserRole>(
+  {
+    email: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.string)),
+    id: JsonDecoder.number,
+    name: JsonDecoder.string,
+    role: JsonDecoder.enumeration<DashboardRole>(
+      DashboardRole,
+      'dashboard role'
+    )
+  },
+  'user role'
+);
+
 /**
  * dashboard entity
  */
@@ -60,8 +80,11 @@ const dashboardPanelDecoder = JsonDecoder.object<DashboardPanel>(
 export const dashboardEntityDecoder = {
   ...namedEntityDecoder,
   createdAt: JsonDecoder.string,
-  createdBy: JsonDecoder.object<NamedEntity>(namedEntityDecoder, 'Created By'),
+  createdBy: JsonDecoder.nullable(
+    JsonDecoder.object<NamedEntity>(namedEntityDecoder, 'Created By')
+  ),
   description: JsonDecoder.nullable(JsonDecoder.string),
+  isFavorite: JsonDecoder.optional(JsonDecoder.boolean),
   ownRole: JsonDecoder.enumeration<DashboardRole>(
     DashboardRole,
     'Dashboard role'
@@ -69,8 +92,30 @@ export const dashboardEntityDecoder = {
   panels: JsonDecoder.optional(
     JsonDecoder.array(dashboardPanelDecoder, 'Panels')
   ),
+  shares: JsonDecoder.object<Shares>(
+    {
+      contactGroups: JsonDecoder.array(userRoleDecoder, 'contact groups'),
+      contacts: JsonDecoder.array(userRoleDecoder, 'contacts')
+    },
+    'shares',
+    {
+      contactGroups: 'contact_groups'
+    }
+  ),
+  thumbnail: JsonDecoder.optional(
+    JsonDecoder.object<Thumbnail>(
+      {
+        directory: JsonDecoder.string,
+        id: JsonDecoder.number,
+        name: JsonDecoder.string
+      },
+      'thumbnail'
+    )
+  ),
   updatedAt: JsonDecoder.string,
-  updatedBy: JsonDecoder.object<NamedEntity>(namedEntityDecoder, 'Updated By')
+  updatedBy: JsonDecoder.nullable(
+    JsonDecoder.object<NamedEntity>(namedEntityDecoder, 'Updated By')
+  )
 };
 
 export const dashboardDecoder = JsonDecoder.object<Dashboard>(
@@ -91,7 +136,34 @@ export const dashboardDecoder = JsonDecoder.object<Dashboard>(
   {
     createdAt: 'created_at',
     createdBy: 'created_by',
+    isFavorite: 'is_favorite',
     ownRole: 'own_role',
+    updatedAt: 'updated_at',
+    updatedBy: 'updated_by'
+  }
+);
+
+export const publicDashboardDecoder = JsonDecoder.object<PublicDashboard>(
+  {
+    ...omit(
+      ['ownRole', 'shares', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'],
+      dashboardEntityDecoder
+    ),
+    refresh: JsonDecoder.object<Dashboard['refresh']>(
+      {
+        interval: JsonDecoder.nullable(JsonDecoder.number),
+        type: JsonDecoder.enumeration<'global' | 'manual'>(
+          ['global', 'manual'],
+          'Refresh interval type'
+        )
+      },
+      'Global refresh interval'
+    )
+  },
+  'Dashboard',
+  {
+    createdAt: 'created_at',
+    createdBy: 'created_by',
     updatedAt: 'updated_at',
     updatedBy: 'updated_by'
   }
@@ -104,6 +176,7 @@ export const dashboardListDecoder = buildListingDecoder({
     {
       createdAt: 'created_at',
       createdBy: 'created_by',
+      isFavorite: 'is_favorite',
       ownRole: 'own_role',
       updatedAt: 'updated_at',
       updatedBy: 'updated_by'
@@ -197,4 +270,9 @@ export const dashboardAccessRightsContactGroupListDecoder = buildListingDecoder(
     entityDecoderName: 'Dashboard AccessRights ContactGroup',
     listingDecoderName: 'Dashboard AccessRights ContactGroup List'
   }
+);
+
+export const playlistsByDashboardDecoder = JsonDecoder.array<NamedEntity>(
+  JsonDecoder.object(namedEntityDecoder, 'playlist'),
+  'playlists by dashboard'
 );

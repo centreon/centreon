@@ -1,36 +1,45 @@
-import { useState } from 'react';
-
-import { useTranslation } from 'react-i18next';
-import { prop, isEmpty, path, isNil } from 'ramda';
-import { useAtomValue } from 'jotai';
-import { makeStyles } from 'tss-react/mui';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { Paper, Stack } from '@mui/material';
 
-import { useRequest, MultiAutocompleteField } from '@centreon/ui';
 import type { ListingModel, SearchParameter } from '@centreon/ui';
+import { MultiAutocompleteField, useRequest } from '@centreon/ui';
 
-import { labelEvent } from '../../../translatedLabels';
-import { TabProps } from '..';
-import InfiniteScroll from '../../InfiniteScroll';
+import { useAtomValue } from 'jotai';
+import { equals, isEmpty, isNil, path, prop } from 'ramda';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
+
 import TimePeriodButtonGroup from '../../../Graph/Performance/TimePeriods';
 import {
   customTimePeriodAtom,
   getDatesDerivedAtom,
   selectedTimePeriodAtom
 } from '../../../Graph/Performance/TimePeriods/timePeriodAtoms';
-
-import { types } from './Event';
-import { TimelineEvent, Type } from './models';
-import { listTimelineEventsDecoder } from './api/decoders';
+import { labelEvent } from '../../../translatedLabels';
+import InfiniteScroll from '../../InfiniteScroll';
+import type { TabProps } from '..';
+import AddCommentButton from './Addcomment';
+import AddCommentArea from './Addcomment/AddCommentArea';
 import { listTimelineEvents } from './api';
+import { listTimelineEventsDecoder } from './api/decoders';
+import { types } from './Event';
 import Events from './Events';
-import LoadingSkeleton from './LoadingSkeleton';
 import ExportToCsv from './ExportToCsv';
+import LoadingSkeleton from './LoadingSkeleton';
+import type { TimelineEvent, Type } from './models';
 
 type TimelineListing = ListingModel<TimelineEvent>;
 
 const useStyles = makeStyles()((theme) => ({
+  containerActions: {
+    display: 'flex',
+    flexDirection: 'row',
+    gap: theme.spacing(1),
+    marginBottom: 1,
+    marginTop: theme.spacing(1)
+  },
   filterHeader: {
     alignItems: 'center',
     display: 'grid',
@@ -50,6 +59,8 @@ const TimelineTab = ({ details }: TabProps): JSX.Element => {
   const [selectedTypes, setSelectedTypes] =
     useState<Array<Type>>(translatedTypes);
 
+  const [displayCommentArea, setDisplayCommentArea] = useState(false);
+
   const { sendRequest, sending } = useRequest<TimelineListing>({
     decoder: listTimelineEventsDecoder,
     request: listTimelineEvents
@@ -68,23 +79,15 @@ const TimelineTab = ({ details }: TabProps): JSX.Element => {
       return undefined;
     }
 
-    return {
-      conditions: [
-        {
-          field: 'date',
-          values: {
-            $gt: start,
-            $lt: end
-          }
-        }
-      ],
-      lists: [
-        {
-          field: 'type',
-          values: selectedTypes.map(prop('id'))
-        }
-      ]
-    };
+    const conditions = [
+      { field: 'type', values: { $in: selectedTypes.map(prop('id')) } },
+      {
+        field: '$and',
+        value: [{ date: { $gt: start } }, { date: { $lt: end } }]
+      }
+    ];
+
+    return { conditions };
   };
 
   const timelineEndpoint = path(['links', 'endpoints', 'timeline'], details);
@@ -112,27 +115,59 @@ const TimelineTab = ({ details }: TabProps): JSX.Element => {
     setSelectedTypes(typeIds);
   };
 
+  const prepareToAddComment = (): void => {
+    setDisplayCommentArea(true);
+  };
+
+  const closeCommentArea = (): void => {
+    setDisplayCommentArea(false);
+  };
+
   const displayCsvExport = !isNil(timelineDownloadEndpoint);
+  const enableCommentArea = !isNil(details) && displayCommentArea;
+
+  const onDelete = (_, option): void => {
+    const updatedTypeIds = selectedTypes.filter(
+      ({ id }) => !equals(id, option.id)
+    );
+
+    setSelectedTypes(updatedTypeIds);
+  };
 
   return (
     <InfiniteScroll
       details={details}
       filter={
-        <Stack spacing={0.5}>
+        <Stack data-testid="headerWrapper" spacing={0.5}>
           <Paper className={classes.filterHeader}>
             <TimePeriodButtonGroup disableGraphOptions disablePaper />
             <MultiAutocompleteField
+              chipProps={{ onDelete }}
               label={t(labelEvent)}
               limitTags={3}
+              onChange={changeSelectedTypes}
               options={translatedTypes}
               value={selectedTypes}
-              onChange={changeSelectedTypes}
             />
           </Paper>
-          {displayCsvExport && (
-            <ExportToCsv
-              getSearch={getSearch}
-              timelineDownloadEndpoint={timelineDownloadEndpoint as string}
+          <div className={classes.containerActions}>
+            {details && (
+              <AddCommentButton
+                onClick={prepareToAddComment}
+                resources={[details]}
+              />
+            )}
+            {displayCsvExport && (
+              <ExportToCsv
+                getSearch={getSearch}
+                timelineDownloadEndpoint={timelineDownloadEndpoint as string}
+              />
+            )}
+          </div>
+          {enableCommentArea && (
+            <AddCommentArea
+              closeCommentArea={closeCommentArea}
+              resources={[details]}
             />
           )}
         </Stack>

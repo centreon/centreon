@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,19 +26,21 @@ namespace Core\Notification\Infrastructure\Repository;
 use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Infrastructure\DatabaseConnection;
 use Core\Common\Infrastructure\Repository\AbstractRepositoryRDB;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Notification\Application\Converter\NotificationServiceEventConverter;
 use Core\Notification\Application\Repository\NotificationResourceRepositoryInterface;
 use Core\Notification\Domain\Model\ConfigurationResource;
 use Core\Notification\Domain\Model\NotificationResource;
-use Core\Notification\Domain\Model\NotificationServiceEvent;
+use Core\Notification\Domain\Model\ServiceEvent;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Utility\SqlConcatenator;
 
 class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements NotificationResourceRepositoryInterface
 {
     use LoggerTrait;
-    private const RESOURCE_TYPE = NotificationResource::SERVICEGROUP_RESOURCE_TYPE;
-    private const EVENT_ENUM = NotificationServiceEvent::class;
+    use SqlMultipleBindTrait;
+    private const RESOURCE_TYPE = NotificationResource::TYPE_SERVICE_GROUP;
+    private const EVENT_ENUM = ServiceEvent::class;
     private const EVENT_ENUM_CONVERTER = NotificationServiceEventConverter::class;
 
     public function __construct(DatabaseConnection $db)
@@ -125,7 +127,7 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
         }
 
         $accessGroupIds = array_map(
-            static fn(AccessGroup $accessGroup) => $accessGroup->getId(),
+            static fn (AccessGroup $accessGroup) => $accessGroup->getId(),
             $accessGroups
         );
 
@@ -172,7 +174,7 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
         $concatenator->bindValuesToStatement($statement);
         $statement->execute();
         $resources = array_map(
-            (fn($data) => new ConfigurationResource($data['sg_id'], $data['sg_name'])),
+            (fn ($data) => new ConfigurationResource($data['sg_id'], $data['sg_name'])),
             $statement->fetchAll(\PDO::FETCH_ASSOC)
         );
 
@@ -189,9 +191,9 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
      */
     public function findByNotificationIdAndAccessGroups(
         int $notificationId,
-        array $accessGroups
+        array $accessGroups,
     ): ?NotificationResource {
-        if ([] === $accessGroups) {
+        if ($accessGroups === []) {
             return null;
         }
 
@@ -210,7 +212,7 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
         }
 
         $accessGroupIds = array_map(
-            static fn(AccessGroup $accessGroup) => $accessGroup->getId(),
+            static fn (AccessGroup $accessGroup) => $accessGroup->getId(),
             $accessGroups
         );
         $concatenator = $this->getConcatenatorForFindRequest($accessGroupIds)
@@ -225,7 +227,7 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
         $statement->execute();
 
         $resources = array_map(
-            (fn($data) => new ConfigurationResource($data['sg_id'], $data['sg_name'])),
+            (fn ($data) => new ConfigurationResource($data['sg_id'], $data['sg_name'])),
             $statement->fetchAll(\PDO::FETCH_ASSOC)
         );
 
@@ -273,9 +275,11 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
 
         $subQuery = [];
         $bindElem = [];
-        foreach ($resource->getResources() as $key => $resourceElem) {
+        $key = 0;
+        foreach ($resource->getResources() as $resourceElem) {
             $subQuery[] = "(:notificationId, :resource_{$key})";
             $bindElem[":resource_{$key}"] = $resourceElem->getId();
+            $key++;
         }
         $statement = $this->db->prepare($this->translateDbName(
             'INSERT INTO `:db`.notification_sg_relation (notification_id, sg_id) VALUES ' . implode(', ', $subQuery)
@@ -294,24 +298,39 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
     /**
      * @inheritDoc
      */
-    public function findResourcesCountByNotificationIdsAndAccessGroups(
+    public function countResourcesByNotificationIdsAndAccessGroups(
         array $notificationIds,
-        array $accessGroups
+        array $accessGroups,
     ): array {
         $accessGroupIds = array_map(
-            static fn(AccessGroup $accessGroup) => $accessGroup->getId(),
+            static fn (AccessGroup $accessGroup) => $accessGroup->getId(),
             $accessGroups
         );
-        $concatenator = $this->getConcatenatorForFindResourcesCountQuery($accessGroupIds)
-            ->storeBindValueMultiple(':notification_ids', $notificationIds, \PDO::PARAM_INT)
-            ->appendWhere(
-                <<<'SQL'
-                        WHERE notification_id IN (:notification_ids)
-                    SQL
-            );
 
-        $statement = $this->db->prepare($this->translateDbName($concatenator->concatAll()));
-        $concatenator->bindValuesToStatement($statement);
+        [$bindNotificationValues, $subNotificationQuery] = $this->createMultipleBindQuery($notificationIds, ':nid_');
+        [$bindAccessGroupValues, $subAccessGroupQuery] = $this->createMultipleBindQuery($accessGroupIds, ':aid_');
+
+        $request = <<<SQL
+            SELECT
+                notification_id, COUNT(DISTINCT rel.sg_id)
+                FROM `:db`.notification_sg_relation rel
+                INNER JOIN `:db`.acl_resources_sg_relations arsr
+                    ON rel.sg_id = arsr.sg_id
+                INNER JOIN `:db`.acl_resources res
+                    ON arsr.acl_res_id = res.acl_res_id
+                INNER JOIN `:db`.acl_res_group_relations argr
+                    ON res.acl_res_id = argr.acl_res_id
+                INNER JOIN `:db`.acl_groups ag
+                    ON argr.acl_group_id = ag.acl_group_id
+                WHERE ag.acl_group_id IN ({$subAccessGroupQuery})
+                    AND notification_id IN ({$subNotificationQuery})
+                GROUP BY notification_id
+            SQL;
+
+        $statement = $this->db->prepare($this->translateDbName($request));
+        foreach (array_merge($bindNotificationValues, $bindAccessGroupValues) as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
         $statement->execute();
 
         $result = $statement->fetchAll(\PDO::FETCH_KEY_PAIR);
@@ -322,7 +341,7 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
     /**
      * @inheritDoc
      */
-    public function findResourcesCountByNotificationIds(array $notificationIds): array
+    public function countResourcesByNotificationIds(array $notificationIds): array
     {
         $concatenator = $this->getConcatenatorForFindResourcesCountQuery([])
             ->storeBindValueMultiple(':notification_ids', $notificationIds, \PDO::PARAM_INT)
@@ -445,7 +464,7 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
                     SQL
             );
 
-        if ([] !== $accessGroupIds) {
+        if ($accessGroupIds !== []) {
             $concatenator->appendJoins(
                 <<<'SQL'
                     INNER JOIN `:db`.acl_resources_sg_relations arsr
@@ -493,7 +512,7 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
                     SQL
             );
 
-        if ([] !== $accessGroupIds) {
+        if ($accessGroupIds !== []) {
             $concatenator->appendJoins(
                 <<<'SQL'
                     INNER JOIN `:db`.acl_resources_sg_relations arsr
@@ -539,7 +558,7 @@ class DbServiceGroupResourceRepository extends AbstractRepositoryRDB implements 
                     SQL
             );
 
-        if ([] !== $accessGroupIds) {
+        if ($accessGroupIds !== []) {
             $concatenator->appendJoins(
                 <<<'SQL'
                     INNER JOIN `:db`.acl_resources_sg_relations arsr

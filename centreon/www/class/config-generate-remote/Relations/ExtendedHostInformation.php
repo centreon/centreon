@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,11 +22,23 @@
 namespace ConfigGenerateRemote\Relations;
 
 use ConfigGenerateRemote\Abstracts\AbstractObject;
+use Exception;
 
+/**
+ * Class
+ *
+ * @class ExtendedHostInformation
+ * @package ConfigGenerateRemote\Relations
+ */
 class ExtendedHostInformation extends AbstractObject
 {
+    /** @var string */
     protected $table = 'extended_host_information';
+
+    /** @var string */
     protected $generateFilename = 'extended_host_information.infile';
+
+    /** @var string[] */
     protected $attributesWrite = [
         'host_host_id',
         'ehi_notes',
@@ -41,7 +54,9 @@ class ExtendedHostInformation extends AbstractObject
      * Add relation
      *
      * @param array $object
-     * @param integer $hostId
+     * @param int $hostId
+     *
+     * @throws Exception
      * @return void
      */
     public function add(array $object, int $hostId)

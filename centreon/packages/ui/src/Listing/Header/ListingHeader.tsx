@@ -1,22 +1,19 @@
-import * as React from 'react';
-
-import { closestCenter, DraggableSyntheticListeners } from '@dnd-kit/core';
-import { horizontalListSortingStrategy } from '@dnd-kit/sortable';
-import { equals, find, map, pick, propEq } from 'ramda';
-
 import { TableHead, TableRow } from '@mui/material';
 
-import { ListingVariant } from '@centreon/ui-context';
+import type { ListingVariant } from '@centreon/ui-context';
 
-import { getVisibleColumns, Props as ListingProps } from '..';
+import { closestCenter, type DraggableSyntheticListeners } from '@dnd-kit/core';
+import { horizontalListSortingStrategy } from '@dnd-kit/sortable';
+import { equals, find, map, pick, propEq } from 'ramda';
+import { memo, useCallback } from 'react';
+
 import SortableItems from '../../SortableItems';
-import { Column } from '../models';
-
+import { getVisibleColumns, type Props as ListingProps } from '..';
+import type { Column } from '../models';
 import ListingHeaderCell from './Cell/ListingHeaderCell';
-import { useStyles } from './ListingHeader.styles';
 import {
   SelectActionListingHeaderCell,
-  SelectActionListingHeaderCellProps
+  type SelectActionListingHeaderCellProps
 } from './Cell/SelectActionListingHeaderCell';
 
 type Props = Pick<
@@ -37,13 +34,13 @@ type Props = Pick<
 } & SelectActionListingHeaderCellProps;
 
 interface ContentProps extends Pick<Props, 'sortField' | 'sortOrder'> {
-  attributes;
+  attributes: Record<string, unknown>;
   id: string;
   isDragging: boolean;
   isInDragOverlay?: boolean;
   itemRef: React.RefObject<HTMLDivElement>;
   listeners: DraggableSyntheticListeners;
-  style;
+  style: React.CSSProperties;
 }
 
 const ListingHeader = ({
@@ -63,18 +60,19 @@ const ListingHeader = ({
   predefinedRowsSelection,
   onSelectRowsWithCondition
 }: Props): JSX.Element => {
-  const { classes, cx } = useStyles();
-
   const visibleColumns = getVisibleColumns({
     columnConfiguration,
     columns
   });
 
-  const getColumnById = (id: string): Column => {
-    return find(propEq(id, 'id'), columns) as Column;
-  };
+  const getColumnById = useCallback(
+    (id: string): Column => {
+      return find(propEq(id, 'id'), columns) as Column;
+    },
+    [columns]
+  );
 
-  const Content = React.useCallback(
+  const Content = useCallback(
     ({
       isInDragOverlay,
       listeners,
@@ -93,42 +91,50 @@ const ListingHeader = ({
           isInDragOverlay={isInDragOverlay}
           itemRef={itemRef}
           listingVariant={listingVariant}
+          onSort={onSort}
           sortField={sortField}
           sortOrder={sortOrder}
           style={style}
-          onSort={onSort}
           {...listeners}
           {...attributes}
         />
       );
     },
-    [columnConfiguration, columns, sortField, sortOrder]
+    [
+      columnConfiguration,
+      sortField,
+      sortOrder,
+      areColumnsEditable,
+      getColumnById,
+      listingVariant,
+      onSort
+    ]
   );
 
   return (
-    <TableHead className={cx(classes.row, 'listingHeader')} component="div">
-      <TableRow className={classes.row} component="div">
+    <TableHead className="contents" component="div">
+      <TableRow className="contents" component="div">
         {checkable && (
           <SelectActionListingHeaderCell
+            onSelectAllClick={onSelectAllClick}
+            onSelectRowsWithCondition={onSelectRowsWithCondition}
             predefinedRowsSelection={predefinedRowsSelection}
             rowCount={rowCount}
             selectedRowCount={selectedRowCount}
-            onSelectAllClick={onSelectAllClick}
-            onSelectRowsWithCondition={onSelectRowsWithCondition}
           />
         )}
         <SortableItems
-          updateSortableItemsOnItemsChange
-          Content={Content}
           additionalProps={[sortField, sortOrder]}
+          Content={Content}
           collisionDetection={closestCenter}
           itemProps={['id']}
           items={visibleColumns}
           memoProps={memoProps}
-          sortingStrategy={horizontalListSortingStrategy}
           onDragEnd={({ items }): void => {
             onSelectColumns?.(items);
           }}
+          sortingStrategy={horizontalListSortingStrategy}
+          updateSortableItemsOnItemsChange
         />
       </TableRow>
     </TableHead>
@@ -145,7 +151,7 @@ const columnMemoProps = [
   'type'
 ];
 
-const MemoizedListingHeader = React.memo<Props>(
+const MemoizedListingHeader = memo<Props>(
   ListingHeader,
   (prevProps, nextProps) =>
     equals(prevProps.sortOrder, nextProps.sortOrder) &&
@@ -153,8 +159,8 @@ const MemoizedListingHeader = React.memo<Props>(
     equals(prevProps.selectedRowCount, nextProps.selectedRowCount) &&
     equals(prevProps.rowCount, nextProps.rowCount) &&
     equals(
-      map(pick(columnMemoProps), prevProps.columns),
-      map(pick(columnMemoProps), nextProps.columns)
+      map(pick(columnMemoProps as Array<keyof Column>), prevProps.columns),
+      map(pick(columnMemoProps as Array<keyof Column>), nextProps.columns)
     ) &&
     equals(prevProps.checkable, nextProps.checkable) &&
     equals(prevProps.columnConfiguration, nextProps.columnConfiguration) &&

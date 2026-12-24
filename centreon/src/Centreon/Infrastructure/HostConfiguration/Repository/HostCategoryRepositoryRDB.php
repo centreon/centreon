@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2020 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,21 +18,20 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Infrastructure\HostConfiguration\Repository;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
+use Centreon\Domain\HostConfiguration\Host;
 use Centreon\Domain\HostConfiguration\Interfaces\HostCategory\HostCategoryReadRepositoryInterface;
 use Centreon\Domain\HostConfiguration\Interfaces\HostCategory\HostCategoryWriteRepositoryInterface;
 use Centreon\Domain\HostConfiguration\Model\HostCategory;
-use Centreon\Domain\HostConfiguration\Host;
-use Centreon\Domain\RequestParameters\RequestParameters;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\HostConfiguration\Repository\Model\HostCategoryFactoryRdb;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
-use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 
 /**
  * This class is designed to represent the MariaDb repository to manage host category.
@@ -44,21 +43,11 @@ class HostCategoryRepositoryRDB extends AbstractRepositoryDRB implements
     HostCategoryWriteRepositoryInterface
 {
     /**
-     * @var SqlRequestParametersTranslator
-     */
-    private $sqlRequestTranslator;
-
-    /**
      * @param DatabaseConnection $db
-     * @param SqlRequestParametersTranslator $sqlRequestTranslator
      */
-    public function __construct(DatabaseConnection $db, SqlRequestParametersTranslator $sqlRequestTranslator)
+    public function __construct(DatabaseConnection $db)
     {
         $this->db = $db;
-        $this->sqlRequestTranslator = $sqlRequestTranslator;
-        $this->sqlRequestTranslator
-            ->getRequestParameters()
-            ->setConcordanceStrictMode(RequestParameters::CONCORDANCE_MODE_STRICT);
     }
 
     /**
@@ -79,7 +68,7 @@ class HostCategoryRepositoryRDB extends AbstractRepositoryDRB implements
         $statement->bindValue(':icon_id', null, \PDO::PARAM_INT);
         $statement->bindValue(':is_activated', $category->isActivated() ? '1' : '0', \PDO::PARAM_STR);
         $statement->execute();
-        $category->setId((int)$this->db->lastInsertId());
+        $category->setId((int) $this->db->lastInsertId());
     }
 
     /**
@@ -101,12 +90,63 @@ class HostCategoryRepositoryRDB extends AbstractRepositoryDRB implements
     }
 
     /**
+     * @inheritDoc
+     * @throws AssertionFailedException
+     */
+    public function findByNames(array $categoriesName): array
+    {
+        $hostCategories = [];
+        if (($categoriesName === [])) {
+            return $hostCategories;
+        }
+        $statement = $this->db->prepare(
+            $this->translateDbName('
+                SELECT * FROM `:db`.hostcategories
+                WHERE `hc_name` IN (?' . str_repeat(',?', count($categoriesName) - 1) . ')
+            ')
+        );
+        $statement->execute($categoriesName);
+
+        while (($result = $statement->fetch(\PDO::FETCH_ASSOC)) !== false) {
+            $hostCategories[] = HostCategoryFactoryRdb::create($result);
+        }
+
+        return $hostCategories;
+    }
+
+    /**
+     * Find HostCategories by host id
+     *
+     * @param Host $host
+     * @return HostCategory[]
+     */
+    public function findAllByHost(Host $host): array
+    {
+        $request = $this->translateDbName(
+            'SELECT * FROM `:db`.hostcategories hc
+            JOIN `:db`.hostcategories_relation hc_rel ON hc.hc_id = hc_rel.hostcategories_hc_id
+            WHERE hc_rel.host_host_id = :host_id
+            AND hc.level IS NULL'
+        );
+        $statement = $this->db->prepare($request);
+        $statement->bindValue(':host_id', $host->getId(), \PDO::PARAM_INT);
+        $statement->execute();
+
+        $hostCategories = [];
+        while (($record = $statement->fetch(\PDO::FETCH_ASSOC)) !== false) {
+            $hostCategories[] = HostCategoryFactoryRdb::create($record);
+        }
+
+        return $hostCategories;
+    }
+
+    /**
      * Find a category by id and contact id.
      *
      * @param int $categoryId Id of the host category to be found
      * @param int|null $contactId Contact id related to host categories
-     * @return HostCategory|null
      * @throws AssertionFailedException
+     * @return HostCategory|null
      */
     private function findByIdRequest(int $categoryId, ?int $contactId): ?HostCategory
     {
@@ -147,55 +187,7 @@ class HostCategoryRepositoryRDB extends AbstractRepositoryDRB implements
         if (($result = $statement->fetch(\PDO::FETCH_ASSOC)) !== false) {
             return HostCategoryFactoryRdb::create($result);
         }
+
         return null;
-    }
-
-    /**
-     * @inheritDoc
-     * @throws AssertionFailedException
-     */
-    public function findByNames(array $categoriesName): array
-    {
-        $hostCategories = [];
-        if ((empty($categoriesName))) {
-            return $hostCategories;
-        }
-        $statement = $this->db->prepare(
-            $this->translateDbName('
-                SELECT * FROM `:db`.hostcategories
-                WHERE `hc_name` IN (?' . str_repeat(',?', count($categoriesName) - 1) . ')
-            ')
-        );
-        $statement->execute($categoriesName);
-
-        while (($result = $statement->fetch(\PDO::FETCH_ASSOC)) !== false) {
-            $hostCategories[] = HostCategoryFactoryRdb::create($result);
-        }
-        return $hostCategories;
-    }
-
-    /**
-     * Find HostCategories by host id
-     *
-     * @param Host $host
-     * @return HostCategory[]
-     */
-    public function findAllByHost(Host $host): array
-    {
-        $request = $this->translateDbName(
-            'SELECT * FROM `:db`.hostcategories hc
-            JOIN `:db`.hostcategories_relation hc_rel ON hc.hc_id = hc_rel.hostcategories_hc_id
-            WHERE hc_rel.host_host_id = :host_id
-            AND hc.level IS NULL'
-        );
-        $statement = $this->db->prepare($request);
-        $statement->bindValue(':host_id', $host->getId(), \PDO::PARAM_INT);
-        $statement->execute();
-
-        $hostCategories = [];
-        while (($record = $statement->fetch(\PDO::FETCH_ASSOC)) !== false) {
-            $hostCategories[] = HostCategoryFactoryRdb::create($record);
-        }
-        return $hostCategories;
     }
 }

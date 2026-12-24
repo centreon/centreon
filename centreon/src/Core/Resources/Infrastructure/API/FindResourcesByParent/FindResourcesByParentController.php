@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,9 +51,8 @@ final class FindResourcesByParentController extends AbstractController
     public function __invoke(
         FindResourcesByParent $useCase,
         FindResourcesByParentPresenter $presenter,
-        Request $request
-    ): Response
-    {
+        Request $request,
+    ): Response {
         $this->denyAccessUnlessGrantedForApiRealtime();
 
         $filter = $this->validator->validateAndRetrieveRequestParameters($request->query->all());
@@ -84,6 +83,8 @@ final class FindResourcesByParentController extends AbstractController
             ->setMonitoringServerNames($filter[RequestValidator::PARAM_MONITORING_SERVER_NAMES])
             ->setHostSeverityLevels($filter[RequestValidator::PARAM_HOST_SEVERITY_LEVELS])
             ->setOnlyWithPerformanceData($filter[RequestValidator::PARAM_RESOURCES_ON_PERFORMANCE_DATA_AVAILABILITY])
+            ->setOnlyWithTicketsOpened($filter[RequestValidator::PARAM_RESOURCES_WITH_OPENED_TICKETS])
+            ->setRuleId($filter[RequestValidator::PARAM_OPEN_TICKET_RULE_ID])
             ->setTypes(
                 array_filter(
                     $this->validator->getResourceTypes(),

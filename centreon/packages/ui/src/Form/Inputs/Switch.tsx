@@ -1,15 +1,13 @@
-import { ChangeEvent } from 'react';
-
-import { FormikValues, useFormikContext } from 'formik';
-import { path, split } from 'ramda';
-import { useTranslation } from 'react-i18next';
-
 import { FormControlLabel, Switch as MUISwitch } from '@mui/material';
 
-import { getNormalizedId } from '../../utils/getNormalizedId';
-import { useMemoComponent } from '../..';
+import { type FormikValues, useFormikContext } from 'formik';
+import { path, split } from 'ramda';
+import type { ChangeEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { InputPropsWithoutGroup } from './models';
+import { useMemoComponent } from '../..';
+import { getNormalizedId } from '../../utils/getNormalizedId';
+import type { InputPropsWithoutGroup } from './models';
 
 const Switch = ({
   dataTestId,
@@ -22,11 +20,19 @@ const Switch = ({
 }: InputPropsWithoutGroup): JSX.Element => {
   const { t } = useTranslation();
 
-  const { values, setFieldValue } = useFormikContext<FormikValues>();
+  const { values, setFieldValue, setFieldTouched, setValues, setTouched } =
+    useFormikContext<FormikValues>();
 
   const changeSwitchValue = (event: ChangeEvent<HTMLInputElement>): void => {
     if (change) {
-      change({ setFieldValue, value: event.target.checked });
+      change({
+        setFieldTouched,
+        setFieldValue,
+        setTouched,
+        setValues,
+        value: event.target.checked,
+        values
+      });
 
       return;
     }
@@ -50,16 +56,18 @@ const Switch = ({
             data-testid={dataTestId}
             disabled={disabled}
             id={getNormalizedId(dataTestId || '')}
-            inputProps={{
-              'aria-label': t(label) || ''
-            }}
             onChange={changeSwitchValue}
+            slotProps={{
+              input: {
+                'aria-label': t(label) || ''
+              }
+            }}
           />
         }
         label={t(label) as string}
       />
     ),
-    memoProps: [value, disabled, additionalMemoProps]
+    memoProps: [value, disabled, additionalMemoProps, values]
   });
 };
 

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,14 +31,14 @@ use Core\Host\Domain\Model\SnmpVersion;
 
 class NewHostTemplate
 {
-    public const MAX_NAME_LENGTH = 200,
-        MAX_ALIAS_LENGTH = 200,
-        MAX_SNMP_COMMUNITY_LENGTH = 255,
-        MAX_NOTE_URL_LENGTH = 65535,
-        MAX_NOTE_LENGTH = 65535,
-        MAX_ACTION_URL_LENGTH = 65535,
-        MAX_ICON_ALT_LENGTH = 200,
-        MAX_COMMENT_LENGTH = 65535;
+    public const MAX_NAME_LENGTH = 200;
+    public const MAX_ALIAS_LENGTH = 200;
+    public const MAX_SNMP_COMMUNITY_LENGTH = 255;
+    public const MAX_NOTE_URL_LENGTH = 65535;
+    public const MAX_NOTE_LENGTH = 65535;
+    public const MAX_ACTION_URL_LENGTH = 65535;
+    public const MAX_ICON_ALT_LENGTH = 200;
+    public const MAX_COMMENT_LENGTH = 65535;
 
     /**
      * @param string $name
@@ -120,7 +120,7 @@ class NewHostTemplate
         protected ?int $iconId = null,
         protected string $iconAlternative = '',
         protected string $comment = '',
-        protected readonly bool $isLocked = false
+        protected readonly bool $isLocked = false,
     ) {
         $shortName = (new \ReflectionClass($this))->getShortName();
 
@@ -160,7 +160,7 @@ class NewHostTemplate
             'iconId' => $iconId,
         ];
         foreach ($foreignKeys as $foreignKeyName => $foreignKeyValue) {
-            if (null !== $foreignKeyValue) {
+            if ($foreignKeyValue !== null) {
                 Assertion::positiveInt($foreignKeyValue, "{$shortName}::{$foreignKeyName}");
             }
         }

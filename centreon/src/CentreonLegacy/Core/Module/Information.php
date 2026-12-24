@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,13 +27,13 @@ use Psr\Container\ContainerInterface;
 
 class Information
 {
-    /** @var \CentreonLegacy\Core\Module\License */
+    /** @var License */
     protected $licenseObj;
 
-    /** @var \Psr\Container\ContainerInterface */
+    /** @var ContainerInterface */
     protected $services;
 
-    /** @var \CentreonLegacy\Core\Utils\Utils */
+    /** @var Utils */
     protected $utils;
 
     /** @var array */
@@ -46,14 +46,14 @@ class Information
     protected $hasModulesForInstallation = false;
 
     /**
-     * @param \Psr\Container\ContainerInterface $services
-     * @param \CentreonLegacy\Core\Module\License $licenseObj
-     * @param \CentreonLegacy\Core\Utils\Utils $utils
+     * @param ContainerInterface $services
+     * @param License $licenseObj
+     * @param Utils $utils
      */
     public function __construct(
         ContainerInterface $services,
         ?License $licenseObj = null,
-        ?Utils $utils = null
+        ?Utils $utils = null,
     ) {
         $this->services = $services;
         $this->licenseObj = $licenseObj ?? $services->get(ServiceProvider::CENTREON_LEGACY_MODULE_LICENSE);
@@ -190,7 +190,7 @@ class Information
 
         return $modules;
     }
-    
+
     /**
      * @param string $moduleName
      *
@@ -208,7 +208,7 @@ class Information
 
     public function getUpgradeableList()
     {
-        $list = empty($this->cachedModulesList) ? $this->getList() : $this->cachedModulesList;
+        $list = $this->cachedModulesList === [] ? $this->getList() : $this->cachedModulesList;
 
         return array_filter($list, function ($widget) {
             return $widget['upgradeable'];
@@ -222,7 +222,7 @@ class Information
 
     public function getInstallableList()
     {
-        $list = empty($this->cachedModulesList) ? $this->getList() : $this->cachedModulesList;
+        $list = $this->cachedModulesList === [] ? $this->getList() : $this->cachedModulesList;
 
         return array_filter($list, function ($widget) {
             return ! $widget['is_installed'];
@@ -272,13 +272,13 @@ class Information
     private function isUpgradeable($availableVersion, $installedVersion)
     {
         $comparisonResult = false;
-        
+
         $compare = version_compare($availableVersion, $installedVersion);
-        
+
         if ($compare == 1) {
             $comparisonResult = true;
         }
-        
+
         return $comparisonResult;
     }
 }

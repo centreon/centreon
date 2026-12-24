@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,11 +19,15 @@
  *
  */
 
+declare(strict_types=1);
+
 namespace CentreonModule\Infrastructure\Source;
 
+use Adaptation\Log\LoggerUpgrade;
 use CentreonLegacy\ServiceProvider as ServiceProviderLegacy;
 use CentreonModule\Domain\Repository\ModulesInformationsRepository;
 use CentreonModule\Infrastructure\Entity\Module;
+use Core\Common\Domain\Exception\RepositoryException;
 use Psr\Container\ContainerInterface;
 
 class ModuleSource extends SourceAbstract
@@ -39,7 +43,7 @@ class ModuleSource extends SourceAbstract
     /**
      * Construct.
      *
-     * @param \Psr\Container\ContainerInterface $services
+     * @param ContainerInterface $services
      */
     public function __construct(ContainerInterface $services)
     {
@@ -85,7 +89,7 @@ class ModuleSource extends SourceAbstract
          * Do not execute the install process for the module if it is already installed.
          */
         return $module->isInstalled() === false ? parent::install($id) : $module;
-  }
+    }
 
     /**
      * {@inheritDoc}
@@ -132,7 +136,7 @@ class ModuleSource extends SourceAbstract
      * @param bool|null $installed
      * @param bool|null $updated
      *
-     * @return array<int,\CentreonModule\Infrastructure\Entity\Module>
+     * @return array<int,Module>
      */
     public function getList(?string $search = null, ?bool $installed = null, ?bool $updated = null): array
     {
@@ -228,7 +232,7 @@ class ModuleSource extends SourceAbstract
             }
 
             foreach ($info['images'] as $image) {
-                $entity->addImage(static::PATH_WEB . $entity->getId() . '/'. $image);
+                $entity->addImage(static::PATH_WEB . $entity->getId() . '/' . $image);
             }
         }
 
@@ -245,8 +249,10 @@ class ModuleSource extends SourceAbstract
             $entity->setVersionCurrent($this->info[$entity->getId()]);
             $entity->setInstalled(true);
 
-            $isUpdated = $this->isUpdated($this->info[$entity->getId()], $entity->getVersion());
-            $entity->setUpdated($isUpdated);
+            $entity->setUpdated(
+                version_compare((string) $this->info[$entity->getId()], (string) $entity->getVersion(), '>=')
+                && ! $this->hasPendingMigrations($entity->getId(), (string) $entity->getVersion(), $entity->getPath())
+            );
         }
 
         return $entity;
@@ -283,7 +289,7 @@ class ModuleSource extends SourceAbstract
         }
 
         // if module requires a license, use License Manager to get information
-        $dependencyInjector = loadDependencyInjector();
+        $dependencyInjector = \Centreon\LegacyContainer::getInstance();
         $license = $dependencyInjector['lm.license'];
         $license->setProductForModule($slug);
         $licenseInFileData = $license->getData();
@@ -293,7 +299,7 @@ class ModuleSource extends SourceAbstract
             'expiration_date' => $this->license->getLicenseExpiration($slug),
             'host_usage' => $this->getHostUsage(),
             'is_valid' => $license->validate(),
-            'host_limit' => $licenseInFileData['licensing']['hosts'],
+            'host_limit' => $licenseInFileData['licensing']['hosts'] ?? -1,
         ];
     }
 
@@ -304,7 +310,52 @@ class ModuleSource extends SourceAbstract
      */
     protected function getPath(): string
     {
-        return $this->path . static::PATH;
+        return rtrim($this->path, '/') . '/' . static::PATH;
+    }
+
+    private function hasPendingMigrations(string $moduleId, string $version, string $modulePath): bool
+    {
+        $files = glob($modulePath . '/migrations/Version*.php', \GLOB_ERR);
+        if ($files === false) {
+            if (! file_exists($modulePath . '/migrations')) {
+                return false;
+            }
+            LoggerUpgrade::create()->warning(
+                $version,
+                \sprintf('Cannot list the migrations of the "%s" module: check the permissions of "%s"', $moduleId, $modulePath . '/migrations')
+            );
+
+            return true;
+        }
+        $available = array_map(static fn (string $file): string => basename($file, '.php'), $files);
+        if ($available === []) {
+            return false;
+        }
+
+        try {
+            $executed = $this->db->getRepository(ModulesInformationsRepository::class)->findExecutedMigrations($moduleId);
+        } catch (RepositoryException $exception) {
+            // Not up to date, rather than breaking the whole list: its update then reports the failure.
+            LoggerUpgrade::create()->warning(
+                $version,
+                \sprintf('Cannot read the executed migrations of the "%s" module', $moduleId),
+                $exception
+            );
+
+            return true;
+        }
+
+        if ($executed === null) {
+            // Outdated, so that its update reports why its migrations cannot run.
+            LoggerUpgrade::create()->warning(
+                $version,
+                \sprintf('The "%s" module ships migrations, but its name is not a supported module name', $moduleId)
+            );
+
+            return true;
+        }
+
+        return array_diff($available, $executed) !== [];
     }
 
     /**
@@ -363,11 +414,11 @@ class ModuleSource extends SourceAbstract
      */
     private function getSortedDependencies(
         string $moduleId,
-        array $alreadyProcessed = []
+        array $alreadyProcessed = [],
     ) {
         $dependencies = [];
 
-        if (in_array($moduleId, $alreadyProcessed)) {
+        if (in_array($moduleId, $alreadyProcessed, true)) {
             return $dependencies;
         }
 
@@ -381,7 +432,7 @@ class ModuleSource extends SourceAbstract
         foreach ($moduleDetails->getDependencies() as $dependency) {
             $dependencies[] = $dependency;
             $dependencyDetails = $this->getDetail($dependency);
-            if (! $dependencyDetails){
+            if (! $dependencyDetails) {
                 throw ModuleException::moduleIsMissing($dependency);
             }
             $dependencies = array_unique([
@@ -406,12 +457,12 @@ class ModuleSource extends SourceAbstract
 
         $modules = $this->getList();
         foreach ($modules as $module) {
-            if ($module->isInstalled() && in_array($moduleId, $module->getDependencies())) {
+            if ($module->isInstalled() && in_array($moduleId, $module->getDependencies(), true)) {
                 $dependenciesToRemove[] = $module->getName();
             }
         }
 
-        if (! empty($dependenciesToRemove)) {
+        if ($dependenciesToRemove !== []) {
             throw ModuleException::modulesNeedToBeRemovedFirst($dependenciesToRemove);
         }
     }

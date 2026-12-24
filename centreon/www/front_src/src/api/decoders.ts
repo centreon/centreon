@@ -1,14 +1,14 @@
-import { JsonDecoder } from 'ts.data.json';
-
 import type { User } from '@centreon/ui-context';
 import {
   DashboardGlobalRole,
   DashboardRolesAndPermissions,
-  ListingVariant,
-  ThemeMode,
   FeatureFlags,
-  PlatformFeatures
+  ListingVariant,
+  PlatformFeatures,
+  ThemeMode
 } from '@centreon/ui-context';
+
+import { JsonDecoder } from 'ts.data.json';
 
 import {
   PlatformInstallationStatus,
@@ -41,6 +41,7 @@ const dashboardDecoder = JsonDecoder.object<DashboardRolesAndPermissions>(
 export const userDecoder = JsonDecoder.object<User>(
   {
     alias: JsonDecoder.string,
+    canManageApiTokens: JsonDecoder.boolean,
     dashboard: JsonDecoder.failover(
       null,
       JsonDecoder.optional(JsonDecoder.nullable(dashboardDecoder))
@@ -49,8 +50,9 @@ export const userDecoder = JsonDecoder.object<User>(
       JsonDecoder.nullable(JsonDecoder.string)
     ),
     id: JsonDecoder.number,
+    isAdmin: JsonDecoder.optional(JsonDecoder.boolean),
     isExportButtonEnabled: JsonDecoder.boolean,
-    locale: JsonDecoder.string,
+    locale: JsonDecoder.nullable(JsonDecoder.string),
     name: JsonDecoder.string,
     themeMode: JsonDecoder.optional(
       JsonDecoder.enumeration<ThemeMode>(ThemeMode, 'ThemeMode')
@@ -64,6 +66,8 @@ export const userDecoder = JsonDecoder.object<User>(
   },
   'User parameters',
   {
+    canManageApiTokens: 'can_manage_api_tokens',
+    isAdmin: 'is_admin',
     isExportButtonEnabled: 'is_export_button_enabled',
     themeMode: 'theme'
   }
@@ -112,17 +116,14 @@ export const platformVersionsDecoder = JsonDecoder.object<PlatformVersions>(
 export const featuresFlagDecoder = JsonDecoder.object<FeatureFlags>(
   {
     adExclusionPeriods: JsonDecoder.optional(JsonDecoder.boolean),
-    dashboard: JsonDecoder.optional(JsonDecoder.boolean),
+    mapVisxViewer: JsonDecoder.optional(JsonDecoder.boolean),
     notification: JsonDecoder.optional(JsonDecoder.boolean),
-    resourceStatusFilterRevamp: JsonDecoder.optional(JsonDecoder.boolean),
-    resourceStatusTreeView: JsonDecoder.optional(JsonDecoder.boolean),
     vault: JsonDecoder.optional(JsonDecoder.boolean)
   },
   'Feature flags',
   {
     adExclusionPeriods: 'ad_exclusion_periods',
-    resourceStatusFilterRevamp: 'resource_status_filter_revamp',
-    resourceStatusTreeView: 'resource_status_tree_view'
+    mapVisxViewer: 'map_visx_viewer'
   }
 );
 

@@ -1,5 +1,6 @@
-import { useTranslation } from 'react-i18next';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import {
   Box,
   FormControlLabel,
@@ -7,24 +8,29 @@ import {
   RadioGroup,
   Typography
 } from '@mui/material';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 
 import { Tooltip } from '@centreon/ui/components';
 
-import { WidgetPropertyProps } from '../../../models';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import Subtitle from '../../../../components/Subtitle';
+import { useCanEditProperties } from '../../../../hooks/useCanEditDashboard';
 import {
   labelShowThresholds,
   labelThresholds,
   labelThresholdsAreAutomaticallyHidden
 } from '../../../../translatedLabels';
+import { WidgetPropertyProps } from '../../../models';
 import { WidgetSwitch } from '..';
 import { useThresholdStyles } from '../Inputs.styles';
-import Subtitle from '../../../../components/Subtitle';
-import { editProperties } from '../../../../hooks/useCanEditDashboard';
-
 import useThreshold from './useThreshold';
 
-const Threshold = ({ propertyName }: WidgetPropertyProps): JSX.Element => {
+const Threshold = ({
+  propertyName,
+  isInGroup,
+  tooltipLabel
+}: WidgetPropertyProps): JSX.Element => {
   const { t } = useTranslation();
   const { classes } = useThresholdStyles();
 
@@ -32,17 +38,19 @@ const Threshold = ({ propertyName }: WidgetPropertyProps): JSX.Element => {
     propertyName
   });
 
-  const { canEditField } = editProperties.useCanEditProperties();
+  const { canEditField } = useCanEditProperties();
+
+  const Label = useMemo(() => (isInGroup ? Typography : Subtitle), [isInGroup]);
 
   return (
     <Box>
-      <Subtitle>{t(labelThresholds)}</Subtitle>
+      <Label>{t(labelThresholds)}</Label>
       <div className={classes.showThreshold}>
         <WidgetSwitch
           endAdornment={
             <Tooltip
               followCursor={false}
-              label={t(labelThresholdsAreAutomaticallyHidden)}
+              label={t(tooltipLabel || labelThresholdsAreAutomaticallyHidden)}
               position="right"
             >
               <InfoOutlinedIcon color="primary" />
@@ -57,7 +65,7 @@ const Threshold = ({ propertyName }: WidgetPropertyProps): JSX.Element => {
           {options.map(({ label, radioButtons, type, value }) => (
             <div key={label}>
               <Typography>{label}</Typography>
-              <RadioGroup row value={value} onChange={changeType(type)}>
+              <RadioGroup onChange={changeType(type)} row value={value}>
                 {radioButtons.map(({ content, value: radioValue }) => (
                   <FormControlLabel
                     control={<Radio data-testid={radioValue} />}

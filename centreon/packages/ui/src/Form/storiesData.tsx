@@ -1,18 +1,17 @@
-import { FormikValues, useFormikContext } from 'formik';
-import * as Yup from 'yup';
-import { equals, prop } from 'ramda';
-
-import { Typography } from '@mui/material';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import MailIcon from '@mui/icons-material/MailOutline';
+import { Typography } from '@mui/material';
 
-import { SelectEntry } from '../InputField/Select';
-import { Listing } from '../api/models';
+import { type FormikValues, useFormikContext } from 'formik';
+import { equals, prop } from 'ramda';
+import { array, boolean, mixed, number, object, string } from 'yup';
 
+import type { Listing } from '../api/models';
+import type { SelectEntry } from '../InputField/Select';
 import {
-  Group,
-  InputProps,
-  InputPropsWithoutGroup,
+  type Group,
+  type InputProps,
+  type InputPropsWithoutGroup,
   InputType
 } from './Inputs/models';
 
@@ -43,46 +42,43 @@ export interface BasicForm {
   sports: Array<SelectEntry>;
 }
 
-const selectEntryValidationSchema = Yup.object().shape({
-  id: Yup.number().required('Required'),
-  name: Yup.string().required('Required')
+const selectEntryValidationSchema = object().shape({
+  id: number().required('Required'),
+  name: string().required('Required')
 });
 
-export const basicFormValidationSchema = Yup.object().shape({
-  active: Yup.boolean().required('Active is required'),
-  activeSortableFieldsTable: Yup.boolean().required(
+export const basicFormValidationSchema = object().shape({
+  active: boolean().required('Active is required'),
+  activeSortableFieldsTable: boolean().required(
     'Active Sortable FieldsTable is required'
   ),
-  animals: Yup.array().of(selectEntryValidationSchema.required('Required')),
-  anotherText: Yup.string(),
-  certificate: Yup.string(),
+  animals: array().of(selectEntryValidationSchema.required('Required')),
+  anotherText: string(),
+  certificate: string(),
   class: selectEntryValidationSchema.nullable().required('Required'),
-  custom: Yup.string().required('Custom is required'),
-  email: Yup.string().email('Invalid email').required('Email is required'),
+  custom: string().required('Custom is required'),
+  email: string().email('Invalid email').required('Email is required'),
+  file: mixed(),
   group: selectEntryValidationSchema.nullable().required('Required'),
-  inviteUsers: Yup.array().of(
-    Yup.object({
-      email: Yup.string()
-        .email('Invalid user email')
-        .required('Email is required'),
+  inviteUsers: array().of(
+    object({
+      email: string().email('Invalid user email').required('Email is required'),
       role: selectEntryValidationSchema
     })
   ),
-  inviteUsers2: Yup.array().of(Yup.string().email('Invalid user email')),
-  isForced: Yup.boolean().required('Is forced is required'),
-  language: Yup.string().required('Language is required'),
-  name: Yup.string().required('Name is required'),
-  password: Yup.string().required('Password is required'),
-  roleMapping: Yup.array().of(
-    Yup.object({
+  inviteUsers2: array().of(string().email('Invalid user email')),
+  isForced: boolean().required('Is forced is required'),
+  language: string().required('Language is required'),
+  name: string().required('Name is required'),
+  password: string().required('Password is required'),
+  roleMapping: array().of(
+    object({
       role: selectEntryValidationSchema,
-      value: Yup.string().required('Role value is required')
+      value: string().required('Role value is required')
     })
   ),
-  scopes: Yup.array().of(
-    Yup.string().min(3, '3 characters min').required('Required')
-  ),
-  sports: Yup.array().of(selectEntryValidationSchema.required('Required'))
+  scopes: array().of(string().min(3, '3 characters min').required('Required')),
+  sports: array().of(selectEntryValidationSchema.required('Required'))
 });
 
 const roleEntries: Array<SelectEntry> = [
@@ -108,6 +104,7 @@ export const basicFormInitialValues = {
   class: { id: 0, name: 'Class 0' },
   custom: '',
   email: '',
+  file: null,
   group: null,
   inviteUsers: [],
   inviteUsers2: [],
@@ -115,7 +112,7 @@ export const basicFormInitialValues = {
   language: 'French',
   name: '',
   notifications: {
-    channels: { Icon: MailIcon, checked: true, label: 'mail' },
+    channels: { checked: true, Icon: MailIcon, label: 'mail' },
     hostevents: ['ok', 'warning'],
     includeServices: { checked: true, label: 'Include services for this host' }
   },
@@ -158,13 +155,17 @@ export const basicFormGroups: Array<Group> = [
   },
   {
     EndIcon: () => <HelpOutlineIcon />,
-    TooltipContent: (): JSX.Element => <Typography>Tooltip content</Typography>,
+    name: 'Third group',
+    order: 3,
+    TooltipContent: (): JSX.Element => <Typography>Tooltip content</Typography>
+  },
+  {
     name: 'Second group',
     order: 2
   },
   {
-    name: 'Third group',
-    order: 3
+    name: 'Fourth group',
+    order: 4
   }
 ];
 
@@ -218,6 +219,12 @@ export const basicFormInputs: Array<InputProps> = [
     type: InputType.Radio
   },
   {
+    fieldName: 'div',
+    group: 'First group',
+    label: 'divider',
+    type: InputType.Divider
+  },
+  {
     additionalLabel: 'Notifications',
     fieldName: '',
     grid: {
@@ -228,12 +235,12 @@ export const basicFormInputs: Array<InputProps> = [
             direction: 'horizontal'
           },
           fieldName: 'notifications.channels',
-          label: 'channels',
+          label: 'mail',
           type: InputType.Checkbox
         },
         {
           fieldName: 'notifications.includeServices',
-          label: 'Iclude services',
+          label: 'Include services for this host',
           type: InputType.Checkbox
         },
         {
@@ -320,8 +327,10 @@ export const basicFormInputs: Array<InputProps> = [
         {
           connectedAutocomplete: {
             additionalConditionParameters: [],
-            endpoint: 'endpoint'
-          },
+            customQueryParameters: [],
+            endpoint: 'endpoint',
+            helperText: 'Hello I am testing'
+          } as InputProps['connectedAutocomplete'],
           fieldName: 'group',
           label: 'Group (Single connected autocomplete)',
           type: InputType.SingleConnectedAutocomplete
@@ -329,8 +338,9 @@ export const basicFormInputs: Array<InputProps> = [
         {
           connectedAutocomplete: {
             additionalConditionParameters: [],
+            customQueryParameters: [],
             endpoint: 'endpoint'
-          },
+          } as InputProps['connectedAutocomplete'],
           fieldName: 'animals',
           label: 'Animals (Multi connected autocomplete)',
           type: InputType.MultiConnectedAutocomplete
@@ -448,6 +458,17 @@ export const basicFormInputs: Array<InputProps> = [
       multilineRows: 4
     },
     type: InputType.Text
+  },
+  {
+    fieldName: 'file',
+    file: {
+      accept: 'image/*',
+      CustomDropZoneContent: ({ files }) => <div>{files?.length} files</div>,
+      multiple: true
+    },
+    group: 'First group',
+    label: 'File',
+    type: InputType.File
   }
 ];
 
@@ -462,7 +483,7 @@ export const CustomButton = (): JSX.Element => {
   );
 };
 
-const buildEntities = (from): Array<SelectEntry> => {
+const buildEntities = (from: number): Array<SelectEntry> => {
   return Array(10)
     .fill(0)
     .map((_, index) => ({
@@ -471,7 +492,7 @@ const buildEntities = (from): Array<SelectEntry> => {
     }));
 };
 
-export const buildResult = (page): Listing<SelectEntry> => ({
+export const buildResult = (page: number): Listing<SelectEntry> => ({
   meta: {
     limit: 10,
     page,

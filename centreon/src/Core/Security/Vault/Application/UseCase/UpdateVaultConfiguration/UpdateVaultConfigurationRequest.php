@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,17 +25,14 @@ namespace Core\Security\Vault\Application\UseCase\UpdateVaultConfiguration;
 
 final class UpdateVaultConfigurationRequest
 {
-    /** @var int */
-    public int $vaultConfigurationId = 0;
-
-    /** @var int */
-    public int $typeId = 0;
-
     /** @var string */
     public string $address = '';
 
     /** @var int */
     public int $port = 0;
+
+    /** @var string */
+    public string $rootPath = '';
 
     /** @var string */
     public string $roleId = '';

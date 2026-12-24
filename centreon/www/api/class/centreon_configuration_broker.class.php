@@ -1,74 +1,65 @@
 <?php
+
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <htcontact://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
-require_once dirname(__FILE__) . "/centreon_configuration_objects.class.php";
+require_once __DIR__ . '/centreon_configuration_objects.class.php';
 
+/**
+ * Class
+ *
+ * @class CentreonConfigurationBroker
+ */
 class CentreonConfigurationBroker extends CentreonConfigurationObjects
 {
     /**
-     * @return array
      * @throws Exception
+     * @return false|string
      */
     public function getBlock()
     {
-        if (!isset($this->arguments['page']) ||
-            !isset($this->arguments['position']) ||
-            !isset($this->arguments['blockId']) ||
-            !isset($this->arguments['tag'])
+        if (! isset($this->arguments['page'])
+            || ! isset($this->arguments['position'])
+            || ! isset($this->arguments['blockId'])
+            || ! isset($this->arguments['tag'])
         ) {
-            throw new \Exception('Missing argument');
+            throw new Exception('Missing argument');
         }
 
-        $page = filter_var((int)$this->arguments['page'], FILTER_VALIDATE_INT);
-        $position = filter_var((int)$this->arguments['position'], FILTER_VALIDATE_INT);
-        $blockId = \HtmlAnalyzer::sanitizeAndRemoveTags((string) $this->arguments['blockId']);
-        $tag = \HtmlAnalyzer::sanitizeAndRemoveTags((string) $this->arguments['tag']);
+        $page = filter_var((int) $this->arguments['page'], FILTER_VALIDATE_INT);
+        $position = filter_var((int) $this->arguments['position'], FILTER_VALIDATE_INT);
+        $blockId = HtmlAnalyzer::sanitizeAndRemoveTags((string) $this->arguments['blockId']);
+        $tag = HtmlAnalyzer::sanitizeAndRemoveTags((string) $this->arguments['tag']);
         if (empty($tag) || empty($blockId) || $page === false || $position === false) {
-            throw new \InvalidArgumentException('Invalid Parameters');
+            throw new InvalidArgumentException('Invalid Parameters');
         }
 
         $cbObj = new CentreonConfigCentreonBroker($this->pearDB);
 
-        $form = $cbObj->quickFormById($blockId, $page, $position, "new_" . rand(100, 1000));
+        $form = $cbObj->quickFormById($blockId, $page, $position, 'new_' . rand(100, 1000));
 
-        $helps = array();
-        list($tagId, $typeId) = explode('_', $blockId);
+        $helps = [];
+        [$tagId, $typeId] = explode('_', $blockId);
         $typeName = $cbObj->getTypeName($typeId);
         $fields = $cbObj->getBlockInfos($typeId);
-        $helps[] = array('name' => $tag . '[' . $position . '][name]', 'desc' => _('The name of block configuration'));
-        $helps[] = array('name' => $tag . '[' . $position . '][type]', 'desc' => _('The type of block configuration'));
+        $helps[] = ['name' => $tag . '[' . $position . '][name]', 'desc' => _('The name of block configuration')];
+        $helps[] = ['name' => $tag . '[' . $position . '][type]', 'desc' => _('The type of block configuration')];
         $cbObj->nbSubGroup = 1;
         textdomain('help');
         foreach ($fields as $field) {
@@ -77,18 +68,13 @@ class CentreonConfigurationBroker extends CentreonConfigurationObjects
                 $fieldname .= $cbObj->getParentGroups($field['group']);
             }
             $fieldname .= $field['fieldname'];
-            $helps[] = array(
-                'name' => $tag . '[' . $position . '][' . $fieldname . ']',
-                'desc' => _($field['description'])
-            );
+            $helps[] = ['name' => $tag . '[' . $position . '][' . $fieldname . ']', 'desc' => _($field['description'])];
         }
         textdomain('messages');
 
-        /*
-         * Smarty template Init
-         */
-        $libDir = __DIR__ . "/../../../GPL_LIB";
-        $tpl = new \SmartyBC();
+        // Smarty template Init
+        $libDir = __DIR__ . '/../../../GPL_LIB';
+        $tpl = new SmartyBC();
         $tpl->setTemplateDir(_CENTREON_PATH_ . '/www/include/configuration/configCentreonBroker/');
         $tpl->setCompileDir($libDir . '/SmartyCache/compile');
         $tpl->setConfigDir($libDir . '/SmartyCache/config');
@@ -98,9 +84,7 @@ class CentreonConfigurationBroker extends CentreonConfigurationObjects
         $tpl->setForceCompile(true);
         $tpl->setAutoLiteral(false);
 
-        /*
-         * Apply a template definition
-         */
+        // Apply a template definition
         $renderer = new HTML_QuickForm_Renderer_ArraySmarty($tpl);
         $renderer->setRequiredTemplate('{$label}&nbsp;<font color="red" size="1">*</font>');
         $renderer->setErrorTemplate('<font color="red">{$error}</font><br />{$html}');
@@ -111,6 +95,6 @@ class CentreonConfigurationBroker extends CentreonConfigurationObjects
         $tpl->assign('posBlock', $position);
         $tpl->assign('helps', $helps);
 
-        return $tpl->fetch("blockConfig.ihtml");
+        return $tpl->fetch('blockConfig.ihtml');
     }
 }

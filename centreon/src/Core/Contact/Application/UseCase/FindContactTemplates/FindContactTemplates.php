@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,8 +23,13 @@ declare(strict_types=1);
 
 namespace Core\Contact\Application\UseCase\FindContactTemplates;
 
+use Centreon\Domain\Contact\Contact;
+use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Log\LoggerTrait;
 use Core\Application\Common\UseCase\ErrorResponse;
+use Core\Application\Common\UseCase\ForbiddenResponse;
+use Core\Common\Domain\Exception\RepositoryException;
+use Core\Contact\Application\Exception\ContactTemplateException;
 use Core\Contact\Application\Repository\ReadContactTemplateRepositoryInterface;
 
 class FindContactTemplates
@@ -33,9 +38,12 @@ class FindContactTemplates
 
     /**
      * @param ReadContactTemplateRepositoryInterface $repository
+     * @param ContactInterface $user
      */
-    public function __construct(private ReadContactTemplateRepositoryInterface $repository)
-    {
+    public function __construct(
+        readonly private ReadContactTemplateRepositoryInterface $repository,
+        readonly private ContactInterface $user,
+    ) {
     }
 
     /**
@@ -44,18 +52,28 @@ class FindContactTemplates
     public function __invoke(FindContactTemplatesPresenterInterface $presenter): void
     {
         try {
-            $contactTemplates = $this->repository->findAll();
-        } catch (\Throwable $ex) {
-            $this->error('An error occured in data storage while getting contact templates', [
-                'trace' => $ex->getTraceAsString(),
-            ]);
-            $presenter->setResponseStatus(new ErrorResponse(
-                'Impossible to get contact templates from data storage'
-            ));
+            if (
+                ! $this->user->hasTopologyRole(Contact::ROLE_CONFIGURATION_CONTACT_TEMPLATES_READ)
+                && ! $this->user->hasTopologyRole(Contact::ROLE_CONFIGURATION_CONTACT_TEMPLATES_READ_WRITE)
+            ) {
+                $presenter->presentResponse(
+                    new ForbiddenResponse(ContactTemplateException::listingNotAllowed())
+                );
+
+                return;
+            }
+
+            $presenter->presentResponse(new FindContactTemplatesResponse($this->repository->findAll()));
+        } catch (RepositoryException $exception) {
+            $presenter->presentResponse(
+                new ErrorResponse(
+                    ContactTemplateException::errorWhileSearchingForContactTemplate(),
+                    ['user_id' => $this->user->getId()],
+                    $exception
+                )
+            );
 
             return;
         }
-
-        $presenter->present(new FindContactTemplatesResponse($contactTemplates));
     }
 }

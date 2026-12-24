@@ -1,16 +1,23 @@
+import {
+  Box,
+  FormControlLabel,
+  Radio,
+  RadioGroup,
+  Typography
+} from '@mui/material';
+
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Box, FormControlLabel, Radio, RadioGroup } from '@mui/material';
-
+import Subtitle from '../../../../components/Subtitle';
+import { useCanEditProperties } from '../../../../hooks/useCanEditDashboard';
 import { labelRefreshInterval } from '../../../../translatedLabels';
 import { WidgetPropertyProps } from '../../../models';
-import Subtitle from '../../../../components/Subtitle';
-import { editProperties } from '../../../../hooks/useCanEditDashboard';
-
 import useRefreshInterval from './useRefreshInterval';
 
 const RefreshInterval = ({
-  propertyName
+  propertyName,
+  isInGroup
 }: WidgetPropertyProps): JSX.Element => {
   const { t } = useTranslation();
 
@@ -18,12 +25,14 @@ const RefreshInterval = ({
     propertyName
   });
 
-  const { canEditField } = editProperties.useCanEditProperties();
+  const { canEditField } = useCanEditProperties();
+
+  const Label = useMemo(() => (isInGroup ? Typography : Subtitle), [isInGroup]);
 
   return (
     <Box>
-      <Subtitle>{t(labelRefreshInterval)}</Subtitle>
-      <RadioGroup value={value} onChange={changeRefreshIntervalOption}>
+      <Label>{t(labelRefreshInterval)}</Label>
+      <RadioGroup onChange={changeRefreshIntervalOption} value={value}>
         {options.map(({ value: optionValue, label }) => (
           <FormControlLabel
             control={<Radio data-testid={optionValue} />}

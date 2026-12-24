@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,10 +33,10 @@ abstract class ExporterServiceAbstract implements ExporterServiceInterface
     /** @var \Centreon\Infrastructure\Service\CentreonDBManagerService */
     protected $db;
 
-    /** @var \CentreonRemote\Infrastructure\Service\ExporterCacheService */
+    /** @var ExporterCacheService */
     protected $cache;
 
-    /** @var \CentreonRemote\Infrastructure\Export\ExportCommitment */
+    /** @var ExportCommitment */
     protected $commitment;
 
     /** @var \Centreon\Infrastructure\Service\CentcoreConfigService */

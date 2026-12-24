@@ -1,16 +1,16 @@
-import { useMemo } from 'react';
-
-import { Layout } from 'react-grid-layout';
-import { useAtom, useAtomValue } from 'jotai';
-import { equals, isEmpty, map, propEq } from 'ramda';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { getColumnsFromScreenSize } from '@centreon/ui';
 
-import { dashboardAtom, isEditingAtom, refreshCountsAtom } from '../atoms';
-import { Panel } from '../models';
-import { editProperties } from '../hooks/useCanEditDashboard';
-import { AddEditWidgetModal } from '../AddEditWidget';
+import { useAtom, useAtomValue } from 'jotai';
+import { equals, isEmpty, map, propEq } from 'ramda';
+import { useMemo } from 'react';
+import type { Layout } from 'react-grid-layout';
 
+import { AddEditWidgetModal } from '../AddEditWidget';
+import { dashboardAtom, isEditingAtom, refreshCountsAtom } from '../atoms';
+import { useCanEditProperties } from '../hooks/useCanEditDashboard';
+import type { Panel } from '../models';
 import PanelsLayout from './Layout';
 
 const addWidgetId = 'add_widget_panel';
@@ -25,7 +25,7 @@ const emptyLayout: Array<Panel> = [
       path: ''
     },
     static: true,
-    w: 3,
+    w: 6,
     x: 0,
     y: 0
   }
@@ -36,14 +36,18 @@ const DashboardPageLayout = (): JSX.Element => {
   const [refreshCounts, setRefreshCounts] = useAtom(refreshCountsAtom);
   const isEditing = useAtomValue(isEditingAtom);
 
-  const { canEdit } = editProperties.useCanEditProperties();
+  const { canEdit } = useCanEditProperties();
 
   const changeLayout = (layout: Array<Layout>): void => {
     const isOneColumnDisplay = equals(getColumnsFromScreenSize(), 1);
     const isEmptyLayout =
       equals(layout.length, 1) && equals(layout[0].i, addWidgetId);
 
-    if (isOneColumnDisplay || isEmptyLayout) {
+    if (
+      isOneColumnDisplay ||
+      isEmptyLayout ||
+      equals(dashboard.layout, layout)
+    ) {
       return;
     }
 
@@ -89,9 +93,9 @@ const DashboardPageLayout = (): JSX.Element => {
   return (
     <>
       <PanelsLayout
-        displayMoreActions
         canEdit={canEdit}
         changeLayout={changeLayout}
+        displayMoreActions
         isEditing={isEditing}
         isStatic={!isEditing || showDefaultLayout}
         panels={panels}

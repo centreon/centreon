@@ -1,34 +1,19 @@
 <?php
 
 /*
- * Copyright 2005-2017 CENTREON
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give CENTREON
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of CENTREON choice, provided that
- * CENTREON also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
@@ -36,16 +21,27 @@
 
 namespace CentreonClapi;
 
-require_once "centreonObject.class.php";
-require_once "centreonHost.class.php";
-require_once "centreonService.class.php";
-require_once "Centreon/Object/Downtime/RtDowntime.php";
-require_once "Centreon/Object/Host/Host.php";
-require_once "Centreon/Object/Host/Group.php";
-require_once "Centreon/Object/Service/Group.php";
-require_once "Centreon/Object/Relation/Downtime/Host.php";
-require_once "Centreon/Object/Relation/Downtime/Hostgroup.php";
-require_once "Centreon/Object/Relation/Downtime/Servicegroup.php";
+use Centreon_Object_RtDowntime;
+use CentreonClapi\Validator\RtValidator;
+use CentreonExternalCommand;
+use CentreonGMT;
+use CentreonHostgroups;
+use CentreonServicegroups;
+use DateTime;
+use PDOException;
+use Pimple\Container;
+use Throwable;
+
+require_once 'centreonObject.class.php';
+require_once 'centreonHost.class.php';
+require_once 'centreonService.class.php';
+require_once 'Centreon/Object/Downtime/RtDowntime.php';
+require_once 'Centreon/Object/Host/Host.php';
+require_once 'Centreon/Object/Host/Group.php';
+require_once 'Centreon/Object/Service/Group.php';
+require_once 'Centreon/Object/Relation/Downtime/Host.php';
+require_once 'Centreon/Object/Relation/Downtime/Hostgroup.php';
+require_once 'Centreon/Object/Relation/Downtime/Servicegroup.php';
 require_once dirname(__FILE__, 2) . '/centreonExternalCommand.class.php';
 require_once dirname(__FILE__, 2) . '/centreonDB.class.php';
 require_once dirname(__FILE__, 2) . '/centreonUser.class.php';
@@ -53,157 +49,71 @@ require_once dirname(__FILE__, 2) . '/centreonGMT.class.php';
 require_once dirname(__FILE__, 2) . '/centreonHostgroups.class.php';
 require_once dirname(__FILE__, 2) . '/centreonServicegroups.class.php';
 require_once dirname(__FILE__, 2) . '/centreonInstance.class.php';
-require_once __DIR__ . "/Validator/RtValidator.php";
+require_once __DIR__ . '/Validator/RtValidator.php';
 
+/**
+ * Class
+ *
+ * @class CentreonRtDowntime
+ * @package CentreonClapi
+ */
 class CentreonRtDowntime extends CentreonObject
 {
-    /**
-     * @var array
-     */
-    protected $downtimeType = array(
-        'HOST',
-        'SVC',
-        'HG',
-        'SG',
-        'INSTANCE',
-    );
+    /** @var CentreonHostgroups */
+    public $hgObject;
 
-    /**
-     * @var
-     */
+    /** @var CentreonServicegroups */
+    public $sgObject;
+
+    /** @var \CentreonInstance */
+    public $instanceObject;
+
+    /** @var CentreonGMT */
+    public $GMTObject;
+
+    /** @var CentreonExternalCommand */
+    public $externalCmdObj;
+
+    /** @var string[] */
+    protected $downtimeType = ['HOST', 'SVC', 'HG', 'SG', 'INSTANCE'];
+
+    /** @var array */
     protected $dHosts;
 
-    /**
-     * @var
-     */
+    /** @var array */
     protected $dServices;
 
-    /**
-     * @var \CentreonClapi\CentreonHost
-     */
+    /** @var CentreonHost */
     protected $hostObject;
 
-    /**
-     * @var \CentreonClapi\CentreonService
-     */
+    /** @var CentreonService */
     protected $serviceObject;
 
-    /**
-     * @var \CentreonClapi\Validator\RtValidator
-     */
+    /** @var RtValidator */
     protected $rtValidator;
 
     /**
-     * CentreonRtDowntime constructor.
+     * CentreonRtDowntime constructor
+     *
+     * @param Container $dependencyInjector
+     *
+     * @throws PDOException
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         parent::__construct($dependencyInjector);
-        $this->object = new \Centreon_Object_RtDowntime($dependencyInjector);
-        $this->hgObject = new \CentreonHostgroups($this->db);
-        $this->hostObject = new \CentreonClapi\CentreonHost($dependencyInjector);
-        $this->serviceObject = new \CentreonClapi\CentreonService($dependencyInjector);
-        $this->sgObject = new \CentreonServiceGroups($this->db);
+        $this->object = new Centreon_Object_RtDowntime($dependencyInjector);
+        $this->hgObject = new CentreonHostgroups($this->db);
+        $this->hostObject = new CentreonHost($dependencyInjector);
+        $this->serviceObject = new CentreonService($dependencyInjector);
+        $this->sgObject = new CentreonServicegroups($this->db);
         $this->instanceObject = new \CentreonInstance($this->db);
-        $this->GMTObject = new \CentreonGMT();
-        $this->externalCmdObj = new \CentreonExternalCommand();
-        $this->action = "RTDOWNTIME";
+        $this->GMTObject = new CentreonGMT();
+        $this->externalCmdObj = new CentreonExternalCommand();
+        $this->action = 'RTDOWNTIME';
         $this->externalCmdObj->setUserAlias(CentreonUtils::getUserName());
         $this->externalCmdObj->setUserId(CentreonUtils::getUserId());
-        $this->rtValidator = new \CentreonClapi\Validator\RtValidator($this->hostObject, $this->serviceObject);
-    }
-
-    /**
-     * @param $date
-     * @param string $format
-     * @return bool
-     */
-    private function validateDate($date, $format = 'Y/m/d H:i')
-    {
-        $d = \DateTime::createFromFormat($format, $date);
-        return $d && $d->format($format) == $date;
-    }
-
-    /**
-     * @param $parameters
-     * @return array
-     * @throws CentreonClapiException
-     */
-    private function parseParameters($parameters)
-    {
-        // Make safe the inputs
-        list($type, $resource, $start, $end, $fixed, $duration, $comment, $withServices) = explode(';', $parameters);
-
-        // Check if object type is supported
-        if (!in_array(strtoupper($type), $this->downtimeType)) {
-            throw new CentreonClapiException(self::MISSINGPARAMETER);
-        }
-
-        // Check date format
-        $checkStart = $this->validateDate($start);
-        $checkEnd = $this->validateDate($end);
-
-        if (!$checkStart || !$checkEnd) {
-            throw new CentreonClapiException('Wrong date format, expected : YYYY/MM/DD HH:mm');
-        }
-
-        // Check if fixed is 0 or 1
-        if (!preg_match('/^(0|1)$/', $fixed)) {
-            throw new CentreonClapiException('Bad fixed parameter (0 or 1)');
-        }
-
-        // Check duration parameters
-        if (
-            ($fixed == 0 && (!preg_match('/^\d+$/', $duration) || $duration <= 0))
-            || ($fixed == 1 && !preg_match('/(^$)||(^\d+$)/', $duration))
-        ) {
-            throw new CentreonClapiException('Bad duration parameter');
-        }
-
-        // Check if host with services
-        if (strtoupper($type) === 'HOST') {
-            if (!preg_match('/^(0|1)$/', $withServices)) {
-                throw new CentreonClapiException('Bad "apply to services" parameter (0 or 1)');
-            }
-        }
-
-        $withServices = ($withServices == 1) ? true : false;
-
-        // Make safe the comment
-        $comment = escapeshellarg($comment);
-
-        return array(
-            'type' => $type,
-            'resource' => $resource,
-            'start' => $start,
-            'end' => $end,
-            'fixed' => $fixed,
-            'duration' => $duration,
-            'withServices' => $withServices,
-            'comment' => $comment,
-        );
-    }
-
-    /**
-     * @param $parameters
-     * @return array
-     */
-    private function parseShowParameters($parameters)
-    {
-        $parameters = explode(';', $parameters);
-        if (count($parameters) === 1) {
-            $resource = '';
-        } elseif (count($parameters) === 2) {
-            $resource = $parameters[1];
-        } else {
-            throw new CentreonClapiException('Bad parameters');
-        }
-        $type = $parameters[0];
-
-        return array(
-            'type' => $type,
-            'resource' => $resource,
-        );
+        $this->rtValidator = new RtValidator($this->hostObject, $this->serviceObject);
     }
 
     /**
@@ -211,7 +121,7 @@ class CentreonRtDowntime extends CentreonObject
      * @param array $filter
      * @throws CentreonClapiException
      */
-    public function show($parameters = null, $filter = array())
+    public function show($parameters = null, $filter = []): void
     {
         if ($parameters !== '') {
             $parsedParameters = $this->parseShowparameters($parameters);
@@ -219,25 +129,25 @@ class CentreonRtDowntime extends CentreonObject
                 throw new CentreonClapiException(self::UNKNOWNPARAMETER . ' : ' . $parsedParameters['type']);
             }
             $method = 'show' . ucfirst(strtolower($parsedParameters['type']));
-            $this->$method($parsedParameters['resource']);
+            $this->{$method}($parsedParameters['resource']);
         } else {
             $this->dHosts = $this->object->getHostDowntimes();
             $this->dServices = $this->object->getSvcDowntimes();
 
-            //all host
+            // all host
             $hostsToReturn = [];
             foreach ($this->dHosts as $host) {
                 $hostsToReturn[] = $host['name'];
             }
 
-            //all service
+            // all service
             $servicesToReturn = [];
             foreach ($this->dServices as $service) {
                 $servicesToReturn[] = $service['name'] . ',' . $service['description'];
             }
 
             echo "hosts;services\n";
-            if ([] !== $hostsToReturn || [] !== $servicesToReturn) {
+            if ($hostsToReturn !== [] || $servicesToReturn !== []) {
                 echo implode('|', $hostsToReturn) . ';' . implode('|', $servicesToReturn) . "\n";
             }
         }
@@ -247,25 +157,13 @@ class CentreonRtDowntime extends CentreonObject
      * @param $hostList
      * @throws CentreonClapiException
      */
-    public function showHost($hostList)
+    public function showHost($hostList): void
     {
         $unknownHost = [];
 
-        $fields = array(
-            'id',
-            'host_name',
-            'author',
-            'actual_start_time',
-            'actual_end_time',
-            'start_time',
-            'end_time',
-            'comment_data',
-            'duration',
-            'fixed',
-            'url',
-        );
+        $fields = ['id', 'host_name', 'author', 'actual_start_time', 'actual_end_time', 'start_time', 'end_time', 'comment_data', 'duration', 'fixed', 'url'];
 
-        if (!empty($hostList)) {
+        if (! empty($hostList)) {
             $hostList = array_filter(explode('|', $hostList));
             $db = $this->db;
             $hostList = array_map(
@@ -276,7 +174,7 @@ class CentreonRtDowntime extends CentreonObject
             );
 
             // check if host exist
-            $existingHost = array();
+            $existingHost = [];
             foreach ($hostList as $host) {
                 if ($this->hostObject->getHostID($host) == 0) {
                     $unknownHost[] = $host;
@@ -294,7 +192,7 @@ class CentreonRtDowntime extends CentreonObject
         $this->GMTObject->getMyGTMFromUser(CentreonUtils::getuserId());
 
         echo implode($this->delim, $fields) . "\n";
-        //Separates hosts
+        // Separates hosts
         if (count($hostDowntimesList)) {
             foreach ($hostDowntimesList as $hostDowntime) {
                 $url = '';
@@ -330,8 +228,9 @@ class CentreonRtDowntime extends CentreonObject
             }
         }
 
-        if (count($unknownHost) !== 0) {
+        if ($unknownHost !== []) {
             echo "\n";
+
             throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ' : Host : ' . implode('|', $unknownHost) . "\n");
         }
     }
@@ -340,28 +239,15 @@ class CentreonRtDowntime extends CentreonObject
      * @param $svcList
      * @throws CentreonClapiException
      */
-    public function showSvc($svcList)
+    public function showSvc($svcList): void
     {
-        $serviceDowntimesList = array();
-        $unknownService = array();
-        $existingService = array();
+        $serviceDowntimesList = [];
+        $unknownService = [];
+        $existingService = [];
 
-        $fields = array(
-            'id',
-            'host_name',
-            'service_name',
-            'author',
-            'actual_start_time',
-            'actual_end_time',
-            'start_time',
-            'end_time',
-            'comment_data',
-            'duration',
-            'fixed',
-            'url',
-        );
+        $fields = ['id', 'host_name', 'service_name', 'author', 'actual_start_time', 'actual_end_time', 'start_time', 'end_time', 'comment_data', 'duration', 'fixed', 'url'];
 
-        if (!empty($svcList)) {
+        if (! empty($svcList)) {
             $svcList = array_filter(explode('|', $svcList));
             $db = $this->db;
             $svcList = array_map(
@@ -382,10 +268,10 @@ class CentreonRtDowntime extends CentreonObject
             }
 
             // Result of the research in the base
-            if (count($existingService)) {
+            if ($existingService !== []) {
                 foreach ($existingService as $svc) {
                     $tmpDowntime = $this->object->getSvcDowntimes($svc);
-                    if (!empty($tmpDowntime)) {
+                    if (! empty($tmpDowntime)) {
                         $serviceDowntimesList = $tmpDowntime;
                     }
                 }
@@ -397,16 +283,16 @@ class CentreonRtDowntime extends CentreonObject
         // Init user timezone
         $this->GMTObject->getMyGTMFromUser(CentreonUtils::getuserId());
 
-        //Separates hosts and services
+        // Separates hosts and services
         echo implode($this->delim, $fields) . "\n";
 
         if (count($serviceDowntimesList)) {
             foreach ($serviceDowntimesList as $serviceDowntime) {
                 $url = '';
                 if (isset($_SERVER['HTTP_HOST'])) {
-                    $url = $this->getBaseUrl() .
-                        '/' . 'main.php?p=210&search_host=' . $serviceDowntime['name'] .
-                        '&search_service=' . $serviceDowntime['description'];
+                    $url = $this->getBaseUrl()
+                        . '/' . 'main.php?p=210&search_host=' . $serviceDowntime['name']
+                        . '&search_service=' . $serviceDowntime['description'];
                 }
 
                 $serviceDowntime['actual_start_time'] = $this->GMTObject->getDate(
@@ -437,8 +323,9 @@ class CentreonRtDowntime extends CentreonObject
             }
         }
 
-        if (count($unknownService) !== 0) {
+        if ($unknownService !== []) {
             echo "\n";
+
             throw new CentreonClapiException(
                 self::OBJECT_NOT_FOUND . ' : Service : ' . implode('|', $unknownService) . "\n"
             );
@@ -447,15 +334,17 @@ class CentreonRtDowntime extends CentreonObject
 
     /**
      * @param null $parameters
+     *
+     * @throws CentreonClapiException
      */
-    public function add($parameters = null)
+    public function add($parameters = null): void
     {
         $parsedParameters = $this->parseParameters($parameters);
 
         // to choose the best add (addHostDowntime, addSvcDowntime etc.)
         $method = 'add' . ucfirst(strtolower($parsedParameters['type'])) . 'Downtime';
         if ((strtolower($parsedParameters['type']) === 'host') || (strtolower($parsedParameters['type']) === 'hg')) {
-            $this->$method(
+            $this->{$method}(
                 $parsedParameters['resource'],
                 $parsedParameters['start'],
                 $parsedParameters['end'],
@@ -465,7 +354,7 @@ class CentreonRtDowntime extends CentreonObject
                 $parsedParameters['withServices']
             );
         } else {
-            $this->$method(
+            $this->{$method}(
                 $parsedParameters['resource'],
                 $parsedParameters['start'],
                 $parsedParameters['end'],
@@ -474,6 +363,133 @@ class CentreonRtDowntime extends CentreonObject
                 $parsedParameters['comment']
             );
         }
+    }
+
+    /**
+     * @param null $parameters
+     * @throws CentreonClapiException
+     */
+    public function cancel($parameters = null): void
+    {
+        if (empty($parameters) || is_null($parameters)) {
+            throw new CentreonClapiException(self::MISSINGPARAMETER);
+        }
+        $listDowntime = explode('|', $parameters);
+        $unknownDowntime = [];
+
+        foreach ($listDowntime as $downtime) {
+            if (! is_numeric($downtime)) {
+                $unknownDowntime[] = $downtime;
+            } else {
+                $infoDowntime = $this->object->getCurrentDowntime($downtime);
+                if ($infoDowntime) {
+                    $hostName = $this->hostObject->getHostName($infoDowntime['host_id']);
+                    if ($infoDowntime['type'] == 2) {
+                        $this->externalCmdObj->deleteDowntime(
+                            'HOST',
+                            [$hostName . ';' . $infoDowntime['internal_id'] => 'on']
+                        );
+                    } else {
+                        $this->externalCmdObj->deleteDowntime(
+                            'SVC',
+                            [$hostName . ';' . $infoDowntime['internal_id'] => 'on']
+                        );
+                    }
+                } else {
+                    $unknownDowntime[] = $downtime;
+                }
+            }
+        }
+
+        if (count($unknownDowntime)) {
+            throw new CentreonClapiException(
+                self::OBJECT_NOT_FOUND . ' DOWNTIME ID : ' . implode('|', $unknownDowntime)
+            );
+        }
+    }
+
+    /**
+     * @param $date
+     * @param string $format
+     * @return bool
+     */
+    private function validateDate($date, $format = 'Y/m/d H:i')
+    {
+        $d = DateTime::createFromFormat($format, $date);
+
+        return $d && $d->format($format) == $date;
+    }
+
+    /**
+     * @param $parameters
+     * @throws CentreonClapiException
+     * @return array
+     */
+    private function parseParameters($parameters)
+    {
+        // Make safe the inputs
+        [$type, $resource, $start, $end, $fixed, $duration, $comment, $withServices] = explode(';', $parameters);
+
+        // Check if object type is supported
+        if (! in_array(strtoupper($type), $this->downtimeType)) {
+            throw new CentreonClapiException(self::MISSINGPARAMETER);
+        }
+
+        // Check date format
+        $checkStart = $this->validateDate($start);
+        $checkEnd = $this->validateDate($end);
+
+        if (! $checkStart || ! $checkEnd) {
+            throw new CentreonClapiException('Wrong date format, expected : YYYY/MM/DD HH:mm');
+        }
+
+        // Check if fixed is 0 or 1
+        if (! preg_match('/^(0|1)$/', $fixed)) {
+            throw new CentreonClapiException('Bad fixed parameter (0 or 1)');
+        }
+
+        // Check duration parameters
+        if (
+            ($fixed == 0 && (! preg_match('/^\d+$/', $duration) || $duration <= 0))
+            || ($fixed == 1 && ! preg_match('/(^$)||(^\d+$)/', $duration))
+        ) {
+            throw new CentreonClapiException('Bad duration parameter');
+        }
+
+        // Check if host with services
+        if (strtoupper($type) === 'HOST') {
+            if (! preg_match('/^(0|1)$/', $withServices)) {
+                throw new CentreonClapiException('Bad "apply to services" parameter (0 or 1)');
+            }
+        }
+
+        $withServices = ($withServices == 1) ? true : false;
+
+        // Make safe the comment
+        $comment = escapeshellarg($comment);
+
+        return ['type' => $type, 'resource' => $resource, 'start' => $start, 'end' => $end, 'fixed' => $fixed, 'duration' => $duration, 'withServices' => $withServices, 'comment' => $comment];
+    }
+
+    /**
+     * @param $parameters
+     *
+     * @throws CentreonClapiException
+     * @return array
+     */
+    private function parseShowParameters($parameters)
+    {
+        $parameters = explode(';', $parameters);
+        if (count($parameters) === 1) {
+            $resource = '';
+        } elseif (count($parameters) === 2) {
+            $resource = $parameters[1];
+        } else {
+            throw new CentreonClapiException('Bad parameters');
+        }
+        $type = $parameters[0];
+
+        return ['type' => $type, 'resource' => $resource];
     }
 
     /**
@@ -493,12 +509,12 @@ class CentreonRtDowntime extends CentreonObject
         $fixed,
         $duration,
         $comment,
-        $withServices = true
-    ) {
-        if ($resource === "") {
+        $withServices = true,
+    ): void {
+        if ($resource === '') {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        $unknownHost = array();
+        $unknownHost = [];
         $listHost = explode('|', $resource);
 
         foreach ($listHost as $host) {
@@ -517,7 +533,7 @@ class CentreonRtDowntime extends CentreonObject
             }
         }
 
-        if (count($unknownHost)) {
+        if ($unknownHost !== []) {
             throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ' HOST : ' . implode('|', $unknownHost));
         }
     }
@@ -537,12 +553,12 @@ class CentreonRtDowntime extends CentreonObject
         $end,
         $fixed,
         $duration,
-        $comment
-    ) {
-        if ($resource === "") {
+        $comment,
+    ): void {
+        if ($resource === '') {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        $unknownService = array();
+        $unknownService = [];
         $listService = explode('|', $resource);
         $existingService = [];
 
@@ -557,7 +573,7 @@ class CentreonRtDowntime extends CentreonObject
         }
 
         // Result of the research in the base
-        if (count($existingService)) {
+        if ($existingService !== []) {
             foreach ($existingService as $service) {
                 $this->externalCmdObj->addSvcDowntime(
                     $service[0],
@@ -571,7 +587,7 @@ class CentreonRtDowntime extends CentreonObject
             }
         }
 
-        if (count($unknownService)) {
+        if ($unknownService !== []) {
             throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ' SERVICE : ' . implode('|', $unknownService));
         }
     }
@@ -593,13 +609,13 @@ class CentreonRtDowntime extends CentreonObject
         $fixed,
         $duration,
         $comment,
-        $withServices = true
-    ) {
-        if ($resource === "") {
+        $withServices = true,
+    ): void {
+        if ($resource === '') {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
-        $existingHg = array();
-        $unknownHg = array();
+        $existingHg = [];
+        $unknownHg = [];
         $listHg = explode('|', $resource);
 
         // check if service exist
@@ -610,10 +626,10 @@ class CentreonRtDowntime extends CentreonObject
                 $unknownHg[] = $hg;
             }
         }
-        if (count($existingHg)) {
+        if ($existingHg !== []) {
             foreach ($existingHg as $hg) {
                 $hostList = $this->hgObject->getHostsByHostgroupName($hg);
-                //check add services with host
+                // check add services with host
                 foreach ($hostList as $host) {
                     $this->externalCmdObj->addHostDowntime(
                         $host['host'],
@@ -627,34 +643,36 @@ class CentreonRtDowntime extends CentreonObject
                 }
             }
         }
-        if (count($unknownHg)) {
+        if ($unknownHg !== []) {
             throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ' HG : ' . implode('|', $unknownHg));
         }
     }
 
     /**
-     * @param $resource
-     * @param $start
-     * @param $end
-     * @param $fixed
-     * @param $duration
-     * @param $comment
+     * @param string $resource
+     * @param string $start
+     * @param string $end
+     * @param int $fixed
+     * @param ?int $duration
+     * @param string $comment
+     *
      * @throws CentreonClapiException
+     * @throws Throwable
      */
     private function addSgDowntime(
-        $resource,
-        $start,
-        $end,
-        $fixed,
-        $duration,
-        $comment
-    ) {
-        if ($resource === "") {
+        string $resource,
+        string $start,
+        string $end,
+        int $fixed,
+        ?int $duration,
+        string $comment,
+    ): void {
+        if ($resource === '') {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
 
-        $existingSg = array();
-        $unknownSg = array();
+        $existingSg = [];
+        $unknownSg = [];
         $listSg = explode('|', $resource);
 
         // check if service exist
@@ -666,9 +684,12 @@ class CentreonRtDowntime extends CentreonObject
             }
         }
 
-        if (count($existingSg)) {
+        if ($existingSg !== []) {
             foreach ($existingSg as $sg) {
-                $serviceList = $this->sgObject->getServicesByServicegroupName($sg);
+                $serviceList = [
+                    ...$this->sgObject->getServicesByServicegroupName($sg),
+                    ...$this->sgObject->getServicesThroughtServiceTemplatesByServicegroupName($sg),
+                ];
                 foreach ($serviceList as $service) {
                     $this->externalCmdObj->addSvcDowntime(
                         $service['host'],
@@ -683,7 +704,7 @@ class CentreonRtDowntime extends CentreonObject
             }
         }
 
-        if (count($unknownSg)) {
+        if ($unknownSg !== []) {
             throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ' SG : ' . implode('|', $unknownSg));
         }
     }
@@ -695,7 +716,9 @@ class CentreonRtDowntime extends CentreonObject
      * @param $fixed
      * @param $duration
      * @param $comment
+     *
      * @throws CentreonClapiException
+     * @throws PDOException
      */
     private function addInstanceDowntime(
         $resource,
@@ -703,14 +726,14 @@ class CentreonRtDowntime extends CentreonObject
         $end,
         $fixed,
         $duration,
-        $comment
-    ) {
-        if ($resource === "") {
+        $comment,
+    ): void {
+        if ($resource === '') {
             throw new CentreonClapiException(self::MISSINGPARAMETER);
         }
 
-        $existingPoller = array();
-        $unknownPoller = array();
+        $existingPoller = [];
+        $unknownPoller = [];
         $listPoller = explode('|', $resource);
 
         foreach ($listPoller as $poller) {
@@ -721,10 +744,10 @@ class CentreonRtDowntime extends CentreonObject
             }
         }
 
-        if (count($existingPoller)) {
+        if ($existingPoller !== []) {
             foreach ($existingPoller as $poller) {
                 $hostList = $this->instanceObject->getHostsByInstance($poller);
-                //check add services with host with true in last param
+                // check add services with host with true in last param
                 foreach ($hostList as $host) {
                     $this->externalCmdObj->addHostDowntime(
                         $host['host'],
@@ -739,51 +762,8 @@ class CentreonRtDowntime extends CentreonObject
             }
         }
 
-        if (count($unknownPoller)) {
+        if ($unknownPoller !== []) {
             throw new CentreonClapiException(self::OBJECT_NOT_FOUND . ' INSTANCE : ' . implode('|', $unknownPoller));
-        }
-    }
-
-    /**
-     * @param null $parameters
-     * @throws CentreonClapiException
-     */
-    public function cancel($parameters = null)
-    {
-        if (empty($parameters) || is_null($parameters)) {
-            throw new CentreonClapiException(self::MISSINGPARAMETER);
-        }
-        $listDowntime = explode('|', $parameters);
-        $unknownDowntime = array();
-
-        foreach ($listDowntime as $downtime) {
-            if (!is_numeric($downtime)) {
-                $unknownDowntime[] = $downtime;
-            } else {
-                $infoDowntime = $this->object->getCurrentDowntime($downtime);
-                if ($infoDowntime) {
-                    $hostName = $this->hostObject->getHostName($infoDowntime['host_id']);
-                    if ($infoDowntime['type'] == 2) {
-                        $this->externalCmdObj->deleteDowntime(
-                            'HOST',
-                            array($hostName . ';' . $infoDowntime['internal_id'] => 'on')
-                        );
-                    } else {
-                        $this->externalCmdObj->deleteDowntime(
-                            'SVC',
-                            array($hostName . ';' . $infoDowntime['internal_id'] => 'on')
-                        );
-                    }
-                } else {
-                    $unknownDowntime[] = $downtime;
-                }
-            }
-        }
-
-        if (count($unknownDowntime)) {
-            throw new CentreonClapiException(
-                self::OBJECT_NOT_FOUND . ' DOWNTIME ID : ' . implode('|', $unknownDowntime)
-            );
         }
     }
 }

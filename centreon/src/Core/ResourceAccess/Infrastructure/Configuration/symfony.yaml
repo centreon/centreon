@@ -1,0 +1,62 @@
+services:
+    _defaults:
+        public: false
+        autowire: true
+        autoconfigure: true
+
+    Core\ResourceAccess\:
+        resource: '../../../../Core/ResourceAccess/*'
+        bind:
+            $isCloudPlatform: '%env(bool:IS_CLOUD_PLATFORM)%'
+
+    _instanceof:
+        Core\ResourceAccess\Domain\Model\DatasetFilter\DatasetFilterTypeInterface:
+            tags: ['resource.access.dataset.filter.types']
+        Core\ResourceAccess\Application\Repository\WriteDatasetRepositoryInterface:
+            tags: ['resource.access.dataset.filter.resource.repository.providers']
+        Core\ResourceAccess\Application\Providers\DatasetProviderInterface:
+            tags: ['resource.access.dataset.providers']
+
+    Core\ResourceAccess\Application\UseCase\AddRule\AddRuleValidation:
+        arguments:
+          $repositoryProviders: !tagged_iterator 'resource.access.dataset.providers'
+
+    Core\ResourceAccess\Application\UseCase\UpdateRule\UpdateRuleValidation:
+        arguments:
+          $repositoryProviders: !tagged_iterator 'resource.access.dataset.providers'
+
+    Core\ResourceAccess\Application\UseCase\FindRule\FindRule:
+        arguments:
+          $isCloudPlatform: '%env(bool:IS_CLOUD_PLATFORM)%'
+          $repositoryProviders: !tagged_iterator 'resource.access.dataset.providers'
+
+    Core\ResourceAccess\Domain\Model\DatasetFilter\DatasetFilterValidator:
+        arguments:
+          $datasetFilterTypes: !tagged_iterator 'resource.access.dataset.filter.types'
+
+    Core\ResourceAccess\Infrastructure\Repository\DbWriteResourceAccessRepository:
+        arguments:
+          $repositoryProviders: !tagged_iterator 'resource.access.dataset.filter.resource.repository.providers'
+
+    # Every resource access write repository uses the legacy connection, so the rule use cases
+    # must open their transaction on it, and image folders must be written through it too.
+    # Mixing it with the DBAL connection makes two independent transactions: lock wait on
+    # creation, partial save on update.
+    Core\ResourceAccess\Infrastructure\Repository\Dataset\DbWriteImageFolderRepository:
+        arguments:
+          $connection: '@Centreon\Infrastructure\DatabaseConnection'
+
+    resource_access.legacy_repository_manager:
+        class: Core\Common\Infrastructure\Repository\DatabaseRepositoryManager
+        arguments:
+          $connection: '@Centreon\Infrastructure\DatabaseConnection'
+
+    Core\ResourceAccess\Application\UseCase\UpdateRule\UpdateRule:
+        arguments:
+          # an explicit definition drops the "bind" of the resource above, so repeat it
+          $isCloudPlatform: '%env(bool:IS_CLOUD_PLATFORM)%'
+          $repositoryManager: '@resource_access.legacy_repository_manager'
+
+    Core\Media\Application\Repository\ReadImageFolderRepositoryInterface:
+        class: Core\Media\Infrastructure\Repository\DbReadImageFolderRepository
+

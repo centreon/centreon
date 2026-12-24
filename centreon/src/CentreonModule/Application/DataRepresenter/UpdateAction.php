@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,13 +46,6 @@ class UpdateAction implements JsonSerializable
     }
 
     /**
-     * @OA\Schema(
-     *   schema="UpdateAction",
-     *
-     *       @OA\Property(property="entity", ref="#/components/schemas/ModuleEntity"),
-     *       @OA\Property(property="message", type="string")
-     * )
-     *
      * JSON serialization of entity
      *
      * @return array{entity:ModuleEntity|string|null, message:string|null}

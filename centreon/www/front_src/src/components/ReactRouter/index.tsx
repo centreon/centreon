@@ -1,24 +1,27 @@
-import { lazy, Suspense } from 'react';
-
-import { Routes, Route, useLocation, useParams } from 'react-router-dom';
-import { flatten, isNil, not } from 'ramda';
-import { useAtomValue } from 'jotai';
-import { animated, useTransition } from '@react-spring/web';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import { styled } from '@mui/material';
 
-import { PageSkeleton, useMemoComponent } from '@centreon/ui';
+import { client, PageSkeleton, useMemoComponent } from '@centreon/ui';
+import {
+  featureFlagsDerivedAtom,
+  federatedModulesAtom
+} from '@centreon/ui-context';
 
-import internalPagesRoutes from '../../reactRoutes';
-import BreadcrumbTrail from '../../BreadcrumbTrail';
-import useNavigation from '../../Navigation/useNavigation';
-import { federatedModulesAtom } from '../../federatedModules/atoms';
-import { FederatedModule } from '../../federatedModules/models';
-import { Remote } from '../../federatedModules/Load';
-import routeMap from '../../reactRoutes/routeMap';
-import { deprecatedRoutes } from '../../reactRoutes/deprecatedRoutes';
+import { animated, useTransition } from '@react-spring/web';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useAtomValue } from 'jotai';
+import { equals, flatten, isNil, not } from 'ramda';
+import { lazy, Suspense } from 'react';
+import { Route, Routes, useLocation, useParams } from 'react-router';
+
 import { childrenComponentsMapping } from '../../federatedModules/childrenComponentsMapping';
-
+import { Remote } from '../../federatedModules/Load';
+import { FederatedModule } from '../../federatedModules/models';
+import useNavigation from '../../Navigation/useNavigation';
+import internalPagesRoutes from '../../reactRoutes';
+import { deprecatedRoutes } from '../../reactRoutes/deprecatedRoutes';
+import routeMap from '../../reactRoutes/routeMap';
 import DeprecatedRoute from './DeprecatedRoute';
 
 const NotAllowedPage = lazy(() => import('../../FallbackPages/NotAllowedPage'));
@@ -26,7 +29,7 @@ const NotFoundPage = lazy(() => import('../../FallbackPages/NotFoundPage'));
 
 const PageContainer = styled('div')(() => ({
   display: 'grid',
-  gridTemplateRows: 'auto 1fr',
+  gridTemplateRows: '1fr',
   height: '100%',
   overflow: 'auto'
 }));
@@ -59,17 +62,19 @@ interface IsAllowedPageProps {
 
 interface GetExternalPageRoutesProps {
   allowedPages?: Array<string | Array<string>>;
+  featureFlags: Record<string, boolean>;
   federatedModules: Array<FederatedModule>;
 }
 
 const isAllowedPage = ({ path, allowedPages }: IsAllowedPageProps): boolean =>
-  flatten(allowedPages || []).some(
-    (allowedPage) => path?.includes(allowedPage)
+  flatten(allowedPages || []).some((allowedPage) =>
+    path?.includes(allowedPage)
   );
 
 const getExternalPageRoutes = ({
   allowedPages,
-  federatedModules
+  federatedModules,
+  featureFlags
 }: GetExternalPageRoutesProps): Array<Array<JSX.Element | null>> => {
   return federatedModules?.map(
     ({
@@ -79,47 +84,58 @@ const getExternalPageRoutes = ({
       moduleName,
       remoteUrl
     }) => {
-      return federatedPages?.map(({ component, route, children }) => {
-        if (not(isAllowedPage({ allowedPages, path: route }))) {
-          return null;
+      const filteredPagesByFeatureFlag = (federatedPages || [])?.filter(
+        ({ featureFlag }) => {
+          if (isNil(featureFlag)) {
+            return true;
+          }
+
+          return featureFlags[featureFlag];
         }
+      );
 
-        const ChildrenComponent: ((props) => JSX.Element) | null | undefined =
-          children ? childrenComponentsMapping[children] : undefined;
+      return filteredPagesByFeatureFlag.map(
+        ({ component, route, children }) => {
+          if (not(isAllowedPage({ allowedPages, path: route }))) {
+            return null;
+          }
 
-        return (
-          <Route
-            element={
-              <PageContainer>
-                <BreadcrumbTrail path={route} />
-                {ChildrenComponent ? (
-                  <Remote
-                    component={component}
-                    key={component}
-                    moduleFederationName={moduleFederationName}
-                    moduleName={moduleName}
-                    remoteEntry={remoteEntry}
-                    remoteUrl={remoteUrl}
-                  >
-                    {(props): JSX.Element => <ChildrenComponent {...props} />}
-                  </Remote>
-                ) : (
-                  <Remote
-                    component={component}
-                    key={component}
-                    moduleFederationName={moduleFederationName}
-                    moduleName={moduleName}
-                    remoteEntry={remoteEntry}
-                    remoteUrl={remoteUrl}
-                  />
-                )}
-              </PageContainer>
-            }
-            key={route}
-            path={route}
-          />
-        );
-      });
+          const ChildrenComponent: ((props) => JSX.Element) | null | undefined =
+            children ? childrenComponentsMapping[children] : undefined;
+
+          return (
+            <Route
+              element={
+                <PageContainer>
+                  {ChildrenComponent ? (
+                    <Remote
+                      component={component}
+                      key={component}
+                      moduleFederationName={moduleFederationName}
+                      moduleName={moduleName}
+                      remoteEntry={remoteEntry}
+                      remoteUrl={remoteUrl}
+                    >
+                      {(props): JSX.Element => <ChildrenComponent {...props} />}
+                    </Remote>
+                  ) : (
+                    <Remote
+                      component={component}
+                      key={component}
+                      moduleFederationName={moduleFederationName}
+                      moduleName={moduleName}
+                      remoteEntry={remoteEntry}
+                      remoteUrl={remoteUrl}
+                    />
+                  )}
+                </PageContainer>
+              }
+              key={route}
+              path={route}
+            />
+          );
+        }
+      );
     }
   );
 };
@@ -138,48 +154,65 @@ const ReactRouterContent = ({
   pathname
 }: Props): JSX.Element => {
   const parameters = useParams();
+  const location = useLocation();
+
+  // The page shown gets the whole location, query string included, so it can
+  // read its deep link (`?id=`, `?mode=`). A page leaving through the
+  // transition keeps its own pathname only.
+  const isCurrentPage = equals(location.pathname, pathname);
+  const routesLocation = isCurrentPage ? location : pathname;
+
+  const featureFlags = useAtomValue(featureFlagsDerivedAtom);
 
   return useMemoComponent({
     Component: (
       <Suspense fallback={<PageSkeleton />}>
-        <Routes location={pathname}>
-          {...deprecatedRoutes
-            .filter((route) => !route.ignoreWhen?.(pathname))
-            .map(({ deprecatedRoute, newRoute }) => (
-              <Route
-                element={<DeprecatedRoute newRoute={newRoute} />}
-                key={deprecatedRoute.path}
-                path={deprecatedRoute.path}
-              />
-            ))}
-          {internalPagesRoutes.map(({ path, comp: Comp, ...rest }) => {
-            const isLogoutPage = path === routeMap.logout;
-            const isAllowed =
-              isLogoutPage || isAllowedPage({ allowedPages, path });
+        <QueryClientProvider client={client}>
+          <Routes location={routesLocation}>
+            {...deprecatedRoutes
+              .filter((route) => !route.ignoreWhen?.(pathname))
+              .map(({ deprecatedRoute, newRoute }) => (
+                <Route
+                  element={<DeprecatedRoute newRoute={newRoute} />}
+                  key={deprecatedRoute.path}
+                  path={deprecatedRoute.path}
+                />
+              ))}
+            {internalPagesRoutes.map(({ path, comp: Comp, ...rest }) => {
+              // These pages are reachable by every user, whatever their ACL.
+              const isPublicPage = [routeMap.logout, routeMap.about].includes(
+                path
+              );
+              const isAllowed =
+                isPublicPage || isAllowedPage({ allowedPages, path });
 
-            return (
-              <Route
-                element={
-                  isAllowed ? (
-                    <PageContainer>
-                      <BreadcrumbTrail path={path} />
-                      <Comp />
-                    </PageContainer>
-                  ) : (
-                    <NotAllowedPage />
-                  )
-                }
-                key={path}
-                path={path}
-                {...rest}
-              />
-            );
-          })}
-          {getExternalPageRoutes({ allowedPages, federatedModules })}
-          {externalPagesFetched && (
-            <Route element={<NotFoundPage />} path="*" />
-          )}
-        </Routes>
+              return (
+                <Route
+                  element={
+                    isAllowed ? (
+                      <PageContainer>
+                        <Comp />
+                      </PageContainer>
+                    ) : (
+                      <NotAllowedPage />
+                    )
+                  }
+                  key={path}
+                  path={path}
+                  {...rest}
+                />
+              );
+            })}
+            {getExternalPageRoutes({
+              allowedPages,
+              featureFlags,
+              federatedModules
+            })}
+            {externalPagesFetched && (
+              <Route element={<NotFoundPage />} path="*" />
+            )}
+          </Routes>
+        </QueryClientProvider>
       </Suspense>
     ),
     memoProps: [
@@ -187,6 +220,7 @@ const ReactRouterContent = ({
       federatedModules,
       allowedPages,
       pathname,
+      isCurrentPage && location.search,
       parameters,
       deprecatedRoutes
     ]

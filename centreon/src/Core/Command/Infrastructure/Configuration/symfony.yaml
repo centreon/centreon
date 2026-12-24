@@ -22,12 +22,22 @@ services:
     Core\Command\Application\UseCase\MigrateAllCommands\MigrateAllCommands:
         arguments:
             $writeCommandRepository: '@Core\Command\Infrastructure\Repository\ApiWriteCommandRepository'
-
-    Core\Command\Application\UseCase\AddCommand\AddCommand:
-        arguments:
-            $writeCommandRepository: '@Core\Command\Infrastructure\Repository\DbWriteCommandRepository'
+            $logger: '@Centreon\Domain\Log\Logger'
 
     Core\Command\Infrastructure\Repository\ApiWriteCommandRepository:
         calls:
-        - method: setApiTimeOut
+        - method: setTimeOut
           arguments: [ '%curl.timeout%' ]
+
+    Core\Command\Infrastructure\Command\MigrateAllCommands\MigrateAllCommandsCommand:
+      arguments:
+        $curlTimeout: '%curl.timeout%'
+
+    Core\Command\Infrastructure\Repository\DbWriteCommandActionLogRepository:
+        decorates: Core\Command\Application\Repository\WriteCommandRepositoryInterface
+        arguments:
+        - '@.inner'
+        - '@Core\ActionLog\Application\Repository\WriteActionLogRepositoryInterface'
+        - '@security.token_storage'
+        - '@Centreon\Infrastructure\DatabaseConnection'
+

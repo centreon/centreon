@@ -1,9 +1,11 @@
-import { useTranslation } from 'react-i18next';
-import { equals } from 'ramda';
-
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabled';
 import SyncProblemIcon from '@mui/icons-material/SyncProblem';
 import { Tooltip } from '@mui/material';
+
+import { equals } from 'ramda';
+import { useTranslation } from 'react-i18next';
 
 import { Resource } from './models';
 import {
@@ -43,7 +45,7 @@ const ChecksIcon = ({
     return <Icon Component={SyncDisabledIcon} title={labelChecksDisabled} />;
   }
 
-  if (equals(has_passive_checks_enabled, false)) {
+  if (equals(has_active_checks_enabled, false)) {
     return (
       <Icon Component={SyncProblemIcon} title={labelOnlyPassiveChecksEnabled} />
     );

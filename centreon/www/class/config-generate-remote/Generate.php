@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -20,11 +21,12 @@
 
 namespace ConfigGenerateRemote;
 
-use PDO;
 use Exception;
+use PDO;
+use Pimple\Container;
 
 // file centreon.config.php may not exist in test environment
-$configFile = realpath(__DIR__ . "/../../../config/centreon.config.php");
+$configFile = realpath(__DIR__ . '/../../../config/centreon.config.php');
 if ($configFile !== false) {
     require_once $configFile;
 }
@@ -81,92 +83,41 @@ require_once __DIR__ . '/Relations/TrapsPreexec.php';
 require_once __DIR__ . '/Relations/NagiosServer.php';
 require_once __DIR__ . '/Relations/CfgResourceInstanceRelation.php';
 
+/**
+ * Class
+ *
+ * @class Generate
+ * @package ConfigGenerateRemote
+ */
 class Generate
 {
-    private $pollerCache = [];
-    private $backendInstance = null;
-    private $currentPoller = null;
-    private $installedModules = null;
-    private $moduleObjects = null;
+    /** @var Container|null */
     protected $dependencyInjector = null;
+
+    /** @var array */
+    private $pollerCache = [];
+
+    /** @var Backend|null */
+    private $backendInstance = null;
+
+    /** @var array|null */
+    private $currentPoller = null;
+
+    /** @var array|null */
+    private $installedModules = null;
+
+    /** @var array|null */
+    private $moduleObjects = null;
 
     /**
      * Constructor
      *
-     * @param \Pimple\Container $dependencyInjector
+     * @param Container $dependencyInjector
      */
-    public function __construct(\Pimple\Container $dependencyInjector)
+    public function __construct(Container $dependencyInjector)
     {
         $this->dependencyInjector = $dependencyInjector;
         $this->backendInstance = Backend::getInstance($this->dependencyInjector);
-    }
-
-    /**
-     * Remove delimiters and add ucfirst on following string
-     *
-     * @param array $delimiters
-     * @param string $string
-     * @return string
-     */
-    private function ucFirst(array $delimiters, string $string): string
-    {
-        $string = str_replace($delimiters, $delimiters[0], $string);
-        $result = '';
-        foreach (explode($delimiters[0], $string) as $value) {
-            $result .= ucfirst($value);
-        }
-        return $result;
-    }
-
-    /**
-     * Get poller information
-     *
-     * @param integer $pollerId
-     * @return void
-     */
-    private function getPollerFromId(int $pollerId)
-    {
-        $stmt = $this->backendInstance->db->prepare(
-            "SELECT * FROM nagios_server
-            WHERE id = :poller_id"
-        );
-        $stmt->bindParam(':poller_id', $pollerId, PDO::PARAM_INT);
-        $stmt->execute();
-        $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $this->currentPoller = array_pop($result);
-        if (is_null($this->currentPoller)) {
-            throw new Exception("Cannot find poller id '" . $pollerId . "'");
-        }
-    }
-
-    /**
-     * Get pollers information
-     *
-     * @param integer $remoteId
-     * @return void
-     */
-    private function getPollersFromRemote(int $remoteId)
-    {
-        $stmt = $this->backendInstance->db->prepare(
-            "SELECT ns1.*
-            FROM nagios_server AS ns1
-            WHERE ns1.remote_id = :remote_id
-            GROUP BY ns1.id
-            UNION
-            SELECT ns2.*
-            FROM nagios_server AS ns2
-            INNER JOIN rs_poller_relation AS rspr ON rspr.poller_server_id = ns2.id
-            AND rspr.remote_server_id = :remote_id
-            GROUP BY ns2.id"
-        );
-        $stmt->bindParam(':remote_id', $remoteId, PDO::PARAM_INT);
-        $stmt->execute();
-        $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        if (is_null($result)) {
-            $result = [];
-        }
-
-        return $result;
     }
 
     /**
@@ -174,29 +125,10 @@ class Generate
      *
      * @return void
      */
-    public function resetObjectsEngine()
+    public function resetObjectsEngine(): void
     {
         Host::getInstance($this->dependencyInjector)->reset();
         Service::getInstance($this->dependencyInjector)->reset();
-    }
-
-    /**
-     * Generate host and engine objects
-     *
-     * @param string $username
-     * @return void
-     */
-    private function configPoller($username = 'unknown')
-    {
-        $this->resetObjectsEngine();
-
-        Host::getInstance($this->dependencyInjector)->generateFromPollerId(
-            $this->currentPoller['id'],
-            $this->currentPoller['localhost']
-        );
-
-        Engine::getInstance($this->dependencyInjector)->generateFromPoller($this->currentPoller);
-        Broker::getInstance($this->dependencyInjector)->generateFromPoller($this->currentPoller);
     }
 
     /**
@@ -204,9 +136,11 @@ class Generate
      *
      * @param int $remoteServerId
      * @param string $username
+     *
+     * @throws Exception
      * @return void
      */
-    public function configRemoteServerFromId(int $remoteServerId, $username = 'unknown')
+    public function configRemoteServerFromId(int $remoteServerId, $username = 'unknown'): void
     {
         try {
             $this->backendInstance->setUserName($username);
@@ -241,9 +175,10 @@ class Generate
         } catch (Exception $e) {
             $this->resetObjects();
             $this->backendInstance->cleanPath();
+
             throw new Exception(
-                'Exception received : ' . $e->getMessage() . ' [file: ' . $e->getFile() .
-                '] [line: ' . $e->getLine() . "]\n"
+                'Exception received : ' . $e->getMessage() . ' [file: ' . $e->getFile()
+                . '] [line: ' . $e->getLine() . "]\n"
             );
         }
     }
@@ -255,11 +190,11 @@ class Generate
      */
     public function getInstalledModules()
     {
-        if (!is_null($this->installedModules)) {
+        if (! is_null($this->installedModules)) {
             return $this->installedModules;
         }
         $this->installedModules = [];
-        $stmt = $this->backendInstance->db->prepare("SELECT name FROM modules_informations");
+        $stmt = $this->backendInstance->db->prepare('SELECT name FROM modules_informations');
         $stmt->execute();
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $value) {
             $this->installedModules[] = $value['name'];
@@ -271,7 +206,7 @@ class Generate
      *
      * @return void
      */
-    public function getModuleObjects()
+    public function getModuleObjects(): void
     {
         $this->moduleObjects = [];
 
@@ -282,7 +217,7 @@ class Generate
             if (file_exists($generateFile)) {
                 require_once $generateFile;
                 $module = $this->ucFirst(['-', '_', ' '], $module);
-                $class = '\\' . $module . '\ConfigGenerateRemote\\Generate';
+                $class = sprintf('\\%s\%s', $module, Generate::class);
                 if (class_exists($class)) {
                     $this->moduleObjects[] = $class;
                 }
@@ -296,7 +231,7 @@ class Generate
      * @param int $remoteServerId
      * @return void
      */
-    public function generateModuleObjects(int $remoteServerId)
+    public function generateModuleObjects(int $remoteServerId): void
     {
         if (is_null($this->moduleObjects)) {
             $this->getModuleObjects();
@@ -313,7 +248,7 @@ class Generate
      *
      * @return void
      */
-    public function resetModuleObjects()
+    public function resetModuleObjects(): void
     {
         if (is_null($this->moduleObjects)) {
             $this->getModuleObjects();
@@ -326,11 +261,112 @@ class Generate
     }
 
     /**
+     * Reset the cache and the instance
+     */
+    public function reset(): void
+    {
+        $this->pollerCache = [];
+        $this->currentPoller = null;
+        $this->installedModules = null;
+        $this->moduleObjects = null;
+    }
+
+    /**
+     * Remove delimiters and add ucfirst on following string
+     *
+     * @param array $delimiters
+     * @param string $string
+     * @return string
+     */
+    private function ucFirst(array $delimiters, string $string): string
+    {
+        $string = str_replace($delimiters, $delimiters[0], $string);
+        $result = '';
+        foreach (explode($delimiters[0], $string) as $value) {
+            $result .= ucfirst($value);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Get poller information
+     *
+     * @param int $pollerId
+     *
+     * @throws Exception
+     * @return void
+     */
+    private function getPollerFromId(int $pollerId): void
+    {
+        $stmt = $this->backendInstance->db->prepare(
+            'SELECT * FROM nagios_server
+            WHERE id = :poller_id'
+        );
+        $stmt->bindParam(':poller_id', $pollerId, PDO::PARAM_INT);
+        $stmt->execute();
+        $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $this->currentPoller = array_pop($result);
+        if (is_null($this->currentPoller)) {
+            throw new Exception("Cannot find poller id '" . $pollerId . "'");
+        }
+    }
+
+    /**
+     * Get pollers information
+     *
+     * @param int $remoteId
+     * @return void
+     */
+    private function getPollersFromRemote(int $remoteId)
+    {
+        $stmt = $this->backendInstance->db->prepare(
+            'SELECT ns1.*
+            FROM nagios_server AS ns1
+            WHERE ns1.remote_id = :remote_id
+            GROUP BY ns1.id
+            UNION
+            SELECT ns2.*
+            FROM nagios_server AS ns2
+            INNER JOIN rs_poller_relation AS rspr ON rspr.poller_server_id = ns2.id
+            AND rspr.remote_server_id = :remote_id
+            GROUP BY ns2.id'
+        );
+        $stmt->bindParam(':remote_id', $remoteId, PDO::PARAM_INT);
+        $stmt->execute();
+        $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (is_null($result)) {
+            $result = [];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Generate host and engine objects
+     *
+     * @param string $username
+     * @return void
+     */
+    private function configPoller($username = 'unknown'): void
+    {
+        $this->resetObjectsEngine();
+
+        Host::getInstance($this->dependencyInjector)->generateFromPollerId(
+            $this->currentPoller['id'],
+            $this->currentPoller['localhost']
+        );
+
+        Engine::getInstance($this->dependencyInjector)->generateFromPoller($this->currentPoller);
+        Broker::getInstance($this->dependencyInjector)->generateFromPoller($this->currentPoller);
+    }
+
+    /**
      * Force to create a manifest and empty file
      *
      * @return void
      */
-    private function createFiles()
+    private function createFiles(): void
     {
         Host::getInstance($this->dependencyInjector)->reset(true, true);
         Service::getInstance($this->dependencyInjector)->reset(true, true);
@@ -390,7 +426,7 @@ class Generate
      *
      * @return void
      */
-    private function resetObjects()
+    private function resetObjects(): void
     {
         Host::getInstance($this->dependencyInjector)->reset(true);
         Service::getInstance($this->dependencyInjector)->reset(true);
@@ -442,16 +478,5 @@ class Generate
         Relations\TrapsVendor::getInstance($this->dependencyInjector)->reset();
         Relations\ViewImageDir::getInstance($this->dependencyInjector)->reset();
         Relations\ViewImgDirRelation::getInstance($this->dependencyInjector)->reset();
-    }
-
-    /**
-     * Reset the cache and the instance
-     */
-    public function reset(): void
-    {
-        $this->pollerCache = [];
-        $this->currentPoller = null;
-        $this->installedModules = null;
-        $this->moduleObjects = null;
     }
 }

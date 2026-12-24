@@ -1,34 +1,19 @@
 <?php
 
 /*
- * Copyright 2005-2020 Centreon
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
@@ -54,26 +39,26 @@ const BASE_ROUTE = './include/common/webServices/rest/internal.php';
 $datasetRoutes = [
     'timeperiods' => BASE_ROUTE . '?object=centreon_configuration_timeperiod&action=list',
     'default_check_periods' => BASE_ROUTE . '?object=centreon_configuration_timeperiod&action=defaultValues&target=host&field=timeperiod_tp_id&id=' . $host_id,
-    'default_notification_periods' => BASE_ROUTE . '?object=centreon_configuration_timeperiod&action=defaultValues&target=host&field=timeperiod_tp_id2&id=' . $host_id, 
+    'default_notification_periods' => BASE_ROUTE . '?object=centreon_configuration_timeperiod&action=defaultValues&target=host&field=timeperiod_tp_id2&id=' . $host_id,
     'hosts' => BASE_ROUTE . '?object=centreon_configuration_host&action=list',
-    'default_host_parents' => BASE_ROUTE . '?object=centreon_configuration_host&action=defaultValues&target=host&field=host_parents&id=' . $host_id, 
+    'default_host_parents' => BASE_ROUTE . '?object=centreon_configuration_host&action=defaultValues&target=host&field=host_parents&id=' . $host_id,
     'default_host_child' => BASE_ROUTE . '?object=centreon_configuration_host&action=defaultValues&target=host&field=host_childs&id=' . $host_id,
     'host_groups' => BASE_ROUTE . '?object=centreon_configuration_hostgroup&action=list',
     'default_host_groups' => BASE_ROUTE . '?object=centreon_configuration_hostgroup&action=defaultValues&target=host&field=host_hgs&id=' . $host_id,
     'host_categories' => BASE_ROUTE . '?object=centreon_configuration_hostcategory&action=list&t=c',
     'default_host_categories' => BASE_ROUTE . '?object=centreon_configuration_hostcategory&action=defaultValues&target=host&field=host_hcs&id=' . $host_id,
-    'default_contacts' => BASE_ROUTE . '?object=centreon_configuration_contact&action=defaultValues&target=host&field=host_cs&id=' . $host_id, 
+    'default_contacts' => BASE_ROUTE . '?object=centreon_configuration_contact&action=defaultValues&target=host&field=host_cs&id=' . $host_id,
     'contacts' => BASE_ROUTE . '?object=centreon_configuration_contact&action=list',
     'default_contact_groups' => BASE_ROUTE . '?object=centreon_configuration_contactgroup&action=defaultValues&target=host&field=host_cgs&id=' . $host_id,
     'contact_groups' => BASE_ROUTE . '?object=centreon_configuration_contactgroup&action=list',
     'default_timezones' => BASE_ROUTE . '?object=centreon_configuration_timezone&action=defaultValues&target=host&field=host_location&id=' . $host_id,
-    'timezones' => BASE_ROUTE . '?object=centreon_configuration_timezone&action=list', 
-    'default_commands' => BASE_ROUTE . '?object=centreon_configuration_comman&action=defaultValues&target=host&field=command_command_id&id=' . $host_id,
+    'timezones' => BASE_ROUTE . '?object=centreon_configuration_timezone&action=list',
+    'default_commands' => BASE_ROUTE . '?object=centreon_configuration_command&action=defaultValues&target=host&field=command_command_id&id=' . $host_id,
     'check_commands' => BASE_ROUTE . '?object=centreon_configuration_command&action=list&t=2',
     'event_handlers' => BASE_ROUTE . '?object=centreon_configuration_command&action=list',
-    'default_event_handlers' => BASE_ROUTE . '?object=centreon_configuration_command&action=defaultValues&target=host&field=command_command_id2&id=' . $host_id, 
+    'default_event_handlers' => BASE_ROUTE . '?object=centreon_configuration_command&action=defaultValues&target=host&field=command_command_id2&id=' . $host_id,
     'default_acl_groups' => BASE_ROUTE . '?object=centreon_administration_aclgroup&action=defaultValues&target=host&field=acl_groups&id=' . $host_id,
-    'acl_groups' => BASE_ROUTE . '?object=centreon_administration_aclgroup&action=list' 
+    'acl_groups' => BASE_ROUTE . '?object=centreon_administration_aclgroup&action=list',
 ];
 
 $attributes = [
@@ -159,7 +144,8 @@ $attributes = [
         'availableDatasetRoute' => $datasetRoutes['acl_groups'],
         'defaultDatasetRoute' => $datasetRoutes['default_acl_groups'],
         'multiple' => true,
-    ]
+        'linkedObject' => 'centreonAclGroup',
+    ],
 ];
 
 $hostObj = new CentreonHost($pearDB);
@@ -213,27 +199,24 @@ if (
             ON ehi.host_host_id = host.host_id
         WHERE host_id = :host_id LIMIT 1'
     );
-    $statement->bindValue(':host_id', $host_id, \PDO::PARAM_INT);
+    $statement->bindValue(':host_id', $host_id, PDO::PARAM_INT);
     $statement->execute();
 
     // Set base value
     $host_list = $statement->fetch();
     $host_list = $host_list === false ? [] : $host_list;
-    $host = array_map("myDecode", $host_list);
+    $host = array_map('myDecode', $host_list);
 
-    $cmdId = $host['command_command_id'] ?? "";
+    $cmdId = $host['command_command_id'] ?? '';
+    if (! empty($host['host_snmp_community'])) {
+        $host['host_snmp_community'] = PASSWORD_REPLACEMENT_VALUE;
+    }
 
     if (! $isCloudPlatform) {
         // Set Host Notification Options
         $tmp = explode(',', $host['host_notification_options'] ?? '');
         foreach ($tmp as $key => $value) {
             $host['host_notifOpts'][trim($value)] = 1;
-        }
-
-        // Set Stalking Options
-        $tmp = explode(',', $host['host_stalking_options'] ?? '');
-        foreach ($tmp as $key => $value) {
-            $host['host_stalOpts'][trim($value)] = 1;
         }
     }
 
@@ -245,7 +228,7 @@ if (
             ON hcr.hostcategories_hc_id = hc.hc_id
         WHERE hc.level IS NULL AND hcr.host_host_id = :host_id'
     );
-    $statement->bindValue(':host_id', $host_id, \PDO::PARAM_INT);
+    $statement->bindValue(':host_id', $host_id, PDO::PARAM_INT);
     $statement->execute();
     for ($i = 0; $hc = $statement->fetch(); $i++) {
         if (! $centreon->user->admin && ! str_contains($hcString, "'" . $hc['hostcategories_hc_id'] . "'")) {
@@ -258,9 +241,9 @@ if (
 
     // Set Host and Nagios Server Relation
     $statement = $pearDB->prepare('SELECT `nagios_server_id` FROM `ns_host_relation` WHERE `host_host_id` = :host_id');
-    $statement->bindValue(':host_id', $host_id, \PDO::PARAM_INT);
+    $statement->bindValue(':host_id', $host_id, PDO::PARAM_INT);
     $statement->execute();
-    for (($o !== HOST_MASSIVE_CHANGE) ? $i = 0 : $i = 1; $ns = $statement->fetch(); $i++) {
+    for ($i = ($o !== HOST_MASSIVE_CHANGE) ? 0 : 1; $ns = $statement->fetch(); $i++) {
         $host['nagios_server_id'][$i] = $ns['nagios_server_id'];
     }
     unset($ns);
@@ -274,7 +257,7 @@ if (
         WHERE hc.level IS NOT NULL AND hcr.host_host_id = :host_id
         ORDER BY hc.level ASC LIMIT 1'
     );
-    $statement->bindValue(':host_id', $host_id, \PDO::PARAM_INT);
+    $statement->bindValue(':host_id', $host_id, PDO::PARAM_INT);
     $statement->execute();
     if ($statement->rowCount()) {
         $cr = $statement->fetch();
@@ -349,7 +332,7 @@ $cdata->addJsData('clone-values-macro', htmlspecialchars(
 $cdata->addJsData('clone-count-macro', count($aMacros));
 
 // Preset values of host templates
-$tplArray = $hostObj->getTemplates(isset($host_id) ? $host_id : null);
+$tplArray = $hostObj->getTemplates($host_id ?? null);
 $cdata->addJsData('clone-values-template', htmlspecialchars(
     json_encode($tplArray),
     ENT_QUOTES
@@ -367,7 +350,7 @@ $statement = $pearDB->query(
     . ' ORDER BY name'
 );
 while ($nsServer = $statement->fetch()) {
-    $nsServers[$nsServer['id']] = $nsServer['name'];
+    $nsServers[$nsServer['id']] = HtmlSanitizer::createFromString($nsServer['name'])->sanitize()->getString();
 }
 $statement->closeCursor();
 
@@ -395,7 +378,7 @@ $eTemplate = '<table><tr><td><div class="ams">{label_2}</div>{unselected}</td><t
 unset($_POST['o']);
 $form = new HTML_QuickFormCustom('Form', 'post', '?p=' . $p);
 
-$form->registerRule('validate_geo_coords', 'function', 'validateGeoCoords');
+$form->registerRule('validate_geo_coords', 'callback', 'validateGeoCoords');
 
 if ($o === HOST_ADD) {
     $form->addElement('header', 'title', _('Add a Host'));
@@ -434,7 +417,17 @@ if ($o !== HOST_MASSIVE_CHANGE) {
     }
 }
 
-$form->addElement('text', 'host_snmp_community', _('SNMP Community'), $attrsText);
+switch ($o) {
+    case HOST_ADD:
+    case HOST_MASSIVE_CHANGE:
+        $form->addElement('text', 'host_snmp_community', _('SNMP Community'), $attrsText);
+        break;
+    default:
+        $snmpAttribute = $attrsText;
+        $snmpAttribute['onClick'] = 'javascript:change_snmp_community_input_type(this)';
+        $form->addElement('password', 'host_snmp_community', _('SNMP Community'), $snmpAttribute);
+        break;
+}
 $form->addElement('select', 'host_snmp_version', _('Version'), [null => null, 1 => '1', '2c' => '2c', 3 => '3']);
 $form->addElement('select2', 'host_location', _('Timezone'), [], $attributes['timezones']);
 $form->addElement('select', 'nagios_server_id', _('Monitoring server'), $nsServers);
@@ -465,6 +458,12 @@ $form->addElement('static', 'tplText', _('Using a Template allows you to have mu
 
 $cloneSetMacro = [
     $form->addElement(
+        'hidden',
+        'macroId[#index#]',
+        null,
+        ['id' => 'macroId_#index#', 'size' => 25]
+    ),
+    $form->addElement(
         'text',
         'macroInput[#index#]',
         _('Name'),
@@ -488,7 +487,7 @@ $cloneSetMacro = [
         'macroFrom[#index#]',
         'direct',
         ['id' => 'macroFrom_#index#']
-    )
+    ),
 ];
 
 $cloneSetTemplate = [];
@@ -529,47 +528,46 @@ $form->addElement('text', 'host_max_check_attempts', _('Max Check Attempts'), $a
 $form->addElement('text', 'host_check_interval', _('Normal Check Interval'), $attrsText2);
 $form->addElement('text', 'host_retry_check_interval', _('Retry Check Interval'), $attrsText2);
 
-if (! $isCloudPlatform) {
-    $form->addElement('header', 'check', _('Host Check Properties'));
+$form->addElement('header', 'check', _('Host Check Properties'));
 
-    $checkCommandSelect = $form->addElement('select2', 'command_command_id', _('Check Command'), [], $attributes['check_commands']);
-    $checkCommandSelect->addJsCallback(
-        'change',
-        'setArgument(jQuery(this).closest("form").get(0),"command_command_id","example1");'
-    );
+$checkCommandSelect = $form->addElement('select2', 'command_command_id', _('Check Command'), [], $attributes['check_commands']);
+$checkCommandSelect->addJsCallback(
+    'change',
+    'setArgument(jQuery(this).closest("form").get(0),"command_command_id","example1");'
+);
 
-    $form->addElement('text', 'command_command_id_arg1', _('Args'), $attrsText);
+$form->addElement('text', 'command_command_id_arg1', _('Args'), $attrsText);
 
-    $hostEHE[] = $form->createElement('radio', 'host_event_handler_enabled', null, _('Yes'), '1');
-    $hostEHE[] = $form->createElement('radio', 'host_event_handler_enabled', null, _('No'), '0');
-    $hostEHE[] = $form->createElement('radio', 'host_event_handler_enabled', null, _('Default'), '2');
-    $form->addGroup($hostEHE, 'host_event_handler_enabled', _('Event Handler Enabled'), '&nbsp;');
-    if ($o !== HOST_MASSIVE_CHANGE) {
-        $form->setDefaults(['host_event_handler_enabled' => '2']);
-    }
+$hostEHE[] = $form->createElement('radio', 'host_event_handler_enabled', null, _('Yes'), '1');
+$hostEHE[] = $form->createElement('radio', 'host_event_handler_enabled', null, _('No'), '0');
+$hostEHE[] = $form->createElement('radio', 'host_event_handler_enabled', null, _('Default'), '2');
+$form->addGroup($hostEHE, 'host_event_handler_enabled', _('Event Handler Enabled'), '&nbsp;');
+if ($o !== HOST_MASSIVE_CHANGE) {
+    $form->setDefaults(['host_event_handler_enabled' => '2']);
+}
 
-    $eventHandlerSelect = $form->addElement('select2', 'command_command_id2', _('Event Handler'), [], $attributes['event_handlers']);
-    $eventHandlerSelect->addJsCallback(
-        'change',
-        'setArgument(jQuery(this).closest("form").get(0),"command_command_id2","example2");'
-    );
-    $form->addElement('text', 'command_command_id_arg2', _('Args'), $attrsText);
+$eventHandlerSelect = $form->addElement('select2', 'command_command_id2', _('Event Handler'), [], $attributes['event_handlers']);
+$eventHandlerSelect->addJsCallback(
+    'change',
+    'setArgument(jQuery(this).closest("form").get(0),"command_command_id2","example2");'
+);
 
-    $hostACE[] = $form->createElement('radio', 'host_active_checks_enabled', null, _('Yes'), '1');
-    $hostACE[] = $form->createElement('radio', 'host_active_checks_enabled', null, _('No'), '0');
-    $hostACE[] = $form->createElement('radio', 'host_active_checks_enabled', null, _('Default'), '2');
-    $form->addGroup($hostACE, 'host_active_checks_enabled', _('Active Checks Enabled'), '&nbsp;');
-    if ($o !== HOST_MASSIVE_CHANGE) {
-        $form->setDefaults(['host_active_checks_enabled' => '2']);
-    }
+$form->addElement('text', 'command_command_id_arg2', _('Args'), $attrsText);
 
-    $hostPCE[] = $form->createElement('radio', 'host_passive_checks_enabled', null, _('Yes'), '1');
-    $hostPCE[] = $form->createElement('radio', 'host_passive_checks_enabled', null, _('No'), '0');
-    $hostPCE[] = $form->createElement('radio', 'host_passive_checks_enabled', null, _('Default'), '2');
-    $form->addGroup($hostPCE, 'host_passive_checks_enabled', _('Passive Checks Enabled'), '&nbsp;');
-    if ($o !== HOST_MASSIVE_CHANGE) {
-        $form->setDefaults(['host_passive_checks_enabled' => '2']);
-    }
+$hostACE[] = $form->createElement('radio', 'host_active_checks_enabled', null, _('Yes'), '1');
+$hostACE[] = $form->createElement('radio', 'host_active_checks_enabled', null, _('No'), '0');
+$hostACE[] = $form->createElement('radio', 'host_active_checks_enabled', null, _('Default'), '2');
+$form->addGroup($hostACE, 'host_active_checks_enabled', _('Active Checks Enabled'), '&nbsp;');
+if ($o !== HOST_MASSIVE_CHANGE) {
+    $form->setDefaults(['host_active_checks_enabled' => '2']);
+}
+
+$hostPCE[] = $form->createElement('radio', 'host_passive_checks_enabled', null, _('Yes'), '1');
+$hostPCE[] = $form->createElement('radio', 'host_passive_checks_enabled', null, _('No'), '0');
+$hostPCE[] = $form->createElement('radio', 'host_passive_checks_enabled', null, _('Default'), '2');
+$form->addGroup($hostPCE, 'host_passive_checks_enabled', _('Passive Checks Enabled'), '&nbsp;');
+if ($o !== HOST_MASSIVE_CHANGE) {
+    $form->setDefaults(['host_passive_checks_enabled' => '2']);
 }
 
 $form->addElement('select2', 'timeperiod_tp_id', _('Check Period'), [], $attributes['check_periods']);
@@ -634,7 +632,7 @@ if ($o === HOST_MASSIVE_CHANGE) {
 $dbResult = $pearDB->query('SELECT `value` FROM options WHERE `key` = "inheritance_mode"');
 $inheritanceMode = $dbResult->fetch();
 
-if (! $isCloudPlatform) { 
+if (! $isCloudPlatform) {
     if ($o === HOST_MASSIVE_CHANGE) {
         $contactAdditive[] = $form->createElement('radio', 'mc_contact_additive_inheritance', null, _('Yes'), '1');
         $contactAdditive[] = $form->createElement('radio', 'mc_contact_additive_inheritance', null, _('No'), '0');
@@ -671,7 +669,6 @@ if (! $isCloudPlatform) {
         $form->addElement('checkbox', 'contact_additive_inheritance', '', _('Contact additive inheritance'));
         $form->addElement('checkbox', 'cg_additive_inheritance', '', _('Contact group additive inheritance'));
     }
-
 
     $form->addElement('select2', 'host_cs', _('Linked Contacts'), [], $attributes['contacts']);
     $form->addElement('select2', 'host_cgs', _('Linked Contact Groups'), [], $attributes['contact_groups']);
@@ -777,11 +774,6 @@ if (! $isCloudPlatform) {
         ),
     ];
     $form->addGroup($hostNotifOpt, 'host_notifOpts', _('Notification Options'), '&nbsp;&nbsp;');
-
-    $hostStalOpt[] = $form->createElement('checkbox', 'o', '&nbsp;', _('Up'));
-    $hostStalOpt[] = $form->createElement('checkbox', 'd', '&nbsp;', _('Down'));
-    $hostStalOpt[] = $form->createElement('checkbox', 'u', '&nbsp;', _('Unreachable'));
-    $form->addGroup($hostStalOpt, 'host_stalOpts', _('Stalking Options'), '&nbsp;&nbsp;');
 }
 
 //
@@ -797,6 +789,10 @@ if ($o !== HOST_MASSIVE_CHANGE) {
 $form->addElement('textarea', 'host_comment', _('Comments'), $attrsTextarea);
 
 $form->addElement('select2', 'host_hgs', _('Host Groups'), [], $attributes['host_groups']);
+
+if ($isCloudPlatform && $o !== HOST_MASSIVE_CHANGE) {
+    $form->addRule('host_hgs', _('Mandatory field for ACL purpose.'), 'required');
+}
 
 if ($o === HOST_MASSIVE_CHANGE) {
     $mc_mod_hhg = [];
@@ -815,6 +811,11 @@ if ($o === HOST_MASSIVE_CHANGE) {
 }
 
 $form->addElement('select2', 'host_hcs', _('Host Categories'), [], $attributes['host_categories']);
+
+if ($isCloudPlatform && $o !== HOST_MASSIVE_CHANGE) {
+    $form->addElement('select2', 'host_parents', _('Parent Hosts'), [], $attributes['host_parents']);
+    $form->addElement('select2', 'host_childs', _('Child Hosts'), [], $attributes['host_child']);
+}
 
 if ($o === HOST_MASSIVE_CHANGE) {
     $mc_mod_nsid = [];
@@ -857,38 +858,34 @@ if (! $isCloudPlatform) {
     }
 
     $form->addElement('select2', 'host_childs', _('Child Hosts'), [], $attributes['host_child']);
+}
 
-    //
-    // # Sort 3 - Data treatment
-    //
-    if ($o === HOST_ADD) {
-        $form->addElement('header', 'title3', _('Add Data Processing'));
-    } elseif ($o === HOST_MODIFY) {
-        $form->addElement('header', 'title3', _('Modify Data Processing'));
-    } elseif ($o === HOST_WATCH) {
-        $form->addElement('header', 'title3', _('View Data Processing'));
-    } elseif ($o === HOST_MASSIVE_CHANGE) {
-        $form->addElement('header', 'title3', _('Mass Change'));
-    }
+//
+// # Sort 3 - Data treatment
+//
+if ($o === HOST_ADD) {
+    $form->addElement('header', 'title3', _('Add Data Processing'));
+} elseif ($o === HOST_MODIFY) {
+    $form->addElement('header', 'title3', _('Modify Data Processing'));
+} elseif ($o === HOST_WATCH) {
+    $form->addElement('header', 'title3', _('View Data Processing'));
+} elseif ($o === HOST_MASSIVE_CHANGE) {
+    $form->addElement('header', 'title3', _('Mass Change'));
+}
 
-    $form->addElement('header', 'treatment', _('Data Processing'));
+$form->addElement('header', 'treatment', _('Data Processing'));
 
-    $hostOOH[] = $form->createElement('radio', 'host_obsess_over_host', null, _('Yes'), '1');
-    $hostOOH[] = $form->createElement('radio', 'host_obsess_over_host', null, _('No'), '0');
-    $hostOOH[] = $form->createElement('radio', 'host_obsess_over_host', null, _('Default'), '2');
-    $form->addGroup($hostOOH, 'host_obsess_over_host', _('Obsess Over Host'), '&nbsp;');
-    if ($o !== HOST_MASSIVE_CHANGE) {
-        $form->setDefaults(['host_obsess_over_host' => '2']);
-    }
+$hostCF[] = $form->createElement('radio', 'host_check_freshness', null, _('Yes'), '1');
+$hostCF[] = $form->createElement('radio', 'host_check_freshness', null, _('No'), '0');
+$hostCF[] = $form->createElement('radio', 'host_check_freshness', null, _('Default'), '2');
+$form->addGroup($hostCF, 'host_check_freshness', _('Check Freshness'), '&nbsp;');
+if ($o !== HOST_MASSIVE_CHANGE) {
+    $form->setDefaults(['host_check_freshness' => '2']);
+}
 
-    $hostCF[] = $form->createElement('radio', 'host_check_freshness', null, _('Yes'), '1');
-    $hostCF[] = $form->createElement('radio', 'host_check_freshness', null, _('No'), '0');
-    $hostCF[] = $form->createElement('radio', 'host_check_freshness', null, _('Default'), '2');
-    $form->addGroup($hostCF, 'host_check_freshness', _('Check Freshness'), '&nbsp;');
-    if ($o !== HOST_MASSIVE_CHANGE) {
-        $form->setDefaults(['host_check_freshness' => '2']);
-    }
+$form->addElement('text', 'host_freshness_threshold', _('Freshness Threshold'), $attrsText2);
 
+if (! $isCloudPlatform) {
     $hostFDE[] = $form->createElement('radio', 'host_flap_detection_enabled', null, _('Yes'), '1');
     $hostFDE[] = $form->createElement('radio', 'host_flap_detection_enabled', null, _('No'), '0');
     $hostFDE[] = $form->createElement('radio', 'host_flap_detection_enabled', null, _('Default'), '2');
@@ -897,25 +894,8 @@ if (! $isCloudPlatform) {
         $form->setDefaults(['host_flap_detection_enabled' => '2']);
     }
 
-    $form->addElement('text', 'host_freshness_threshold', _('Freshness Threshold'), $attrsText2);
     $form->addElement('text', 'host_low_flap_threshold', _('Low Flap Threshold'), $attrsText2);
     $form->addElement('text', 'host_high_flap_threshold', _('High Flap Threshold'), $attrsText2);
-
-    $hostRSI[] = $form->createElement('radio', 'host_retain_status_information', null, _('Yes'), '1');
-    $hostRSI[] = $form->createElement('radio', 'host_retain_status_information', null, _('No'), '0');
-    $hostRSI[] = $form->createElement('radio', 'host_retain_status_information', null, _('Default'), '2');
-    $form->addGroup($hostRSI, 'host_retain_status_information', _('Retain Status Information'), '&nbsp;');
-    if ($o !== HOST_MASSIVE_CHANGE) {
-        $form->setDefaults(['host_retain_status_information' => '2']);
-    }
-
-    $hostRNI[] = $form->createElement('radio', 'host_retain_nonstatus_information', null, _('Yes'), '1');
-    $hostRNI[] = $form->createElement('radio', 'host_retain_nonstatus_information', null, _('No'), '0');
-    $hostRNI[] = $form->createElement('radio', 'host_retain_nonstatus_information', null, _('Default'), '2');
-    $form->addGroup($hostRNI, 'host_retain_nonstatus_information', _('Retain Non Status Information'), '&nbsp;');
-    if ($o !== HOST_MASSIVE_CHANGE) {
-        $form->setDefaults(['host_retain_nonstatus_information' => '2']);
-    }
 }
 
 $form->addElement('select', 'ehi_icon_image', _('Icon'), $extImg, [
@@ -943,8 +923,6 @@ if (! $isCloudPlatform) {
         'onChange' => "showLogo('ehi_statusmap_image_img',this.value)",
         'onkeyup' => 'this.blur();this.focus();',
     ]);
-    $form->addElement('text', 'ehi_2d_coords', _('2d Coords'), $attrsText2);
-    $form->addElement('text', 'ehi_3d_coords', _('3d Coords'), $attrsText2);
 }
 
 $form->addElement('text', 'ehi_notes', _('Note'), $attrsText);
@@ -952,8 +930,13 @@ $form->addElement('text', 'ehi_notes_url', _('Note URL'), $attrsText);
 $form->addElement('text', 'ehi_action_url', _('Action URL'), $attrsText);
 $form->addElement('text', 'geo_coords', _('Geographic coordinates'), $attrsText);
 $form->addRule('geo_coords', _('geo coords are not valid'), 'validate_geo_coords');
+$form->applyFilter('geo_coords', 'filterGeoCoords');
 
-if (! $centreon->user->admin && $o === HOST_ADD) {
+if (
+    ! $centreon->user->admin
+    && $o === HOST_ADD
+    && $isCloudPlatform === false
+) {
     $form->addElement('select2', 'acl_groups', _('ACL Resource Groups'), [], $attributes['acl_groups']);
     $form->addRule('acl_groups', _('Mandatory field for ACL purpose.'), 'required');
 }
@@ -967,6 +950,7 @@ foreach ($critList as $critId => $critData) {
 }
 $form->addElement('select', 'criticality_id', _('Host severity'), $criticalityIds);
 
+// MAYBE dead code - to verify
 // Sort 5 - Macros - Nagios 3
 if ($o === HOST_ADD) {
     $form->addElement('header', 'title5', _('Add macros'));
@@ -994,7 +978,7 @@ $redirect = $form->addElement('hidden', 'o');
 $redirect->setValue($o);
 
 $init = $form->addElement('hidden', 'initialValues');
-$init->setValue(serialize($initialValues));
+$init->setValue(json_encode($initialValues, JSON_THROW_ON_ERROR));
 
 if (is_array($select)) {
     $select_pear = $form->addElement('hidden', 'select');
@@ -1043,6 +1027,7 @@ if ($o !== HOST_MASSIVE_CHANGE) {
     $form->addRule('host_name', _('Unauthorized value'), 'sanitize');
     $form->addRule('host_address', _('Compulsory Address'), 'required');
     $form->addRule('host_address', _('Unauthorized value'), 'sanitize');
+    $form->applyFilter('host_address', 'strip_tags');
     if (! $isCloudPlatform) {
         $form->registerRule('cg_group_exists', 'callback', 'testCg');
         $form->addRule(
@@ -1053,11 +1038,7 @@ if ($o !== HOST_MASSIVE_CHANGE) {
         );
     }
 } elseif ($o === HOST_MASSIVE_CHANGE) {
-    if ($form->getSubmitValue('submitMC')) {
-        $from_list_menu = false;
-    } else {
-        $from_list_menu = true;
-    }
+    $from_list_menu = $form->getSubmitValue('submitMC') ? false : true;
 }
 
 $form->setRequiredNote("<i style='color: red;'>*</i>&nbsp;" . _('Required fields'));
@@ -1067,9 +1048,8 @@ $macChecker->setValue(1);
 $form->registerRule('macHandler', 'callback', 'hostMacHandler');
 $form->addRule('macChecker', _('You cannot override reserved macros'), 'macHandler');
 
-// Smarty template Init
-$tpl = new Smarty();
-$tpl = initSmartyTpl($path, $tpl);
+// Smarty template initialization
+$tpl = SmartyBC::createSmartyTemplate($path);
 
 $tpl->assign(
     'alert_check_interval',
@@ -1117,12 +1097,16 @@ if ($o === HOST_WATCH) {
     $res = $form->addElement('reset', 'reset', _('Reset'), ['class' => 'btc bt_default']);
 }
 
+if ($o === HOST_ADD || $o === HOST_MODIFY || $o === HOST_MASSIVE_CHANGE) {
+    $form->addFormRule('validateParentChildAreNotCircular');
+}
+
 if (! $isCloudPlatform) {
     $tpl->assign(
         'msg',
         [
             'nagios' => $centreon->user->get_version(),
-            'isHostTemplate' => 0
+            'isHostTemplate' => 0,
         ]
     );
 
@@ -1141,8 +1125,8 @@ $tpl->assign('javascript', '
         ');
 
 if ($isCloudPlatform) {
-    $form->addElement('header', 'monitoringSettings', _("Monitoring settings"));
-    $form->addElement('header', 'classification', _("Classification"));
+    $form->addElement('header', 'monitoringSettings', _('Monitoring settings'));
+    $form->addElement('header', 'classification', _('Classification'));
 }
 
 // prepare help texts
@@ -1163,40 +1147,25 @@ if ($o !== HOST_ADD && $o !== HOST_MODIFY) {
 $valid = false;
 if ($form->validate() && $from_list_menu === false) {
     $hostObj = $form->getElement('host_id');
+    $formData = $form->getSubmitValues();
     if ($form->getSubmitValue('submitA')) {
-        $hostObj->setValue(insertHostInDB());
-    } elseif ($form->getSubmitValue('submitC')) {
-        /*
-         * Before saving, we check if a password macro has changed its name to be able to give it the right password
-         * instead of wildcards (PASSWORD_REPLACEMENT_VALUE).
-         */
-        if (isset($_REQUEST['macroInput'])) {
-            foreach ($_REQUEST['macroInput'] as $index => $macroName) {
-                if (array_key_exists('macroOriginalName_' . $index, $_REQUEST)) {
-                    $originalMacroName = $_REQUEST['macroOriginalName_' . $index];
-                    if ($_REQUEST['macroValue'][$index] === PASSWORD_REPLACEMENT_VALUE) {
-                        /*
-                         * The password has not been changed along with the name, so its value is equal to the wildcard.
-                         * We will therefore recover the password stored for its original name.
-                         */
-                        foreach ($aMacros as $indexMacro => $macroDetails) {
-                            if ($macroDetails['macroInput_#index#'] === $originalMacroName) {
-                                $_REQUEST['macroValue'][$index] = $macroPasswords[$indexMacro]['password'];
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
+        if ($hostId = insertHostInAPI($formData)) {
+            $hostObj->setValue($hostId);
+            $o = HOST_WATCH;
+            $valid = true;
         }
-        updateHostInDB($hostObj->getValue());
+    } elseif ($form->getSubmitValue('submitC')) {
+        if (updateHostInApi((int) $hostObj->getValue(), $formData) !== false) {
+            $o = HOST_WATCH;
+            $valid = true;
+        }
     } elseif ($form->getSubmitValue('submitMC')) {
         foreach (array_keys($select) as $hostIdToUpdate) {
-            updateHostInDB($hostIdToUpdate, true);
+            updateHostInDB_MC($hostIdToUpdate);
         }
+        $o = HOST_WATCH;
+        $valid = true;
     }
-    $o = HOST_WATCH;
-    $valid = true;
 } elseif ($form->isSubmitted()) {
     $tpl->assign('macChecker', "<i style='color:red;'>" . $form->getElementError('macChecker') . '</i>');
 }
@@ -1221,12 +1190,12 @@ if ($valid) {
         $tpl->assign('Freshness_Control_options', _('Freshness Control options'));
         $tpl->assign('Flapping_Options', _('Flapping options'));
         $tpl->assign('History_Options', _('History Options'));
-        $tpl->assign('Event_Handler', _('Event Handler'));
         $tpl->assign('hostID', $host_id);
         $tpl->assign('add_mtp_label', _('Add a template'));
         $tpl->assign('tpl', 0);
         $tpl->assign('is_not_template', $host_register);
     }
+    $tpl->assign('Event_Handler', _('Event Handler'));
     $tpl->assign('inheritance', $inheritanceMode['value']);
     $tpl->assign('topdoc', _('Documentation'));
     $tpl->assign('custom_macro_label', _('Custom macros'));
@@ -1244,7 +1213,6 @@ if ($valid) {
     ?>
     <script type="text/javascript">
         showLogo('ehi_icon_image_img', document.getElementById('ehi_icon_image').value);
-        showLogo('ehi_statusmap_image_img', document.getElementById('ehi_statusmap_image').value);
 
         function uncheckNotifOption(object) {
             if (object.id == "notifN" && object.checked) {

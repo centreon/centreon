@@ -9,21 +9,34 @@ priority: "optional"
 maintainer: "Centreon <contact@centreon.com>"
 description: |
   Centreon-dsm client package
-  Commit: @COMMIT_HASH@
+  Commit: ${COMMIT_HASH}
 vendor: "Centreon"
 homepage: "https://github.com/centreon/centreon-dsm"
 license: "Apache-2.0"
 
 contents:
-  - src: "../bin/dsmd.pl"
-    dst: "/usr/share/centreon/bin/dsmd.pl"
+  - src: "../bin/dsmclient.pl"
+    dst: "/usr/share/centreon/bin/dsmclient.pl"
     file_info:
       owner: centreon
       group: centreon
       mode: 0775
+
+overrides:
+  rpm:
+    depends:
+      - centreon-perl-libs >= ${MAJOR_VERSION}
+      - centreon-perl-libs < ${NEXT_MAJOR_VERSION}
+  deb:
+    depends:
+      - "centreon-perl-libs (>= ${MAJOR_VERSION}~)"
+      - "centreon-perl-libs (<< ${NEXT_MAJOR_VERSION}~)"
 
 rpm:
   summary: Centreon-dsm client
   signature:
     key_file: ${RPM_SIGNING_KEY_FILE}
     key_id: ${RPM_SIGNING_KEY_ID}
+
+deb:
+  compression: zstd

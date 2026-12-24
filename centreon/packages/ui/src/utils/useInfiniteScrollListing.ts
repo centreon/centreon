@@ -1,21 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-
-import { equals, gte, isNil, reduce } from 'ramda';
-import { PrimitiveAtom, useAtom } from 'jotai';
-import { JsonDecoder } from 'ts.data.json';
-
 import {
-  QueryParameter,
   buildListingEndpoint,
+  type QueryParameter,
   useFetchQuery,
   useIntersectionObserver
 } from '@centreon/ui';
 
+import { type PrimitiveAtom, useAtom } from 'jotai';
+import { equals, gte, isNil, reduce } from 'ramda';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { JsonDecoder } from 'ts.data.json';
+
+import type { Parameters } from '../api/buildListingEndpoint/models';
 import type { Listing } from '../api/models';
-import { Parameters } from '../api/buildListingEndpoint/models';
 
 interface UseInfiniteScrollListing<T> {
-  elementRef: (node) => void;
+  elementRef: (node: Element | null) => void;
   elements: Array<T>;
   isLoading: boolean;
   total?: number;
@@ -24,6 +23,7 @@ interface UseInfiniteScrollListing<T> {
 interface UseInfiniteScrollListingProps<T> {
   customQueryParameters?: Array<QueryParameter>;
   decoder?: JsonDecoder.Decoder<Listing<T>>;
+  enabled?: boolean;
   endpoint: string;
   limit?: number;
   pageAtom: PrimitiveAtom<number>;
@@ -40,13 +40,23 @@ export const useInfiniteScrollListing = <T>({
   suspense = true,
   parameters,
   customQueryParameters,
-  limit = 100
+  limit = 100,
+  enabled = true
 }: UseInfiniteScrollListingProps<T>): UseInfiniteScrollListing<T> => {
   const [maxPage, setMaxPage] = useState(1);
 
   const elements = useRef<Array<T> | undefined>(undefined);
 
   const [page, setPage] = useAtom(pageAtom);
+
+  // Shared by the active query and the next page prefetch, so that the
+  // prefetched page is reused instead of being requested again
+  const getQueryKey = (queryPage: number): Array<string | number> => [
+    queryKeyName,
+    queryPage,
+    JSON.stringify(parameters),
+    JSON.stringify(customQueryParameters)
+  ];
 
   const { data, isLoading, prefetchNextPage, fetchStatus } = useFetchQuery<
     Listing<T>
@@ -58,9 +68,10 @@ export const useInfiniteScrollListing = <T>({
         customQueryParameters,
         parameters: { limit, page: params?.page || page, ...parameters }
       }),
-    getQueryKey: () => [queryKeyName, page],
+    getQueryKey: () => getQueryKey(page),
     isPaginated: true,
     queryOptions: {
+      enabled,
       refetchOnMount: false,
       refetchOnWindowFocus: false,
       suspense: suspense && equals(page, 1)
@@ -103,14 +114,14 @@ export const useInfiniteScrollListing = <T>({
     }
 
     prefetchNextPage({
-      getPrefetchQueryKey: (newPage) => [`dashboards`, newPage],
+      getPrefetchQueryKey: getQueryKey,
       page
     });
-  }, [data]);
+  }, [data, limit, page, prefetchNextPage]);
 
   useEffect(() => {
     return () => setPage(1);
-  }, []);
+  }, [setPage]);
 
   return {
     elementRef,

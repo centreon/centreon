@@ -1,9 +1,8 @@
-import { ReactNode } from 'react';
+import { Chip, type ChipProps } from '@mui/material';
 
 import { equals } from 'ramda';
+import type { ReactNode } from 'react';
 import { makeStyles } from 'tss-react/mui';
-
-import { Chip, ChipProps } from '@mui/material';
 
 import { getStatusColors, SeverityCode } from '../utils/statuses';
 
@@ -56,5 +55,5 @@ const StatusChip = ({
   );
 };
 
-export { SeverityCode, getStatusColors };
+export { getStatusColors, SeverityCode };
 export default StatusChip;

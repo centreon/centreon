@@ -1,7 +1,7 @@
-import { makeStyles } from 'tss-react/mui';
-import { useTranslation } from 'react-i18next';
-
 import { Typography } from '@mui/material';
+
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
 
 const useStyles = makeStyles()((theme) => ({
   description: {

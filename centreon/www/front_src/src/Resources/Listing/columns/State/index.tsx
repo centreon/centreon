@@ -1,16 +1,15 @@
-import { FC } from 'react';
-
-import { path } from 'ramda';
-import { makeStyles } from 'tss-react/mui';
-
 import type { ComponentColumnProps } from '@centreon/ui';
 
-import { labelInDowntime, labelAcknowledged } from '../../../translatedLabels';
-import { Resource } from '../../../models';
-import HoverChip from '../HoverChip';
-import DowntimeChip from '../../../Chip/Downtime';
-import AcknowledgeChip from '../../../Chip/Acknowledge';
+import { path } from 'ramda';
+import { FC } from 'react';
+import { makeStyles } from 'tss-react/mui';
 
+import AcknowledgeChip from '../../../Chip/Acknowledge';
+import DowntimeChip from '../../../Chip/Downtime';
+import FlappingChip from '../../../Chip/Flapping';
+import { Resource } from '../../../models';
+import { labelAcknowledged, labelInDowntime } from '../../../translatedLabels';
+import HoverChip from '../HoverChip';
 import AcknowledgementDetailsTable from './DetailsTable/Acknowledgement';
 import DowntimeDetailsTable from './DetailsTable/Downtime';
 
@@ -21,14 +20,12 @@ interface StateChipProps {
   label: string;
 }
 
-const useStyles = makeStyles()({
+const useStyles = makeStyles()((theme) => ({
   container: {
     display: 'flex',
-    flexDirection: 'row',
-    gridGap: 2,
-    marginLeft: 2
+    gap: theme.spacing(0.5)
   }
-});
+}));
 
 const StateHoverChip = ({
   endpoint,
@@ -82,11 +79,15 @@ const AcknowledgeHoverChip = ({
 
 const StateColumn = ({ row }: ComponentColumnProps): JSX.Element => {
   const { classes } = useStyles();
+  const typedRow = row as unknown as Resource & {
+    is_in_flapping?: boolean;
+  };
 
   return (
     <div className={classes.container}>
-      {row.is_in_downtime && <DowntimeHoverChip resource={row} />}
-      {row.is_acknowledged && <AcknowledgeHoverChip resource={row} />}
+      {typedRow.is_in_downtime && <DowntimeHoverChip resource={typedRow} />}
+      {typedRow.is_acknowledged && <AcknowledgeHoverChip resource={typedRow} />}
+      {typedRow.is_in_flapping && <FlappingChip />}
     </div>
   );
 };

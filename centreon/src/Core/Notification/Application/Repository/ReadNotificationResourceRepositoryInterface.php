@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -76,7 +76,7 @@ interface ReadNotificationResourceRepositoryInterface
      */
     public function findByNotificationIdAndAccessGroups(
         int $notificationId,
-        array $accessGroups
+        array $accessGroups,
     ): ?NotificationResource;
 
     /**
@@ -87,9 +87,9 @@ interface ReadNotificationResourceRepositoryInterface
      *
      * @return array<int,int> [notification_id => resource_count]
      */
-    public function findResourcesCountByNotificationIdsAndAccessGroups(
+    public function countResourcesByNotificationIdsAndAccessGroups(
         array $notificationIds,
-        array $accessGroups
+        array $accessGroups,
     ): array;
 
     /**
@@ -99,5 +99,5 @@ interface ReadNotificationResourceRepositoryInterface
      *
      * @return array<int,int> [notification_id => resource_count]
      */
-    public function findResourcesCountByNotificationIds(array $notificationIds): array;
+    public function countResourcesByNotificationIds(array $notificationIds): array;
 }

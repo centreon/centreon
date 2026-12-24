@@ -1,4 +1,4 @@
-import { T, always, cond, equals, map, pipe, prop, sum } from 'ramda';
+import { always, cond, equals, map, pipe, prop, sum, T } from 'ramda';
 
 import { EventsType } from '../models';
 
@@ -20,6 +20,30 @@ export const adaptEvents = (events: Array<EventsType>): number => {
   )(events);
 };
 
+interface AdaptNotificationGroup {
+  events: Array<EventsType>;
+  extra?: { eventsServices: Array<EventsType> };
+  ids: Array<{ id: number }>;
+  type: string;
+}
+
+interface AdaptNotificationInput {
+  businessviews?: AdaptNotificationGroup;
+  contactgroups: Array<{ id: number }>;
+  hostGroups: AdaptNotificationGroup;
+  isActivated: boolean;
+  messages: {
+    channel?: { label?: string };
+    formattedMessage: string;
+    message: string;
+    subject: string;
+  };
+  name: string;
+  serviceGroups: AdaptNotificationGroup;
+  timeperiod: { id: number };
+  users: Array<{ id: number }>;
+}
+
 export const adaptNotification = ({
   hostGroups,
   isActivated,
@@ -28,8 +52,9 @@ export const adaptNotification = ({
   serviceGroups,
   users,
   contactgroups,
-  businessviews
-}): object => ({
+  businessviews,
+  timeperiod
+}: AdaptNotificationInput): object => ({
   contactgroups: map(prop('id'), contactgroups),
   is_activated: isActivated,
   messages: [
@@ -45,7 +70,9 @@ export const adaptNotification = ({
     {
       events: adaptEvents(hostGroups.events),
       extra: {
-        event_services: adaptEvents(hostGroups?.extra?.eventsServices)
+        event_services: adaptEvents(
+          (hostGroups?.extra?.eventsServices ?? []) as Array<EventsType>
+        )
       },
       ids: map(prop('id'), hostGroups.ids),
       type: hostGroups.type
@@ -65,6 +92,6 @@ export const adaptNotification = ({
         ]
       : [])
   ],
-  timeperiod_id: 1,
+  timeperiod_id: timeperiod.id,
   users: map(prop('id'), users)
 });

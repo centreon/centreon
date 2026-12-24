@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -74,6 +74,14 @@ class VaultConfigurationException extends \Exception
      */
     public static function onlyForAdmin(): self
     {
-        return new self('Only admin user can create vault configuration');
+        return new self('This operation requires an admin user');
+    }
+
+    /**
+     * @return self
+     */
+    public static function invalidConfiguration(): self
+    {
+        return new self('Vault configuration is invalid');
     }
 }

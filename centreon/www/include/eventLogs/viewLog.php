@@ -1,101 +1,63 @@
 <?php
 /*
- * Copyright 2005-2019 Centreon
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
-if (!isset($centreon)) {
+if (! isset($centreon)) {
     exit();
 }
 
-$user_params = array(
-    "log_filter_host" => true,
-    "log_filter_svc" => true,
-    "log_filter_host_down" => true,
-    "log_filter_host_up" => true,
-    "log_filter_host_unreachable" => true,
-    "log_filter_svc_ok" => true,
-    "log_filter_svc_warning" => true,
-    "log_filter_svc_critical" => true,
-    "log_filter_svc_unknown" => true,
-    "log_filter_notif" => false,
-    "log_filter_error" => true,
-    "log_filter_alert" => true,
-    "log_filter_oh" => false,
-    "search_H" => "",
-    "search_S" => "",
-    'log_filter_period' => "",
-    'output' => ""
-);
+$user_params = ['log_filter_host' => true, 'log_filter_svc' => true, 'log_filter_host_down' => true, 'log_filter_host_up' => true, 'log_filter_host_unreachable' => true, 'log_filter_svc_ok' => true, 'log_filter_svc_warning' => true, 'log_filter_svc_critical' => true, 'log_filter_svc_unknown' => true, 'log_filter_notif' => false, 'log_filter_error' => true, 'log_filter_alert' => true, 'log_filter_oh' => false, 'search_H' => '', 'search_S' => '', 'log_filter_period' => '', 'output' => ''];
 
-/*
- * Add QuickSearch ToolBar
- */
+// Add QuickSearch ToolBar
 $FlagSearchService = 1;
 
-/*
- * Smarty template Init
- */
-$tpl = new Smarty();
-$tpl = initSmartyTpl("./include/eventLogs/template", $tpl);
+// Smarty template initialization
+$tpl = SmartyBC::createSmartyTemplate('./include/eventLogs/template');
 
 $getInputs = [
     'engine' => filter_input(INPUT_GET, 'engine', FILTER_VALIDATE_BOOLEAN, ['options' => ['default' => false]]),
     'id' => filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['default' => 1]]),
-    'h' => isset($_GET['h']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['h']) : null,
-    'hg' => isset($_GET['hg']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['hg']) : null,
-    'poller' => isset($_GET['poller']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['poller']) : null,
-    'svc' => isset($_GET['svc']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['svc']) : null,
-    'svcg' => isset($_GET['svcg']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['svcg']) : null,
-    'output' => isset($_GET['output']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['output']) : null,
+    'h' => isset($_GET['h']) ? HtmlSanitizer::createFromString($_GET['h'])->sanitize()->getString() : null,
+    'hg' => isset($_GET['hg']) ? HtmlSanitizer::createFromString($_GET['hg'])->sanitize()->getString() : null,
+    'poller' => isset($_GET['poller']) ? HtmlSanitizer::createFromString($_GET['poller'])->sanitize()->getString() : null,
+    'svc' => isset($_GET['svc']) ? HtmlSanitizer::createFromString($_GET['svc'])->sanitize()->getString() : null,
+    'svcg' => isset($_GET['svcg']) ? HtmlSanitizer::createFromString($_GET['svcg'])->sanitize()->getString() : null,
+    'output' => isset($_GET['output']) ? HtmlSanitizer::createFromString($_GET['output'])->sanitize()->getString() : null,
 ];
 
 $postInputs = [
     'engine' => filter_input(INPUT_POST, 'engine', FILTER_VALIDATE_BOOLEAN, ['options' => ['default' => false]]),
     'id' => filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT, ['options' => ['default' => 1]]),
-    'h' => isset($_POST['h']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['h']) : null,
-    'hg' => isset($_POST['hg']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['hg']) : null,
-    'poller' => isset($_POST['poller']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['poller']) : null,
-    'svc' => isset($_POST['svc']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['svc']) : null,
-    'svcg' => isset($_POST['svcg']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['svcg']) : null,
-    'output' => isset($_POST['output']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['output']) : null,
+    'h' => isset($_POST['h']) ? HtmlSanitizer::createFromString($_POST['h'])->sanitize()->getString() : null,
+    'hg' => isset($_POST['hg']) ? HtmlSanitizer::createFromString($_POST['hg'])->sanitize()->getString() : null,
+    'poller' => isset($_POST['poller']) ? HtmlSanitizer::createFromString($_POST['poller'])->sanitize()->getString() : null,
+    'svc' => isset($_POST['svc']) ? HtmlSanitizer::createFromString($_POST['svc'])->sanitize()->getString() : null,
+    'svcg' => isset($_POST['svcg']) ? HtmlSanitizer::createFromString($_POST['svcg'])->sanitize()->getString() : null,
+    'output' => isset($_POST['output']) ? HtmlSanitizer::createFromString($_POST['output'])->sanitize()->getString() : null,
 ];
 
-$serviceGrpArray = array();
-$pollerArray = array();
+$serviceGrpArray = [];
+$pollerArray = [];
 
-$defaultHosts = array();
+$defaultHosts = [];
 if (isset($getInputs['h'])) {
-    $h = explode(",", $getInputs['h']);
+    $h = explode(',', $getInputs['h']);
     $hostObj = new CentreonHost($pearDB);
     $hostArray = $hostObj->getHostsNames($h);
     foreach ($hostArray as $defaultHost) {
@@ -103,9 +65,9 @@ if (isset($getInputs['h'])) {
     }
 }
 
-$defaultHostgroups = array();
+$defaultHostgroups = [];
 if (isset($getInputs['hg'])) {
-    $hg = explode(",", $getInputs['hg']);
+    $hg = explode(',', $getInputs['hg']);
     $hostGrpObj = new CentreonHostgroups($pearDB);
     $hostGrpArray = $hostGrpObj->getHostsgroups($hg);
     foreach ($hostGrpArray as $defaultHostgroup) {
@@ -113,17 +75,24 @@ if (isset($getInputs['hg'])) {
     }
 }
 
-$defaultServices = array();
+$defaultServices = [];
 if (isset($getInputs['svc'])) {
-    $svc = explode(",", $getInputs['svc']);
+    $services = explode(',', $getInputs['svc']);
+
+    // Verify that each services is a couple hostId_serviceId
+    foreach ($services as $service) {
+        if (! preg_match('/^\d+_\d+$/', $service)) {
+            throw new Exception('Invalid format provided for service. Expected hostId_serviceId');
+        }
+    }
     $serviceObj = new CentreonService($pearDB);
-    $serviceArray = $serviceObj->getServicesDescr($svc);
+    $serviceArray = $serviceObj->getServicesDescr($services);
     foreach ($serviceArray as $defaultService) {
-        if ($defaultService['host_name'] == '_Module_Meta'
+        if ($defaultService['host_name'] === '_Module_Meta'
             && preg_match('/^meta_(\d+)/', $defaultService['description'], $matches)
         ) {
             $defaultService['host_name'] = 'Meta';
-            $serviceParameters = $serviceObj->getParameters($defaultService['service_id'], array('display_name'));
+            $serviceParameters = $serviceObj->getParameters($defaultService['service_id'], ['display_name']);
             $defaultService['description'] = $serviceParameters['display_name'];
         }
         $defaultServices[$defaultService['host_name'] . ' - '
@@ -131,9 +100,9 @@ if (isset($getInputs['svc'])) {
     }
 }
 
-$defaultServicegroups = array();
+$defaultServicegroups = [];
 if (isset($getInputs['svcg'])) {
-    $svcg = explode(",", $getInputs['svcg']);
+    $svcg = explode(',', $getInputs['svcg']);
     $serviceGrpObj = new CentreonServicegroups($pearDB);
     $serviceGrpArray = $serviceGrpObj->getServicesGroups($svcg);
     foreach ($serviceGrpArray as $defaultServicegroup) {
@@ -141,9 +110,9 @@ if (isset($getInputs['svcg'])) {
     }
 }
 
-$defaultPollers = array();
+$defaultPollers = [];
 if (isset($getInputs['poller'])) {
-    $poller = explode(",", $getInputs['poller']);
+    $poller = explode(',', $getInputs['poller']);
     $pollerObj = new CentreonInstance($pearDB, $pearDBO);
     $pollerArray = $pollerObj->getInstancesMonitoring($poller);
     foreach ($pollerArray as $defaultPoller) {
@@ -151,232 +120,161 @@ if (isset($getInputs['poller'])) {
     }
 }
 
-/*
- * Form begin
- */
-$form = new HTML_QuickFormCustom('FormPeriod', 'get', "?p=" . $p);
-$form->addElement('header', 'title', _("Choose the source"));
+// Form begin
+$form = new HTML_QuickFormCustom('FormPeriod', 'get', '?p=' . $p);
+$form->addElement('header', 'title', _('Choose the source'));
 
 $periods = [
-    "" => "",
-    "10800" => _("Last 3 Hours"),
-    "21600" => _("Last 6 Hours"),
-    "43200" => _("Last 12 Hours"),
-    "86400" => _("Last 24 Hours"),
-    "172800" => _("Last 2 Days"),
-    "302400" => _("Last 4 Days"),
-    "604800" => _("Last 7 Days"),
-    "1209600" => _("Last 14 Days"),
-    "2419200" => _("Last 28 Days"),
-    "2592000" => _("Last 30 Days"),
-    "2678400" => _("Last 31 Days"),
-    "5184000" => _("Last 2 Months"),
-    "10368000" => _("Last 4 Months"),
-    "15552000" => _("Last 6 Months"),
-    "31104000" => _("Last Year")
+    '' => '',
+    '10800' => _('Last 3 hours'),
+    '21600' => _('Last 6 hours'),
+    '43200' => _('Last 12 hours'),
+    '86400' => _('Last 24 hours'),
+    '172800' => _('Last 2 days'),
+    '302400' => _('Last 4 days'),
+    '604800' => _('Last 7 days'),
+    '1209600' => _('Last 14 days'),
+    '2419200' => _('Last 28 days'),
+    '2592000' => _('Last 30 days'),
+    '2678400' => _('Last 31 days'),
+    '5184000' => _('Last 2 months'),
+    '10368000' => _('Last 4 months'),
+    '15552000' => _('Last 6 months'),
+    '31104000' => _('Last year'),
 ];
 
 $lang = [
-    "ty" => _("Message Type"),
-    "n" => _("Notifications"),
-    "a" => _("Alerts"),
-    "e" => _("Errors"),
-    "s" => _("Status"),
-    "do" => _("Down"),
-    "up" => _("Up"),
-    "un" => _("Unreachable"),
-    "w" => _("Warning"),
-    "ok" => _("Ok"),
-    "cr" => _("Critical"),
-    "uk" => _("Unknown"),
-    "oh" => _("Hard Only"),
-    "sch" => _("Search")
+    'ty' => _('Message Type'),
+    'n' => _('Notifications'),
+    'a' => _('Alerts'),
+    'e' => _('Errors'),
+    's' => _('Status'),
+    'do' => _('Down'),
+    'up' => _('Up'),
+    'un' => _('Unreachable'),
+    'w' => _('Warning'),
+    'ok' => _('Ok'),
+    'cr' => _('Critical'),
+    'uk' => _('Unknown'),
+    'oh' => _('Hard Only'),
+    'sch' => _('Search'),
 ];
 
-$form->addElement('select', 'period', _("Log Period"), $periods);
+$form->addElement('select', 'period', _('Log Period'), $periods);
 $form->addElement(
     'text',
     'StartDate',
     '',
-    array(
-        "id" => "StartDate",
-        "onClick" => "resetPeriod()",
-        "class" => "datepicker",
-        "size" => 8
-    )
+    ['id' => 'StartDate', 'onClick' => 'resetPeriod()', 'class' => 'datepicker', 'size' => 8]
 );
 $form->addElement(
     'text',
     'StartTime',
     '',
-    array(
-        "id" => "StartTime",
-        "onChange" => "resetPeriod()",
-        "class" => "timepicker",
-        "size" => 5
-    )
+    ['id' => 'StartTime', 'onChange' => 'resetPeriod()', 'class' => 'timepicker', 'size' => 5]
 );
 $form->addElement(
     'text',
     'EndDate',
     '',
-    array(
-        "id" => "EndDate",
-        "onClick" => "resetPeriod()",
-        "class" => "datepicker",
-        "size" => 8
-    )
+    ['id' => 'EndDate', 'onClick' => 'resetPeriod()', 'class' => 'datepicker', 'size' => 8]
 );
 $form->addElement(
     'text',
     'EndTime',
     '',
-    array(
-        "id" => "EndTime",
-        "onChange" => "resetPeriod()",
-        "class" => "timepicker",
-        "size" => 5
-    )
+    ['id' => 'EndTime', 'onChange' => 'resetPeriod()', 'class' => 'timepicker', 'size' => 5]
 );
 $form->addElement(
     'text',
     'output',
-    _("Output"),
-    array(
-        "id" => "output",
-        "style" => "width: 203px;",
-        "size" => 15,
-        "value" => $user_params['output']
-    )
+    _('Output'),
+    ['id' => 'output', 'style' => 'width: 203px;', 'size' => 15, 'value' => $user_params['output']]
 );
 
-/* adding hidden fields to get the result of datepicker in an unlocalized format */
+// adding hidden fields to get the result of datepicker in an unlocalized format
 $form->addElement(
     'hidden',
     'alternativeDateStartDate',
     '',
-    array(
-        'size' => 10,
-        'class' => 'alternativeDate'
-    )
+    ['size' => 10, 'class' => 'alternativeDate']
 );
 $form->addElement(
     'hidden',
     'alternativeDateEndDate',
     '',
-    array(
-        'size' => 10,
-        'class' => 'alternativeDate'
-    )
+    ['size' => 10, 'class' => 'alternativeDate']
 );
 
-if (!$getInputs['engine']) {
+if (! $getInputs['engine']) {
     $form->addElement(
         'button',
         'graph',
-        _("Apply period"),
-        array(
-            "onclick" => "apply_period()",
-            "class" => "btc bt_success"
-        )
+        _('Run query'),
+        ['onclick' => 'apply_period()', 'class' => 'btc bt_success']
     );
 } else {
     $form->addElement(
         'button',
         'graph',
-        _("Apply period"),
-        array(
-            "onclick" => "apply_period_engine()",
-            "class" => "btc bt_success"
-        )
+        _('Apply period'),
+        ['onclick' => 'apply_period_engine()', 'class' => 'btc bt_success']
     );
 }
 
 $hostRoute = './include/common/webServices/rest/internal.php?object=centreon_configuration_host&action=list';
-$attrHost1 = array(
-    'datasourceOrigin' => 'ajax',
-    'allowClear' => false,
-    'availableDatasetRoute' => $hostRoute,
-    'multiple' => true,
-    'defaultDataset' => $defaultHosts
-);
+$attrHost1 = ['datasourceOrigin' => 'ajax', 'allowClear' => false, 'availableDatasetRoute' => $hostRoute, 'multiple' => true, 'defaultDataset' => $defaultHosts];
 $form->addElement(
     'select2',
     'host_filter',
-    _("Hosts"),
-    array(),
+    _('Hosts'),
+    [],
     $attrHost1
 );
 
 $serviceGroupRoute = './include/common/webServices/rest/'
     . 'internal.php?object=centreon_configuration_servicegroup&action=list';
-$attrServicegroup1 = array(
-    'datasourceOrigin' => 'ajax',
-    'allowClear' => false,
-    'availableDatasetRoute' => $serviceGroupRoute,
-    'multiple' => true,
-    'defaultDataset' => $defaultServicegroups
-);
+$attrServicegroup1 = ['datasourceOrigin' => 'ajax', 'allowClear' => false, 'availableDatasetRoute' => $serviceGroupRoute, 'multiple' => true, 'defaultDataset' => $defaultServicegroups];
 $form->addElement(
     'select2',
     'service_group_filter',
-    _("Services Groups"),
-    array(),
+    _('Service Groups'),
+    [],
     $attrServicegroup1
 );
 
 $serviceRoute = './include/common/webServices/rest/internal.php?object=centreon_configuration_service&action=list';
-$attrService1 = array(
-    'datasourceOrigin' => 'ajax',
-    'allowClear' => false,
-    'availableDatasetRoute' => $serviceRoute,
-    'multiple' => true,
-    'defaultDataset' => $defaultServices
-);
+$attrService1 = ['datasourceOrigin' => 'ajax', 'allowClear' => false, 'availableDatasetRoute' => $serviceRoute, 'multiple' => true, 'defaultDataset' => $defaultServices];
 $form->addElement(
     'select2',
     'service_filter',
-    _("Services"),
-    array(),
+    _('Services'),
+    [],
     $attrService1
 );
 
 $hostGroupRoute = './include/common/webServices/rest/internal.php?object=centreon_configuration_hostgroup&action=list';
-$attrHostGroup1 = array(
-    'datasourceOrigin' => 'ajax',
-    'allowClear' => false,
-    'availableDatasetRoute' => $hostGroupRoute,
-    'multiple' => true,
-    'defaultDataset' => $defaultHostgroups
-);
+$attrHostGroup1 = ['datasourceOrigin' => 'ajax', 'allowClear' => false, 'availableDatasetRoute' => $hostGroupRoute, 'multiple' => true, 'defaultDataset' => $defaultHostgroups];
 $form->addElement(
     'select2',
     'host_group_filter',
-    _("Hosts Groups"),
-    array(),
+    _('Host Groups'),
+    [],
     $attrHostGroup1
 );
 
 $pollerRoute = './include/common/webServices/rest/internal.php?object=centreon_monitoring_poller&action=list';
-$attrPoller1 = array(
-    'datasourceOrigin' => 'ajax',
-    'allowClear' => false,
-    'availableDatasetRoute' => $pollerRoute,
-    'multiple' => true,
-    'defaultDataset' => $defaultPollers
-);
+$attrPoller1 = ['datasourceOrigin' => 'ajax', 'allowClear' => false, 'availableDatasetRoute' => $pollerRoute, 'multiple' => true, 'defaultDataset' => $defaultPollers];
 $form->addElement(
     'select2',
     'poller_filter',
-    _("Pollers"),
-    array(),
+    _('Pollers'),
+    [],
     $attrPoller1
 );
 
 $form->setDefaults(
-    array(
-        "period" => $user_params['log_filter_period']
-    )
+    ['period' => $user_params['log_filter_period']]
 );
 
 $renderer = new HTML_QuickForm_Renderer_ArraySmarty($tpl);
@@ -385,10 +283,10 @@ $tpl->assign('form', $renderer->toArray());
 $tpl->assign('user_params', $user_params);
 $tpl->assign('lang', $lang);
 
-if (!$getInputs['engine']) {
-    $tpl->display("viewLog.ihtml");
+if (! $getInputs['engine']) {
+    $tpl->display('viewLog.ihtml');
 } else {
-    $tpl->display("viewLogEngine.ihtml");
+    $tpl->display('viewLogEngine.ihtml');
 }
 
 ?>
@@ -399,10 +297,35 @@ if (!$getInputs['engine']) {
      * Selecting chosen Host, Service, HG and/or SG
      */
     function apply_period() {
+        // A click can reach the disabled button (forced or synthetic click).
+        if (searchRunning) {
+            return;
+        }
         var openid = getArgsForHost();
         const args = openid[0];
+        if (window.history.pushState) {
+            window.history.pushState("", "", "main.php?p=20301" + openid[1]);
+        }
         document.getElementById('openid').innerHTML = args;
+        // A new search starts from the first page.
+        _num = 1;
         logs(args, '', '');
+    }
+
+    /*
+     * A search on Event Logs can be expensive. Changing a filter does not run it:
+     * only the "Run query" button does. The button is disabled while a search runs,
+     * and enabled again when it ends, even on error, so the list can be refreshed.
+     */
+    var searchRunning = false;
+
+    function setSearchRunning(running) {
+        searchRunning = running;
+        if (_engine == 0) {
+            jQuery('#div1 [name=graph]').prop('disabled', running);
+            // A page size changed during a search would not reload the list.
+            jQuery('#logView4xml select[name=l]').prop('disabled', running);
+        }
     }
 
     function apply_period_engine() {
@@ -416,48 +339,54 @@ if (!$getInputs['engine']) {
     }
 
     var _num = 0;
+    // Query string of the displayed list, without the page and the page size.
+    var lastSearchParams = '';
 
+    // The other pages and page sizes keep the filters of the displayed list.
     function log_4_host_page(id, formu, num) {
+        if (searchRunning) {
+            return;
+        }
         _num = num;
-        logs(id, formu, '');
+        loadLogsPage(lastSearchParams);
     }
 
     function log_4_engine_page(id, formu, num) {
         _num = num;
         logsEngine();
     }
-    var _host = <?php echo !empty($user_params["log_filter_host"]) ? $user_params["log_filter_host"] : 'false'; ?>;
-    var _service = <?php echo !empty($user_params["log_filter_svc"]) ? $user_params["log_filter_svc"] : 'false'; ?>;
+    var _host = <?php echo ! empty($user_params['log_filter_host']) ? $user_params['log_filter_host'] : 'false'; ?>;
+    var _service = <?php echo ! empty($user_params['log_filter_svc']) ? $user_params['log_filter_svc'] : 'false'; ?>;
     // Casting engine variable so that it can be properly interpreted in JS
     var _engine = <?php echo (int) $getInputs['engine']; ?>;
 
-    var _down = <?php echo $user_params["log_filter_host_down"]; ?>;
-    <?php echo !empty($user_params["log_filter_notif"]) ? $user_params["log_filter_notif"] : 'false'; ?>;
-    var _up = <?php echo $user_params["log_filter_host_up"]; ?>;
-    <?php echo !empty($user_params["log_filter_notif"]) ? $user_params["log_filter_notif"] : 'false'; ?>;
-    var _unreachable = <?php echo $user_params["log_filter_host_unreachable"]; ?>;
-    <?php echo !empty($user_params["log_filter_notif"]) ? $user_params["log_filter_notif"] : 'false'; ?>;
+    var _down = <?php echo $user_params['log_filter_host_down']; ?>;
+    <?php echo ! empty($user_params['log_filter_notif']) ? $user_params['log_filter_notif'] : 'false'; ?>;
+    var _up = <?php echo $user_params['log_filter_host_up']; ?>;
+    <?php echo ! empty($user_params['log_filter_notif']) ? $user_params['log_filter_notif'] : 'false'; ?>;
+    var _unreachable = <?php echo $user_params['log_filter_host_unreachable']; ?>;
+    <?php echo ! empty($user_params['log_filter_notif']) ? $user_params['log_filter_notif'] : 'false'; ?>;
 
-    var _ok = <?php echo $user_params["log_filter_svc_ok"]; ?>;
-    <?php echo !empty($user_params["log_filter_notif"]) ? $user_params["log_filter_notif"] : 'false'; ?>;
-    var _warning = <?php echo $user_params["log_filter_svc_warning"]; ?>;
-    <?php echo !empty($user_params["log_filter_notif"]) ? $user_params["log_filter_notif"] : 'false'; ?>;
-    var _critical = <?php echo $user_params["log_filter_svc_critical"]; ?>;
-    <?php echo !empty($user_params["log_filter_notif"]) ? $user_params["log_filter_notif"] : 'false'; ?>;
+    var _ok = <?php echo $user_params['log_filter_svc_ok']; ?>;
+    <?php echo ! empty($user_params['log_filter_notif']) ? $user_params['log_filter_notif'] : 'false'; ?>;
+    var _warning = <?php echo $user_params['log_filter_svc_warning']; ?>;
+    <?php echo ! empty($user_params['log_filter_notif']) ? $user_params['log_filter_notif'] : 'false'; ?>;
+    var _critical = <?php echo $user_params['log_filter_svc_critical']; ?>;
+    <?php echo ! empty($user_params['log_filter_notif']) ? $user_params['log_filter_notif'] : 'false'; ?>;
 
-    var _unknown = <?php echo $user_params["log_filter_svc_unknown"]; ?>;
-    <?php echo !empty($user_params["log_filter_notif"]) ? $user_params["log_filter_notif"] : 'false'; ?>;
+    var _unknown = <?php echo $user_params['log_filter_svc_unknown']; ?>;
+    <?php echo ! empty($user_params['log_filter_notif']) ? $user_params['log_filter_notif'] : 'false'; ?>;
 
-    <?php $filterNotif = $user_params["log_filter_notif"];?>
-    var _notification = <?php echo !empty($filterNotif) ? $user_params["log_filter_notif"] : 'false';?>;
-    var _error = <?php echo !empty($user_params["log_filter_error"]) ? $user_params["log_filter_error"] : 'false'; ?>;
-    var _alert = <?php echo !empty($user_params["log_filter_alert"]) ? $user_params["log_filter_alert"] : 'false'; ?>;
+    <?php $filterNotif = $user_params['log_filter_notif']; ?>
+    var _notification = <?php echo ! empty($filterNotif) ? $user_params['log_filter_notif'] : 'false'; ?>;
+    var _error = <?php echo ! empty($user_params['log_filter_error']) ? $user_params['log_filter_error'] : 'false'; ?>;
+    var _alert = <?php echo ! empty($user_params['log_filter_alert']) ? $user_params['log_filter_alert'] : 'false'; ?>;
 
-    var _oh = <?php echo !empty($user_params["log_filter_oh"]) ? $user_params["log_filter_oh"] : 'false'; ?>;
+    var _oh = <?php echo ! empty($user_params['log_filter_oh']) ? $user_params['log_filter_oh'] : 'false'; ?>;
 
-    var _search_H = "<?php echo $user_params["search_H"]; ?>";
-    var _search_S = "<?php echo $user_params["search_S"]; ?>";
-    var _output = "<?php $output; ?>";
+    var _search_H = "<?php echo $user_params['search_H']; ?>";
+    var _search_S = "<?php echo $user_params['search_S']; ?>";
+    var _output = "<?php  ?>";
     // Period
     var currentTime = new Date();
     var period = '';
@@ -580,6 +509,27 @@ if (!$getInputs['engine']) {
         }
     }
 
+    // Loads a page of the list for these filters. They become the filters of the
+    // displayed list only once it renders, so a failed search keeps the previous ones.
+    function loadLogsPage(searchParams) {
+        setSearchRunning(true);
+        var proc = new Transformation();
+        proc.setXml('./include/eventLogs/xml/data.php?' + searchParams + '&num=' + _num + '&limit=' + _limit);
+        proc.setXslt("./include/eventLogs/xsl/log.xsl");
+        proc.setCallback(function(t){
+            lastSearchParams = searchParams;
+            formatDateMoment(t);
+            proc = null;
+            setSearchRunning(false);
+        });
+        // xslt.js is cached by browsers: after an upgrade, an older copy without
+        // setErrorCallback can still be loaded.
+        if (typeof proc.setErrorCallback === 'function') {
+            proc.setErrorCallback(function(){proc = null; setSearchRunning(false);});
+        }
+        proc.transform("logView4xml");
+    }
+
     function logs(id, formu, type) {
         opid = id;
         if (jQuery("#output") !== "undefined") {
@@ -602,65 +552,30 @@ if (!$getInputs['engine']) {
         if (document.formu2 && document.formu2.search_H) _search_H = document.formu2.search_H.checked;
         if (document.formu2 && document.formu2.search_S) _search_S = document.formu2.search_S.checked;
 
-        var proc = new Transformation();
-        var _addrXSL = "./include/eventLogs/xsl/log.xsl";
-
         if (!type) {
-            var _addr = './include/eventLogs/xml/data.php?output=' + _output + '&oh=' + _oh + '&warning=' + _warning +
+            // Filters of the new search. The other pages and the exports keep those of the displayed list.
+            var searchParams = 'output=' + _output + '&oh=' + _oh + '&warning=' + _warning +
                 '&unknown=' + _unknown + '&critical=' + _critical + '&ok=' + _ok + '&unreachable=' + _unreachable +
-                '&down=' + _down + '&up=' + _up + '&num=' + _num + '&error=' + _error + '&alert=' + _alert +
+                '&down=' + _down + '&up=' + _up + '&error=' + _error + '&alert=' + _alert +
                 '&notification=' + _notification + '&search_H=' + _search_H + '&search_S=' + _search_S +
                 '&period=' + period + '&StartDate=' + StartDate + '&EndDate=' + EndDate + '&StartTime=' + StartTime +
-                '&EndTime=' + EndTime + '&limit=' + _limit + '&id=' + id
+                '&EndTime=' + EndTime + '&id=' + id
                 <?php
                 if (isset($search) && $search) {
-                    print " + &search_host=" . $search;
+                    echo ' + &search_host=' . $search;
                 }
-                if (isset($search_service) && $search_service) {
-                    print " + &search_service=" . $search_service;
-                }
-                ?>;
-
-            proc.setXml(_addr)
-            proc.setXslt(_addrXSL)
-            proc.setCallback(function(t){formatDateMoment(t); proc = null;});
-            proc.transform("logView4xml");
+if (isset($search_service) && $search_service) {
+    echo ' + &search_service=' . $search_service;
+}
+?>;
+            loadLogsPage(searchParams);
         } else {
-            var openid = document.getElementById('openid').innerHTML;
             if (_engine == 0) {
+                // The export buttons are part of the list, so a search has always run before.
                 if (type == 'CSV') {
-                    var _addr = './include/eventLogs/export/data.php?output=' + _output + '&oh=' + _oh +
-                        '&warning=' + _warning + '&unknown=' + _unknown + '&critical=' + _critical +
-                        '&ok=' + _ok + '&unreachable=' + _unreachable + '&down=' + _down + '&up=' + _up +
-                        '&num=' + _num + '&error=' + _error + '&alert=' + _alert + '&notification=' + _notification +
-                        '&search_H=' + _search_H + '&search_S=' + _search_S + '&period=' + period +
-                        '&StartDate=' + StartDate + '&EndDate=' + EndDate + '&StartTime=' + StartTime +
-                        '&EndTime=' + EndTime + '&limit=' + _limit + '&id=' + openid
-                        <?php
-                        if (isset($search) && $search) {
-                            print " + &search_host=" . $search;
-                        }
-                        if (isset($search_service) && $search_service) {
-                            print " + &search_service=" . $search_service;
-                        }
-                        ?> +'&export=1';
+                    var _addr = './include/eventLogs/export/data.php?' + lastSearchParams + '&export=1';
                 } else if (type == 'XML') {
-                    var _addr = './include/eventLogs/xml/data.php?output=' + _output + '&oh=' + _oh +
-                        '&warning=' + _warning + '&unknown=' + _unknown + '&critical=' + _critical +
-                        '&ok=' + _ok + '&unreachable=' + _unreachable + '&down=' + _down + '&up=' + _up +
-                        '&num=' + _num + '&error=' + _error + '&alert=' + _alert + '&notification=' + _notification +
-                        '&search_H=' + _search_H + '&search_S=' + _search_S + '&period=' + period +
-                        '&StartDate=' + StartDate + '&EndDate=' + EndDate + '&StartTime=' + StartTime +
-                        '&EndTime=' + EndTime + '&limit=' + _limit + '&id=' + openid
-                        <?php
-                        if (isset($search) && $search) {
-                            print " + &search_host=" . $search;
-                            print "&search_host=" . $search;
-                        }
-                        if (isset($search_service) && $search_service) {
-                            print " + &search_service=" . $search_service;
-                        }
-                        ?> +'&export=1';
+                    var _addr = './include/eventLogs/xml/data.php?' + lastSearchParams + '&export=1';
                 }
             } else {
                 var poller_value = jQuery("#poller_filter").val();
@@ -822,20 +737,14 @@ if (!$getInputs['engine']) {
             /* initializing datepicker and the alternative format field */
             initDatepicker("datepicker", "mm/dd/yy", null);
 
-            jQuery("#service_group_filter, #host_filter, #service_filter, #host_group_filter").change(
-                function (event, infos) {
-                    var argArray = getArgsForHost();
-                    args = argArray[0];
-                    urlargs = argArray[1];
-                    if (typeof infos !== "undefined" && infos.origin === "select2defaultinit") {
-                        return false;
-                    }
-                    if (window.history.pushState) {
-                        window.history.pushState("", "", "main.php?p=20301" + urlargs);
-                    }
-                    document.getElementById('openid').innerHTML = args;
-                    logs(args, '', false);
-                });
+            // Filter service dropdown by selected host(s)
+            var serviceSelect2Data = jQuery("#service_filter").data("centreonSelect2");
+            if (serviceSelect2Data) {
+                serviceSelect2Data.internal.settings.additionnalFilters = {
+                    'host[]': '#host_filter'
+                };
+            }
+
 
             //setServiceGroup
             jQuery("#setHostGroup").click(function () {
@@ -910,16 +819,6 @@ if (!$getInputs['engine']) {
                         jQuery("#service_group_filter").trigger("change", [{origin: "select2defaultinit"}]);
                     }
                 });
-            });
-
-            jQuery("#output").keypress(function (event) {
-                if (event.which == 13) {
-                    var argArray = getArgsForHost();
-                    args = argArray[0];
-                    urlargs = argArray[1];
-                    logs(args, '', false);
-                    event.preventDefault();
-                }
             });
 
         } else {

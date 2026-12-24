@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,17 +23,17 @@ declare(strict_types=1);
 
 namespace Core\Notification\Application\UseCase\FindNotification;
 
-use Core\Notification\Domain\Model\NotificationHostEvent;
+use Core\Notification\Domain\Model\HostEvent;
 use Core\Notification\Domain\Model\NotificationResource;
-use Core\Notification\Domain\Model\NotificationServiceEvent;
+use Core\Notification\Domain\Model\ServiceEvent;
 
 /**
  * @phpstan-type _Resource array{
- *     type: NotificationResource::*_RESOURCE_TYPE,
- *     events: array<NotificationServiceEvent>|array<NotificationHostEvent>,
+ *     type: NotificationResource::TYPE_*,
+ *     events: ServiceEvent[]|HostEvent[],
  *     ids: array<array{id: int, name: string}>,
  *     extra?: array{
- *         event_services: NotificationServiceEvent[]
+ *         event_services: ServiceEvent[]
  *     }
  * }
  */
@@ -61,7 +61,7 @@ final class FindNotificationResponse
     /**
      * @var array<array{
      *  id: int,
-     *  name: string
+     *  alias: string
      * }>
      */
     public array $users = [];

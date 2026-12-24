@@ -1,8 +1,9 @@
-ARG VERSION
+FROM almalinux:9 AS web_dependencies
 
-FROM almalinux:9 AS web_fresh
-
-ARG VERSION
+ARG MAJOR_VERSION
+ARG PHP_VERSION=8.4
+ARG IS_CLOUD
+ARG STABILITY
 
 RUN bash -e <<EOF
 
@@ -10,14 +11,28 @@ RUN bash -e <<EOF
 # install and configure repositories #
 ######################################
 
+echo 'install_weak_deps=False' >> /etc/dnf/dnf.conf
+echo 'tsflags=nodocs' >> /etc/dnf/dnf.conf
+
 dnf install -y dnf-plugins-core
 
 dnf config-manager --set-enabled crb
 
 dnf install -y epel-release
 
-dnf config-manager --add-repo https://packages.centreon.com/rpm-standard/${VERSION}/el9/centreon-${VERSION}.repo
+if [[ "${IS_CLOUD}" == "true" ]]; then
+  dnf config-manager --add-repo https://packages.centreon.com/rpm-standard-internal/${MAJOR_VERSION}/el9/centreon-${MAJOR_VERSION}-internal.repo
+else
+  dnf config-manager --add-repo https://packages.centreon.com/rpm-standard/${MAJOR_VERSION}/el9/centreon-${MAJOR_VERSION}.repo
+fi
+
 dnf config-manager --set-enabled 'centreon*'
+
+if [[ "$STABILITY" == "testing" ]]; then
+  dnf config-manager --set-disabled 'centreon*unstable*'
+elif [[ "$STABILITY" == "stable" ]]; then
+  dnf config-manager --set-disabled 'centreon*unstable*' --set-disabled 'centreon*testing*'
+fi
 
 #############################
 # install base dependencies #
@@ -36,7 +51,6 @@ dnf install -y \
   lua \
   openpgm \
   net-snmp \
-  net-snmp-perl \
   net-snmp-utils \
   openssl \
   python3 \
@@ -52,28 +66,15 @@ dnf install -y \
 #############################
 
 dnf install -y \
-  perl \
+  perl-interpreter \
   perl-DBD-MySQL \
   perl-DBD-SQLite \
   perl-DBI \
-  perl-EV \
-  perl-FFI-CheckLib \
-  perl-FFI-Platypus \
   perl-HTML-Parser \
-  perl-NetAddr-IP \
   perl-Net-Curl \
-  perl-Net-DNS \
-  perl-Net-HTTP \
-  perl-Net-Ping \
-  perl-Pod-Parser \
-  perl-Specio \
-  perl-Test-Simple \
-  perl-Unicode-Collate \
-  perl-XML-LibXML \
-  perl-XML-SAX \
-  perl-XML-Twig \
-  perl-UUID \
-  perltidy
+  perl-lib \
+  perl-Env \
+  "perl(User::pwent)"
 
 #############################
 # install test dependencies #
@@ -85,7 +86,12 @@ dnf install -y libfaketime
 # install php dependencies #
 ############################
 
-dnf module enable -y php:8.1
+if [[ "${PHP_VERSION}" == "8.2" ]]; then
+  dnf module enable -y php:8.2
+else
+  dnf install -y https://rpms.remirepo.net/enterprise/remi-release-9.rpm
+  dnf module -y switch-to php:remi-${PHP_VERSION}/common
+fi
 dnf install -y \
   php-common \
   php-cli \
@@ -103,67 +109,62 @@ dnf install -y \
   php-pear \
   php-json
 
-#################################
-# install and configure mariadb #
-#################################
+###################
+# install plugins #
+###################
 
-curl -LsS https://r.mariadb.com/downloads/mariadb_repo_setup \
-  | bash -s -- --os-type=rhel --skip-check-installed --os-version=9 --mariadb-server-version="mariadb-10.5"
-dnf install -y mariadb-server mariadb
+dnf install -y centreon-plugin-Operatingsystems-Linux-Snmp
 
-echo "[server]
-log_output=FILE
-general_log_file        = /var/lib/mysql/queries.log
-general_log             = 0
-slow_query_log_file     = /var/lib/mysql/slow_queries.log
-slow_query_log          = 1
-innodb_file_per_table   = 1
-innodb_flush_method     = O_DIRECT
-innodb_fast_shutdown    = 0
-innodb_log_file_size    = 16M
-skip-name-resolve       = 1
-key_buffer_size         = 16M
-read_buffer_size        = 60K
-sort_buffer_size        = 1M
-innodb_buffer_pool_size = 64M
-tmp_table_size          = 8M
-max_allowed_packet      = 16M
-thread_stack            = 192K
-thread_cache_size       = 8
-table_open_cache        = 2000
-table_definition_cache  = 1400
-performance_schema      = ON
-open_files_limit        = 32000
-" > /etc/my.cnf.d/container.cnf
+######################
+# SNMP configuration #
+######################
 
-################################
-# install collect dependencies #
-################################
-
-dnf install -y \
-  centreon-engine \
-  centreon-plugin-Applications-Databases-Mysql \
-  centreon-plugin-Applications-Monitoring-Centreon-Central \
-  centreon-plugin-Applications-Monitoring-Centreon-Database \
-  centreon-plugin-Applications-Monitoring-Centreon-Map4-Jmx \
-  centreon-plugin-Applications-Monitoring-Centreon-Poller \
-  centreon-plugin-Applications-Protocol-Dns \
-  centreon-plugin-Applications-Protocol-Ftp \
-  centreon-plugin-Applications-Protocol-Http \
-  centreon-plugin-Applications-Protocol-Ldap \
-  centreon-plugin-Hardware-Printers-Generic-Snmp \
-  centreon-plugin-Hardware-Ups-Standard-Rfc1628-Snmp \
-  centreon-plugin-Network-Cisco-Standard-Snmp \
-  centreon-plugin-Operatingsystems-Linux-Snmp \
-  centreon-plugin-Operatingsystems-Windows-Snmp \
-  nagios-plugins \
-  nagios-plugins-dhcp \
-  nagios-plugins-icmp
+sed -i '/^agentaddress/d' /etc/snmp/snmpd.conf
+echo 'agentaddress  127.0.0.1' >> /etc/snmp/snmpd.conf
 
 dnf clean all --enablerepo=*
 
 EOF
 
-COPY --chmod=755 ./.github/docker/centreon-web/init/systemctl /bin/systemctl
+ENV PHP_VERSION=${PHP_VERSION}
+
+COPY --chmod=755 ./.github/docker/centreon-web/init/systemctl /usr/bin/systemctl
+COPY --chmod=755 ./.github/docker/centreon-web/init/journalctl /usr/bin/journalctl
 
 COPY --chmod=755 ./.github/docker/centreon-web/init/* /etc/init.d/
+
+FROM web_dependencies AS web_dependencies_collect
+
+ARG COLLECT_MINOR_VERSION
+ARG COMMON_MINOR_VERSION
+ARG GORGONE_MINOR_VERSION
+ARG MAJOR_VERSION
+ARG STABILITY
+
+RUN bash -e <<EOF
+
+if [[ "$STABILITY" == "stable" ]]; then
+  dnf install -y \
+    centreon-common-${MAJOR_VERSION}.${COMMON_MINOR_VERSION} \
+    centreon-gorgone-centreon-config-${MAJOR_VERSION}.${GORGONE_MINOR_VERSION} \
+    centreon-gorgone-${MAJOR_VERSION}.${GORGONE_MINOR_VERSION} \
+    centreon-engine-${MAJOR_VERSION}.${COLLECT_MINOR_VERSION} \
+    centreon-broker-cbd-${MAJOR_VERSION}.${COLLECT_MINOR_VERSION} \
+    centreon-broker-graphite-${MAJOR_VERSION}.${COLLECT_MINOR_VERSION} \
+    centreon-broker-influxdb-${MAJOR_VERSION}.${COLLECT_MINOR_VERSION} \
+    centreon-connector-${MAJOR_VERSION}.${COLLECT_MINOR_VERSION}
+else
+  dnf install -y \
+    centreon-common \
+    centreon-gorgone-centreon-config \
+    centreon-gorgone \
+    centreon-engine \
+    centreon-broker-cbd \
+    centreon-broker-graphite \
+    centreon-broker-influxdb \
+    centreon-connector
+fi
+
+dnf clean all --enablerepo=*
+
+EOF

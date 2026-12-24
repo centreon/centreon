@@ -1,13 +1,7 @@
 #!/bin/sh
 
-# Copy engine configuration files
-rm -rf /etc/centreon-engine/*
-cp -R /var/cache/centreon/config/engine/1/* /etc/centreon-engine/
-chown -R apache. /etc/centreon-engine/*
-chmod -R 664 /etc/centreon-engine/*
+echo "Generating poller configuration files..."
+su apache -s /bin/bash -c "centreon -u admin -p Centreon\!2021 -a POLLERGENERATE -v 1" 2>&1 | grep -v "^Cannot set configuration file owner"
 
-# Copy broker configuration files
-rm -rf /etc/centreon-broker/*
-cp -R /var/cache/centreon/config/broker/1/* /etc/centreon-broker/
-chown -R apache. /etc/centreon-broker/*
-chmod -R 664 /etc/centreon-broker/*
+echo "Copying configuration files to engine/broker directories..."
+su apache -s /bin/bash -c "centreon -u admin -p Centreon\!2021 -a CFGMOVE -v 1"

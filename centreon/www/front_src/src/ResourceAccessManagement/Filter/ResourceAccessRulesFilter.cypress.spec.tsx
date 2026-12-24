@@ -5,9 +5,8 @@ import {
   defaultQueryParams,
   getListingResponse
 } from '../Listing/Tests/testUtils';
-import { labelSearch } from '../translatedLabels';
 import useListing from '../Listing/useListing';
-
+import { labelSearch } from '../translatedLabels';
 import Filter from '.';
 
 const FilterTest = (): JSX.Element => {

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ namespace Core\Resources\Application\UseCase\FindResources\Response;
 final class ParentResourceResponseDto
 {
     /**
+     * @param int|null $resourceId
      * @param string|null $uuid
      * @param int|null $id
      * @param string|null $name
@@ -37,6 +38,7 @@ final class ParentResourceResponseDto
      * @param string|null $shortType
      */
     public function __construct(
+        public ?int $resourceId = null,
         public ?string $uuid = null,
         public ?int $id = null,
         public ?string $name = null,

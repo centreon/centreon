@@ -1,20 +1,21 @@
+import {
+  Divider,
+  FormControl,
+  type FormControlProps,
+  FormHelperText,
+  InputLabel,
+  ListSubheader,
+  MenuItem,
+  Select,
+  type SelectChangeEvent,
+  type SelectProps,
+  type Theme
+} from '@mui/material';
+
 import { isNil, propEq } from 'ramda';
 import { makeStyles } from 'tss-react/mui';
 
-import {
-  Select,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Theme,
-  SelectProps,
-  FormHelperText,
-  ListSubheader,
-  Divider
-} from '@mui/material';
-
 import { getNormalizedId } from '../../utils';
-
 import Option from './Option';
 
 const useStyles = makeStyles()((theme: Theme) => ({
@@ -27,6 +28,14 @@ const useStyles = makeStyles()((theme: Theme) => ({
   },
   noLabelInput: {
     padding: theme.spacing(1)
+  },
+  select: {
+    '& .MuiInputLabel-shrink~.MuiInputBase-root fieldset legend': {
+      maxWidth: '100%'
+    },
+    '& fieldset legend': {
+      maxWidth: 0
+    }
   }
 }));
 
@@ -51,6 +60,7 @@ type Props = {
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   options: Array<SelectEntry>;
   selectedOptionId: number | string;
+  formControlProps?: FormControlProps;
 } & Omit<SelectProps, 'error'>;
 
 const SelectField = ({
@@ -64,42 +74,51 @@ const SelectField = ({
   ariaLabel,
   inputProps,
   compact = false,
+  formControlProps,
   ...props
 }: Props): JSX.Element => {
   const { classes, cx } = useStyles();
 
-  const getOption = (id): SelectEntry => {
+  const getOption = (id: unknown): SelectEntry => {
     return options.find(propEq(id, 'id')) as SelectEntry;
   };
 
-  const changeOption = (event): void => {
+  const changeOption = (event: SelectChangeEvent<unknown>): void => {
     if (!isNil(event.target.value)) {
-      onChange(event);
+      onChange(event as unknown as React.ChangeEvent<HTMLInputElement>);
     }
   };
 
   return (
-    <FormControl error={!isNil(error)} fullWidth={fullWidth} size="small">
+    <FormControl
+      className={classes.select}
+      error={!isNil(error)}
+      fullWidth={fullWidth}
+      size="small"
+      {...formControlProps}
+    >
       {label && <InputLabel>{label}</InputLabel>}
       <Select
         displayEmpty
         fullWidth={fullWidth}
-        inputProps={{
-          'aria-label': ariaLabel,
-          className: cx(classes.input, {
-            [classes.noLabelInput]: !label && !compact,
-            [classes.compact]: compact
-          }),
-          'data-testid': dataTestId,
-          id: getNormalizedId(dataTestId || ''),
-          ...inputProps
-        }}
         label={label}
+        onChange={changeOption}
         renderValue={(id): string => {
           return getOption(id)?.name;
         }}
+        slotProps={{
+          input: {
+            'aria-label': ariaLabel,
+            className: cx(classes.input, {
+              [classes.noLabelInput]: !label && !compact,
+              [classes.compact]: compact
+            }),
+            id: getNormalizedId(dataTestId || ''),
+            ...inputProps,
+            ...({ 'data-testid': dataTestId } as Record<string, string>)
+          }
+        }}
         value={selectedOptionId}
-        onChange={changeOption}
         {...props}
       >
         {options

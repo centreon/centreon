@@ -1,22 +1,18 @@
-import { useEffect } from 'react';
-
-import { makeStyles } from 'tss-react/mui';
-import { useTranslation } from 'react-i18next';
-import { useSetAtom } from 'jotai';
-
 import { Box, LinearProgress, Typography } from '@mui/material';
 
 import { CentreonLogo } from '@centreon/ui';
 import { ThemeMode, userAtom } from '@centreon/ui-context';
 
-import {
-  hoveredNavigationItemsAtom,
-  selectedNavigationItemsAtom
-} from '../Navigation/Sidebar/sideBarAtoms';
-import { passwordResetInformationsAtom } from '../ResetPassword/passwordResetInformationsAtom';
-import { areUserParametersLoadedAtom } from '../Main/useUser';
-import { logoutEndpoint } from '../api/endpoint';
+import { useSetAtom } from 'jotai';
+import { RESET } from 'jotai/utils';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { makeStyles } from 'tss-react/mui';
 
+import { logoutEndpoint } from '../api/endpoint';
+import { areUserParametersLoadedAtom } from '../Main/useUser';
+import { isSidebarOpenAtom } from '../Navigation/navigationAtoms';
+import { passwordResetInformationsAtom } from '../ResetPassword/passwordResetInformationsAtom';
 import { labelYouWillBeDisconnected } from './translatedLabels';
 
 const useStyles = makeStyles()((theme) => ({
@@ -41,19 +37,17 @@ const Logout = (): JSX.Element => {
   const { t } = useTranslation();
 
   const setUser = useSetAtom(userAtom);
-  const setHoveredNavigationItems = useSetAtom(hoveredNavigationItemsAtom);
-  const setSelectedNavigationItems = useSetAtom(selectedNavigationItemsAtom);
   const setPasswordResetInformationsAtom = useSetAtom(
     passwordResetInformationsAtom
   );
   const setAreUserParametersLoaded = useSetAtom(areUserParametersLoadedAtom);
+  const setIsSidebarOpen = useSetAtom(isSidebarOpenAtom);
 
   useEffect(() => {
     setTimeout(() => {
       setAreUserParametersLoaded(false);
       setPasswordResetInformationsAtom(null);
-      setSelectedNavigationItems(null);
-      setHoveredNavigationItems(null);
+      setIsSidebarOpen(RESET);
       setUser((currentUser) => ({
         ...currentUser,
         themeMode: ThemeMode.light

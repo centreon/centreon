@@ -1,60 +1,55 @@
-import { renderHook } from '@testing-library/react-hooks/dom';
-import { useAtomValue } from 'jotai';
-import { BrowserRouter as Router } from 'react-router-dom';
+import { buildListingEndpoint, Method, TestQueryProvider } from '@centreon/ui';
+
 import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
 import { replace } from 'ramda';
-
-import { userAtom } from '@centreon/ui-context';
-import { buildListingEndpoint, Method, TestQueryProvider } from '@centreon/ui';
+import { BrowserRouter as Router } from 'react-router';
 
 import {
   authenticationProvidersEndpoint,
   contactsEndpoint
 } from '../api/endpoints';
 import { Provider } from '../models';
-
+import LocalAuthentication from '.';
 import {
-  labelReset,
+  defaultPasswordSecurityPolicyAPI,
+  defaultPasswordSecurityPolicyWithNullValues,
+  retrievedPasswordSecurityPolicyAPI
+} from './defaults';
+import { PasswordSecurityPolicyToAPI } from './models';
+import {
+  labelChooseADurationBetween1HourAnd1Week,
+  labelChooseADurationBetween7DaysAnd12Months,
+  labelChooseAValueBetween1and10,
+  labelDay,
+  labelDays,
   labelDefinePasswordPasswordSecurityPolicy,
   labelDoYouWantToResetTheForm,
+  labelExcludedUsers,
+  labelGood,
+  labelHour,
+  labelLast3PasswordsCanBeReused,
+  labelMinimumPasswordLength,
+  labelMinimumTimeBetweenPasswordChanges,
+  labelMinutes,
+  labelMonth,
   labelNumberOfAttemptsBeforeUserIsBlocked,
   labelPasswordBlockingPolicy,
   labelPasswordCasePolicy,
   labelPasswordExpirationPolicy,
-  labelMinimumPasswordLength,
-  labelResetTheForm,
-  labelSave,
+  labelPasswordExpiresAfter,
   labelPasswordMustContainLowerCase,
-  labelPasswordMustContainUpperCase,
   labelPasswordMustContainNumbers,
   labelPasswordMustContainSpecialCharacters,
+  labelPasswordMustContainUpperCase,
+  labelReset,
+  labelResetTheForm,
+  labelSave,
   labelStrong,
-  labelGood,
-  labelWeak,
-  labelPasswordExpiresAfter,
-  labelMonth,
-  labelDays,
-  labelMinimumTimeBetweenPasswordChanges,
-  labelHour,
-  labelExcludedUsers,
-  labelChooseADurationBetween7DaysAnd12Months,
-  labelChooseADurationBetween1HourAnd1Week,
-  labelLast3PasswordsCanBeReused,
-  labelTimeThatMustPassBeforeNewConnection,
-  labelMinutes,
-  labelChooseAValueBetween1and10,
   labelThisWillNotBeUsedBecauseNumberOfAttemptsIsNotDefined,
-  labelDay
+  labelTimeThatMustPassBeforeNewConnection,
+  labelWeak
 } from './translatedLabels';
-import {
-  defaultPasswordSecurityPolicyAPI,
-  retrievedPasswordSecurityPolicyAPI,
-  defaultPasswordSecurityPolicyWithNullValues
-} from './defaults';
-import { PasswordSecurityPolicyToAPI } from './models';
-
-import LocalAuthentication from '.';
 
 dayjs.extend(duration);
 
@@ -86,13 +81,6 @@ const setComponentBeforeEach = (): void => {
 
   cy.viewport(1200, 1000);
 };
-
-before(() => {
-  const userData = renderHook(() => useAtomValue(userAtom));
-
-  userData.result.current.timezone = 'Europe/Paris';
-  userData.result.current.locale = 'en_US';
-});
 
 describe('Authentication', () => {
   beforeEach(() => {

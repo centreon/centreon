@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,15 +46,18 @@ class DbReadVersionRepository extends AbstractRepositoryDRB implements ReadVersi
      */
     public function findCurrentVersion(): ?string
     {
-        $currentVersion = null;
-
         $statement = $this->db->query(
-            "SELECT `value` FROM `informations` WHERE `key` = 'version'"
+            <<<'SQL'
+                    SELECT `value`
+                    FROM `informations`
+                    WHERE `key` = 'version'
+                SQL
         );
-        if ($statement !== false && is_array($result = $statement->fetch(\PDO::FETCH_ASSOC))) {
-            $currentVersion = $result['value'];
+
+        if ($statement !== false) {
+            return (string) $statement->fetchColumn();
         }
 
-        return $currentVersion;
+        return null;
     }
 }

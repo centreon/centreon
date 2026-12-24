@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,8 +28,7 @@ use Core\Application\Common\UseCase\ResponseStatusInterface;
 interface FindResourcesByParentPresenterInterface
 {
     /**
-     * @param FindResourcesByParentResponse|ResponseStatusInterface $data
+     * @param FindResourcesByParentResponse|ResponseStatusInterface $response
      */
-    public function presentResponse(FindResourcesByParentResponse|ResponseStatusInterface $data): void;
+    public function presentResponse(FindResourcesByParentResponse|ResponseStatusInterface $response): void;
 }
-

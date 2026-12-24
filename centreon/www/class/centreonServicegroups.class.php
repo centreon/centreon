@@ -1,67 +1,44 @@
 <?php
+
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
 /**
+ * Class
  *
- * Servicegroups objects
- *
+ * @class CentreonServicegroups
  */
 class CentreonServicegroups
 {
-    /**
-     *
-     * @var \CentreonDB
-     */
+    /** @var CentreonDB */
     private $DB;
 
-    /**
-     *
-     * @var type
-     */
+    /** @var */
     private $relationCache;
 
-    /**
-     *
-     * @var type
-     */
+    /** @var */
     private $dataTree;
 
     /**
+     * CentreonServicegroups constructor
      *
-     * Constructor
-     * @param $pearDB
+     * @param CentreonDB $pearDB
      */
     public function __construct($pearDB)
     {
@@ -70,47 +47,38 @@ class CentreonServicegroups
 
     /**
      * @param null $sgId
+     *
+     * @throws PDOException
      * @return array|void
      */
     public function getServiceGroupServices($sgId = null)
     {
-        if (!$sgId) {
+        if (! $sgId) {
             return;
         }
 
-        $services = array();
-        $query = "SELECT host_host_id, service_service_id "
-            . "FROM servicegroup_relation "
-            . "WHERE servicegroup_sg_id = " . $sgId . " "
-            . "AND host_host_id IS NOT NULL "
-            . "UNION "
-            . "SELECT hgr.host_host_id, hsr.service_service_id "
-            . "FROM servicegroup_relation sgr, host_service_relation hsr, hostgroup_relation hgr "
-            . "WHERE sgr.servicegroup_sg_id = " . $sgId . " "
-            . "AND sgr.hostgroup_hg_id = hsr.hostgroup_hg_id "
-            . "AND hsr.service_service_id = sgr.service_service_id "
-            . "AND sgr.hostgroup_hg_id = hgr.hostgroup_hg_id ";
+        $services = [];
+        $query = 'SELECT host_host_id, service_service_id '
+            . 'FROM servicegroup_relation '
+            . 'WHERE servicegroup_sg_id = :sgId '
+            . 'AND host_host_id IS NOT NULL '
+            . 'UNION '
+            . 'SELECT hgr.host_host_id, hsr.service_service_id '
+            . 'FROM servicegroup_relation sgr, host_service_relation hsr, hostgroup_relation hgr '
+            . 'WHERE sgr.servicegroup_sg_id = :sgId2 '
+            . 'AND sgr.hostgroup_hg_id = hsr.hostgroup_hg_id '
+            . 'AND hsr.service_service_id = sgr.service_service_id '
+            . 'AND sgr.hostgroup_hg_id = hgr.hostgroup_hg_id ';
 
-        $res = $this->DB->query($query);
-        while ($row = $res->fetchRow()) {
-            $services[] = array($row['host_host_id'], $row['service_service_id']);
+        $stmt = $this->DB->prepare($query);
+        $stmt->bindValue(':sgId', (int) $sgId, PDO::PARAM_INT);
+        $stmt->bindValue(':sgId2', (int) $sgId, PDO::PARAM_INT);
+        $stmt->execute();
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $services[] = [$row['host_host_id'], $row['service_service_id']];
         }
-        $res->closeCursor();
 
         return $services;
-    }
-
-    /**
-     * Returns a filtered array with only integer ids
-     *
-     * @param  int[] $ids
-     * @return int[] filtered
-     */
-    private function filteredArrayId(array $ids): array
-    {
-        return array_filter($ids, function ($id) {
-            return is_numeric($id);
-        });
     }
 
     /**
@@ -123,13 +91,13 @@ class CentreonServicegroups
     {
         $servicesGroups = [];
 
-        if (!empty($serviceGroupsIds)) {
+        if (! empty($serviceGroupsIds)) {
             /* checking here that the array provided as parameter
              * is exclusively made of integers (servicegroup ids)
              */
             $filteredSgIds = $this->filteredArrayId($serviceGroupsIds);
             $sgParams = [];
-            if (count($filteredSgIds) > 0) {
+            if ($filteredSgIds !== []) {
                 /*
                  * Building the sgParams hash table in order to correctly
                  * bind ids as ints for the request.
@@ -139,20 +107,20 @@ class CentreonServicegroups
                 }
 
                 $stmt = $this->DB->prepare(
-                    'SELECT sg_id, sg_name FROM servicegroup ' .
-                    'WHERE sg_id IN ( ' . implode(',', array_keys($sgParams)) . ' )'
+                    'SELECT sg_id, sg_name FROM servicegroup '
+                    . 'WHERE sg_id IN ( ' . implode(',', array_keys($sgParams)) . ' )'
                 );
 
                 foreach ($sgParams as $index => $value) {
-                    $stmt->bindValue($index, $value, \PDO::PARAM_INT);
+                    $stmt->bindValue($index, $value, PDO::PARAM_INT);
                 }
 
                 $stmt->execute();
 
-                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                     $servicesGroups[] = [
                         'id' => $row['sg_id'],
-                        'name' => $row['sg_name']
+                        'name' => $row['sg_name'],
                     ];
                 }
             }
@@ -161,15 +129,13 @@ class CentreonServicegroups
         return $servicesGroups;
     }
 
-
     /**
-     *
      * @param type $field
      * @return string
      */
     public static function getDefaultValuesParameters($field)
     {
-        $parameters = array();
+        $parameters = [];
         $parameters['currentObject']['table'] = 'servicegroup';
         $parameters['currentObject']['id'] = 'sg_id';
         $parameters['currentObject']['name'] = 'sg_name';
@@ -187,7 +153,7 @@ class CentreonServicegroups
             case 'sg_tServices':
                 $parameters['type'] = 'relation';
                 $parameters['externalObject']['object'] = 'centreonServicetemplates';
-                $parameters['externalObject']['objectOptions'] = array('withHosttemplate' => true);
+                $parameters['externalObject']['objectOptions'] = ['withHosttemplate' => true];
                 $parameters['relationObject']['table'] = 'servicegroup_relation';
                 $parameters['relationObject']['field'] = 'host_host_id';
                 $parameters['relationObject']['additionalField'] = 'service_service_id';
@@ -196,7 +162,7 @@ class CentreonServicegroups
             case 'sg_hgServices':
                 $parameters['type'] = 'relation';
                 $parameters['externalObject']['object'] = 'centreonService';
-                $parameters['externalObject']['objectOptions'] = array('hostgroup' => true);
+                $parameters['externalObject']['objectOptions'] = ['hostgroup' => true];
                 $parameters['relationObject']['table'] = 'servicegroup_relation';
                 $parameters['relationObject']['field'] = 'hostgroup_hg_id';
                 $parameters['relationObject']['additionalField'] = 'service_service_id';
@@ -212,92 +178,155 @@ class CentreonServicegroups
      * @param array $options
      * @return array
      */
-    public function getObjectForSelect2($values = array(), $options = array())
+    public function getObjectForSelect2($values = [], $options = [])
     {
-        global $centreon;
-        $items = array();
+        $items = [];
 
-        # get list of authorized servicegroups
-        if (!$centreon->user->access->admin) {
+        if (empty($values)) {
+            return $items;
+        }
+
+        global $centreon;
+        $sgAcl = [];
+        // get list of authorized servicegroups
+        if (
+            ! $centreon->user->access->admin
+            && $centreon->user->access->hasAccessToAllServiceGroups === false
+        ) {
             $sgAcl = $centreon->user->access->getServiceGroupAclConf(
                 null,
                 'broker',
-                array(
-                    'distinct' => true,
-                    'fields' => array('servicegroup.sg_id'),
-                    'get_row' => 'sg_id',
-                    'keys' => array('sg_id'),
-                    'conditions' => array(
-                        'servicegroup.sg_id' => array(
-                            'IN',
-                            $values
-                        )
-                    )
-                ),
+                ['distinct' => true, 'fields' => ['servicegroup.sg_id'], 'get_row' => 'sg_id', 'keys' => ['sg_id'], 'conditions' => ['servicegroup.sg_id' => ['IN', $values]]],
                 true
             );
         }
 
         $queryValues = [];
-        if (!empty($values)) {
-            foreach ($values as $k => $v) {
-                $multiValues = explode(',', $v);
-                foreach ($multiValues as $item) {
-                    $queryValues[':sg_' . $item] = (int) $item;
+        $whereCondition = '';
+        if (! empty($values)) {
+            foreach ($values as $key => $value) {
+                $serviceGroupIds = explode(',', $value);
+                foreach ($serviceGroupIds as $serviceGroupId) {
+                    $queryValues[':sg_' . $serviceGroupId] = (int) $serviceGroupId;
                 }
             }
+
+            $whereCondition = ' WHERE sg_id IN (' . implode(',', array_keys($queryValues)) . ')';
         }
 
-        # get list of selected servicegroups
-        $query = 'SELECT sg_id, sg_name FROM servicegroup '
-            . 'WHERE sg_id IN ('
-            . (count($queryValues) ? implode(',', array_keys($queryValues)) : '""')
-            . ') ORDER BY sg_name ';
+        $request = <<<SQL
+                SELECT
+                    sg_id,
+                    sg_name
+                FROM servicegroup
+                {$whereCondition}
+                ORDER BY sg_name
+            SQL;
 
-        $stmt = $this->DB->prepare($query);
-        foreach ($queryValues as $key => $id) {
-            $stmt->bindValue($key, $id, PDO::PARAM_INT);
+        $statement = $this->DB->prepare($request);
+
+        foreach ($queryValues as $key => $value) {
+            $statement->bindValue($key, $value, PDO::PARAM_INT);
         }
-        $stmt->execute();
+        $statement->execute();
 
-        while ($row = $stmt->fetch()) {
-            # hide unauthorized servicegroups
+        while ($record = $statement->fetch(PDO::FETCH_ASSOC)) {
+            // hide unauthorized servicegroups
             $hide = false;
-            if (!$centreon->user->access->admin && !in_array($row['sg_id'], $sgAcl)) {
+            if (
+                ! $centreon->user->access->admin
+                && $centreon->user->access->hasAccessToAllServiceGroups === false
+                && ! in_array($record['sg_id'], $sgAcl)
+            ) {
                 $hide = true;
             }
-            $items[] = array(
-                'id' => $row['sg_id'],
-                'text' => $row['sg_name'],
-                'hide' => $hide
-            );
+            $items[] = [
+                'id' => $record['sg_id'],
+                'text' => $record['sg_name'],
+                'hide' => $hide,
+            ];
         }
+
         return $items;
     }
 
     /**
-     * @param $sgName
-     * @return array
+     * @param string $sgName
+     *
+     * @throws Throwable
+     * @return array<array{service:string,service_id:int,host:string,sg_name:string}>
      */
-    public function getServicesByServicegroupName($sgName)
+    public function getServicesByServicegroupName(string $sgName): array
     {
-        $serviceList = array();
-        $query = "SELECT service_description, service_id, host_name " .
-            "FROM servicegroup_relation sgr, service s, servicegroup sg, host h " .
-            "WHERE sgr.service_service_id = s.service_id " .
-            "AND sgr.servicegroup_sg_id = sg.sg_id " .
-            "AND s.service_activate = '1' " .
-            "AND sgr.host_host_id = h.host_id " .
-            "AND sg.sg_name = '" . $this->DB->escape($sgName) . "'";
-        $result = $this->DB->query($query);
-        while ($elem = $result->fetchrow()) {
-            $serviceList[] = array(
+        $serviceList = [];
+        $query = <<<'SQL'
+            SELECT service_description, service_id, host_name
+            FROM servicegroup_relation sgr, service s, servicegroup sg, host h
+            WHERE sgr.service_service_id = s.service_id
+                AND sgr.servicegroup_sg_id = sg.sg_id
+                AND s.service_activate = '1'
+                AND s.service_register = '1'
+                AND sgr.host_host_id = h.host_id
+                AND sg.sg_name = :sgName
+            SQL;
+        $statement = $this->DB->prepare($query);
+        $statement->bindValue(':sgName', $this->DB->escape($sgName), PDO::PARAM_STR);
+        $statement->execute();
+        while ($elem = $statement->fetch()) {
+            /** @var array{service_description:string,service_id:int,host_name:string} $elem */
+            $serviceList[] = [
                 'service' => $elem['service_description'],
                 'service_id' => $elem['service_id'],
                 'host' => $elem['host_name'],
-                'sg_name' => $sgName
-            );
+                'sg_name' => $sgName,
+            ];
         }
+
+        return $serviceList;
+    }
+
+    /**
+     * @param string $sgName
+     *
+     * @throws Throwable
+     * @return array<array{service:string,service_id:int,host:string,sg_name:string}>
+     */
+    public function getServicesThroughtServiceTemplatesByServicegroupName(string $sgName): array
+    {
+        $serviceList = [];
+        $query = <<<'SQL'
+            SELECT s.service_description, s.service_id, h.host_name
+            FROM `servicegroup_relation` sgr
+            JOIN `servicegroup` sg
+                ON sg.sg_id = sgr.servicegroup_sg_id
+            JOIN `service` st
+                ON st.service_id = sgr.service_service_id
+                AND st.service_activate = '1'
+                AND st.service_register = '0'
+            JOIN `service` s
+                ON s.service_template_model_stm_id = st.service_id
+                AND s.service_activate = '1'
+                AND s.service_register = '1'
+            JOIN `host_service_relation` hsrel
+                ON hsrel.service_service_id = s.service_id
+            JOIN `host` h
+                ON h.host_id = hsrel.host_host_id
+            WHERE sg.sg_name = :sgName
+            SQL;
+
+        $statement = $this->DB->prepare($query);
+        $statement->bindValue(':sgName', $this->DB->escape($sgName), PDO::PARAM_STR);
+        $statement->execute();
+        while ($elem = $statement->fetch()) {
+            /** @var array{service_description:string,service_id:int,host_name:string} $elem */
+            $serviceList[] = [
+                'service' => $elem['service_description'],
+                'service_id' => $elem['service_id'],
+                'host' => $elem['host_name'],
+                'sg_name' => $sgName,
+            ];
+        }
+
         return $serviceList;
     }
 
@@ -307,9 +336,9 @@ class CentreonServicegroups
      */
     public function getServicesGroupId($sgName)
     {
-        static $ids = array();
+        static $ids = [];
 
-        if (!isset($ids[$sgName])) {
+        if (! isset($ids[$sgName])) {
             $query = "SELECT sg_id FROM servicegroup WHERE sg_name = '" . $this->DB->escape($sgName) . "'";
             $res = $this->DB->query($query);
             if ($res->numRows()) {
@@ -317,9 +346,36 @@ class CentreonServicegroups
                 $ids[$sgName] = $row['sg_id'];
             }
         }
-        if (isset($ids[$sgName])) {
-            return $ids[$sgName];
+
+        return $ids[$sgName] ?? 0;
+    }
+
+    /**
+     * Returns a filtered array with only integer ids
+     *
+     * @param int[] $ids
+     * @return int[] filtered
+     */
+    private function filteredArrayId(array $ids): array
+    {
+        return array_filter($ids, function ($id) {
+            return is_numeric($id);
+        });
+    }
+
+    /**
+     * @param array<int|string, int|string> $list
+     * @param string $prefix
+     *
+     * @return array{0: array<string, mixed>, 1: string}
+     */
+    private function createMultipleBindQuery(array $list, string $prefix): array
+    {
+        $bindValues = [];
+        foreach ($list as $index => $id) {
+            $bindValues[$prefix . $index] = $id;
         }
-        return 0;
+
+        return [$bindValues, implode(', ', array_keys($bindValues))];
     }
 }

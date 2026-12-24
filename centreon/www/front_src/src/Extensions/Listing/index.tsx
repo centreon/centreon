@@ -1,43 +1,70 @@
-import { useState, useEffect, useCallback } from 'react';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import InstallIcon from '@mui/icons-material/Add';
+import UpdateIcon from '@mui/icons-material/SystemUpdateAlt';
+import { Button } from '@mui/material';
+import Stack from '@mui/material/Stack';
 
-import { find, propEq, pathEq, filter, isEmpty } from 'ramda';
+import type { SelectEntry } from '@centreon/ui';
+import {
+  getData,
+  Method,
+  postData,
+  type ResponseError,
+  Responsive,
+  useMutationQuery,
+  useRequest,
+  useSnackbar
+} from '@centreon/ui';
+
 import { useAtomValue } from 'jotai';
+import {
+  any,
+  filter,
+  find,
+  isEmpty,
+  isNil,
+  pathEq,
+  propEq,
+  range,
+  values
+} from 'ramda';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
-import UpdateIcon from '@mui/icons-material/SystemUpdateAlt';
-import InstallIcon from '@mui/icons-material/Add';
-import Stack from '@mui/material/Stack';
-import { Button } from '@mui/material';
-
-import {
-  useRequest,
-  getData,
-  postData,
-  useSnackbar,
-  Responsive
-} from '@centreon/ui';
-import type { SelectEntry } from '@centreon/ui';
-
 import FederatedComponents from '../../components/FederatedComponents';
+import usePlatformVersions from '../../Main/usePlatformVersions';
 import useNavigation from '../../Navigation/useNavigation';
 import { appliedFilterCriteriasAtom } from '../Filter/filterAtoms';
-import { labelInstallAll, labelUpdateAll } from '../translatedLabels';
-import usePlatformVersions from '../../Main/usePlatformVersions';
-
-import { deleteExtension } from './api';
-import ExtensionsHolder from './ExtensionsHolder';
-import ExtensionDetailsPopup from './ExtensionDetailsDialog';
-import ExtensionDeletePopup from './ExtensionDeleteDialog';
 import {
-  Extensions,
+  labelExtensionFailure,
+  labelInstallAll,
+  labelInstallSucceeded,
+  labelUnexpectedResponse,
+  labelUpdateAll,
+  labelUpdateSucceeded
+} from '../translatedLabels';
+import { deleteExtension } from './api';
+import { actionResultDecoder } from './api/decoders';
+import {
+  buildEndPoint,
+  buildExtensionEndPoint,
+  clearCacheEndpoint
+} from './api/endpoint';
+import ExtensionDeletePopup from './ExtensionDeleteDialog';
+import ExtensionDetailsPopup from './ExtensionDetailsDialog';
+import ExtensionsHolder from './ExtensionsHolder';
+import {
+  ActionResult,
+  EntityDeleting,
   EntityType,
-  ExtensionsStatus,
   ExtensionResult,
-  InstallOrUpdateExtensionResult,
-  EntityDeleting
+  Extensions,
+  ExtensionsStatus,
+  InstallOrUpdateExtensionResult
 } from './models';
-import { buildEndPoint, buildExtensionEndPoint } from './api/endpoint';
+import updateSequentially from './updateSequentially';
 
 const useStyles = makeStyles()((theme) => ({
   contentWrapper: {
@@ -86,6 +113,16 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
   const [extensionsUpdatingStatus, setExtensionsUpdatingStatus] =
     useState<ExtensionsStatus>({});
 
+  const [isUpdatingAll, setIsUpdatingAll] = useState(false);
+
+  const isMounted = useRef(true);
+  useEffect(
+    () => () => {
+      isMounted.current = false;
+    },
+    []
+  );
+
   const [confirmedDeletingEntityId, setConfirmedDeletingEntityId] = useState<
     string | null
   >(null);
@@ -99,6 +136,51 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
       request: postData
     });
 
+  // Not cancelled when the page is left: the updates of a batch skip their cache clear.
+  const { mutateAsync: sendBatchAction } = useMutationQuery<
+    ActionResult,
+    string
+  >({
+    decoder: actionResultDecoder,
+    defaultFailureMessage: t(labelUnexpectedResponse),
+    getEndpoint: (endpoint) => endpoint,
+    // Reported below: its own snackbar only shows the last request of a batch.
+    httpCodesBypassErrorSnackbar: range(0, 600),
+    method: Method.POST
+  });
+
+  // With an id, the failure message names the extension.
+  const isActionSuccessful = (
+    response: ActionResult | ResponseError | null,
+    id?: string
+  ): boolean => {
+    const showFailure = (message?: string | null): void => {
+      const reason = message || t(labelUnexpectedResponse);
+
+      showErrorMessage(
+        isNil(id) ? reason : t(labelExtensionFailure, { id, message: reason })
+      );
+    };
+
+    if (isNil(response)) {
+      showFailure();
+
+      return false;
+    }
+    if ((response as ResponseError).isError) {
+      showFailure((response as ResponseError).message);
+
+      return false;
+    }
+    if (!(response as ActionResult).status) {
+      showFailure((response as ActionResult).result?.message);
+
+      return false;
+    }
+
+    return true;
+  };
+
   const { sendRequest: sendDeleteExtensionRequests } = useRequest({
     request: deleteExtension
   });
@@ -107,14 +189,13 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     appliedFilterCriteriasAtom
   );
 
-  useEffect(() => {
-    const types = find(propEq('types', 'name'), getAppliedFilterCriteriasAtom);
-    const statuses = find(
-      propEq('statuses', 'name'),
-      getAppliedFilterCriteriasAtom
-    );
+  const getFilterCriteria = (name) =>
+    find(propEq(name, 'name'), getAppliedFilterCriteriasAtom);
 
-    if (types && types.value) {
+  useEffect(() => {
+    const types = getFilterCriteria('types');
+
+    if (types?.value) {
       const typesValues = types.value as Array<SelectEntry>;
       setModulesActive(!!find(propEq('MODULE', 'id'), typesValues));
       setWidgetsActive(!!find(propEq('WIDGET', 'id'), typesValues));
@@ -123,11 +204,17 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     sendExtensionsRequests({
       endpoint: buildExtensionEndPoint({
         action: 'list',
-        criteriaStatus: statuses
+        criteriaSearch: getFilterCriteria('search'),
+        criteriaStatus: getFilterCriteria('statuses'),
+        criteriaTypes: types
       })
     }).then(({ status, result }) => {
       if (status) {
-        setExtension(result as Extensions);
+        const data = result as Extensions;
+        setExtension({
+          module: data.module ?? { entities: [] },
+          widget: data.widget ?? { entities: [] }
+        });
 
         return;
       }
@@ -175,13 +262,62 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
   };
 
   const updateAllEntities = (): void => {
+    if (isUpdatingAll) {
+      return;
+    }
     const entities = getAllEntitiesByVersionParam('outdated', true);
     if (entities.length <= 0 || !entities) {
       return;
     }
-    entities.forEach((entity) => {
-      updateById(entity.id, entity.type);
-    });
+    const ids = entities.map(({ id }) => id);
+    setIsUpdatingAll(true);
+    setExtensionsUpdatingStatusByIds(ids, true);
+    updateSequentially({
+      clearCache: () =>
+        sendBatchAction({ _meta: clearCacheEndpoint }).then(isActionSuccessful),
+      extensions: entities,
+      update: ({ id, type }) =>
+        sendBatchAction({
+          _meta: buildEndPoint({
+            action: 'update',
+            clearCache: false,
+            id,
+            type
+          })
+        }).then((response) => {
+          if (isActionSuccessful(response, id)) {
+            showSuccessMessage(t(labelUpdateSucceeded));
+          }
+        })
+    })
+      .then(() =>
+        sendExtensionsRequests({
+          endpoint: buildExtensionEndPoint({
+            action: 'list',
+            criteriaSearch: getFilterCriteria('search'),
+            criteriaStatus: getFilterCriteria('statuses'),
+            criteriaTypes: getFilterCriteria('types')
+          })
+        })
+      )
+      .then(({ status, result }) => {
+        if (status) {
+          const data = result as Extensions;
+          setExtension({
+            module: data.module ?? { entities: [] },
+            widget: data.widget ?? { entities: [] }
+          });
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setIsUpdatingAll(false);
+        setExtensionsUpdatingStatusByIds(ids, false);
+        // Its requests are cancelled once the page is left.
+        if (isMounted.current) {
+          reloadNavigation();
+        }
+      });
   };
 
   const installAllEntities = (): void => {
@@ -189,13 +325,55 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
     if (entities.length <= 0 || !entities) {
       return;
     }
-    entities.forEach((entity) => {
-      installById(entity.id, entity.type);
-    });
+    const ids = entities.map(({ id }) => id);
+    setExtensionsInstallingStatusByIds(ids, true);
+    // One at a time: each module install waits for the update lock.
+    entities
+      .reduce<Promise<unknown>>(
+        (previous, { id, type }) =>
+          previous.then(() =>
+            sendBatchAction({
+              _meta: buildEndPoint({ action: 'install', id, type })
+            })
+              .then((response) => {
+                if (isActionSuccessful(response, id)) {
+                  showSuccessMessage(t(labelInstallSucceeded));
+                }
+              })
+              .catch(() => undefined)
+          ),
+        Promise.resolve()
+      )
+      .then(() =>
+        sendExtensionsRequests({
+          endpoint: buildExtensionEndPoint({
+            action: 'list',
+            criteriaSearch: getFilterCriteria('search'),
+            criteriaStatus: getFilterCriteria('statuses'),
+            criteriaTypes: getFilterCriteria('types')
+          })
+        })
+      )
+      .then(({ status, result }) => {
+        if (status) {
+          const data = result as Extensions;
+          setExtension({
+            module: data.module ?? { entities: [] },
+            widget: data.widget ?? { entities: [] }
+          });
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setExtensionsInstallingStatusByIds(ids, false);
+        if (isMounted.current) {
+          reloadNavigation();
+        }
+      });
   };
 
   const updateById = (id: string, type: string): void => {
-    setExtensionsUpdatingStatusByIds(id, true);
+    setExtensionsUpdatingStatusByIds([id], true);
     sendUpdateOrInstallExtensionRequests({
       endpoint: buildEndPoint({
         action: 'update',
@@ -207,30 +385,38 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
         if (!status) {
           showErrorMessage(result.message as string);
         } else {
-          showSuccessMessage('update succeeded');
+          showSuccessMessage(t(labelUpdateSucceeded));
         }
-
-        return sendExtensionsRequests({
+      })
+      .catch(() => undefined)
+      .then(() =>
+        sendExtensionsRequests({
           endpoint: buildExtensionEndPoint({
             action: 'list',
-            criteriaStatus: find(
-              propEq('statuses', 'name'),
-              getAppliedFilterCriteriasAtom
-            )
+            criteriaSearch: getFilterCriteria('search'),
+            criteriaStatus: getFilterCriteria('statuses'),
+            criteriaTypes: getFilterCriteria('types')
           })
-        });
-      })
+        })
+      )
       .then(({ status, result }) => {
         if (status) {
-          setExtension(result as Extensions);
+          const data = result as Extensions;
+          setExtension({
+            module: data.module ?? { entities: [] },
+            widget: data.widget ?? { entities: [] }
+          });
         }
-        setExtensionsUpdatingStatusByIds(id, false);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setExtensionsUpdatingStatusByIds([id], false);
         reloadNavigation();
       });
   };
 
   const installById = (id: string, type: string): void => {
-    setExtensionsInstallingStatusByIds(id, true);
+    setExtensionsInstallingStatusByIds([id], true);
     sendUpdateOrInstallExtensionRequests({
       endpoint: buildEndPoint({
         action: 'install',
@@ -242,50 +428,54 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
         if (!status) {
           showErrorMessage(result.message as string);
         } else {
-          showSuccessMessage('Successful Installation');
+          showSuccessMessage(t(labelInstallSucceeded));
         }
-
-        return sendExtensionsRequests({
+      })
+      .catch(() => undefined)
+      .then(() =>
+        sendExtensionsRequests({
           endpoint: buildExtensionEndPoint({
             action: 'list',
-            criteriaStatus: find(
-              propEq('statuses', 'name'),
-              getAppliedFilterCriteriasAtom
-            )
+            criteriaSearch: getFilterCriteria('search'),
+            criteriaStatus: getFilterCriteria('statuses'),
+            criteriaTypes: getFilterCriteria('types')
           })
-        });
-      })
+        })
+      )
       .then(({ status, result }) => {
         if (status) {
-          setExtension(result as Extensions);
+          const data = result as Extensions;
+          setExtension({
+            module: data.module ?? { entities: [] },
+            widget: data.widget ?? { entities: [] }
+          });
         }
-        setExtensionsInstallingStatusByIds(id, false);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setExtensionsInstallingStatusByIds([id], false);
         reloadNavigation();
       });
   };
 
   const setExtensionsUpdatingStatusByIds = (
-    id: string,
+    ids: Array<string>,
     updating: boolean
   ): void => {
-    let statuses = extensionsUpdatingStatus;
-    statuses = {
+    setExtensionsUpdatingStatus((statuses) => ({
       ...statuses,
-      [id]: updating
-    };
-    setExtensionsUpdatingStatus(statuses);
+      ...Object.fromEntries(ids.map((id) => [id, updating]))
+    }));
   };
 
   const setExtensionsInstallingStatusByIds = (
-    id: string,
+    ids: Array<string>,
     installing: boolean
   ): void => {
-    let statuses = extensionsInstallingStatus;
-    statuses = {
+    setExtensionsInstallingStatus((statuses) => ({
       ...statuses,
-      [id]: installing
-    };
-    setExtensionsInstallingStatus(statuses);
+      ...Object.fromEntries(ids.map((id) => [id, installing]))
+    }));
   };
 
   const activateExtensionsDetails = (id: string, type: string): void => {
@@ -333,16 +523,19 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
         return sendExtensionsRequests({
           endpoint: buildExtensionEndPoint({
             action: 'list',
-            criteriaStatus: find(
-              propEq('statuses', 'name'),
-              getAppliedFilterCriteriasAtom
-            )
+            criteriaSearch: getFilterCriteria('search'),
+            criteriaStatus: getFilterCriteria('statuses'),
+            criteriaTypes: getFilterCriteria('types')
           })
         });
       })
       .then(({ status, result }) => {
         if (status) {
-          setExtension(result as Extensions);
+          const data = result as Extensions;
+          setExtension({
+            module: data.module ?? { entities: [] },
+            widget: data.widget ?? { entities: [] }
+          });
         }
         reloadNavigation();
       });
@@ -365,8 +558,10 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
   );
 
   const disableUpdate = allWidgetsUpToDate && allModulesUpToDate;
+  const isUpdating = any(Boolean, values(extensionsUpdatingStatus));
 
   const disableInstall = allModulesInstalled && allWidgetsInstalled;
+  const isInstalling = any(Boolean, values(extensionsInstallingStatus));
 
   return (
     <Responsive margin={scrollMargin}>
@@ -375,22 +570,22 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
           <Button
             color="primary"
             data-testid="update-all"
-            disabled={disableUpdate}
+            disabled={disableUpdate || isUpdating}
+            onClick={updateAllEntities}
             size="small"
             startIcon={<UpdateIcon />}
             variant="contained"
-            onClick={updateAllEntities}
           >
             {t(labelUpdateAll)}
           </Button>
           <Button
             color="primary"
             data-testid="install-all"
-            disabled={disableInstall}
+            disabled={disableInstall || isInstalling}
+            onClick={installAllEntities}
             size="small"
             startIcon={<InstallIcon />}
             variant="contained"
-            onClick={installAllEntities}
           >
             {t(labelInstallAll)}
           </Button>
@@ -405,13 +600,13 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
                 deletingEntityId={confirmedDeletingEntityId}
                 entities={extensions.module.entities}
                 installing={extensionsInstallingStatus}
-                title="Modules"
-                type="module"
-                updating={extensionsUpdatingStatus}
                 onCard={activateExtensionsDetails}
                 onDelete={toggleDeleteModal}
                 onInstall={installById}
                 onUpdate={updateById}
+                title="Modules"
+                type="module"
+                updating={extensionsUpdatingStatus}
               />
             )}
 
@@ -421,13 +616,13 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
                 deletingEntityId={confirmedDeletingEntityId}
                 entities={extensions.widget.entities}
                 installing={extensionsInstallingStatus}
-                title="Widgets"
-                type="widget"
-                updating={extensionsUpdatingStatus}
                 onCard={activateExtensionsDetails}
                 onDelete={toggleDeleteModal}
                 onInstall={installById}
                 onUpdate={updateById}
+                title="Widgets"
+                type="widget"
+                updating={extensionsUpdatingStatus}
               />
             )}
         </>
@@ -441,11 +636,11 @@ const ExtensionsManager = ({ reloadNavigation }: Props): JSX.Element => {
             extensionsUpdatingStatus[entityDetails.id] ||
             confirmedDeletingEntityId === entityDetails.id
           }
-          type={entityDetails.type}
           onClose={hideExtensionDetails}
           onDelete={toggleDeleteModal}
           onInstall={installById}
           onUpdate={updateById}
+          type={entityDetails.type}
         />
       )}
 

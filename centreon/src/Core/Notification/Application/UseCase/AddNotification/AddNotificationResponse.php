@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,8 +25,8 @@ namespace Core\Notification\Application\UseCase\AddNotification;
 
 use Core\Notification\Application\Converter\NotificationHostEventConverter;
 use Core\Notification\Application\Converter\NotificationServiceEventConverter;
-use Core\Notification\Domain\Model\NotificationHostEvent;
-use Core\Notification\Domain\Model\NotificationServiceEvent;
+use Core\Notification\Domain\Model\HostEvent;
+use Core\Notification\Domain\Model\ServiceEvent;
 
 final class AddNotificationResponse
 {
@@ -81,27 +81,27 @@ final class AddNotificationResponse
     public array $messages = [];
 
     /**
-     * @param NotificationHostEvent[]|NotificationServiceEvent[] $enums
+     * @param HostEvent[]|ServiceEvent[] $enums
      *
      * @return int
      */
     public function convertHostEventsToBitFlags(array $enums): int
     {
         /**
-         * @var NotificationHostEvent[] $enums
+         * @var HostEvent[] $enums
          */
         return NotificationHostEventConverter::toBitFlags($enums);
     }
 
     /**
-     * @param NotificationServiceEvent[]|NotificationHostEvent[] $enums
+     * @param ServiceEvent[]|HostEvent[] $enums
      *
      * @return int
      */
     public function convertServiceEventsToBitFlags(array $enums): int
     {
         /**
-         * @var NotificationServiceEvent[] $enums
+         * @var ServiceEvent[] $enums
          */
         return NotificationServiceEventConverter::toBitFlags($enums);
     }

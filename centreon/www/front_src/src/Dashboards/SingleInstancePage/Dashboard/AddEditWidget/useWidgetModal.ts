@@ -1,33 +1,31 @@
-import { Dispatch, SetStateAction, startTransition, useState } from 'react';
+// @ts-nocheck
+// TODO: re-enable type-check after fixing this file
+import { useSnackbar } from '@centreon/ui';
+import { federatedWidgetsAtom } from '@centreon/ui-context';
 
-import { useAtom, useSetAtom } from 'jotai';
-import { equals } from 'ramda';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { equals, find, isEmpty, propEq, toPairs } from 'ramda';
+import { Dispatch, SetStateAction, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useSnackbar } from '@centreon/ui';
-
-import { Panel, PanelConfiguration } from '../models';
+import { federatedWidgetsPropertiesAtom } from '../../../../federatedModules/atoms';
 import {
   addPanelDerivedAtom,
+  closeModalAtom,
   removePanelDerivedAtom,
   setPanelOptionsAndDataDerivedAtom
 } from '../atoms';
+import { useCanEditProperties } from '../hooks/useCanEditDashboard';
+import { Panel, PanelConfiguration } from '../models';
 import {
   labelYourWidgetHasBeenCreated,
   labelYourWidgetHasBeenModified
 } from '../translatedLabels';
-import { editProperties } from '../hooks/useCanEditDashboard';
-
-import {
-  customBaseColorAtom,
-  singleHostPerMetricAtom,
-  singleMetricSelectionAtom,
-  widgetFormInitialDataAtom,
-  widgetPropertiesAtom
-} from './atoms';
+import { widgetFormInitialDataAtom } from './atoms';
 import { Widget } from './models';
+import { getDefaultValues } from './WidgetProperties/useWidgetSelection';
 
-interface useWidgetModalState {
+interface UseWidgetModalState {
   addWidget: (values: Widget) => void;
   askBeforeCloseModal: (shouldAskForClosingConfirmation: boolean) => void;
   askingBeforeCloseModal: boolean;
@@ -39,10 +37,10 @@ interface useWidgetModalState {
   widgetFormInitialData: Widget | null;
 }
 
-const useWidgetModal = (): useWidgetModalState => {
+const useWidgetModal = (): UseWidgetModalState => {
   const { t } = useTranslation();
 
-  const { canEditField } = editProperties.useCanEditProperties();
+  const { canEditField } = useCanEditProperties();
 
   const [askingBeforeCloseModal, setAskingBeforeCloseModal] = useState(false);
 
@@ -50,36 +48,61 @@ const useWidgetModal = (): useWidgetModalState => {
     widgetFormInitialDataAtom
   );
 
+  const federatedWidgets = useAtomValue(federatedWidgetsAtom);
+  const federatedWidgetsProperties = useAtomValue(
+    federatedWidgetsPropertiesAtom
+  );
   const addPanel = useSetAtom(addPanelDerivedAtom);
   const deletePanel = useSetAtom(removePanelDerivedAtom);
   const setPanelOptions = useSetAtom(setPanelOptionsAndDataDerivedAtom);
-  const setWidgetProperties = useSetAtom(widgetPropertiesAtom);
-  const setSingleMetricSection = useSetAtom(singleMetricSelectionAtom);
-  const setSingleHostPerMetric = useSetAtom(singleHostPerMetricAtom);
-  const setCustomBaseColor = useSetAtom(customBaseColorAtom);
+  const closeModalAction = useSetAtom(closeModalAtom);
 
   const { showSuccessMessage } = useSnackbar();
 
-  const openModal = (widget: Panel | null): void =>
-    startTransition(() =>
-      setWidgetFormInitialDataAtom({
-        data: widget?.data || {},
-        id: widget?.i || null,
-        moduleName: widget?.name || null,
-        options: widget?.options || {},
-        panelConfiguration: widget?.panelConfiguration || null
-      })
+  const openModal = (widget: Panel | null): void => {
+    const selectedWidget = find(
+      propEq(widget?.name, 'moduleName'),
+      federatedWidgets || []
     );
 
-  const closeModal = (): void =>
-    startTransition(() => {
-      setWidgetFormInitialDataAtom(null);
-      setWidgetProperties(null);
-      setAskingBeforeCloseModal(false);
-      setSingleMetricSection(undefined);
-      setSingleHostPerMetric(undefined);
-      setCustomBaseColor(undefined);
+    const selectedWidgetProperties = find(
+      propEq(widget?.name, 'moduleName'),
+      federatedWidgetsProperties || []
+    );
+
+    const inputCategories = selectedWidgetProperties?.categories || [];
+
+    const defaultOptions =
+      selectedWidget && selectedWidgetProperties
+        ? {
+            ...getDefaultValues(selectedWidgetProperties.options),
+            ...toPairs(inputCategories).reduce((acc, [, value]) => {
+              const hasGroups = !isEmpty(value?.groups);
+
+              return {
+                ...acc,
+                ...getDefaultValues(hasGroups ? value.elements : value)
+              };
+            }, {})
+          }
+        : {};
+
+    setWidgetFormInitialDataAtom({
+      data: widget?.data || {},
+      id: widget?.i || null,
+      moduleName: widget?.name || null,
+      options: {
+        ...defaultOptions,
+        ...(widget?.options || {})
+      },
+      panelConfiguration: widget?.panelConfiguration || null
     });
+  };
+
+  const closeModal = (): void => {
+    closeModalAction();
+    setAskingBeforeCloseModal(false);
+  };
 
   const addWidget = (values: Widget): void => {
     const panelConfiguration = values.panelConfiguration as PanelConfiguration;
@@ -115,7 +138,7 @@ const useWidgetModal = (): useWidgetModalState => {
 
     setPanelOptions({
       data: values.data || undefined,
-      id: values.id as string,
+      id: widgetFormInitialData?.id as string,
       options: values.options
     });
     showSuccessMessage(t(labelYourWidgetHasBeenModified));

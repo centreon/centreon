@@ -1,16 +1,15 @@
-import { useTranslation } from 'react-i18next';
-import { FormikValues, useFormikContext } from 'formik';
-
 import { ConfirmDialog } from '@centreon/ui';
+
+import { FormikValues, useFormikContext } from 'formik';
+import { useTranslation } from 'react-i18next';
 
 import {
   labelDiscard,
   labelDuplicate,
   labelPleaseEnterNameForDuplicatedNotification
 } from '../../translatedLabels';
-
-import useDuplicate from './useDuplicate';
 import NotificationName from './NotificationName';
+import useDuplicate from './useDuplicate';
 
 const DuplicateConfirmationDialog = (): JSX.Element => {
   const { t } = useTranslation();
@@ -27,10 +26,10 @@ const DuplicateConfirmationDialog = (): JSX.Element => {
       labelCancel={t(labelDiscard)}
       labelConfirm={t(labelDuplicate)}
       labelTitle={t(labelPleaseEnterNameForDuplicatedNotification)}
-      open={isDialogOpen}
-      submitting={isSubmitting}
       onCancel={closeDialog}
       onConfirm={submitForm}
+      open={isDialogOpen}
+      submitting={isSubmitting}
     >
       <NotificationName />
     </ConfirmDialog>

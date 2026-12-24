@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,7 +55,7 @@ class ServiceProvider implements AutoloadServiceProviderInterface
     /**
      * Register Centreon Remote services.
      *
-     * @param \Pimple\Container $pimple
+     * @param Container $pimple
      */
     public function register(Container $pimple): void
     {
@@ -71,14 +71,14 @@ class ServiceProvider implements AutoloadServiceProviderInterface
             ->add(Webservice\CentreonConfigurationRemote::class)
             ->add(Webservice\CentreonConfigurationTopology::class)
             ->add(Webservice\CentreonTaskService::class)
-            ->add(WebService\CentreonAclWebservice::class);
+            ->add(Webservice\CentreonAclWebservice::class);
 
         $pimple[\Centreon\ServiceProvider::CENTREON_CLAPI]->add(Clapi\CentreonRemoteServer::class);
         $pimple[\Centreon\ServiceProvider::CENTREON_CLAPI]->add(Clapi\CentreonWorker::class);
 
         $pimple[static::CENTREON_NOTIFYMASTER] = function (Container $pimple): NotifyMasterService {
             $service = new NotifyMasterService($pimple[\Centreon\ServiceProvider::CENTREON_DB_MANAGER]);
-            $service->setCurl(new Curl);
+            $service->setCurl(new Curl());
 
             return $service;
         };
@@ -106,14 +106,14 @@ class ServiceProvider implements AutoloadServiceProviderInterface
         $pimple[static::CENTREON_REMOTE_REMOTE_CONNECTION_SERVICE]
             = function (Container $pimple): RemoteConnectionConfigurationService {
                 return new RemoteConnectionConfigurationService(
-                    $pimple[\Centreon\ServiceProvider::CENTREON_DB_MANAGER]->getAdapter('configuration_db')
+                    $pimple[\Centreon\ServiceProvider::CENTREON_DB_MANAGER]->getAdapter('configuration_db'),
                 );
             };
 
         $pimple[static::CENTREON_REMOTE_POLLER_CONNECTION_SERVICE]
             = function (Container $pimple): PollerConnectionConfigurationService {
                 $service = new PollerConnectionConfigurationService(
-                    $pimple[\Centreon\ServiceProvider::CENTREON_DB_MANAGER]->getAdapter('configuration_db')
+                    $pimple[\Centreon\ServiceProvider::CENTREON_DB_MANAGER]->getAdapter('configuration_db'),
                 );
                 $service->setBrokerRepository($pimple[\Centreon\ServiceProvider::CENTREON_BROKER_REPOSITORY]);
                 $service->setBrokerConfigurationService($pimple['centreon.broker_configuration_service']);

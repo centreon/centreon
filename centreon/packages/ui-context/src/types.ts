@@ -1,4 +1,4 @@
-import { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 
 export enum ListingVariant {
   compact = 'compact',
@@ -20,11 +20,13 @@ export interface DashboardRolesAndPermissions {
 
 export interface User {
   alias: string;
+  canManageApiTokens: boolean;
   dashboard?: DashboardRolesAndPermissions | null;
   default_page?: string | null;
   id?: number;
+  isAdmin?: boolean;
   isExportButtonEnabled: boolean;
-  locale: string;
+  locale: string | null;
   name: string;
   themeMode?: ThemeMode;
   timezone: string;
@@ -84,14 +86,77 @@ export interface Downtime {
 
 export interface FeatureFlags {
   adExclusionPeriods?: boolean;
-  dashboard?: boolean;
   notification?: boolean;
-  resourceStatusFilterRevamp?: boolean;
-  resourceStatusTreeView?: boolean;
   vault?: boolean;
+  mapVisxViewer?: boolean;
 }
 
 export interface PlatformFeatures {
   featureFlags: FeatureFlags;
   isCloudPlatform: boolean;
+}
+
+export interface AdditionalResource {
+  baseEndpoint: string;
+  defaultMonitoringParameter?: Record<string, boolean | number | string>;
+  label: string;
+  resourceType: string;
+}
+
+interface FederatedComponentsConfiguration {
+  federatedComponents: Array<string>;
+  panelMinHeight?: number;
+  panelMinWidth?: number;
+  path: string;
+  title?: string;
+}
+
+interface PageComponent {
+  children?: string;
+  component: string;
+  featureFlag?: string;
+  route: string;
+}
+
+export interface FederatedModule {
+  federatedComponentsConfiguration: Array<FederatedComponentsConfiguration>;
+  federatedPages: Array<PageComponent>;
+  moduleFederationName: string;
+  moduleName: string;
+  preloadScript?: string;
+  remoteEntry: string;
+  remoteUrl?: string;
+}
+
+interface Version {
+  fix: string;
+  major: string;
+  minor: string;
+  version: string;
+}
+
+export interface PlatformVersions {
+  modules: Record<string, Version>;
+  web: Version;
+  widgets: Record<string, Version | null>;
+}
+
+export interface UserPermissions {
+  top_counter: boolean;
+  poller_statistics: boolean;
+  configuration_host_group_write: boolean;
+  configuration_host_write: boolean;
+  configuration_host_template_write: boolean;
+  configuration_service_write: boolean;
+  configuration_service_template_write: boolean;
+  configuration_service_group_write: boolean;
+  see_check_commands: boolean;
+  manage_check_commands: boolean;
+  see_notification_commands: boolean;
+  manage_notification_commands: boolean;
+  see_discovery_commands: boolean;
+  manage_discovery_commands: boolean;
+  see_miscellaneous_commands: boolean;
+  manage_miscellaneous_commands: boolean;
+  create_edit_poller_cfg: boolean;
 }

@@ -1,45 +1,37 @@
 <?php
+
 /*
- * Copyright 2005-2015 Centreon
- * Centreon is developped by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
-require_once _CENTREON_PATH_ . "/www/class/centreonDB.class.php";
-require_once dirname(__FILE__) . "/webService.class.php";
+require_once _CENTREON_PATH_ . '/www/class/centreonDB.class.php';
+require_once __DIR__ . '/webService.class.php';
+require_once __DIR__ . '/../../include/common/common-Func.php';
 
+/**
+ * Class
+ *
+ * @class CentreonConfigurationObjects
+ */
 class CentreonConfigurationObjects extends CentreonWebService
 {
     /**
-     * CentreonConfigurationObjects constructor.
+     * CentreonConfigurationObjects constructor
      */
     public function __construct()
     {
@@ -47,50 +39,47 @@ class CentreonConfigurationObjects extends CentreonWebService
     }
 
     /**
-     * @return array
      * @throws RestBadRequestException
+     * @return array
      */
     public function getDefaultValues()
     {
         // Get Object targeted
-        if (isset($this->arguments['id']) && !empty($this->arguments['id'])) {
+        if (isset($this->arguments['id']) && ! empty($this->arguments['id'])) {
             $id = $this->arguments['id'];
         } else {
-            throw new RestBadRequestException("Bad parameters id");
+            throw new RestBadRequestException('Bad parameters id');
         }
 
         // Get Object targeted
         if (isset($this->arguments['field'])) {
-            $field = $this->arguments['field'];
+            $field = sanitizeSqlIdentifier($this->arguments['field']);
         } else {
-            throw new RestBadRequestException("Bad parameters field");
+            throw new RestBadRequestException('Bad parameters field');
         }
 
         // Get Object targeted
         if (isset($this->arguments['target']) && preg_match('/^[a-zA-Z]+$/', $this->arguments['target'])) {
             $target = ucfirst($this->arguments['target']);
         } else {
-            throw new RestBadRequestException("Bad parameters target");
+            throw new RestBadRequestException('Bad parameters target');
         }
 
-        $defaultValuesParameters = array();
-        $targetedFile = _CENTREON_PATH_ . "/www/class/centreon" . $target . ".class.php";
+        $defaultValuesParameters = [];
+        $targetedFile = _CENTREON_PATH_ . '/www/class/centreon' . $target . '.class.php';
         if (file_exists($targetedFile)) {
             require_once $targetedFile;
             $calledClass = 'Centreon' . $target;
             $defaultValuesParameters = $calledClass::getDefaultValuesParameters($field);
         }
         if (count($defaultValuesParameters) == 0) {
-            throw new RestBadRequestException("Bad parameters count");
+            throw new RestBadRequestException('Bad parameters count');
         }
 
         if (isset($defaultValuesParameters['type']) && $defaultValuesParameters['type'] === 'simple') {
             if (isset($defaultValuesParameters['reverse']) && $defaultValuesParameters['reverse']) {
                 $selectedValues = $this->retrieveSimpleValues(
-                    array(
-                        'table' => $defaultValuesParameters['externalObject']['table'],
-                        'id' => $defaultValuesParameters['currentObject']['id']
-                    ),
+                    ['table' => $defaultValuesParameters['externalObject']['table'], 'id' => $defaultValuesParameters['currentObject']['id']],
                     $id,
                     $defaultValuesParameters['externalObject']['id']
                 );
@@ -100,11 +89,11 @@ class CentreonConfigurationObjects extends CentreonWebService
         } elseif (isset($defaultValuesParameters['type']) && $defaultValuesParameters['type'] === 'relation') {
             $selectedValues = $this->retrieveRelatedValues($defaultValuesParameters['relationObject'], $id);
         } else {
-            throw new RestBadRequestException("Bad parameters");
+            throw new RestBadRequestException('Bad parameters');
         }
 
         // Manage final data
-        $finalDatas = array();
+        $finalDatas = [];
         if (count($selectedValues) > 0) {
             $finalDatas = $this->retrieveExternalObjectDatas(
                 $defaultValuesParameters['externalObject'],
@@ -116,113 +105,137 @@ class CentreonConfigurationObjects extends CentreonWebService
     }
 
     /**
-     * @param $externalObject
-     * @param $values
-     * @return array
+     * Authorize to access to the action
+     *
+     * @param string $action The action name
+     * @param CentreonUser $user The current user
+     * @param bool $isInternal If the api is call in internal
+     * @return bool If the user has access to the action
+     */
+    public function authorize($action, $user, $isInternal = false)
+    {
+        return (bool) (
+            parent::authorize($action, $user, $isInternal)
+            || ($user && $user->hasAccessRestApiConfiguration())
+        );
+    }
+
+    /**
+     * @param array $externalObject
+     * @param array $values
      * @throws Exception
+     * @return array
      */
     protected function retrieveExternalObjectDatas($externalObject, $values)
     {
-        $tmpValues = array();
+        $tmpValues = [];
 
         if (isset($externalObject['object'])) {
             $classFile = $externalObject['object'] . '.class.php';
-            include_once _CENTREON_PATH_ . "/www/class/$classFile";
+            include_once _CENTREON_PATH_ . "/www/class/{$classFile}";
             $calledClass = ucfirst($externalObject['object']);
             $externalObjectInstance = new $calledClass($this->pearDB);
 
-            $options = array();
+            $options = [];
             if (isset($externalObject['objectOptions'])) {
                 $options = $externalObject['objectOptions'];
             }
             try {
                 $tmpValues = $externalObjectInstance->getObjectForSelect2($values, $options);
-            } catch (\Exception $e) {
-                print $e->getMessage();
+            } catch (Exception $e) {
+                echo $e->getMessage();
             }
         } else {
             $explodedValues = '';
 
-            if (!empty($values)) {
-                for ($i = 1; $i <= count($values); $i++) {
+            if (! empty($values)) {
+                $counter = count($values);
+                for ($i = 1; $i <= $counter; $i++) {
                     $explodedValues .= '?,';
                 }
                 $explodedValues = rtrim($explodedValues, ',');
             }
 
-            $query = "SELECT $externalObject[id], $externalObject[name] " .
-                "FROM $externalObject[table] " .
-                "WHERE $externalObject[comparator] " .
-                "IN ($explodedValues)";
+            $safeId = sanitizeSqlIdentifier($externalObject['id']);
+            $safeName = sanitizeSqlIdentifier($externalObject['name']);
+            $safeTable = sanitizeSqlIdentifier($externalObject['table']);
+            $safeComparator = sanitizeSqlIdentifier($externalObject['comparator']);
 
-            if (!empty($externalObject['additionalComparator'])) {
+            $query = "SELECT {$safeId}, {$safeName} "
+                . "FROM {$safeTable} "
+                . "WHERE {$safeComparator} "
+                . "IN ({$explodedValues})";
+
+            if (! empty($externalObject['additionalComparator'])) {
                 $query .= $this->processAdditionalComparator($externalObject['additionalComparator']);
             }
 
             $stmt = $this->pearDB->prepare($query);
             $dbResult = $stmt->execute($values);
 
-            if (!$dbResult) {
-                throw new \Exception("An error occured");
+            if (! $dbResult) {
+                throw new Exception('An error occured');
             }
 
             while ($row = $stmt->fetch()) {
-                $tmpValues[] = array(
-                    'id' => $row[$externalObject['id']],
-                    'text' => $row[$externalObject['name']]
-                );
+                $tmpValues[] = ['id' => $row[$safeId], 'text' => $row[$safeName]];
             }
         }
+
         return $tmpValues;
     }
 
     /**
-     * @param $additonalComparator
+     * @param array $additonalComparator
      * @return string
      */
     protected function processAdditionalComparator($additonalComparator)
     {
         $additonalQueryComparator = '';
         foreach ($additonalComparator as $field => $value) {
+            $safeField = sanitizeSqlIdentifier($field);
             if (is_null($value)) {
-                $additonalQueryComparator .= 'AND ' . $field . ' IS NULL ';
+                $additonalQueryComparator .= ' AND ' . $safeField . ' IS NULL ';
             } else {
-                $additonalQueryComparator .= 'AND ' . $field . ' = ' . $value;
+                $additonalQueryComparator .= ' AND ' . $safeField . ' = ' . (int) $value;
             }
         }
+
         return $additonalQueryComparator;
     }
-
 
     /**
      * @param $currentObject
      * @param $id
      * @param $field
-     * @return array
+     *
+     * @throws PDOException
      * @throws RestBadRequestException
+     * @return array
      */
     protected function retrieveSimpleValues($currentObject, $id, $field)
     {
-        if (!is_numeric($id)) {
-            throw new \RestBadRequestException('Error, id must be numerical');
+        if (! is_numeric($id)) {
+            throw new RestBadRequestException('Error, id must be numerical');
         }
-        $tmpValues = array();
-        $fields = array();
-        $fields[] = $field;
+        $tmpValues = [];
+
+        $safeField = sanitizeSqlIdentifier($field);
+        $fields = [$safeField];
         if (isset($currentObject['additionalField'])) {
-            $fields[] = $currentObject['additionalField'];
+            $fields[] = sanitizeSqlIdentifier($currentObject['additionalField']);
         }
 
         // Getting Current Values
-        $queryValuesRetrieval = "SELECT " . implode(', ', $fields) . " " .
-            "FROM " . $currentObject['table'] . " " .
-            "WHERE " . $currentObject['id'] . " = :id";
+        $queryValuesRetrieval = 'SELECT ' . implode(', ', $fields) . ' '
+            . 'FROM ' . sanitizeSqlIdentifier($currentObject['table']) . ' '
+            . 'WHERE ' . sanitizeSqlIdentifier($currentObject['id']) . ' = :id';
 
         $stmt = $this->pearDB->prepare($queryValuesRetrieval);
         $stmt->bindParam(':id', $id, PDO::PARAM_INT);
         $stmt->execute();
         while ($row = $stmt->fetch()) {
-            $tmpValue = $row[$field];
+            $tmpValue = $row[$safeField];
             if (isset($currentObject['additionalField'])) {
                 $tmpValue .= '-' . $row[$currentObject['additionalField']];
             }
@@ -235,53 +248,36 @@ class CentreonConfigurationObjects extends CentreonWebService
     /**
      * @param $relationObject
      * @param $id
+     *
+     * @throws PDOException
      * @return array
      */
     protected function retrieveRelatedValues($relationObject, $id)
     {
-        $tmpValues = array();
+        $tmpValues = [];
 
-        $fields = array();
-        $fields[] = $relationObject['field'];
+        $safeField = sanitizeSqlIdentifier($relationObject['field']);
+        $fields = [$safeField];
         if (isset($relationObject['additionalField'])) {
-            $fields[] = $relationObject['additionalField'];
+            $fields[] = sanitizeSqlIdentifier($relationObject['additionalField']);
         }
 
-        $queryValuesRetrieval = "SELECT " . implode(', ', $fields) . " " .
-            "FROM " . $relationObject['table'] . " " .
-            "WHERE " . $relationObject['comparator'] . " = :id";
+        $queryValuesRetrieval = 'SELECT ' . implode(', ', $fields) . ' '
+            . 'FROM ' . sanitizeSqlIdentifier($relationObject['table']) . ' '
+            . 'WHERE ' . sanitizeSqlIdentifier($relationObject['comparator']) . ' = :id';
         $stmt = $this->pearDB->prepare($queryValuesRetrieval);
         $stmt->bindParam(':id', $id, PDO::PARAM_INT);
         $stmt->execute();
         while ($row = $stmt->fetch()) {
-            if (!empty($row[$relationObject['field']])) {
-                $tmpValue = $row[$relationObject['field']];
+            if (! empty($row[$safeField])) {
+                $tmpValue = $row[$safeField];
                 if (isset($relationObject['additionalField'])) {
                     $tmpValue .= '-' . $row[$relationObject['additionalField']];
                 }
                 $tmpValues[] = $tmpValue;
             }
         }
+
         return $tmpValues;
-    }
-
-    /**
-     * Authorize to access to the action
-     *
-     * @param string $action The action name
-     * @param \CentreonUser $user The current user
-     * @param boolean $isInternal If the api is call in internal
-     * @return boolean If the user has access to the action
-     */
-    public function authorize($action, $user, $isInternal = false)
-    {
-        if (
-            parent::authorize($action, $user, $isInternal)
-            || ($user && $user->hasAccessRestApiConfiguration())
-        ) {
-            return true;
-        }
-
-        return false;
     }
 }

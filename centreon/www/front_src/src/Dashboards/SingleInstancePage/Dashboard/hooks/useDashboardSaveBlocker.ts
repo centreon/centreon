@@ -1,15 +1,14 @@
-import { useEffect } from 'react';
+import { federatedWidgetsAtom } from '@centreon/ui-context';
 
 import { useAtomValue, useSetAtom } from 'jotai';
-import { unstable_useBlocker } from 'react-router-dom';
 import { equals } from 'ramda';
+import { useEffect, useRef } from 'react';
+import { useBlocker } from 'react-router';
 
-import { NamedEntity } from '../../../api/models';
-import {
-  dashboardAtom,
-  isEditingAtom,
-  quitWithoutSavedDashboardAtom
-} from '../atoms';
+import { DashboardPanel } from '../../../api/models';
+import { isEditingAtom, isRedirectionBlockedAtom } from '../atoms';
+import { formatPanel } from './useDashboardDetails';
+import useDashboardDirty from './useDashboardDirty';
 
 export interface UseDashboardSaveBlockerState {
   blockNavigation?: () => void;
@@ -17,49 +16,52 @@ export interface UseDashboardSaveBlockerState {
   proceedNavigation?: () => void;
 }
 
-export const router = {
-  useBlocker: unstable_useBlocker
+export const saveBlockerHooks = {
+  useBlocker
 };
 
 const useDashboardSaveBlocker = (
-  dashboard: Partial<NamedEntity>
+  panels?: Array<DashboardPanel>
 ): UseDashboardSaveBlockerState => {
   const isEditing = useAtomValue(isEditingAtom);
+  const federatedWidgets = useAtomValue(federatedWidgetsAtom);
+  const setIsRedirectionBlockedAtom = useSetAtom(isRedirectionBlockedAtom);
 
-  const blocker = router.useBlocker(isEditing);
+  const dirty = useDashboardDirty(
+    (panels || []).map((panel) =>
+      formatPanel({ federatedWidgets, panel, staticPanel: false })
+    )
+  );
 
-  const { layout } = useAtomValue(dashboardAtom);
-  const quitWithoutSavedDashboard = useSetAtom(quitWithoutSavedDashboardAtom);
+  const blocker = saveBlockerHooks.useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isEditing &&
+      dirty &&
+      !equals(currentLocation.pathname, nextLocation.pathname)
+  );
 
-  const storeQuitWithoutSavedDashboard = (): void => {
-    if (!isEditing) {
-      return;
-    }
-    localStorage.setItem(
-      'centreon-quit-without-saved-dashboard',
-      JSON.stringify({
-        ...dashboard,
-        date: new Date().toISOString(),
-        layout
-      })
-    );
-  };
+  const previousBlockedStateRef = useRef({
+    blocked: equals(blocker.state, 'blocked'),
+    isEditing
+  });
+
+  const currentBlockedState = equals(blocker.state, 'blocked');
+  if (
+    (!equals(previousBlockedStateRef.current.blocked, currentBlockedState) ||
+      !equals(previousBlockedStateRef.current.isEditing, isEditing)) &&
+    dirty
+  ) {
+    previousBlockedStateRef.current.blocked = currentBlockedState;
+    previousBlockedStateRef.current.isEditing = isEditing;
+  }
 
   useEffect(() => {
-    quitWithoutSavedDashboard(null);
-    window.addEventListener('beforeunload', storeQuitWithoutSavedDashboard);
-
-    return () => {
-      window.removeEventListener(
-        'beforeunload',
-        storeQuitWithoutSavedDashboard
-      );
-    };
-  }, [isEditing, layout]);
+    setIsRedirectionBlockedAtom(equals(blocker.state, 'blocked'));
+  }, [blocker.state]);
 
   return {
-    blockNavigation: blocker.reset,
     blocked: equals(blocker.state, 'blocked'),
+    blockNavigation: blocker.reset,
     proceedNavigation: blocker.proceed
   };
 };

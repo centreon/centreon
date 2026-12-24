@@ -1,67 +1,59 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
 
 /*
- * Copyright 2005-2021 Centreon
- * Centreon is developed by : Julien Mathis and Romain Le Merlus under
- * GPL Licence 2.0.
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
- * This program is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation ; either version 2 of the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
- * You should have received a copy of the GNU General Public License along with
- * this program; if not, see <http://www.gnu.org/licenses>.
- *
- * Linking this program statically or dynamically with other modules is making a
- * combined work based on this program. Thus, the terms and conditions of the GNU
- * General Public License cover the whole combination.
- *
- * As a special exception, the copyright holders of this program give Centreon
- * permission to link this program with independent modules to produce an executable,
- * regardless of the license terms of these independent modules, and to copy and
- * distribute the resulting executable under terms of Centreon choice, provided that
- * Centreon also meet, for each linked independent module, the terms  and conditions
- * of the license of that module. An independent module is a module which is not
- * derived from this program. If you modify this program, you may extend this
- * exception to your version of the program, but you are not obliged to do so. If you
- * do not wish to do so, delete this exception statement from your version.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  *
  * For more information : contact@centreon.com
  *
  */
 
+ini_set('display_errors', 'Off');
+
 // Include configurations files
-include_once "../../../../config/centreon.config.php";
+include_once '../../../../config/centreon.config.php';
 
 // Require Classes
-require_once _CENTREON_PATH_ . "www/class/centreonSession.class.php";
-require_once _CENTREON_PATH_ . "www/class/centreon.class.php";
+require_once _CENTREON_PATH_ . 'www/class/centreonSession.class.php';
+require_once _CENTREON_PATH_ . 'www/class/centreon.class.php';
 require_once __DIR__ . '/../../../../bootstrap.php';
 require_once __DIR__ . '/../Paginator.php';
 require_once __DIR__ . '/PaginationRenderer.php';
+require_once __DIR__ . '/LogIterator.php';
+require_once __DIR__ . '/../../../class/centreonLog.class.php';
+require_once __DIR__ . '/../../../class/exceptions/CentreonDbException.php';
 
 // Connect to DB
+/** @var CentreonDB $pearDB */
 $pearDB = $dependencyInjector['configuration_db'];
+/** @var CentreonDB $pearDBO */
 $pearDBO = $dependencyInjector['realtime_db'];
 
 // Check Session
-CentreonSession::start();
-if (!CentreonSession::checkSession(session_id(), $pearDB)) {
-    print "Bad Session";
+// This endpoint only reads the session: release its lock right away so a slow
+// query does not block the other requests of the same user.
+CentreonSession::start(1);
+if (! CentreonSession::checkSession(session_id(), $pearDB)) {
+    echo 'Bad Session';
+
     exit();
 }
 
 /**
  * @var Centreon $centreon
  */
-$centreon = $_SESSION["centreon"];
+$centreon = $_SESSION['centreon'];
 
 /**
  * true: URIs will correspond to deprecated pages
@@ -73,22 +65,23 @@ $useDeprecatedPages = $centreon->user->doesShowDeprecatedPages();
  * Language informations init
  */
 $locale = $centreon->user->get_lang();
-putenv("LANG=$locale");
+putenv("LANG={$locale}");
 setlocale(LC_ALL, $locale);
-bindtextdomain("messages", _CENTREON_PATH_ . "/www/locale/");
-bind_textdomain_codeset("messages", "UTF-8");
-textdomain("messages");
+bindtextdomain('messages', _CENTREON_PATH_ . '/www/locale/');
+bind_textdomain_codeset('messages', 'UTF-8');
+textdomain('messages');
 
-define("STATUS_OK", 0);
-define("STATUS_WARNING", 1);
-define("STATUS_CRITICAL", 2);
-define("STATUS_UNKNOWN", 3);
-define("STATUS_PENDING", 4);
-define("STATUS_UP", 0);
-define("STATUS_DOWN", 1);
-define("STATUS_UNREACHABLE", 2);
-define("TYPE_SOFT", 0);
-define("TYPE_HARD", 1);
+define('STATUS_OK', 0);
+define('STATUS_WARNING', 1);
+define('STATUS_CRITICAL', 2);
+define('STATUS_UNKNOWN', 3);
+define('STATUS_PENDING', 4);
+define('STATUS_ACKNOWLEDGEMENT', 5);
+define('STATUS_UP', 0);
+define('STATUS_DOWN', 1);
+define('STATUS_UNREACHABLE', 2);
+define('TYPE_SOFT', 0);
+define('TYPE_HARD', 1);
 
 /**
  * Defining constants for the ACK message types
@@ -97,814 +90,874 @@ define('SERVICE_ACKNOWLEDGEMENT_MSG_TYPE', 10);
 define('HOST_ACKNOWLEDGEMENT_MSG_TYPE', 11);
 
 // Include Access Class
-include_once _CENTREON_PATH_ . "www/class/centreonACL.class.php";
-include_once _CENTREON_PATH_ . "www/class/centreonXML.class.php";
-include_once _CENTREON_PATH_ . "www/class/centreonGMT.class.php";
-include_once _CENTREON_PATH_ . "www/include/common/common-Func.php";
+include_once _CENTREON_PATH_ . 'www/class/centreonACL.class.php';
+include_once _CENTREON_PATH_ . 'www/class/centreonXML.class.php';
+include_once _CENTREON_PATH_ . 'www/class/centreonGMT.class.php';
+include_once _CENTREON_PATH_ . 'www/include/common/common-Func.php';
 
 $defaultLimit = $centreon->optGen['maxViewConfiguration'] > 1
     ? (int) $centreon->optGen['maxViewConfiguration']
     : 30;
 
 /**
- * Get input vars
+ * Retrieves and optionally sanitizes a value from GET or POST input, with fallback defaults.
+ *
+ * This function checks for a specified key in the `$_GET` or `$_POST` arrays,
+ * applying optional sanitization and filtering if required. It supports a
+ * fallback default value if the key does not exist in either array.
+ *
+ * @param string $key the name of the input key to retrieve from `$_GET` or `$_POST`
+ * @param bool $sanitize if true, applies HTML sanitization to the value
+ * @param mixed $default a default value returned if the key does not exist in the inputs
+ * @param int|null $filter Optional filter constant for input validation, e.g., `FILTER_VALIDATE_INT`.
+ *
+ * @return mixed The sanitized and filtered input value, or the default value if the key is not found.
+ *
+ * Usage:
+ * ```php
+ * $name = getInput('name', true, 'Guest');
+ * $age = getInput('age', false, 0, FILTER_VALIDATE_INT);
+ * ```
  */
-$inputGet = [
-    'lang' => isset($_GET['lang']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['lang']) : null,
-    'id' => isset($_GET['id']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['id']) : null,
-    'num' => filter_input(INPUT_GET, 'num', FILTER_VALIDATE_INT, ['options' => [ 'default' => 0]]),
-    'limit' => filter_input(INPUT_GET, 'limit', FILTER_VALIDATE_INT, ['options' => [ 'default' => $defaultLimit]]),
-    'StartDate' => isset($_GET['StartDate']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['StartDate']) : null,
-    'EndDate' => isset($_GET['EndDate']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['EndDate']) : null,
-    'StartTime' => isset($_GET['StartTime']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['StartTime']) : null,
-    'EndTime' => isset($_GET['EndTime']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['EndTime']) : null,
-    'period' => filter_input(INPUT_GET, 'period', FILTER_VALIDATE_INT),
-    'engine' => isset($_GET['engine']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['engine']) : null,
-    'up' => isset($_GET['up']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['up']) : null,
-    'down' => isset($_GET['down']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['down']) : null,
-    'unreachable' => isset($_GET['unreachable'])
-        ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['unreachable'])
-        : null,
-    'ok' => isset($_GET['ok']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['ok']) : null,
-    'warning' => isset($_GET['warning']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['warning']) : null,
-    'critical' => isset($_GET['critical']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['critical']) : null,
-    'unknown' => isset($_GET['unknown']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['unknown']) : null,
-    'notification' => isset($_GET['notification'])
-        ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['notification'])
-        : null,
-    'alert' => isset($_GET['alert']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['alert']) : null,
-    'oh' => isset($_GET['oh']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['oh']) : null,
-    'error' => isset($_GET['error']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['error']) : null,
-    'output' => isset($_GET['output']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['output']) : null,
-    'search_H' => isset($_GET['search_H']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['search_H']) : null,
-    'search_S' => isset($_GET['search_S']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['search_S']) : null,
-    'search_host' => isset($_GET['search_host'])
-        ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['search_host'])
-        : null,
-    'search_service' => isset($_GET['search_service'])
-        ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['search_service'])
-        : null,
-    'export' => isset($_GET['export']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_GET['export']) : null,
-];
+function getInput($key, $sanitize = false, $default = null, $filter = null)
+{
+    $value = $_GET[$key] ?? $_POST[$key] ?? $default;
 
-$inputPost = [
-    'lang' => isset($_POST['lang']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['lang']) : null,
-    'id' => isset($_POST['id']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['id']) : null,
-    'num' => filter_input(INPUT_POST, 'num', FILTER_VALIDATE_INT, ['options' => [ 'default' => 0]]),
-    'limit' => filter_input(INPUT_POST, 'limit', FILTER_VALIDATE_INT, ['options' => [ 'default' => $defaultLimit]]),
-    'StartDate' => isset($_POST['StartDate']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['StartDate']) : null,
-    'EndDate' => isset($_POST['EndDate']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['EndDate']) : null,
-    'StartTime' => isset($_POST['StartTime']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['StartTime']) : null,
-    'EndTime' => isset($_POST['EndTime']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['EndTime']) : null,
-    'period' => filter_input(INPUT_POST, 'period', FILTER_VALIDATE_INT),
-    'engine' => isset($_POST['engine']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['engine']) : null,
-    'up' => isset($_POST['up']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['up']) : null,
-    'down' => isset($_POST['down']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['down']) : null,
-    'unreachable' => isset($_POST['unreachable'])
-        ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['unreachable'])
-        : null,
-    'ok' => isset($_POST['ok']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['ok']) : null,
-    'warning' => isset($_POST['warning']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['warning']) : null,
-    'critical' => isset($_POST['critical']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['critical']) : null,
-    'unknown' => isset($_POST['unknown']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['unknown']) : null,
-    'notification' => isset($_POST['notification'])
-        ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['notification'])
-        : null,
-    'alert' => isset($_POST['alert']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['alert']) : null,
-    'oh' => isset($_POST['oh']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['oh']) : null,
-    'error' => isset($_POST['error']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['error']) : null,
-    'output' => isset($_POST['output']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['output']) : null,
-    'search_H' => isset($_POST['search_H']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['search_H']) : null,
-    'search_S' => isset($_POST['search_S']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['search_S']) : null,
-    'search_host' => isset($_POST['search_host'])
-        ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['search_host'])
-        : null,
-    'search_service' => isset($_POST['search_service'])
-        ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['search_service'])
-        : null,
-    'export' => isset($_POST['export']) ? \HtmlAnalyzer::sanitizeAndRemoveTags($_POST['export']) : null,
-];
-
-// Saving bound values
-$queryValues = [];
-
-$inputs = array();
-foreach ($inputGet as $argumentName => $argumentValue) {
-    if (!empty($inputGet[$argumentName])) {
-        $inputs[$argumentName] = $inputGet[$argumentName];
-    } elseif ((!empty($inputPost[$argumentName]))) {
-        $inputs[$argumentName] = $inputPost[$argumentName];
-    } else {
-        $inputs[$argumentName] = null;
+    if ($filter !== null && $value !== null) {
+        $value = filter_var($value, $filter, FILTER_NULL_ON_FAILURE) ?? $default;
     }
+
+    if ($sanitize && $value !== null) {
+        // Sanitizing the input
+        $value = HtmlSanitizer::createFromString($value)
+            ->removeTags()  // Remove all HTML tags
+            ->sanitize()    // Convert special characters to HTML entities
+            ->getString();
+    }
+
+    return $value;
 }
 
-$kernel = \App\Kernel::createForWeb();
+// Define input specifications
+$inputDefinitions = [
+    'lang' => ['sanitize' => true, 'default' => null],
+    'id' => ['sanitize' => true, 'default' => '-1'],
+    'num' => ['default' => 0, 'filter' => FILTER_VALIDATE_INT],
+    'limit' => ['default' => $defaultLimit, 'filter' => FILTER_VALIDATE_INT],
+    'StartDate' => ['sanitize' => true, 'default' => ''],
+    'EndDate' => ['sanitize' => true, 'default' => ''],
+    'StartTime' => ['sanitize' => true, 'default' => ''],
+    'EndTime' => ['sanitize' => true, 'default' => ''],
+    'period' => ['default' => -1, 'filter' => FILTER_VALIDATE_INT],
+    'engine' => ['default' => 'false'],
+    'up' => ['default' => 'true'],
+    'down' => ['default' => 'true'],
+    'unreachable' => ['default' => 'true'],
+    'ok' => ['default' => 'true'],
+    'warning' => ['default' => 'true'],
+    'critical' => ['default' => 'true'],
+    'unknown' => ['default' => 'true'],
+    'acknowledgement' => ['default' => 'true'],
+    'notification' => ['default' => 'false'],
+    'alert' => ['default' => 'true'],
+    'oh' => ['default' => 'false'],
+    'error' => ['default' => 'false'],
+    'output' => ['sanitize' => true, 'default' => ''],
+    'search_H' => ['default' => 'VIDE'],
+    'search_S' => ['default' => 'VIDE'],
+    'search_host' => ['default' => ''],
+    'search_service' => ['default' => ''],
+    'export' => ['default' => 0],
+];
+
+// Collect inputs
+$inputs = [];
+foreach ($inputDefinitions as $key => $properties) {
+    $sanitize = $properties['sanitize'] ?? false;
+    $default = $properties['default'] ?? null;
+    $filter = $properties['filter'] ?? null;
+
+    $inputs[$key] = getInput($key, $sanitize, $default, $filter);
+}
+
+$kernel = App\Kernel::createForWeb();
 $resourceController = $kernel->getContainer()->get(
-    \Centreon\Application\Controller\MonitoringResourceController::class
+    Centreon\Application\Controller\MonitoringResourceController::class
 );
 
 // Start XML document root
 $buffer = new CentreonXML();
-$buffer->startElement("root");
+$buffer->startElement('root');
 
-/*
- * Security check
- */
-$lang_ = \HtmlAnalyzer::sanitizeAndRemoveTags($inputs["lang"] ?? "-1");
-$openid = \HtmlAnalyzer::sanitizeAndRemoveTags($inputs["id"] ?? "-1");
+// Security check
+$lang_ = $inputs['lang'] ?? '-1';
+$openid = $inputs['id'];
 $sid = session_id();
-(isset($sid)) ? $sid = $sid : $sid = "-1";
+$sid ??= '-1';
 
-/*
- * Init GMT class
- */
-$centreonGMT = new CentreonGMT($pearDB);
-$centreonGMT->getMyGMTFromSession($sid, $pearDB);
+// Init GMT class
+$centreonGMT = new CentreonGMT();
+$centreonGMT->getMyGMTFromSession($sid);
 
-/*
- * Check Session
- */
+// Check Session
 $contact_id = check_session($sid, $pearDB);
 
 $is_admin = isUserAdmin($sid);
 if (isset($sid) && $sid) {
     $access = new CentreonAcl($contact_id, $is_admin);
-    $lca = array(
-        "LcaHost" => $access->getHostsServices($pearDBO, 1),
-        "LcaHostGroup" => $access->getHostGroups(),
-        "LcaSG" => $access->getServiceGroups()
-    );
+    $lca = [
+        'LcaHost' => $access->getHostsServices($pearDBO, 1),
+        'LcaHostGroup' => $access->getHostGroups(),
+        'LcaSG' => $access->getServiceGroups(),
+    ];
 }
 
-// binding limit value
+// Binding limit value
 $num = filter_var($inputs['num'], FILTER_VALIDATE_INT, ['options' => ['default' => 0, 'min_range' => 0]]);
 $limit = filter_var($inputs['limit'], FILTER_VALIDATE_INT, ['options' => ['default' => 30]]);
 
-$StartDate = isset($inputs["StartDate"]) ? htmlentities($inputs["StartDate"]) : "";
-$EndDate = isset($inputs["EndDate"]) ? $EndDate = htmlentities($inputs["EndDate"]) : "";
-$StartTime = isset($inputs["StartTime"]) ? $StartTime = htmlentities($inputs["StartTime"]) : "";
-$EndTime = isset($inputs["EndTime"]) ? $EndTime = htmlentities($inputs["EndTime"]) : "";
-$auto_period = isset($inputs["period"]) ? $auto_period = (int) $inputs["period"] : -1;
-$engine = isset($inputs["engine"]) ? $engine = htmlentities($inputs["engine"]) : "false";
-$up = isset($inputs["up"]) ? htmlentities($inputs["up"]) : "true";
-$down = isset($inputs["down"]) ? htmlentities($inputs["down"]) : "true";
-$unreachable = isset($inputs["unreachable"]) ? htmlentities($inputs["unreachable"]) : "true";
-$ok = isset($inputs["ok"]) ? htmlentities($inputs["ok"]) : "true";
-$warning = isset($inputs["warning"]) ? htmlentities($inputs["warning"]) : "true";
-$critical = isset($inputs["critical"]) ? htmlentities($inputs["critical"]) : "true";
-$unknown = isset($inputs["unknown"]) ? htmlentities($inputs["unknown"]) : "true";
-$notification = isset($inputs["notification"]) ? htmlentities($inputs["notification"]) : "false";
-$alert = isset($inputs["alert"]) ? htmlentities($inputs["alert"]) : "true";
-$oh = isset($inputs["oh"]) ? htmlentities($inputs["oh"]) : "false";
-$error = isset($inputs["error"]) ? htmlentities($inputs["error"]) : "false";
-$output = isset($inputs["output"]) ? urldecode($inputs["output"]) : $output = "";
-$search_H = isset($inputs["search_H"]) ? htmlentities($inputs["search_H"]) : "VIDE";
-$search_S = isset($inputs["search_S"]) ? htmlentities($inputs["search_S"]) : "VIDE";
-$search_host = isset($inputs["search_host"]) ? htmlentities($inputs["search_host"], ENT_QUOTES, "UTF-8") : "";
-$search_service = isset($inputs["search_service"]) ? htmlentities($inputs["search_service"], ENT_QUOTES, "UTF-8") : "";
-$export = isset($inputs["export"]) ? htmlentities($inputs["export"], ENT_QUOTES, "UTF-8") : 0;
+// use Binding, to avoid SQL injection
+$StartDate = $inputs['StartDate'];
+$EndDate = $inputs['EndDate'];
+$StartTime = $inputs['StartTime'];
+$EndTime = $inputs['EndTime'];
+$auto_period = (int) $inputs['period'];
+$engine = $inputs['engine'];
+$up = $inputs['up'];
+$down = $inputs['down'];
+$unreachable = $inputs['unreachable'];
+$ok = $inputs['ok'];
+$warning = $inputs['warning'];
+$critical = $inputs['critical'];
+$unknown = $inputs['unknown'];
+$acknowledgement = $inputs['acknowledgement'];
+$notification = $inputs['notification'];
+$alert = $inputs['alert'];
+$oh = $inputs['oh'];
+$error = $inputs['error'];
+$output = isset($inputs['output']) ? urldecode($inputs['output']) : '';
+$search_H = $inputs['search_H'];
+$search_S = $inputs['search_S'];
+$search_host = $inputs['search_host'];
+$search_service = $inputs['search_service'];
+$export = $inputs['export'];
 
 $start = 0;
 $end = time();
 
-if ($engine == "true") {
-    $ok = "false";
-    $up = "false";
-    $unknown = "false";
-    $unreachable = "false";
-    $down = "false";
-    $warning = "false";
-    $critical = "false";
-    $oh = "false";
-    $notification = "false";
-    $alert = "false";
+if ($engine == 'true') {
+    $ok = 'false';
+    $up = 'false';
+    $unknown = 'false';
+    $unreachable = 'false';
+    $down = 'false';
+    $warning = 'false';
+    $critical = 'false';
+    $acknowledgement = 'false';
+    $oh = 'false';
+    $alert = 'false';
 }
 
-if ($StartDate != "" && $StartTime == "") {
-    $StartTime = "00:00";
+if ($StartDate != '' && $StartTime == '') {
+    $StartTime = '00:00';
 }
 
-if ($EndDate != "" && $EndTime == "") {
-    $EndTime = "00:00";
+if ($EndDate != '' && $EndTime == '') {
+    $EndTime = '00:00';
 }
 
-if ($StartDate != "") {
-    preg_match("/^([0-9]*)\/([0-9]*)\/([0-9]*)/", $StartDate, $matchesD);
-    preg_match("/^([0-9]*):([0-9]*)/", $StartTime, $matchesT);
-    $start = mktime($matchesT[1], $matchesT[2], "0", $matchesD[1], $matchesD[2], $matchesD[3]);
+if ($StartDate != '') {
+    $dateTime = DateTime::createFromFormat('m/d/Y H:i', "{$StartDate} {$StartTime}");
+    if ($dateTime !== false) {
+        $start = $dateTime->getTimestamp();
+    } else {
+        CentreonLog::create()->error(
+            CentreonLog::TYPE_BUSINESS_LOG,
+            "Invalid date format: {$StartDate} {$StartTime}"
+        );
+    }
 }
-if ($EndDate != "") {
-    preg_match("/^([0-9]*)\/([0-9]*)\/([0-9]*)/", $EndDate, $matchesD);
-    preg_match("/^([0-9]*):([0-9]*)/", $EndTime, $matchesT);
-    $end = mktime($matchesT[1], $matchesT[2], "0", $matchesD[1], $matchesD[2], $matchesD[3]);
+if ($EndDate != '') {
+    $dateTime = DateTime::createFromFormat('m/d/Y H:i', "{$EndDate} {$EndTime}");
+    if ($dateTime !== false) {
+        $end = $dateTime->getTimestamp();
+    } else {
+        CentreonLog::create()->error(
+            CentreonLog::TYPE_BUSINESS_LOG,
+            "Invalid date format: {$EndDate} {$EndTime}"
+        );
+    }
 }
 
-// setting the startDate/Time using the user's chosen period
-// and checking if the start date/time was set by the user, to avoid to display/export the whole data since 1/1/1970
+// Setting the startDate/Time using the user's chosen period
 $period = 86400;
 if ($auto_period > 0 || $start === 0) {
-    $period = (int)$auto_period;
-    $start = time() - ($period);
+    $period = $auto_period;
+    $start = time() - $period;
     $end = time();
 }
 
 $general_opt = getStatusColor($pearDB);
 
-$tab_color_service = array(
+$tab_color_service = [
     STATUS_OK => 'service_ok',
     STATUS_WARNING => 'service_warning',
     STATUS_CRITICAL => 'service_critical',
     STATUS_UNKNOWN => 'service_unknown',
-    STATUS_PENDING => 'pending'
-);
-$tab_color_host = array(
+    STATUS_ACKNOWLEDGEMENT => 'service_acknowledgement',
+    STATUS_PENDING => 'pending',
+];
+$tab_color_host = [
     STATUS_UP => 'host_up',
     STATUS_DOWN => 'host_down',
-    STATUS_UNREACHABLE => 'host_unreachable'
-);
-
-$tab_type = array(
-    "1" => "HARD",
-    "0" => "SOFT"
-);
-$tab_class = array(
-    "0" => "list_one",
-    "1" => "list_two"
-);
-$tab_status_host = array(
-    "0" => "UP",
-    "1" => "DOWN",
-    "2" => "UNREACHABLE"
-);
-$tab_status_service = array(
-    "0" => "OK",
-    "1" => "WARNING",
-    "2" => "CRITICAL",
-    "3" => "UNKNOWN"
-);
-$acknowlegementMessageType = [
-    'badgeColor' => 'ack',
-    'badgeText' => 'ACK'
+    STATUS_UNREACHABLE => 'host_unreachable',
 ];
 
-/*
- * Create IP Cache
- */
+$tab_type = ['1' => 'HARD', '0' => 'SOFT'];
+$tab_class = ['0' => 'list_one', '1' => 'list_two'];
+$tab_status_host = ['0' => 'UP', '1' => 'DOWN', '2' => 'UNREACHABLE'];
+$tab_status_service = ['0' => 'OK', '1' => 'WARNING', '2' => 'CRITICAL', '3' => 'UNKNOWN', '5' => 'ACKNOWLEDGEMENT'];
+$acknowlegementMessageType = [
+    'badgeColor' => 'ack',
+    'badgeText' => 'ACK',
+];
+
+// Create IP Cache
 if ($export) {
-    $HostCache = array();
-    $dbResult = $pearDB->query("SELECT host_name, host_address FROM host WHERE host_register = '1'");
-    while ($h = $dbResult->fetch()) {
-        $HostCache[$h["host_name"]] = $h["host_address"];
+    $HostCache = [];
+
+    try {
+        $dbResult = $pearDB->executeQuery("SELECT host_name, host_address FROM host WHERE host_register = '1'");
+        while ($h = $pearDB->fetch($dbResult)) {
+            $HostCache[$h['host_name']] = $h['host_address'];
+        }
+        $pearDB->closeQuery($dbResult);
+    } catch (CentreonDbException $e) {
+        CentreonLog::create()->error(
+            CentreonLog::TYPE_BUSINESS_LOG,
+            'Error while fetching hosts',
+            $e->getContext()
+        );
     }
-    $dbResult->closeCursor();
 }
 
-$logs = array();
+$logs = [];
 
-/*
- * Print infos..
- */
-$buffer->startElement("infos");
-$buffer->writeElement("opid", $openid);
-$buffer->writeElement("start", $start);
-$buffer->writeElement("end", $end);
-$buffer->writeElement("notification", $notification);
-$buffer->writeElement("alert", $alert);
-$buffer->writeElement("error", $error);
-$buffer->writeElement("up", $up);
-$buffer->writeElement("down", $down);
-$buffer->writeElement("unreachable", $unreachable);
-$buffer->writeElement("ok", $ok);
-$buffer->writeElement("warning", $warning);
-$buffer->writeElement("critical", $critical);
-$buffer->writeElement("unknown", $unknown);
-$buffer->writeElement("oh", $oh);
-$buffer->writeElement("search_H", $search_H);
-$buffer->writeElement("search_S", $search_S);
+// Print infos..
+$buffer->startElement('infos');
+$buffer->writeElement('opid', $openid);
+$buffer->writeElement('start', $start);
+$buffer->writeElement('end', $end);
+$buffer->writeElement('notification', $notification);
+$buffer->writeElement('alert', $alert);
+$buffer->writeElement('error', $error);
+$buffer->writeElement('up', $up);
+$buffer->writeElement('down', $down);
+$buffer->writeElement('unreachable', $unreachable);
+$buffer->writeElement('ok', $ok);
+$buffer->writeElement('warning', $warning);
+$buffer->writeElement('critical', $critical);
+$buffer->writeElement('unknown', $unknown);
+$buffer->writeElement('acknowledgement', $acknowledgement);
+$buffer->writeElement('oh', $oh);
+$buffer->writeElement('search_H', $search_H);
+$buffer->writeElement('search_S', $search_S);
 $buffer->endElement();
 
-$msg_type_set = array();
+// Build message type and status conditions
+$msg_type_set = [];
 if ($alert == 'true') {
-    array_push($msg_type_set, "'0'");
-}
-if ($alert == 'true') {
-    array_push($msg_type_set, "'1'");
+    array_push($msg_type_set, 0, 1);
 }
 if ($notification == 'true') {
-    array_push($msg_type_set, "'2'");
-}
-if ($notification == 'true') {
-    array_push($msg_type_set, "'3'");
+    array_push($msg_type_set, 2, 3);
 }
 if ($error == 'true') {
-    array_push($msg_type_set, "'4'");
+    array_push($msg_type_set, 4);
 }
 
-$msg_req = '';
-$suffix_order = " ORDER BY ctime DESC ";
-
-$host_msg_status_set = array();
+$host_msg_status_set = [];
 if ($up == 'true') {
-    array_push($host_msg_status_set, "'" . STATUS_UP . "'");
+    $host_msg_status_set[] = STATUS_UP;
 }
 if ($down == 'true') {
-    array_push($host_msg_status_set, "'" . STATUS_DOWN . "'");
+    $host_msg_status_set[] = STATUS_DOWN;
 }
 if ($unreachable == 'true') {
-    array_push($host_msg_status_set, "'" . STATUS_UNREACHABLE . "'");
+    $host_msg_status_set[] = STATUS_UNREACHABLE;
 }
 
-$svc_msg_status_set = array();
+$svc_msg_status_set = [];
 if ($ok == 'true') {
-    array_push($svc_msg_status_set, "'" . STATUS_OK . "'");
+    $svc_msg_status_set[] = STATUS_OK;
 }
 if ($warning == 'true') {
-    array_push($svc_msg_status_set, "'" . STATUS_WARNING . "'");
+    $svc_msg_status_set[] = STATUS_WARNING;
 }
 if ($critical == 'true') {
-    array_push($svc_msg_status_set, "'" . STATUS_CRITICAL . "'");
+    $svc_msg_status_set[] = STATUS_CRITICAL;
 }
 if ($unknown == 'true') {
-    array_push($svc_msg_status_set, "'" . STATUS_UNKNOWN . "'");
+    $svc_msg_status_set[] = STATUS_UNKNOWN;
+}
+if ($acknowledgement == 'true') {
+    $svc_msg_status_set[] = STATUS_ACKNOWLEDGEMENT;
 }
 
-$flag_begin = 0;
+$whereClauses = [];
+$queryValues = [];
 
-$whereOutput = "";
-if (isset($output) && $output != "") {
-    $queryValues[':output'] = [\PDO::PARAM_STR => '%' . $output . '%'];
-    $whereOutput = " AND logs.output like :output ";
+// Time range conditions
+$whereClauses[] = 'logs.ctime > :startTime';
+$queryValues[':startTime'] = [$start, PDO::PARAM_INT];
+$whereClauses[] = 'logs.ctime <= :endTime';
+$queryValues[':endTime'] = [$end, PDO::PARAM_INT];
+
+// Output filter
+if (! empty($output)) {
+    $whereClauses[] = 'logs.output LIKE :output';
+    $queryValues[':output'] = ['%' . $output . '%', PDO::PARAM_STR];
 }
 
-$innerJoinEngineLog = "";
-if ($engine == "true" && isset($openid) && $openid != "") {
-    // filtering poller ids and keeping only real ids
-    $pollerIds = explode(',', $openid);
-    $filteredIds = array_filter($pollerIds, function ($id) {
-        return is_numeric($id);
-    });
-
-    $pollerParams = [];
-    if (count($filteredIds) > 0) {
-        $in = '';
-        foreach ($filteredIds as $index => $filteredId) {
-            $key = ':pollerId' . $index;
-            $queryValues[$key] = [\PDO::PARAM_INT => $filteredId];
-            $pollerIds[] = $key;
-        }
-        $innerJoinEngineLog = ' INNER JOIN instances i ON i.name = logs.instance_name'
-            . ' AND i.instance_id IN ( ' . implode(',', array_values($pollerIds)) . ')';
-    }
-}
+// Message type and status conditions
+$msgConditions = [];
 
 if ($notification == 'true') {
-    if (count($host_msg_status_set)) {
-        $msg_req .= "(";
-        $flag_begin = 1;
-        $msg_req .= " (`msg_type` = '3' ";
-        $msg_req .= " AND `status` IN (" . implode(',', $host_msg_status_set) . "))";
-        $msg_req .= ") ";
+    if ($host_msg_status_set !== []) {
+        [$bindValues, $bindQuery] = createMultipleBindQuery($host_msg_status_set, ':host_msg_status_set_', PDO::PARAM_INT);
+        $msgConditions[] = "(logs.msg_type = 3 AND logs.status IN ({$bindQuery}))";
+        $queryValues = array_merge($queryValues, $bindValues);
     }
-    if (count($svc_msg_status_set)) {
-        if ($flag_begin == 0) {
-            $msg_req .= "(";
-        } else {
-            $msg_req .= " OR ";
-        }
-        $msg_req .= " (`msg_type` = '2' ";
-        $msg_req .= " AND `status` IN (" . implode(',', $svc_msg_status_set) . "))";
-        if ($flag_begin == 0) {
-            $msg_req .= ") ";
-        }
-        $flag_begin = 1;
+    if ($svc_msg_status_set !== []) {
+        [$bindValues, $bindQuery] = createMultipleBindQuery($svc_msg_status_set, ':svc_msg_status_set_', PDO::PARAM_INT);
+        $msgConditions[] = "(logs.msg_type = 2 AND logs.status IN ({$bindQuery}))";
+        $queryValues = array_merge($queryValues, $bindValues);
     }
 }
 if ($alert == 'true') {
-    if (count($host_msg_status_set)) {
-        if ($flag_begin) {
-            $msg_req .= " OR ";
-        }
-        if ($oh == true) {
-            $msg_req .= " ( ";
-            $flag_oh = true;
-        }
-        $flag_begin = 1;
-        $msg_req .= " ((`msg_type` IN ('1', '10', '11') ";
-        $msg_req .= " AND `status` IN (" . implode(',', $host_msg_status_set) . ")) ";
-        $msg_req .= ") ";
+    $alertConditions = [];
+    $alertMsgTypesHost = [1, 10, 11];
+    $alertMsgTypesSvc = [0, 10, 11];
+
+    if ($host_msg_status_set !== []) {
+        [$bindValuesHost, $bindQueryHost] = createMultipleBindQuery($host_msg_status_set, ':host_msg_status_set_', PDO::PARAM_INT);
+        [$bindValuesAlert, $bindQueryAlert] = createMultipleBindQuery($alertMsgTypesHost, ':alertMsgTypesHost_', PDO::PARAM_INT);
+        $alertConditions[] = "(logs.msg_type IN ({$bindQueryAlert}) AND logs.status IN ({$bindQueryHost}))";
+        $queryValues = array_merge($queryValues, $bindValuesHost, $bindValuesAlert);
     }
-    if (count($svc_msg_status_set)) {
-        if ($flag_begin) {
-            $msg_req .= " OR ";
-        }
-        if ($oh == true && !isset($flag_oh)) {
-            $msg_req .= " ( ";
-        }
-        $flag_begin = 1;
-        $msg_req .= " ((`msg_type` IN ('0', '10', '11') ";
-        $msg_req .= " AND `status` IN (" . implode(',', $svc_msg_status_set) . ")) ";
-        $msg_req .= ") ";
-    }
-    if ($flag_begin) {
-        $msg_req .= ")";
-    }
-    if ((count($host_msg_status_set) || count($svc_msg_status_set)) && $oh == 'true') {
-        $msg_req .= " AND ";
+    if ($svc_msg_status_set !== []) {
+        [$bindValuesSvc, $bindQuerySvc] = createMultipleBindQuery($svc_msg_status_set, ':svc_msg_status_set_', PDO::PARAM_INT);
+        [$bindValuesAlert, $bindQueryAlert] = createMultipleBindQuery($alertMsgTypesSvc, ':alertMsgTypesSvc_', PDO::PARAM_INT);
+        $alertConditions[] = "(logs.msg_type IN ({$bindQueryAlert}) AND logs.status IN ({$bindQuerySvc}))";
+        $queryValues = array_merge($queryValues, $bindValuesSvc, $bindValuesAlert);
     }
     if ($oh == 'true') {
-        $flag_begin = 1;
-        $msg_req .= " `type` = '" . TYPE_HARD . "' ";
+        // Apply 'logs.type = :logType' only to alert conditions with $oh = true
+        $whereClauses[] = 'logs.type = :logType';
+        $queryValues[':logType'] = [TYPE_HARD, PDO::PARAM_INT];
     }
+    // Add alert conditions to msgConditions
+    $msgConditions = array_merge($msgConditions, $alertConditions);
 }
-// Error filter is only used in the engine log page.
+
 if ($error == 'true') {
-    if ($flag_begin == 0) {
-        $msg_req .= "AND ";
-    } else {
-        $msg_req .= " OR ";
-    }
-    $msg_req .= " `msg_type` IN ('4','5') ";
+    $msgConditions[] = 'logs.msg_type IN (4, 5)';
 }
-if ($flag_begin) {
-    $msg_req = " AND (" . $msg_req . ") ";
+if ($msgConditions !== []) {
+    $whereClauses[] = '(' . implode(' OR ', $msgConditions) . ')';
 }
 
-$tab_id = preg_split("/\,/", $openid);
-$tab_host_ids = array();
-$tab_svc = array();
-$filters = false;
-foreach ($tab_id as $openid) {
-    $tab_tmp = preg_split("/\_/", $openid);
-    $id = "";
-    $hostId = "";
-
-    if (isset($tab_tmp[2])) {
-        $hostId = (int)$tab_tmp[1];
-        $id = (int)$tab_tmp[2];
-    } elseif (isset($tab_tmp[1])) {
-        $id = (int)$tab_tmp[1];
-    }
-
-    if ($id == "") {
+// Host and service filters
+$hostServiceConditions = [];
+// Check if the filter is on services
+$service_filter = str_contains($openid, 'HS');
+$tab_id = explode(',', $openid);
+$tab_host_ids = [];
+$tab_svc = [];
+foreach ($tab_id as $openidItem) {
+    $tab_tmp = explode('_', $openidItem);
+    $id = $tab_tmp[2] ?? $tab_tmp[1] ?? '';
+    $hostId = ! empty($tab_tmp[2]) ? $tab_tmp[1] : '';
+    if ($id == '') {
         continue;
     }
 
     $type = $tab_tmp[0];
-    if ($type == "HG" && (isset($lca["LcaHostGroup"][$id]) || $is_admin)) {
-        $filters = true;
-        // Get hosts from hostgroups
+    if (! $service_filter && $type == 'HG' && (isset($lca['LcaHostGroup'][$id]) || $is_admin)) {
+        // Get hosts from host groups
         $hosts = getMyHostGroupHosts($id);
-        if (count($hosts) == 0) {
-            $tab_host_ids[] = "-1";
-        } else {
-            foreach ($hosts as $h_id) {
-                if (isset($lca["LcaHost"][$h_id])) {
-                    $tab_host_ids[] = $h_id;
-                    $tab_svc[$h_id] = $lca["LcaHost"][$h_id];
-                }
+        foreach ($hosts as $h_id) {
+            if (isset($lca['LcaHost'][$h_id])) {
+                $tab_host_ids[] = $h_id;
+                $tab_svc[$h_id] = $lca['LcaHost'][$h_id];
             }
         }
-    } elseif ($type == 'SG' && (isset($lca["LcaSG"][$id]) || $is_admin)) {
-        $filters = true;
+    } elseif (! $service_filter && $type == 'SG' && (isset($lca['LcaSG'][$id]) || $is_admin)) {
+        // Get services from service groups
         $services = getMyServiceGroupServices($id);
-        if (count($services) == 0) {
-            $tab_svc[] = "-1";
-        } else {
-            foreach ($services as $svc_id => $svc_name) {
-                $tab_tmp = preg_split("/\_/", $svc_id);
-                $tmp_host_id = $tab_tmp[0];
-                $tmp_service_id = $tab_tmp[1];
-                $tab = preg_split("/\:/", $svc_name);
-                $host_name = $tab[3];
-                if (isset($lca["LcaHost"][$tmp_host_id][$tmp_service_id])) {
-                    $tab_svc[$tmp_host_id][$tmp_service_id] = $lca["LcaHost"][$tmp_host_id][$tmp_service_id];
-                }
+        foreach ($services as $svc_id => $svc_name) {
+            $svc_parts = explode('_', $svc_id);
+            $tmp_host_id = $svc_parts[0];
+            $tmp_service_id = $svc_parts[1];
+            if (isset($lca['LcaHost'][$tmp_host_id][$tmp_service_id])) {
+                $tab_svc[$tmp_host_id][$tmp_service_id] = $lca['LcaHost'][$tmp_host_id][$tmp_service_id];
             }
         }
-    } elseif ($type == "HH" && isset($lca["LcaHost"][$id])) {
-        $filters = true;
+    } elseif (! $service_filter && $type == 'HH' && isset($lca['LcaHost'][$id])) {
         $tab_host_ids[] = $id;
-        $tab_svc[$id] = $lca["LcaHost"][$id];
-    } elseif ($type == "HS" && isset($lca["LcaHost"][$hostId][$id])) {
-        $filters = true;
-        $tab_svc[$hostId][$id] = $lca["LcaHost"][$hostId][$id];
-    } elseif ($type == "MS") {
-        $filters = true;
-        $tab_svc["_Module_Meta"][$id] = "meta_" . $id;
+        $tab_svc[$id] = $lca['LcaHost'][$id];
+    } elseif ($type == 'HS' && isset($lca['LcaHost'][$hostId][$id])) {
+        $tab_svc[$hostId][$id] = $lca['LcaHost'][$hostId][$id];
+    } elseif ($type == 'MS') {
+        $tab_svc['_Module_Meta'][$id] = 'meta_' . $id;
     }
 }
 
-// Build final request
-$req = "SELECT SQL_CALC_FOUND_ROWS " . (!$is_admin ? "DISTINCT" : "") . "
-        1 AS REALTIME,
-        logs.ctime,
-        logs.host_id,
-        logs.host_name,
-        logs.service_id,
-        logs.service_description,
-        logs.msg_type,
-        logs.notification_cmd,
-        logs.notification_contact,
-        logs.output,
-        logs.retry,
-        logs.status,
-        logs.type,
-        logs.instance_name
-        FROM logs " . $innerJoinEngineLog
-    . (
-    !$is_admin ?
-        " INNER JOIN centreon_acl acl ON (logs.host_id = acl.host_id AND (acl.service_id IS NULL OR "
-        . " acl.service_id = logs.service_id)) "
-        . " WHERE acl.group_id IN (" . $access->getAccessGroupsString() . ") AND " :
-        "WHERE "
-    )
-    . " logs.ctime > '{$start}' AND logs.ctime <= '{$end}' {$whereOutput} {$msg_req}";
+if (in_array('true', [$up, $down, $unreachable, $ok, $warning, $critical, $unknown, $acknowledgement])) {
 
-/*
- * Add Host
- */
-$str_unitH = "";
-$str_unitH_append = "";
-$host_search_sql = "";
-if (count($tab_host_ids) == 0 && count($tab_svc) == 0) {
-    if ($engine == "false") {
-        $req .= " AND `msg_type` NOT IN ('4','5') ";
-        $req .= " AND logs.host_name NOT LIKE '_Module_BAM%' ";
+    if ($tab_host_ids !== []) {
+        [$bindValues, $bindQuery] = createMultipleBindQuery($tab_host_ids, ':tab_host_ids_', PDO::PARAM_INT);
+        $hostServiceConditions[] = "(logs.host_id IN ({$bindQuery}) AND (logs.service_id IS NULL OR logs.service_id = 0))";
+        $queryValues = array_merge($queryValues, $bindValues);
     }
-} else {
-    foreach ($tab_host_ids as $host_id) {
-        if ($host_id != "") {
-            $str_unitH .= $str_unitH_append . "'$host_id'";
-            $str_unitH_append = ", ";
+
+    if ($tab_svc !== []) {
+        $serviceConditions = [];
+        foreach ($tab_svc as $hostIndex => $services) {
+            $hostParam = ':hostId' . $hostIndex;
+            $queryValues[$hostParam] = [$hostIndex, PDO::PARAM_INT];
+
+            $servicePlaceholders = [];
+            foreach ($services as $svcIndex => $svcId) {
+                $paramName = ':serviceId' . $hostIndex . '_' . $svcIndex;
+                $servicePlaceholders[] = $paramName;
+                $queryValues[$paramName] = [$svcIndex, PDO::PARAM_INT];
+            }
+            $servicePlaceholdersString = implode(', ', $servicePlaceholders);
+            $serviceConditions[] = "(logs.host_id = {$hostParam} AND logs.service_id IN ({$servicePlaceholdersString}))";
         }
-    }
-    if ($str_unitH != "") {
-        $str_unitH = "(logs.host_id IN ($str_unitH) AND (logs.service_id IS NULL OR logs.service_id = 0))";
-        if (isset($search_host) && $search_host != "") {
-            $host_search_sql = " AND logs.host_name LIKE '%" . $pearDBO->escape($search_host) . "%' ";
+        if ($serviceConditions !== []) {
+            $hostServiceConditions[] = '(' . implode(' OR ', $serviceConditions) . ')';
         }
     }
 
-    /*
-     * Add services
-     */
-    $flag = 0;
-    $str_unitSVC = "";
-    $service_search_sql = "";
-    if (
-        (count($tab_svc) || count($tab_host_ids)) &&
-        (
-            $up == 'true' ||
-            $down == 'true' ||
-            $unreachable == 'true' ||
-            $ok == 'true' || $warning == 'true' ||
-            $critical == 'true' ||
-            $unknown == 'true'
+    if ($hostServiceConditions !== []) {
+        $whereClauses[] = '(' . implode(' OR ', $hostServiceConditions) . ')';
+    }
+}
+
+// Exclude BAM modules if necessary
+if ($engine == 'false' && $tab_host_ids === [] && $tab_svc === []) {
+    $whereClauses[] = 'logs.msg_type NOT IN (4, 5)';
+    $whereClauses[] = "logs.host_name NOT LIKE '_Module_BAM%'";
+}
+
+// Apply host and service search filters
+if (! empty($search_host)) {
+    $whereClauses[] = 'logs.host_name LIKE :searchHost';
+    $queryValues[':searchHost'] = ['%' . $search_host . '%', PDO::PARAM_STR];
+}
+if (! empty($search_service)) {
+    $whereClauses[] = 'logs.service_description LIKE :searchService';
+    $queryValues[':searchService'] = ['%' . $search_service . '%', PDO::PARAM_STR];
+}
+
+// Build the select fields without including SQL_CALC_FOUND_ROWS and DISTINCT
+$selectFields = [
+    '1 AS REALTIME',
+    'logs.ctime',
+    'logs.host_id',
+    'logs.host_name',
+    'logs.service_id',
+    'logs.service_description',
+    'logs.msg_type',
+    'logs.notification_cmd',
+    'logs.notification_contact',
+    'logs.output',
+    'logs.retry',
+    'logs.status',
+    'logs.type',
+    'logs.instance_name',
+];
+
+// Start building the SELECT clause
+$selectClause = 'SELECT ';
+
+// Add DISTINCT if the user is not an admin
+if (! $is_admin) {
+    $selectClause .= 'DISTINCT ';
+}
+
+// Add the select fields
+$selectClause .= implode(', ', $selectFields);
+
+$fromClause = 'FROM logs';
+
+$joinClauses = [];
+$selectedInstanceCondition = '';
+if ($engine == 'true' && ! empty($openid)) {
+    // Only positive integers are kept: the '-1' default of the id parameter is not a poller
+    $pollerIds = array_filter(explode(',', $openid), 'ctype_digit');
+    if ($pollerIds !== []) {
+        [$bindValues, $bindQuery] = createMultipleBindQuery($pollerIds, ':pollerIds_', PDO::PARAM_INT);
+        $joinClauses[] = "
+        INNER JOIN instances i ON i.name = logs.instance_name
+        AND i.instance_id IN ({$bindQuery})
+        ";
+        $queryValues = array_merge($queryValues, $bindValues);
+        // Instance names are not unique: the ACL check must target the instance row selected here
+        $selectedInstanceCondition = 'AND acl_i.instance_id = i.instance_id';
+    }
+}
+
+if (! $is_admin && $engine == 'true') {
+    // Engine messages have no host_id, so the host-based centreon_acl join would hide them: keep engine
+    // messages only, whatever the requested filters, and restrict them to the pollers allowed by the ACL
+    // (see CentreonACL::getPollerRuntimeIds()). Users without access to the System Logs page get nothing.
+    $whereClauses[] = 'logs.msg_type IN (4, 5)';
+    $aclPollerIds = $access->page('20302') === CentreonACL::ACL_ACCESS_NONE
+        ? []
+        : $access->getPollerRuntimeIds();
+    if ($aclPollerIds === []) {
+        $whereClauses[] = '0 = 1';
+    } else {
+        [$bindValues, $bindQuery] = createMultipleBindQuery($aclPollerIds, ':aclPollerIds_', PDO::PARAM_INT);
+        $whereClauses[] = "EXISTS (
+            SELECT 1 FROM instances acl_i
+            WHERE acl_i.name = logs.instance_name
+            AND acl_i.instance_id IN ({$bindQuery})
+            {$selectedInstanceCondition}
+        )";
+        $queryValues = array_merge($queryValues, $bindValues);
+    }
+} elseif (! $is_admin) {
+    $joinClauses[] = '
+        INNER JOIN centreon_acl acl ON (
+            logs.host_id = acl.host_id
+            AND (acl.service_id IS NULL OR acl.service_id = logs.service_id)
         )
-    ) {
-        $req_append = "";
-        foreach ($tab_svc as $host_id => $services) {
-            $str = "";
-            $str_append = "";
-            foreach ($services as $svc_id => $svc_name) {
-                if ($svc_id != "") {
-                    $str .= $str_append . $svc_id;
-                    $str_append = ", ";
-                }
-            }
-            if ($str != "") {
-                if ($host_id === '_Module_Meta') {
-                    $str_unitSVC .= $req_append . " (logs.host_name = '" . $host_id . "' "
-                        . "AND logs.service_id IN (" . $str . ")) ";
-                } else {
-                    $str_unitSVC .= $req_append . " (logs.host_id = '" . $host_id . "' AND logs.service_id IN ($str)) ";
-                }
-                $req_append = " OR";
-            }
-        }
-        if (isset($search_service) && $search_service != "") {
-            $service_search_sql = " AND logs.service_description LIKE '%" . $pearDBO->escape($search_service) . "%' ";
-        }
-        if ($str_unitH != "" && $str_unitSVC != "") {
-            $str_unitSVC = " OR " . $str_unitSVC;
-        }
-        if ($str_unitH != "" || $str_unitSVC != "") {
-            $req .= " AND (" . $str_unitH . $str_unitSVC . ")";
+    ';
+    $whereClauses[] = 'acl.group_id IN (' . $access->getAccessGroupsString() . ')';
+}
+
+$whereClause = 'WHERE ' . implode(' AND ', $whereClauses);
+$orderClause = 'ORDER BY logs.ctime DESC';
+
+// The Event Logs page does not count the matching rows: the count reads all the rows of the period
+// and can take minutes. It reads one more row than the page size to know if a next page exists.
+// The engine logs page keeps its numbered pagination, based on the count.
+$isEventLogsPage = $engine != 'true';
+$pageNumber = max(1, (int) $num);
+// The Event Logs XML export, like the CSV one, keeps all the rows of the search: it reads and sends them
+// one by one, so that a large search does not exhaust the PHP memory.
+$streamsExport = $isEventLogsPage && $export;
+
+$limitClause = '';
+if (! $export) {
+    $offset = (($num - 1) * $limit);
+    $queryValues[':offset'] = [$offset > 0 ? $offset : 0, PDO::PARAM_INT];
+    $queryValues[':limit'] = [$isEventLogsPage ? $limit + 1 : $limit, PDO::PARAM_INT];
+    $limitClause = 'LIMIT :limit OFFSET :offset';
+}
+
+$sqlQuery = "
+    {$selectClause}
+    {$fromClause}
+    " . implode(' ', $joinClauses) . "
+    {$whereClause}
+    {$orderClause}
+    {$limitClause}
+";
+
+$countQuery = "
+    SELECT COUNT(*)
+    {$fromClause}
+    " . implode(' ', $joinClauses) . "
+    {$whereClause}
+";
+
+$paginator = new Paginator((int) $num, (int) $limit);
+try {
+    if (! $isEventLogsPage) {
+        // Execute the count query
+        $countqueryValues = $queryValues;
+        unset($countqueryValues[':limit'], $countqueryValues[':offset']);
+        $countStatement = $pearDBO->prepareQuery($countQuery);
+        $pearDBO->executePreparedQuery($countStatement, $countqueryValues, true);
+        $totalRows = $pearDBO->fetchColumn($countStatement);
+        $paginator = $paginator->withTotalRecordCount((int) $totalRows);
+        $pearDBO->closeQuery($countStatement);
+    }
+
+    if ($streamsExport) {
+        // Without it, MySQL sends all the rows at once and PHP keeps them in memory.
+        $pearDBO->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+    }
+
+    // Prepare and execute the query using CentreonDB methods
+    $statement = $pearDBO->prepareQuery($sqlQuery);
+    $pearDBO->executePreparedQuery($statement, $queryValues, true);
+    $rows = $statement->rowCount();
+
+    // If the current page is out of bounds, adjust it
+    if (! $isEventLogsPage && ! $export && $rows === 0 && $paginator->isOutOfUpperBound()) {
+        // Update the offset in both $queryValues and $flatQueryValues
+        $newOffset = $paginator->getOffsetMaximum();
+        $queryValues[':offset'] = [$newOffset, PDO::PARAM_INT];
+
+        // Re-prepare and execute the query with the updated offset
+        $statement = $pearDBO->prepareQuery($sqlQuery);
+        $pearDBO->executePreparedQuery($statement, $queryValues, true);
+    }
+
+    if ($streamsExport) {
+        $logs = (new LogIterator($statement))->getIterator();
+        // Reads the first row here, before the headers are sent: with an unbuffered query, MySQL can report
+        // an error of the query (a timeout while sorting the rows, for example) only when the first row is read.
+        $logs->current();
+        if (! $logs->valid()) {
+            // A search without results has already ended the generator, which cannot be iterated any more.
+            $logs = [];
         }
     } else {
-        $req .= "AND 0 ";
+        $logs = $pearDBO->fetchAll($statement);
+        $pearDBO->closeQuery($statement);
     }
-    $req .= " AND logs.host_name NOT LIKE '_Module_BAM%' ";
-    $req .= $host_search_sql . $service_search_sql;
+} catch (CentreonDbException $e) {
+    CentreonLog::create()->error(
+        CentreonLog::TYPE_BUSINESS_LOG,
+        'Error while fetching logs',
+        $e->getContext(),
+        $e
+    );
+    // An export that failed on its first row leaves an ended generator, which cannot be iterated.
+    $logs = [];
+    // Without it, the page would show the failed search as a search without results.
+    http_response_code(500);
 }
 
-/*
- * calculate size before limit for pagination
- */
-if (isset($req) && $req) {
-    /*
-     * Add Suffix for order
-     */
-    $req .= $suffix_order;
-    $paginator = new Paginator((int) $num, (int) $limit);
+// XML tag, sent before the export rows that are flushed during the rendering
+stristr($_SERVER['HTTP_ACCEPT'], 'application/xhtml+xml')
+    ? header('Content-type: application/xhtml+xml') : header('Content-type: text/xml');
+header('Content-Disposition: attachment; filename="eventLogs-' . time() . '.xml"');
 
-    $limitReq = '';
-    if (!$export) {
-        $queryValues['offset'] = [\PDO::PARAM_INT => $paginator->getOffset()];
-        $queryValues['limit'] = [\PDO::PARAM_INT => $paginator->nbResultsPerPage];
-        $limitReq = ' LIMIT :offset, :limit';
-    }
+// Render XML output
+$buffer->startElement('selectLimit');
+foreach ([10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as $i) {
+    $buffer->writeElement('limitValue', $i);
+}
+$buffer->writeElement('limit', $limit);
+$buffer->endElement();
 
-    $stmt = $pearDBO->prepare($req . $limitReq);
-    foreach ($queryValues as $bindId => $bindData) {
-        foreach ($bindData as $bindType => $bindValue) {
-            $stmt->bindValue($bindId, $bindValue, $bindType);
-        }
-    }
-    $stmt->execute();
-    $rows = $stmt->rowCount();
-
-    if ($result = $pearDBO->query('SELECT FOUND_ROWS()')) {
-        $paginator = $paginator->withTotalRecordCount((int) $result->fetchColumn());
-    }
-
-    // If the current page is out of bounds, we force the max page correctly.
-    if (!$export && 0 === $rows && $paginator->isOutOfUpperBound()) {
-        $stmt->bindValue(':offset', $paginator->getOffsetMaximum(), \PDO::PARAM_INT);
-        $stmt->execute();
-    }
-
-    $logs = $stmt->fetchAll();
-    $stmt->closeCursor();
-
-    $buffer->startElement("selectLimit");
-    foreach ([10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as $i) {
-        $buffer->writeElement("limitValue", $i);
-    }
-    $buffer->writeElement("limit", $limit);
-    $buffer->endElement();
-
-    // add generated pages into xml
+// add generated pages into xml
+if (! $isEventLogsPage) {
     $paginationRenderer = new PaginationRenderer($buffer);
     $paginationRenderer->render($paginator);
-
-    /*
-     * Full Request
-     */
-    $cpts = 0;
-    // The query retrieves more than $limit results, but only the first $limit elements should be displayed
-    foreach (array_slice($logs, 0, $limit) as $log) {
-        $buffer->startElement("line");
-        $buffer->writeElement("msg_type", $log["msg_type"]);
-
-        /**
-         * For an ACK there is no point to display RETRY and TYPE columns
-         */
-        $displayType = '';
-        if (
-            $log['msg_type'] != HOST_ACKNOWLEDGEMENT_MSG_TYPE
-            && $log['msg_type'] != SERVICE_ACKNOWLEDGEMENT_MSG_TYPE
-        ) {
-            $displayType = $log['type'];
-
-            if (isset($tab_type[$log['type']])) {
-                $displayType = $tab_type[$log['type']];
-            }
-            $log["msg_type"] > 1 ? $buffer->writeElement("retry", "") : $buffer->writeElement("retry", $log["retry"]);
-            $log["msg_type"] == 2 || $log["msg_type"] == 3
-                ? $buffer->writeElement("type", "NOTIF")
-                : $buffer->writeElement("type", $displayType);
-        }
-
-        /*
-         * Color initialisation for services and hosts status
-         * For ACK message types, display a badge 'ACK' in Yellow
-         */
-        $color = '';
-        if (
-            $log['msg_type'] == HOST_ACKNOWLEDGEMENT_MSG_TYPE
-            || $log['msg_type'] == SERVICE_ACKNOWLEDGEMENT_MSG_TYPE
-        ) {
-            $color = $acknowlegementMessageType['badgeColor'];
-        } elseif (isset($log["status"])) {
-            if (
-                isset($tab_color_service[$log["status"]])
-                && !empty($log["service_description"])
-            ) {
-                $color = $tab_color_service[$log["status"]];
-            } elseif (isset($tab_color_host[$log["status"]])) {
-                $color = $tab_color_host[$log["status"]];
-            }
-        }
-
-        /*
-         * Variable initialisation to color "INITIAL STATE" on event logs
-         */
-        if ($log["output"] == "" && $log["status"] != "") {
-            $log["output"] = "INITIAL STATE";
-        }
-
-        $buffer->startElement("status");
-        $buffer->writeAttribute("color", $color);
-        $displayStatus = $log["status"];
-        if (
-            $log['msg_type'] == HOST_ACKNOWLEDGEMENT_MSG_TYPE
-            || $log['msg_type'] == SERVICE_ACKNOWLEDGEMENT_MSG_TYPE
-        ) {
-            $displayStatus = $acknowlegementMessageType['badgeText'];
-        } elseif ($log['service_description'] && isset($tab_status_service[$log['status']])) {
-            $displayStatus = $tab_status_service[$log['status']];
-        } elseif (isset($tab_status_host[$log['status']])) {
-            $displayStatus = $tab_status_host[$log['status']];
-        }
-        $buffer->text($displayStatus);
-        $buffer->endElement();
-
-        if (!strncmp($log["host_name"], "_Module_Meta", strlen("_Module_Meta"))) {
-            preg_match('/meta_([0-9]*)/', $log["service_description"], $matches);
-            $dbResult2 = $pearDB->query("SELECT meta_name FROM meta_service WHERE meta_id = '" . $matches[1] . "'");
-            $meta = $dbResult2->fetch();
-            $dbResult2->closeCursor();
-            $buffer->writeElement("host_name", "Meta", false);
-            $buffer->writeElement("real_service_name", $log["service_description"], false);
-            $buffer->writeElement("service_description", $meta["meta_name"], false);
-            unset($meta);
-        } else {
-            $buffer->writeElement("host_name", $log["host_name"], false);
-            if ($export) {
-                $buffer->writeElement("address", $HostCache[$log["host_name"]], false);
-            }
-            $buffer->writeElement("service_description", $log["service_description"], false);
-            $buffer->writeElement("real_service_name", $log["service_description"], false);
-
-            $serviceTimelineRedirectionUri = $useDeprecatedPages
-                ? 'main.php?p=20201&amp;o=svcd&amp;host_name=' . $log['host_name'] . '&amp;service_description='
-                    . $log['service_description']
-                : $resourceController->buildServiceUri(
-                    $log['host_id'],
-                    $log['service_id'],
-                    $resourceController::TAB_TIMELINE_NAME
-                );
-
-            $buffer->writeElement(
-                "s_timeline_uri",
-                $serviceTimelineRedirectionUri
-            );
-        }
-        $buffer->writeElement("real_name", $log["host_name"], false);
-
-        $hostTimelineRedirectionUri = $useDeprecatedPages
-            ? 'main.php?p=20202&amp;o=hd&amp;host_name=' . $log['host_name']
-            : $resourceController->buildHostUri($log['host_id'], $resourceController::TAB_TIMELINE_NAME);
-
-        $buffer->writeElement(
-            "h_timeline_uri",
-            $hostTimelineRedirectionUri
-        );
-        $buffer->writeElement("class", $tab_class[$cpts % 2]);
-        $buffer->writeElement("poller", $log["instance_name"]);
-        $buffer->writeElement("date", $log["ctime"]);
-        $buffer->writeElement("time", $log["ctime"]);
-        $buffer->writeElement("output", $log["output"]);
-        $buffer->writeElement("contact", $log["notification_contact"], false);
-        $buffer->writeElement("contact_cmd", $log["notification_cmd"], false);
-        $buffer->endElement();
-        $cpts++;
+} elseif (! $export) {
+    if ($pageNumber > 1) {
+        $buffer->writeElement('previousPageNumber', (string) ($pageNumber - 1));
     }
-} else {
-    $buffer->startElement("page");
-    $buffer->writeElement("limit", $limit);
-    $buffer->writeElement("selected", "1");
-    $buffer->writeElement("num", 0);
-    $buffer->writeElement("url_page", "");
-    $buffer->writeElement("label_page", "");
-    $buffer->endElement();
+    if (count($logs) > $limit) {
+        $buffer->writeElement('nextPageNumber', (string) ($pageNumber + 1));
+    }
 }
 
-/*
- * Translation for tables.
+/**
+ * Stops the export at a database error, so that PHP does not write the error into the file and the document
+ * still ends. Answers HTTP 500 while nothing was sent yet (the rows are sent every 500); after that, the file
+ * is truncated and only the log tells it.
+ *
+ * @param iterable<int, array<string, mixed>> $logs
+ *
+ * @return Generator<int, array<string, mixed>>
  */
-$buffer->startElement("lang");
-$buffer->writeElement("d", _("Day"), 0);
-$buffer->writeElement("t", _("Time"), 0);
-$buffer->writeElement("O", _("Object name"), 0);
-$buffer->writeElement("T", _("Type"), 0);
-$buffer->writeElement("R", _("Retry"), 0);
-$buffer->writeElement("o", _("Output"), 0);
-$buffer->writeElement("c", _("Contact"), 0);
-$buffer->writeElement("C", _("Command"), 0);
-$buffer->writeElement("P", _("Poller"), 0);
+$stopExportOnError = static function (iterable $logs): Generator {
+    try {
+        yield from $logs;
+    } catch (CentreonDbException $e) {
+        CentreonLog::create()->error(
+            CentreonLog::TYPE_BUSINESS_LOG,
+            'Error while exporting logs',
+            $e->getContext(),
+            $e
+        );
+        if (! headers_sent()) {
+            http_response_code(500);
+        }
+    }
+};
+
+// Display logs
+$cpts = 0;
+// The page query reads one more row than the page size.
+$displayedLogs = $streamsExport ? $stopExportOnError($logs) : array_slice($logs, 0, $limit);
+foreach ($displayedLogs as $log) {
+    $buffer->startElement('line');
+    $buffer->writeElement('msg_type', $log['msg_type']);
+
+    /**
+     * For an ACK there is no point to display RETRY and TYPE columns
+     */
+    $displayType = '';
+    if (
+        $log['msg_type'] != HOST_ACKNOWLEDGEMENT_MSG_TYPE
+        && $log['msg_type'] != SERVICE_ACKNOWLEDGEMENT_MSG_TYPE
+    ) {
+        $displayType = $log['type'];
+
+        if (isset($tab_type[$log['type']])) {
+            $displayType = $tab_type[$log['type']];
+        }
+        $log['msg_type'] > 1 ? $buffer->writeElement('retry', '') : $buffer->writeElement('retry', $log['retry']);
+        $log['msg_type'] == 2 || $log['msg_type'] == 3
+            ? $buffer->writeElement('type', 'NOTIF')
+            : $buffer->writeElement('type', $displayType);
+    }
+
+    /*
+        * Color initialisation for services and hosts status
+        * For ACK message types, display a badge 'ACK' in Yellow
+        */
+    $color = '';
+    if (
+        $log['msg_type'] == HOST_ACKNOWLEDGEMENT_MSG_TYPE
+        || $log['msg_type'] == SERVICE_ACKNOWLEDGEMENT_MSG_TYPE
+    ) {
+        $color = $acknowlegementMessageType['badgeColor'];
+    } elseif (isset($log['status'])) {
+        if (
+            isset($tab_color_service[$log['status']])
+            && ! empty($log['service_description'])
+        ) {
+            $color = $tab_color_service[$log['status']];
+        } elseif (isset($tab_color_host[$log['status']])) {
+            $color = $tab_color_host[$log['status']];
+        }
+    }
+
+    // Variable initialisation to color "INITIAL STATE" on event logs
+    if ($log['output'] == '' && $log['status'] != '') {
+        $log['output'] = 'INITIAL STATE';
+    }
+
+    $buffer->startElement('status');
+    $buffer->writeAttribute('color', $color);
+    $displayStatus = $log['status'];
+    if (
+        $log['msg_type'] == HOST_ACKNOWLEDGEMENT_MSG_TYPE
+        || $log['msg_type'] == SERVICE_ACKNOWLEDGEMENT_MSG_TYPE
+    ) {
+        $displayStatus = $acknowlegementMessageType['badgeText'];
+    } elseif ($log['service_description'] && isset($tab_status_service[$log['status']])) {
+        $displayStatus = $tab_status_service[$log['status']];
+    } elseif (isset($tab_status_host[$log['status']])) {
+        $displayStatus = $tab_status_host[$log['status']];
+    }
+    $buffer->text($displayStatus);
+    $buffer->endElement();
+
+    if (! strncmp($log['host_name'], '_Module_Meta', strlen('_Module_Meta'))) {
+        if (preg_match('/meta_([0-9]*)/', $log['service_description'], $matches)) {
+            try {
+                $statement = $pearDB->prepareQuery(
+                    <<<'SQL'
+                            SELECT meta_name
+                            FROM meta_service
+                            WHERE meta_id = :meta_id
+                        SQL
+                );
+                $pearDB->executePreparedQuery($statement, [':meta_id' => [$matches[1], PDO::PARAM_INT]], true);
+                $meta = $pearDB->fetch($statement);
+                $pearDB->closeQuery($statement);
+
+                $buffer->writeElement('host_name', 'Meta', false);
+                $buffer->writeElement('real_service_name', $log['service_description'], false);
+                $buffer->writeElement('service_description', $meta['meta_name'], false);
+                unset($meta);
+            } catch (CentreonDbException $e) {
+                CentreonLog::create()->error(
+                    CentreonLog::TYPE_BUSINESS_LOG,
+                    'Error while fetching meta_services',
+                    $e->getContext()
+                );
+            }
+        } else {
+            // Log case where meta pattern is not found in service description
+            CentreonLog::create()->info(
+                CentreonLog::TYPE_BUSINESS_LOG,
+                'No meta pattern found in service_description: ' . $log['service_description']
+            );
+
+            // Default output when meta pattern is missing
+            $buffer->writeElement('host_name', $log['host_name'], false);
+            if ($export) {
+                $buffer->writeElement('address', $HostCache[$log['host_name']] ?? '', false);
+            }
+            $buffer->writeElement('service_description', $log['service_description'], false);
+            $buffer->writeElement('real_service_name', $log['service_description'], false);
+        }
+    } else {
+        $buffer->writeElement('host_name', $log['host_name'], false);
+        if ($export) {
+            $buffer->writeElement('address', $HostCache[$log['host_name']] ?? '', false);
+        }
+        $buffer->writeElement('service_description', $log['service_description'], false);
+        $buffer->writeElement('real_service_name', $log['service_description'], false);
+
+        $serviceTimelineRedirectionUri = $useDeprecatedPages
+            ? 'main.php?p=20201&amp;o=svcd&amp;host_name=' . $log['host_name'] . '&amp;service_description='
+            . $log['service_description']
+            : $resourceController->buildServiceUri(
+                $log['host_id'],
+                $log['service_id'],
+                $resourceController::TAB_TIMELINE_NAME
+            );
+
+        $buffer->writeElement(
+            's_timeline_uri',
+            $serviceTimelineRedirectionUri
+        );
+    }
+    $buffer->writeElement('real_name', $log['host_name'], false);
+
+    $hostTimelineRedirectionUri = $useDeprecatedPages
+        ? 'main.php?p=20202&amp;o=hd&amp;host_name=' . $log['host_name']
+        : $resourceController->buildHostUri($log['host_id'], $resourceController::TAB_TIMELINE_NAME);
+
+    $buffer->writeElement(
+        'h_timeline_uri',
+        $hostTimelineRedirectionUri
+    );
+    $buffer->writeElement('class', $tab_class[$cpts % 2]);
+    $buffer->writeElement('poller', $log['instance_name']);
+    $buffer->writeElement('date', $log['ctime']);
+    $buffer->writeElement('time', $log['ctime']);
+    $buffer->writeElement('output', $log['output']);
+    $buffer->writeElement('contact', $log['notification_contact'], false);
+    $buffer->writeElement('contact_cmd', $log['notification_cmd'], false);
+    $buffer->endElement();
+    $cpts++;
+
+    if ($streamsExport && $cpts % 500 === 0) {
+        $buffer->flush();
+    }
+}
+
+// Translation for tables.
+$buffer->startElement('lang');
+$buffer->writeElement('d', _('Day'), 0);
+$buffer->writeElement('t', _('Time'), 0);
+$buffer->writeElement('O', _('Object name'), 0);
+$buffer->writeElement('T', _('Type'), 0);
+$buffer->writeElement('R', _('Retry'), 0);
+$buffer->writeElement('o', _('Output'), 0);
+$buffer->writeElement('c', _('Contact'), 0);
+$buffer->writeElement('C', _('Command'), 0);
+$buffer->writeElement('P', _('Poller'), 0);
+$buffer->writeElement('previousPage', _('Previous page'), 0);
+$buffer->writeElement('nextPage', _('Next page'), 0);
 
 $buffer->endElement();
 $buffer->endElement();
-
-
-/*
- * XML tag
- */
-stristr($_SERVER["HTTP_ACCEPT"], "application/xhtml+xml") ?
-    header("Content-type: application/xhtml+xml") : header("Content-type: text/xml");
-header('Content-Disposition: attachment; filename="eventLogs-' . time() . '.xml"');
 
 $buffer->output();

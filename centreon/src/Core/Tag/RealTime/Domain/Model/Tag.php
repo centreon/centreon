@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,10 +27,10 @@ use Centreon\Domain\Common\Assertion\Assertion;
 
 class Tag
 {
-    public const SERVICE_GROUP_TYPE_ID = 0,
-        HOST_GROUP_TYPE_ID = 1,
-        SERVICE_CATEGORY_TYPE_ID = 2,
-        HOST_CATEGORY_TYPE_ID = 3;
+    public const SERVICE_GROUP_TYPE_ID = 0;
+    public const HOST_GROUP_TYPE_ID = 1;
+    public const SERVICE_CATEGORY_TYPE_ID = 2;
+    public const HOST_CATEGORY_TYPE_ID = 3;
 
     private int $type;
 

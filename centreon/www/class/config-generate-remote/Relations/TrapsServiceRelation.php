@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,11 +22,23 @@
 namespace ConfigGenerateRemote\Relations;
 
 use ConfigGenerateRemote\Abstracts\AbstractObject;
+use Exception;
 
+/**
+ * Class
+ *
+ * @class TrapsServiceRelation
+ * @package ConfigGenerateRemote\Relations
+ */
 class TrapsServiceRelation extends AbstractObject
 {
+    /** @var string */
     protected $table = 'traps_service_relation';
+
+    /** @var string */
     protected $generateFilename = 'traps_service_relation.infile';
+
+    /** @var string[] */
     protected $attributesWrite = [
         'traps_id',
         'service_id',
@@ -34,11 +47,13 @@ class TrapsServiceRelation extends AbstractObject
     /**
      * Add relation
      *
-     * @param integer $trapsId
-     * @param integer $serviceId
+     * @param int $trapsId
+     * @param int $serviceId
+     *
+     * @throws Exception
      * @return void
      */
-    public function addRelation(int $trapsId, int $serviceId)
+    public function addRelation(int $trapsId, int $serviceId): void
     {
         $relation = [
             'traps_id' => $trapsId,

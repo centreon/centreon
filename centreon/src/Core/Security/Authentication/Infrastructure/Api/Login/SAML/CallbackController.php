@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ use Core\Infrastructure\Common\Api\HttpUrlTrait;
 use Core\Security\Authentication\Application\UseCase\Login\{ErrorAclConditionsResponse, Login, LoginRequest, LoginResponse, PasswordExpiredResponse, ThirdPartyLoginForm};
 use FOS\RestBundle\View\View;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 final class CallbackController extends AbstractController
 {
@@ -39,18 +39,18 @@ final class CallbackController extends AbstractController
      * @param Request $request
      * @param Login $useCase
      * @param CallbackPresenter $presenter
-     * @param SessionInterface $session
+     * @param RequestStack $requestStack
      * @param ThirdPartyLoginForm $thirdPartyLoginForm
      *
-     * @return View|null
+     * @return View
      */
     public function __invoke(
         Request $request,
         Login $useCase,
         CallbackPresenter $presenter,
-        SessionInterface $session,
+        RequestStack $requestStack,
         ThirdPartyLoginForm $thirdPartyLoginForm,
-    ): null|View {
+    ): View {
         $samlLoginRequest = LoginRequest::createForSAML((string) $request->getClientIp());
 
         $useCase($samlLoginRequest, $presenter);
@@ -81,12 +81,12 @@ final class CallbackController extends AbstractController
                 if ($response->redirectIsReact()) {
                     return View::createRedirect(
                         $this->getBaseUrl() . $response->getRedirectUri(),
-                        headers: ['Set-Cookie' => 'PHPSESSID=' . $session->getId()]
+                        headers: ['Set-Cookie' => session_name() . '=' . $requestStack->getSession()->getId()]
                     );
                 }
 
                 return View::createRedirect(
-                    $this->getBaseUrl() . '/login',
+                    $this->getBaseUrl() . $response->getRedirectUri(),
                     headers: ['Set-Cookie' => 'REDIRECT_URI=' . $this->getBaseUrl() . $response->getRedirectUri() . ';Max-Age=10']
                 );
 

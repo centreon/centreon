@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Core\Security\ProviderConfiguration\Domain\OpenId\Model;
 
+use App\Shared\Domain\Logging\Attribute\Sensitive;
 use Core\Contact\Domain\Model\ContactGroup;
 use Core\Contact\Domain\Model\ContactTemplate;
 use Core\Security\ProviderConfiguration\Domain\CustomConfigurationInterface;
@@ -33,7 +34,7 @@ use Core\Security\ProviderConfiguration\Domain\Model\AuthorizationRule;
 use Core\Security\ProviderConfiguration\Domain\Model\GroupsMapping;
 use TypeError;
 
-final class CustomConfiguration implements CustomConfigurationInterface, OpenIdCustomConfigurationInterface
+class CustomConfiguration implements CustomConfigurationInterface, OpenIdCustomConfigurationInterface
 {
     public const DEFAULT_LOGIN_CLAIM = 'preferred_username';
     public const AUTHENTICATION_POST = 'client_secret_post';
@@ -66,6 +67,7 @@ final class CustomConfiguration implements CustomConfigurationInterface, OpenIdC
     private ?string $clientId = null;
 
     /** @var string|null */
+    #[Sensitive]
     private ?string $clientSecret = null;
 
     /** @var string|null */
@@ -104,7 +106,7 @@ final class CustomConfiguration implements CustomConfigurationInterface, OpenIdC
     /** @var GroupsMapping */
     private GroupsMapping $groupsMapping;
 
-    private ?string $redirectUrl;
+    private ?string $redirectUrl = null;
 
     /**
      * @param array<string,mixed> $json
@@ -606,11 +608,42 @@ final class CustomConfiguration implements CustomConfigurationInterface, OpenIdC
      *
      * @return CustomConfiguration
      */
-    private function setACLConditions(ACLConditions $aclConditions): self
+    public function setACLConditions(ACLConditions $aclConditions): self
     {
         $this->aclConditions = $aclConditions;
 
         return $this;
+    }
+
+    /**
+     * @throws ConfigurationException
+     *
+     * @return array<string,mixed> $json
+     */
+    public function toArray(): array
+    {
+        return [
+            'client_id' => $this->getClientId(),
+            'auto_import' => $this->isAutoImportEnabled(),
+            'client_secret' => $this->getClientSecret(),
+            'base_url' => $this->getBaseUrl(),
+            'authorization_endpoint' => $this->getAuthorizationEndpoint(),
+            'token_endpoint' => $this->getTokenEndpoint(),
+            'introspection_token_endpoint' => $this->getIntrospectionTokenEndpoint(),
+            'userinfo_endpoint' => $this->getUserInformationEndpoint(),
+            'contact_template' => $this->getContactTemplate(),
+            'email_bind_attribute' => $this->getEmailBindAttribute(),
+            'fullname_bind_attribute' => $this->getUserNameBindAttribute(),
+            'endsession_endpoint' => $this->getEndSessionEndpoint(),
+            'connection_scopes' => $this->getConnectionScopes(),
+            'login_claim' => $this->getLoginClaim(),
+            'authentication_type' => $this->getAuthenticationType(),
+            'verify_peer' => $this->verifyPeer(),
+            'authentication_conditions' => $this->getAuthenticationConditions(),
+            'roles_mapping' => $this->getACLConditions(),
+            'groups_mapping' => $this->getGroupsMapping(),
+            'redirect_url' => $this->getRedirectUrl(),
+        ];
     }
 
     /**
@@ -635,7 +668,7 @@ final class CustomConfiguration implements CustomConfigurationInterface, OpenIdC
             }
         }
 
-        if (! empty($emptyParameters)) {
+        if ($emptyParameters !== []) {
             throw ConfigurationException::missingMandatoryParameters($emptyParameters);
         }
 
@@ -664,7 +697,7 @@ final class CustomConfiguration implements CustomConfigurationInterface, OpenIdC
     private function validateParametersForAutoImport(
         ?ContactTemplate $contactTemplate,
         ?string $emailBindAttribute,
-        ?string $userNameBindAttribute
+        ?string $userNameBindAttribute,
     ): void {
         $missingMandatoryParameters = [];
         if ($contactTemplate === null) {
@@ -676,7 +709,7 @@ final class CustomConfiguration implements CustomConfigurationInterface, OpenIdC
         if (empty($userNameBindAttribute)) {
             $missingMandatoryParameters[] = 'fullname_bind_attribute';
         }
-        if (! empty($missingMandatoryParameters)) {
+        if ($missingMandatoryParameters !== []) {
             throw ConfigurationException::missingAutoImportMandatoryParameters(
                 $missingMandatoryParameters
             );

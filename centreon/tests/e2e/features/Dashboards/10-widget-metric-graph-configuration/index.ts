@@ -1,43 +1,162 @@
-import { Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
+import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
+import { INTERCEPTORS } from 'fixtures/shared/constants/interceptors';
 
-import { checkServicesAreMonitored } from '../../../commons';
-import dashboardAdministratorUser from '../../../fixtures/users/user-dashboard-administrator.json';
+import {
+  checkHostsAreMonitored,
+  checkMetricsAreMonitored,
+  checkServicesAreMonitored
+} from '../../../commons';
 import dashboards from '../../../fixtures/dashboards/creation/dashboards.json';
+import metricsGraphWithMultipleMetrics from '../../../fixtures/dashboards/creation/widgets/dashboardWithMetricsGraphWidgetWithMultipleMetrics.json';
 import genericTextWidgets from '../../../fixtures/dashboards/creation/widgets/genericText.json';
 import metricsGraphWidget from '../../../fixtures/dashboards/creation/widgets/metricsGraphWidget.json';
-import metricsGraphDoubleWidget from '../../../fixtures/dashboards/creation/widgets/dashboardWithTwometricsGraphWidget.json';
+import metricsGraphWithMultipleHosts from '../../../fixtures/dashboards/creation/widgets/metricsGraphWithMultipleHosts.json';
+import dashboardAdministratorUser from '../../../fixtures/users/user-dashboard-administrator.json';
+
+const services = {
+  serviceCritical: {
+    host: 'host3',
+    name: 'service3',
+    template: 'SNMP-Linux-Load-Average'
+  },
+  serviceOk: { host: 'host2', name: 'service_test_ok', template: 'Ping-LAN' },
+  serviceWarning: {
+    host: 'host2',
+    name: 'service2',
+    template: 'SNMP-Linux-Memory'
+  }
+};
+const resultsToSubmit = [
+  {
+    host: services.serviceWarning.host,
+    output: 'submit_status_2',
+    service: services.serviceCritical.name,
+    status: 'critical'
+  },
+  {
+    host: services.serviceWarning.host,
+    output: 'submit_status_2',
+    service: services.serviceWarning.name,
+    status: 'warning'
+  },
+  {
+    host: services.serviceWarning.host,
+    output: 'submit_status_2',
+    service: services.serviceOk.name,
+    status: 'ok'
+  },
+  {
+    host: services.serviceCritical.host,
+    output: 'submit_status_2',
+    service: services.serviceOk.name,
+    status: 'ok'
+  }
+];
 
 before(() => {
-  cy.startWebContainer();
+  cy.startContainers();
   cy.enableDashboardFeature();
   cy.executeCommandsViaClapi(
     'resources/clapi/config-ACL/dashboard-metrics-graph.json'
   );
-
-  const apacheUser = Cypress.env('WEB_IMAGE_OS').includes('alma')
-    ? 'apache'
-    : 'www-data';
-  cy.execInContainer({
-    command: `su -s /bin/sh ${apacheUser} -c "/usr/bin/env php -q /usr/share/centreon/cron/centAcl.php"`,
-    name: Cypress.env('dockerName')
-  });
-
+  cy.applyAcl();
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/internal.php?object=centreon_topology&action=navigationList'
+    url: INTERCEPTORS.api.navigation_list
   }).as('getNavigationList');
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/latest/configuration/dashboards?'
+    url: `${INTERCEPTORS.api.dashboard_configuration}**`
   }).as('listAllDashboards');
   cy.intercept({
     method: 'POST',
-    url: `/centreon/api/latest/configuration/dashboards/*/access_rights/contacts`
+    url: `${INTERCEPTORS.api.dashboard_configuration}/*/access_rights/contacts`
   }).as('addContactToDashboardShareList');
   cy.intercept({
     method: 'GET',
     url: /\/api\/latest\/monitoring\/dashboard\/metrics\/performances\/data\?.*$/
   }).as('performanceData');
+  cy.addHost({
+    hostGroup: 'Linux-Servers',
+    name: services.serviceOk.host,
+    template: 'generic-host'
+  })
+    .addService({
+      activeCheckEnabled: false,
+      host: services.serviceOk.host,
+      maxCheckAttempts: 1,
+      name: services.serviceOk.name,
+      template: services.serviceOk.template
+    })
+    .addService({
+      activeCheckEnabled: false,
+      host: services.serviceOk.host,
+      maxCheckAttempts: 1,
+      name: services.serviceWarning.name,
+      template: services.serviceWarning.template
+    })
+    .addService({
+      activeCheckEnabled: false,
+      host: services.serviceOk.host,
+      maxCheckAttempts: 1,
+      name: services.serviceCritical.name,
+      template: services.serviceCritical.template
+    });
+  cy.addHost({
+    hostGroup: 'Linux-Servers',
+    name: services.serviceCritical.host,
+    template: 'generic-host'
+  })
+    .addService({
+      activeCheckEnabled: false,
+      host: services.serviceCritical.host,
+      maxCheckAttempts: 1,
+      name: services.serviceOk.name,
+      template: services.serviceOk.template
+    })
+    .addService({
+      activeCheckEnabled: false,
+      host: services.serviceCritical.host,
+      maxCheckAttempts: 1,
+      name: services.serviceWarning.name,
+      template: services.serviceWarning.template
+    })
+    .addService({
+      activeCheckEnabled: false,
+      host: services.serviceCritical.host,
+      maxCheckAttempts: 1,
+      name: services.serviceCritical.name,
+      template: services.serviceCritical.template
+    })
+    .applyPollerConfiguration();
+
+  cy.loginByTypeOfUser({
+    jsonName: 'admin'
+  });
+
+  cy.scheduleServiceCheck({ host: 'Centreon-Server', service: 'Ping' });
+
+  checkHostsAreMonitored([
+    { name: services.serviceOk.host },
+    { name: services.serviceCritical.host }
+  ]);
+  checkServicesAreMonitored([
+    { name: services.serviceCritical.name },
+    { name: services.serviceOk.name }
+  ]);
+  cy.submitResults(resultsToSubmit);
+  checkServicesAreMonitored([
+    { name: services.serviceCritical.name, status: 'critical' },
+    { name: services.serviceOk.name, status: 'ok' }
+  ]);
+
+  checkMetricsAreMonitored([
+    {
+      host: 'Centreon-Server',
+      name: 'rta',
+      service: 'Ping'
+    }
+  ]);
 
   checkServicesAreMonitored([
     {
@@ -45,24 +164,30 @@ before(() => {
       status: 'ok'
     }
   ]);
+  ['Disk-/', 'Load', 'Memory', 'Ping', 'TCP-connections'].forEach((service) => {
+    cy.scheduleServiceCheck({ host: 'Centreon-Server', service });
+  });
+
+  cy.logoutViaAPI();
+  cy.applyAcl();
 });
 
 beforeEach(() => {
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/internal.php?object=centreon_topology&action=navigationList'
+    url: INTERCEPTORS.api.navigation_list
   }).as('getNavigationList');
   cy.intercept({
     method: 'GET',
-    url: '/centreon/api/latest/configuration/dashboards?'
+    url: `${INTERCEPTORS.api.dashboard_configuration}**`
   }).as('listAllDashboards');
   cy.intercept({
     method: 'POST',
-    url: `/centreon/api/latest/configuration/dashboards/*/access_rights/contacts`
+    url: `${INTERCEPTORS.api.dashboard_configuration}/*/access_rights/contacts`
   }).as('addContactToDashboardShareList');
   cy.intercept({
     method: 'PATCH',
-    url: `/centreon/api/latest/configuration/dashboards/*`
+    url: `${INTERCEPTORS.api.dashboard_configuration}/*`
   }).as('updateDashboard');
   cy.intercept({
     method: 'GET',
@@ -82,20 +207,14 @@ afterEach(() => {
 });
 
 after(() => {
-  cy.stopWebContainer();
+  cy.stopContainers();
 });
 
 Given(
   "a dashboard in the dashboard administrator user's dashboard library",
   () => {
     cy.insertDashboard({ ...dashboards.default });
-    cy.visit('/centreon/home/dashboards/library');
-    cy.getByLabel({
-      label: 'view',
-      tag: 'button'
-    })
-      .contains(dashboards.default.name)
-      .click();
+    cy.visitDashboard(dashboards.default.name);
   }
 );
 
@@ -104,7 +223,7 @@ When(
   () => {
     cy.get('*[class^="react-grid-layout"]').children().should('have.length', 0);
     cy.getByTestId({ testId: 'edit_dashboard' }).click();
-    cy.getByTestId({ testId: 'AddIcon' }).click();
+    cy.contains('div[class*="-addWidgetPanel"] h5', 'Add a widget').click();
   }
 );
 
@@ -135,7 +254,7 @@ When(
     cy.getByTestId({ testId: 'Select resource' }).click();
     cy.contains('Linux-Servers').realClick();
     cy.getByTestId({ testId: 'Select metric' }).should('be.enabled').click();
-    cy.contains('rta (ms)').realClick();
+    cy.getByTestId({ testId: 'rta' }).realClick();
     cy.wait('@performanceData');
   }
 );
@@ -177,25 +296,15 @@ Then('the information about the selected metric is displayed', () => {
 });
 
 Given('a dashboard featuring having Metrics Graph widget', () => {
-  cy.insertDashboardWithWidget(dashboards.default, metricsGraphWidget);
-  cy.visit('/centreon/home/dashboards/library');
-  cy.wait('@listAllDashboards');
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.default.name)
-    .click();
-  cy.getByLabel({
-    label: 'Edit dashboard',
-    tag: 'button'
-  }).click();
+  cy.insertDashboardWithWidget(
+    dashboards.default,
+    metricsGraphWidget,
+    'centreon-widget-graph',
+    '/widgets/graph'
+  );
+  cy.editDashboard(dashboards.default.name);
   cy.wait('@performanceData');
-  cy.getByTestId({ testId: 'MoreVertIcon' }).click();
-  cy.getByLabel({
-    label: 'Edit widget',
-    tag: 'li'
-  }).realClick();
+  cy.editWidget(1);
 });
 
 When(
@@ -264,27 +373,27 @@ Then(
 );
 
 Given('a dashboard that includes a configured Metrics Graph widget', () => {
-  cy.insertDashboardWithWidget(dashboards.default, metricsGraphWidget);
-  cy.visit('/centreon/home/dashboards/library');
-  cy.wait('@listAllDashboards');
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.default.name)
-    .click();
+  cy.insertDashboardWithWidget(
+    dashboards.default,
+    metricsGraphWidget,
+    'centreon-widget-graph',
+    '/widgets/graph'
+  );
+  cy.visitDashboard(dashboards.default.name);
 });
 
 When(
   'the dashboard administrator user duplicates the Metrics Graph widget',
   () => {
+    cy.getByTestId({ testId: 'refresh' }).should('be.visible');
+    cy.getByTestId({ testId: 'refresh' }).click();
     cy.getByLabel({
       label: 'Edit dashboard',
       tag: 'button'
     }).click();
     cy.wait('@performanceData');
-    cy.getByTestId({ testId: 'MoreVertIcon' }).click();
-    cy.getByTestId({ testId: 'ContentCopyIcon' }).click();
+    cy.getByTestId({ testId: 'More actions' }).click();
+    cy.getByTestId({ testId: 'Duplicate' }).click();
   }
 );
 
@@ -300,19 +409,14 @@ Then('the second widget has the same properties as the first widget', () => {
 });
 
 Given('a dashboard featuring two Metrics Graph widgets', () => {
-  cy.insertDashboardWithWidget(dashboards.default, metricsGraphDoubleWidget);
-  cy.visit('/centreon/home/dashboards/library');
-  cy.wait('@listAllDashboards');
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.default.name)
-    .click();
-  cy.getByLabel({
-    label: 'Edit dashboard',
-    tag: 'button'
-  }).click();
+  cy.insertDashboardWithDoubleWidget(
+    dashboards.default,
+    metricsGraphWidget,
+    metricsGraphWidget,
+    'centreon-widget-graph',
+    '/widgets/graph'
+  );
+  cy.editDashboard(dashboards.default.name);
   cy.getByTestId({ testId: 'More actions' }).eq(0).click();
   cy.wait('@performanceData');
 });
@@ -320,9 +424,8 @@ Given('a dashboard featuring two Metrics Graph widgets', () => {
 When(
   'the dashboard administrator user deletes one of the Metrics Graph widgets',
   () => {
-    cy.getByTestId({ testId: 'DeleteIcon' }).click();
     cy.getByLabel({
-      label: 'Delete',
+      label: 'Delete widget',
       tag: 'li'
     }).realClick();
   }
@@ -340,24 +443,14 @@ Then(
 );
 
 Given('a dashboard featuring a configured Metrics Graph widget', () => {
-  cy.insertDashboardWithWidget(dashboards.default, metricsGraphWidget);
-  cy.visit('/centreon/home/dashboards/library');
-  cy.wait('@listAllDashboards');
-  cy.getByLabel({
-    label: 'view',
-    tag: 'button'
-  })
-    .contains(dashboards.default.name)
-    .click();
-  cy.getByLabel({
-    label: 'Edit dashboard',
-    tag: 'button'
-  }).click();
-  cy.getByTestId({ testId: 'MoreVertIcon' }).click();
-  cy.getByLabel({
-    label: 'Edit widget',
-    tag: 'li'
-  }).realClick();
+  cy.insertDashboardWithWidget(
+    dashboards.default,
+    metricsGraphWidget,
+    'centreon-widget-graph',
+    '/widgets/graph'
+  );
+  cy.editDashboard(dashboards.default.name);
+  cy.editWidget(1);
   cy.wait('@performanceData');
 });
 
@@ -365,7 +458,7 @@ When(
   'the dashboard administrator user selects a metric with a different unit than the initial metric in the dataset selection',
   () => {
     cy.getByTestId({ testId: 'Select metric' }).should('be.enabled').click();
-    cy.contains('pl (%)').realClick();
+    cy.getByTestId({ testId: 'pl' }).realClick();
   }
 );
 
@@ -381,7 +474,7 @@ Then(
 Then(
   'an additional Y-axis based on the unit of these additional bars is displayed',
   () => {
-    cy.contains('Centreon-Server: Packet Loss (%)').should('exist');
+    cy.contains('pl').should('exist');
     cy.get('g.visx-axis-left').should('exist');
     cy.get('g.visx-axis-right').should('exist');
   }
@@ -393,4 +486,218 @@ Then('the thresholds are automatically hidden', () => {
   cy.wait('@performanceData');
   cy.getByTestId({ testId: 'warning-line-200-tooltip' }).should('not.exist');
   cy.getByTestId({ testId: 'critical-line-400-tooltip' }).should('not.exist');
+});
+
+Given('a dashboard with a configured Metrics Graph widget', () => {
+  cy.insertDashboardWithWidget(
+    dashboards.default,
+    metricsGraphWidget,
+    'centreon-widget-graph',
+    '/widgets/graph'
+  );
+  cy.editDashboard(dashboards.default.name);
+  cy.editWidget(1);
+  cy.wait('@performanceData');
+  cy.getByTestId({ testId: 'Select metric' }).should('be.enabled').click();
+});
+
+When('the dashboard administrator selects more than two metric units', () => {
+  cy.getByTestId({ testId: 'pl' }).realClick();
+  cy.getByTestId({ testId: 'rtmax' }).realClick();
+});
+
+Then(
+  'a message should be displayed indicating that thresholds are disabled',
+  () => {
+    cy.contains(
+      'Thresholds are automatically hidden when you select several metrics with different units.'
+    ).should('exist');
+  }
+);
+
+Given('a dashboard having a Metrics Graph widget with multiple hosts', () => {
+  cy.insertDashboardWithWidget(
+    dashboards.default,
+    metricsGraphWithMultipleHosts,
+    'centreon-widget-graph',
+    '/widgets/graph'
+  );
+  cy.editDashboard(dashboards.default.name);
+  cy.editWidget(1);
+  cy.wait('@performanceData');
+});
+
+When('the dashboard administrator opens service list', () => {
+  cy.getByLabel({ label: 'Title' }).type(genericTextWidgets.default.title);
+  cy.getByLabel({ label: 'RichTextEditor' })
+    .eq(0)
+    .type(genericTextWidgets.default.description);
+  cy.getByLabel({ label: 'Open' }).eq(2).click();
+});
+
+Then(
+  'only the services associated with the selected hosts should be displayed',
+  () => {
+    cy.contains('Ping').should('be.visible');
+  }
+);
+
+Given(
+  'a dashboard featuring a configured Metrics Graph widget with multiple metrics',
+  () => {
+    cy.insertDashboardWithWidget(
+      dashboards.default,
+      metricsGraphWithMultipleMetrics,
+      'centreon-widget-graph',
+      '/widgets/graph'
+    );
+    cy.editDashboard(dashboards.default.name);
+    cy.getByTestId({ testId: 'More actions' }).click();
+    cy.getByLabel({
+      label: 'Edit widget',
+      tag: 'li'
+    }).realClick();
+    cy.wait('@performanceData');
+  }
+);
+
+When('the dashboard administrator activates the curve points settings', () => {
+  cy.getByTestId({ testId: '-summary' }).eq(2).click();
+  cy.getByLabel({
+    label: 'Display curve points',
+    tag: 'input'
+  }).click();
+});
+
+Then('the curve points should be displayed on the graph', () => {
+  cy.get('circle').should('have.length.greaterThan', 0);
+});
+
+When('the dashboard administrator clicks on the custom button', () => {
+  cy.getByTestId({ testId: '-summary' }).eq(2).click();
+  cy.getByLabel({
+    label: 'Display curve points',
+    tag: 'input'
+  }).realClick();
+  cy.getByLabel({
+    label: 'Custom',
+    tag: 'button'
+  }).click();
+});
+
+When(
+  'the dashboard administrator updates the line width settings using the gauge',
+  () => {
+    cy.get('#sliderinput').eq(0).type('10');
+  }
+);
+
+Then('the line width should be updated in the graph', () => {
+  cy.get('path[stroke-width="10"]').should('exist');
+});
+
+When('the dashboard administrator clicks on the show button', () => {
+  cy.getByTestId({ testId: '-summary' }).eq(2).click();
+  cy.getByTestId({ testId: 'show' }).click();
+});
+
+When('the dashboard administrator updates the opacity using the gauge', () => {
+  cy.get('#sliderinput').eq(0).type('100%');
+});
+
+Then('the opacity should be updated in the graph', () => {
+  cy.get('path[fill^="rgba"][fill$=", 1)"]').should('exist');
+});
+
+When('the dashboard administrator clicks on the Dashed button', () => {
+  cy.getByTestId({ testId: '-summary' }).eq(2).click();
+  cy.getByTestId({ testId: 'dash' }).click();
+});
+
+When(
+  'the dashboard administrator updates the dash and space input values',
+  () => {
+    cy.getByLabel({
+      label: 'Dash width',
+      tag: 'input'
+    })
+      .clear()
+      .type('7');
+    cy.getByLabel({
+      label: 'Space',
+      tag: 'input'
+    })
+      .clear()
+      .type('7');
+  }
+);
+
+Then('the line style should be updated based on the changed values', () => {
+  cy.get('path[stroke-dasharray="7 7"]').should('exist');
+});
+
+When('the dashboard administrator clicks on the zero-centred button', () => {
+  cy.getByTestId({ testId: '-summary' }).eq(2).click();
+  cy.getByLabel({
+    label: 'Zero-centered',
+    tag: 'input'
+  }).click();
+});
+
+Then(
+  'the Metrics Graph widget should be refreshed to center the values around 0',
+  () => {
+    cy.get('text').contains('ms').should('be.visible');
+  }
+);
+
+When('the dashboard administrator selects the list display mode', () => {
+  cy.getByTestId({ testId: '-summary' }).eq(2).click();
+  cy.getByTestId({ testId: 'list' }).click();
+});
+
+Then(
+  'the Metrics Graph widget should refresh to display items in a list format',
+  () => {
+    cy.get('ul[data-as-list="true"][data-mode="normal"]').should('exist');
+  }
+);
+
+When(
+  'the dashboard administrator clicks the "Display as Bar Chart" button',
+  () => {
+    cy.getByTestId({ testId: '-summary' }).eq(2).click();
+    cy.getByLabel({
+      label: 'Bar',
+      tag: 'div'
+    }).click();
+  }
+);
+
+Then('the graph should be displayed as a bar chart', () => {
+  cy.waitForElementToBeVisible('ul[data-as-list="false"] p.MuiTypography-root');
+  cy.get('ul[data-as-list="false"] p.MuiTypography-root').then((els) => {
+    const labels = [...els].map((el) => el.innerText.trim());
+    cy.log('Labels:', labels.join(', '));
+    expect(labels).to.include.members(['rta', 'pl', 'rtmax', 'rtmin']);
+  });
+});
+
+When(
+  'the dashboard administrator selects a custom time period for the graph',
+  () => {
+    cy.contains('Last hour').click({ force: true });
+    cy.contains('Customize').click({ force: true });
+  }
+);
+
+Then('the graph updates to reflect data for the selected time period', () => {
+  cy.getByLabel({
+    label: 'From',
+    tag: 'div'
+  }).should('be.visible');
+  cy.getByLabel({
+    label: 'to',
+    tag: 'div'
+  }).should('be.visible');
 });

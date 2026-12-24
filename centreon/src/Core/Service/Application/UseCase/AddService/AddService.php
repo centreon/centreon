@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,9 +33,18 @@ use Core\Application\Common\UseCase\ConflictResponse;
 use Core\Application\Common\UseCase\ErrorResponse;
 use Core\Application\Common\UseCase\ForbiddenResponse;
 use Core\Application\Common\UseCase\InvalidArgumentResponse;
+use Core\Command\Application\Exception\CommandException;
+use Core\Command\Application\Repository\ReadCommandRepositoryInterface;
+use Core\Command\Domain\Model\Command;
 use Core\CommandMacro\Application\Repository\ReadCommandMacroRepositoryInterface;
 use Core\CommandMacro\Domain\Model\CommandMacro;
 use Core\CommandMacro\Domain\Model\CommandMacroType;
+use Core\Common\Application\Repository\ReadVaultRepositoryInterface;
+use Core\Common\Application\Repository\WriteVaultRepositoryInterface;
+use Core\Common\Application\UseCase\VaultTrait;
+use Core\Common\Application\VaultEligibilityService;
+use Core\Common\Infrastructure\Repository\AbstractVaultRepository;
+use Core\Contact\Domain\AdminResolver;
 use Core\Macro\Application\Repository\ReadServiceMacroRepositoryInterface;
 use Core\Macro\Application\Repository\WriteServiceMacroRepositoryInterface;
 use Core\Macro\Domain\Model\Macro;
@@ -44,9 +53,11 @@ use Core\Macro\Domain\Model\MacroManager;
 use Core\MonitoringServer\Application\Repository\ReadMonitoringServerRepositoryInterface;
 use Core\MonitoringServer\Application\Repository\WriteMonitoringServerRepositoryInterface;
 use Core\Security\AccessGroup\Application\Repository\ReadAccessGroupRepositoryInterface;
+use Core\Security\AccessGroup\Application\Repository\WriteAccessGroupRepositoryInterface;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
 use Core\Service\Application\Exception\ServiceException;
 use Core\Service\Application\Repository\ReadServiceRepositoryInterface;
+use Core\Service\Application\Repository\WriteRealTimeServiceRepositoryInterface;
 use Core\Service\Application\Repository\WriteServiceRepositoryInterface;
 use Core\Service\Domain\Model\NewService;
 use Core\Service\Domain\Model\Service;
@@ -58,13 +69,15 @@ use Core\ServiceGroup\Application\Repository\ReadServiceGroupRepositoryInterface
 use Core\ServiceGroup\Application\Repository\WriteServiceGroupRepositoryInterface;
 use Core\ServiceGroup\Domain\Model\ServiceGroup;
 use Core\ServiceGroup\Domain\Model\ServiceGroupRelation;
+use Core\ServiceTemplate\Application\Repository\ReadServiceTemplateRepositoryInterface;
 
 final class AddService
 {
     use LoggerTrait;
+    use VaultTrait;
 
     /** @var AccessGroup[] */
-    private array $accessGroups;
+    private array $accessGroups = [];
 
     public function __construct(
         private readonly ReadMonitoringServerRepositoryInterface $readMonitoringServerRepository,
@@ -84,7 +97,16 @@ final class AddService
         private readonly OptionService $optionService,
         private readonly ContactInterface $user,
         private readonly bool $isCloudPlatform,
+        private readonly WriteVaultRepositoryInterface $writeVaultRepository,
+        private readonly ReadVaultRepositoryInterface $readVaultRepository,
+        private readonly VaultEligibilityService $vaultEligibilityService,
+        private readonly WriteRealTimeServiceRepositoryInterface $writeRealTimeServiceRepository,
+        private readonly ReadCommandRepositoryInterface $readCommandRepository,
+        private readonly WriteAccessGroupRepositoryInterface $writeAccessGroupRepository,
+        private readonly AdminResolver $adminResolver,
+        private readonly ReadServiceTemplateRepositoryInterface $readServiceTemplateRepository,
     ) {
+        $this->writeVaultRepository->setCustomPath(AbstractVaultRepository::SERVICE_VAULT_PATH);
     }
 
     /**
@@ -106,13 +128,21 @@ final class AddService
                 return;
             }
 
-            if (! $this->user->isAdmin()) {
+            if (! $this->adminResolver->isAdmin($this->user)) {
                 $this->accessGroups = $this->readAccessGroupRepository->findByContact($this->user);
                 $this->validation->accessGroups = $this->accessGroups;
             }
 
             $this->assertParameters($request);
             $newServiceId = $this->createService($request);
+
+            if ($this->accessGroups !== []) {
+                $this->writeRealTimeServiceRepository->addServiceToResourceAcls(
+                    $request->hostId,
+                    $newServiceId,
+                    $this->accessGroups
+                );
+            }
 
             $this->info('New service created', ['service_id' => $newServiceId]);
             $service = $this->readServiceRepository->findById($newServiceId);
@@ -123,7 +153,7 @@ final class AddService
 
                 return;
             }
-            if ($this->user->isAdmin()) {
+            if ($this->adminResolver->isAdmin($this->user)) {
                 $serviceCategories = $this->readServiceCategoryRepository->findByService($newServiceId);
                 $serviceGroups = $this->readServiceGroupRepository->findByService($newServiceId);
             } else {
@@ -192,6 +222,23 @@ final class AddService
                 );
             }
             $this->info('Add the macro ' . $macro->getName());
+
+            if ($this->vaultEligibilityService->shouldUseVault() && $macro->isPassword() === true) {
+                $vaultPaths = $this->writeVaultRepository->upsert(
+                    $this->uuid ?? null,
+                    ['_SERVICE' . $macro->getName() => $macro->getValue()],
+                );
+                $vaultPath = $vaultPaths['_SERVICE' . $macro->getName()];
+
+                $this->uuid ??= $this->getUuidFromPath($vaultPath);
+
+                $inVaultMacro = new Macro($macro->getId(), $macro->getOwnerId(), $macro->getName(), $vaultPath);
+                $inVaultMacro->setDescription($macro->getDescription());
+                $inVaultMacro->setIsPassword($macro->isPassword());
+                $inVaultMacro->setOrder($macro->getOrder());
+                $macro = $inVaultMacro;
+            }
+
             $this->writeServiceMacroRepository->add($macro);
         }
     }
@@ -206,6 +253,16 @@ final class AddService
      */
     private function createNewService(AddServiceRequest $request): NewService
     {
+        if ($request->commandId !== null) {
+            $command = $this->readCommandRepository->findById($request->commandId);
+            if ($command === null) {
+                throw CommandException::errorWhileRetrieving();
+            }
+            if ($command->isCentreonMonitoringAgentCommand()) {
+                $request->checkFreshness = 1;
+                $request->freshnessThreshold = Command::CENTREON_MONITORING_AGENT_FRESHNESS_THRESHOLD;
+            }
+        }
         $inheritanceMode = $this->optionService->findSelectedOptions(['inheritance_mode']);
         $inheritanceMode = isset($inheritanceMode[0])
             ? (int) $inheritanceMode[0]->getValue()
@@ -222,7 +279,7 @@ final class AddService
      */
     private function linkServiceToServiceCategories(int $serviceId, AddServiceRequest $request): void
     {
-        if (empty($request->serviceCategories)) {
+        if ($request->serviceCategories === []) {
 
             return;
         }
@@ -242,7 +299,7 @@ final class AddService
      */
     private function linkServiceToServiceGroups(int $serviceId, AddServiceRequest $request): void
     {
-        if (empty($request->serviceGroups)) {
+        if ($request->serviceGroups === []) {
 
             return;
         }
@@ -319,7 +376,7 @@ final class AddService
         $response->acknowledgementTimeout = $service->getAcknowledgementTimeout();
         $response->geoCoords = $service->getGeoCoords()?->__toString();
         $response->macros = array_map(
-            fn(Macro $macro): MacroDto => new MacroDto(
+            fn (Macro $macro): MacroDto => new MacroDto(
                 $macro->getName(),
                 $macro->getValue(),
                 $macro->isPassword(),
@@ -329,12 +386,12 @@ final class AddService
         );
 
         $response->categories = array_map(
-            fn(ServiceCategory $category) => ['id' => $category->getId(), 'name' => $category->getName()],
+            fn (ServiceCategory $category) => ['id' => $category->getId(), 'name' => $category->getName()],
             $serviceCategories
         );
 
         $response->groups = array_map(
-            fn(array $group) => [
+            fn (array $group) => [
                 'id' => $group['serviceGroup']->getId(),
                 'name' => $group['serviceGroup']->getName(),
             ],
@@ -385,15 +442,19 @@ final class AddService
         $newServiceTemplate = $this->createNewService($request);
         $this->storageEngine->startTransaction();
         try {
+
             $newServiceId = $this->writeServiceRepository->add($newServiceTemplate);
             $this->addMacros($newServiceId, $request);
             $this->linkServiceToServiceCategories($newServiceId, $request);
             $this->linkServiceToServiceGroups($newServiceId, $request);
 
-            if (($monitoringServer = $this->readMonitoringServerRepository->findByHost($request->hostId)))
-            {
+            if (($monitoringServer = $this->readMonitoringServerRepository->findByHost($request->hostId))) {
                 $this->writeMonitoringServerRepository->notifyConfigurationChange($monitoringServer->getId());
             }
+
+            $this->adminResolver->isAdmin($this->user)
+                ? $this->writeAccessGroupRepository->updateAclResourcesFlag()
+                : $this->writeAccessGroupRepository->updateAclGroupsFlag($this->accessGroups);
 
             $this->storageEngine->commitTransaction();
 
@@ -431,15 +492,80 @@ final class AddService
 
         /** @var array<string,CommandMacro> $commandMacros */
         $commandMacros = [];
-        if ($checkCommandId !== null) {
+        $effectiveCommandId = $checkCommandId ?? $this->findInheritedCommandId($inheritanceLine);
+        if ($effectiveCommandId !== null) {
             $existingCommandMacros = $this->readCommandMacroRepository->findByCommandIdAndType(
-                $checkCommandId,
+                $effectiveCommandId,
                 CommandMacroType::Service
             );
 
             $commandMacros = MacroManager::resolveInheritanceForCommandMacro($existingCommandMacros);
         }
 
-        return [$inheritedMacros, $commandMacros];
+        return [
+            $this->vaultEligibilityService->shouldUseVault()
+                ? $this->retrieveMacrosVaultValues($inheritedMacros)
+                : $inheritedMacros,
+            $commandMacros,
+        ];
+    }
+
+    /**
+     * Return the command ID of the first ancestor service template that defines one.
+     *
+     * @param int[] $inheritanceLine
+     *
+     * @throws \Throwable
+     *
+     * @return int|null
+     */
+    private function findInheritedCommandId(array $inheritanceLine): ?int
+    {
+        if ($inheritanceLine === []) {
+            return null;
+        }
+        $templates = $this->readServiceTemplateRepository->findByIds(...$inheritanceLine);
+        $indexed = [];
+        foreach ($templates as $template) {
+            $indexed[$template->getId()] = $template;
+        }
+        foreach ($inheritanceLine as $parentId) {
+            if (isset($indexed[$parentId]) && $indexed[$parentId]->getCommandId() !== null) {
+                return $indexed[$parentId]->getCommandId();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string,Macro> $macros
+     *
+     * @throws \Throwable
+     *
+     * @return array<string,Macro>
+     */
+    private function retrieveMacrosVaultValues(array $macros): array
+    {
+        $updatedMacros = [];
+        foreach ($macros as $key => $macro) {
+            if ($macro->isPassword() === false) {
+                $updatedMacros[$key] = $macro;
+                continue;
+            }
+
+            $vaultData = $this->readVaultRepository->findFromPath($macro->getValue());
+            $vaultKey = '_SERVICE' . $macro->getName();
+            if (isset($vaultData[$vaultKey])) {
+                $inVaultMacro = new Macro($macro->getId(), $macro->getOwnerId(), $macro->getName(), $vaultData[$vaultKey]);
+                $inVaultMacro->setDescription($macro->getDescription());
+                $inVaultMacro->setIsPassword($macro->isPassword());
+                $inVaultMacro->setOrder($macro->getOrder());
+
+                $updatedMacros[$key] = $inVaultMacro;
+            }
+        }
+
+        return $updatedMacros;
     }
 }

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,12 +26,15 @@ namespace Tests\Core\Dashboard\Domain\Model;
 use Centreon\Domain\Common\Assertion\AssertionException;
 use Core\Dashboard\Domain\Model\Dashboard;
 use Core\Dashboard\Domain\Model\NewDashboard;
+use Core\Dashboard\Domain\Model\Refresh;
 
 beforeEach(function (): void {
     $this->createDashboard = static function (array $fields = []): NewDashboard {
+        $refresh = new Refresh(Refresh\RefreshType::Global, null);
         $dashboard = new NewDashboard(
             $fields['name'] ?? 'dashboard-name',
-            $fields['created_by'] ?? 2
+            $fields['created_by'] ?? 2,
+            $refresh
         );
         $dashboard->setDescription($fields['description'] ?? 'dashboard-description');
         $dashboard->setUpdatedBy($fields['updated_by'] ?? 3);
@@ -56,7 +59,7 @@ it('should return properly set dashboard instance', function (): void {
 
 it(
     'should throw an exception when dashboard name is an empty string',
-    fn() => ($this->createDashboard)(['name' => ''])
+    fn () => ($this->createDashboard)(['name' => ''])
 )->throws(
     AssertionException::class,
     AssertionException::notEmptyString('NewDashboard::name')->getMessage()
@@ -109,7 +112,7 @@ foreach (
     $tooLong = str_repeat('a', $length + 1);
     it(
         "should throw an exception when dashboard {$field} is too long",
-        fn() => ($this->createDashboard)([$field => $tooLong])
+        fn () => ($this->createDashboard)([$field => $tooLong])
     )->throws(
         AssertionException::class,
         AssertionException::maxLength($tooLong, $length + 1, $length, "NewDashboard::{$field}")->getMessage()
@@ -126,10 +129,9 @@ foreach (
 ) {
     it(
         "should throw an exception when dashboard {$field} is not a positive integer",
-        fn() => ($this->createDashboard)([$field => 0])
+        fn () => ($this->createDashboard)([$field => 0])
     )->throws(
         AssertionException::class,
         AssertionException::positiveInt(0, 'NewDashboard::' . $propertyName)->getMessage()
     );
 }
-

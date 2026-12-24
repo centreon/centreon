@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,13 +31,13 @@ use Core\MonitoringServer\Model\MonitoringServer;
 
 class NewServiceTemplate
 {
-    public const MAX_NAME_LENGTH = 255,
-                 MAX_ALIAS_LENGTH = 255,
-                 MAX_COMMENT_LENGTH = 65535,
-                 MAX_NOTES_LENGTH = 65535,
-                 MAX_NOTES_URL_LENGTH = 65535,
-                 MAX_ACTION_URL_LENGTH = 65535,
-                 MAX_ICON_ALT_LENGTH = 200;
+    public const MAX_NAME_LENGTH = 255;
+    public const MAX_ALIAS_LENGTH = 255;
+    public const MAX_COMMENT_LENGTH = 65535;
+    public const MAX_NOTES_LENGTH = 65535;
+    public const MAX_NOTES_URL_LENGTH = 65535;
+    public const MAX_ACTION_URL_LENGTH = 65535;
+    public const MAX_ICON_ALT_LENGTH = 200;
 
     protected string $className;
 

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,11 +28,11 @@ use Core\Domain\Configuration\TimePeriod\Model\TimePeriod;
 
 class HostNotification implements NotificationInterface
 {
-    public const EVENT_HOST_RECOVERY = 'RECOVERY',
-                 EVENT_HOST_SCHEDULED_DOWNTIME = 'SCHEDULED_DOWNTIME',
-                 EVENT_HOST_FLAPPING = 'FLAPPING',
-                 EVENT_HOST_DOWN = 'DOWN',
-                 EVENT_HOST_UNREACHABLE = 'UNREACHABLE';
+    public const EVENT_HOST_RECOVERY = 'RECOVERY';
+    public const EVENT_HOST_SCHEDULED_DOWNTIME = 'SCHEDULED_DOWNTIME';
+    public const EVENT_HOST_FLAPPING = 'FLAPPING';
+    public const EVENT_HOST_DOWN = 'DOWN';
+    public const EVENT_HOST_UNREACHABLE = 'UNREACHABLE';
     public const HOST_EVENTS = [
         self::EVENT_HOST_DOWN,
         self::EVENT_HOST_FLAPPING,
@@ -48,7 +48,7 @@ class HostNotification implements NotificationInterface
      * @param TimePeriod $timePeriod
      */
     public function __construct(
-        private TimePeriod $timePeriod
+        private TimePeriod $timePeriod,
     ) {
     }
 

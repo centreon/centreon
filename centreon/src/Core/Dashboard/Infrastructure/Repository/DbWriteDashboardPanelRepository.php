@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,12 +24,12 @@ declare(strict_types=1);
 namespace Core\Dashboard\Infrastructure\Repository;
 
 use Centreon\Domain\Log\LoggerTrait;
+use Centreon\Domain\Repository\RepositoryException;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
 use Core\Dashboard\Application\Repository\WriteDashboardPanelRepositoryInterface;
 use Core\Dashboard\Domain\Model\DashboardPanel;
 use Core\Dashboard\Domain\Model\NewDashboardPanel;
-use Core\Infrastructure\Common\Repository\RepositoryException;
 
 class DbWriteDashboardPanelRepository extends AbstractRepositoryDRB implements WriteDashboardPanelRepositoryInterface
 {
@@ -140,7 +140,7 @@ class DbWriteDashboardPanelRepository extends AbstractRepositoryDRB implements W
     private function bindValuesOfPanel(
         \PDOStatement $statement,
         int $dashboardId,
-        DashboardPanel|NewDashboardPanel $panel
+        DashboardPanel|NewDashboardPanel $panel,
     ): void {
         $statement->bindValue(':dashboard_id', $dashboardId, \PDO::PARAM_INT);
         $statement->bindValue(':name', $panel->getName(), \PDO::PARAM_STR);
@@ -150,7 +150,7 @@ class DbWriteDashboardPanelRepository extends AbstractRepositoryDRB implements W
         $statement->bindValue(':layout_height', $panel->getLayoutHeight(), \PDO::PARAM_INT);
         $statement->bindValue(':layout_min_width', $panel->getLayoutMinWidth(), \PDO::PARAM_INT);
         $statement->bindValue(':layout_min_height', $panel->getLayoutMinHeight(), \PDO::PARAM_INT);
-        $statement->bindValue(':widget_type', $panel->getWidgetType(), \PDO::PARAM_INT);
+        $statement->bindValue(':widget_type', $panel->getWidgetType(), \PDO::PARAM_STR);
         $statement->bindValue(':widget_settings', $this->encodeToJson($panel->getWidgetSettings()));
 
         if ($panel instanceof DashboardPanel) {

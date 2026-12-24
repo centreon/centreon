@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,10 +31,12 @@ use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
 use Core\Common\Infrastructure\Repository\AbstractRepositoryRDB;
 use Core\Common\Infrastructure\Repository\RepositoryTrait;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Dashboard\Application\Repository\ReadDashboardRepositoryInterface;
 use Core\Dashboard\Domain\Model\Dashboard;
 use Core\Dashboard\Domain\Model\Refresh;
 use Core\Dashboard\Infrastructure\Model\RefreshTypeConverter;
+use Core\Media\Domain\Model\Media;
 use Utility\SqlConcatenator;
 
 /**
@@ -49,15 +51,100 @@ use Utility\SqlConcatenator;
  *     refresh_type: string,
  *     refresh_interval: ?int
  * }
+ * @phpstan-type _DashboardThumbnailSet array{
+ *     dashboard_id: int,
+ *     id: int,
+ *     name: string,
+ *     directory: string,
+ * }
  */
 class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDashboardRepositoryInterface
 {
     use LoggerTrait;
     use RepositoryTrait;
+    use SqlMultipleBindTrait;
 
     public function __construct(DatabaseConnection $db)
     {
         $this->db = $db;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findThumbnailByDashboardId(int $dashboardId): ?Media
+    {
+        $query = <<<'SQL'
+                SELECT
+                    images.img_id AS `id`,
+                    images.img_path AS `name`,
+                    directories.dir_name AS `directory`
+                FROM `:db`.view_img images
+                LEFT JOIN `:db`.dashboard_thumbnail_relation dtr
+                    ON dtr.img_id = images.img_id
+                LEFT JOIN `:db`.view_img_dir_relation idr
+                    ON idr.img_img_id = dtr.img_id
+                LEFT JOIN `:db`.view_img_dir directories
+                    ON directories.dir_id = idr.dir_dir_parent_id
+                WHERE dtr.dashboard_id = :dashboardId
+            SQL;
+
+        $statement = $this->db->prepare($this->translateDbName($query));
+        $statement->bindValue(':dashboardId', $dashboardId, \PDO::PARAM_INT);
+
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        /** @var null|false|_DashboardThumbnailSet $data */
+        $data = $statement->fetch(\PDO::FETCH_ASSOC);
+
+        return $data ? $this->createThumbnailFromArray($data) : null;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findThumbnailsByDashboardIds(array $dashboardIds): array
+    {
+        $thumbnails = [];
+
+        if ($dashboardIds === []) {
+            return $thumbnails;
+        }
+
+        [$bindValues, $bindQuery] = $this->createMultipleBindQuery($dashboardIds, ':dashboard');
+
+        $query = <<<SQL
+                SELECT
+                    images.img_id AS `id`,
+                    images.img_path AS `name`,
+                    directories.dir_name AS `directory`,
+                    dtr.dashboard_id
+                FROM `:db`.view_img images
+                LEFT JOIN `:db`.dashboard_thumbnail_relation dtr
+                    ON dtr.img_id = images.img_id
+                LEFT JOIN `:db`.view_img_dir_relation idr
+                    ON idr.img_img_id = dtr.img_id
+                LEFT JOIN `:db`.view_img_dir directories
+                    ON directories.dir_id = idr.dir_dir_parent_id
+                WHERE dtr.dashboard_id IN ({$bindQuery})
+            SQL;
+
+        $statement = $this->db->prepare($this->translateDbName($query));
+
+        foreach ($bindValues as $index => $value) {
+            $statement->bindValue($index, $value, \PDO::PARAM_INT);
+        }
+
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        foreach ($statement as $record) {
+            /** @var _DashboardThumbnailSet $record */
+            $thumbnails[(int) $record['dashboard_id']] = $this->createThumbnailFromArray($record);
+        }
+
+        return $thumbnails;
     }
 
     /**
@@ -200,7 +287,7 @@ class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDas
      * @inheritDoc
      */
     public function findByRequestParameter(
-        ?RequestParametersInterface $requestParameters
+        ?RequestParametersInterface $requestParameters,
     ): array {
         return $this->findDashboards(
             $this->getFindDashboardConcatenator(null),
@@ -213,7 +300,7 @@ class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDas
      */
     public function findByRequestParameterAndContact(
         ?RequestParametersInterface $requestParameters,
-        ContactInterface $contact
+        ContactInterface $contact,
     ): array {
         return $this->findDashboards(
             $this->getFindDashboardConcatenator($contact->getId()),
@@ -230,7 +317,7 @@ class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDas
         foreach ($ids as $key => $id) {
             $bind[':id_' . $key] = $id;
         }
-        if ([] === $bind) {
+        if ($bind === []) {
             return [];
         }
 
@@ -277,7 +364,7 @@ class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDas
         foreach ($dashboardIds as $key => $id) {
             $bind[':id_' . $key] = $id;
         }
-        if ([] === $bind) {
+        if ($bind === []) {
             return [];
         }
 
@@ -323,6 +410,22 @@ class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDas
     }
 
     /**
+     * @param _DashboardThumbnailSet $record
+     *
+     * @return Media
+     */
+    private function createThumbnailFromArray(array $record): Media
+    {
+        return new Media(
+            (int) $record['id'],
+            $record['name'],
+            $record['directory'],
+            comment: null,
+            data: null
+        );
+    }
+
+    /**
      * @param SqlConcatenator $concatenator
      * @param RequestParametersInterface|null $requestParameters
      *
@@ -332,14 +435,24 @@ class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDas
      */
     private function findDashboards(
         SqlConcatenator $concatenator,
-        ?RequestParametersInterface $requestParameters
+        ?RequestParametersInterface $requestParameters,
     ): array {
         // If we use RequestParameters
         $sqlTranslator = $requestParameters ? new SqlRequestParametersTranslator($requestParameters) : null;
         $sqlTranslator?->setConcordanceArray([
             'id' => 'd.id',
             'name' => 'd.name',
+            'created_at' => 'd.created_at',
+            'updated_at' => 'd.updated_at',
+            'created_by' => 'c.contact_name',
         ]);
+
+        $concatenator->appendJoins(
+            <<<'SQL'
+                LEFT JOIN contact c
+                ON d.created_by = c.contact_id
+                SQL
+        );
 
         // Update the SQL string builder with the RequestParameters through SqlRequestParametersTranslator
         $sqlTranslator?->translateForConcatenator($concatenator);
@@ -439,10 +552,9 @@ class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDas
      */
     private function createDashboardFromArray(array $result): Dashboard
     {
-        return new Dashboard(
+        $dashboard = new Dashboard(
             id: $result['id'],
             name: $result['name'],
-            description: (string) $result['description'],
             createdBy: $result['created_by'],
             updatedBy: $result['updated_by'],
             createdAt: $this->timestampToDateTimeImmutable($result['created_at']),
@@ -452,5 +564,11 @@ class DbReadDashboardRepository extends AbstractRepositoryRDB implements ReadDas
                 $result['refresh_interval'],
             )
         );
+
+        if ($result['description'] !== null) {
+            $dashboard->setDescription($result['description']);
+        }
+
+        return $dashboard;
     }
 }

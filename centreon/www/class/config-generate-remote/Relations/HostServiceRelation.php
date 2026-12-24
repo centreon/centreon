@@ -1,12 +1,13 @@
 <?php
+
 /*
- * Copyright 2005 - 2019 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,11 +22,20 @@
 namespace ConfigGenerateRemote\Relations;
 
 use ConfigGenerateRemote\Abstracts\AbstractObject;
+use Exception;
 
+/**
+ * Class
+ *
+ * @class HostServiceRelation
+ * @package ConfigGenerateRemote\Relations
+ */
 class HostServiceRelation extends AbstractObject
 {
     protected $table = 'host_service_relation';
+
     protected $generateFilename = 'host_service_relation.infile';
+
     protected $attributesWrite = [
         'host_host_id',
         'hostgroup_hg_id',
@@ -35,11 +45,13 @@ class HostServiceRelation extends AbstractObject
     /**
      * Add relation between host and service
      *
-     * @param integer $hostId
-     * @param integer $serviceId
+     * @param int $hostId
+     * @param int $serviceId
+     *
+     * @throws Exception
      * @return void
      */
-    public function addRelationHostService(int $hostId, int $serviceId)
+    public function addRelationHostService(int $hostId, int $serviceId): void
     {
         $relation = [
             'host_host_id' => $hostId,
@@ -51,8 +63,8 @@ class HostServiceRelation extends AbstractObject
     /**
      * Add relation between hostgroup and service
      *
-     * @param integer $hgId
-     * @param integer $serviceId
+     * @param int $hgId
+     * @param int $serviceId
      * @return void
      */
     public function addRelationHgService(int $hgId, int $serviceId)

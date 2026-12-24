@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Copyright 2005 - 2023 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@ namespace Core\Service\Infrastructure\Repository;
 
 use Assert\AssertionFailedException;
 use Centreon\Domain\Log\LoggerTrait;
+use Centreon\Domain\Repository\RepositoryException;
 use Centreon\Domain\RequestParameters\Interfaces\RequestParametersInterface;
 use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
@@ -32,6 +33,7 @@ use Core\Common\Domain\SimpleEntity;
 use Core\Common\Domain\TrimmedString;
 use Core\Common\Domain\YesNoDefault;
 use Core\Common\Infrastructure\Repository\AbstractRepositoryRDB;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Common\Infrastructure\RequestParameters\Normalizer\BoolToEnumNormalizer;
 use Core\Domain\Common\GeoCoords;
 use Core\Security\AccessGroup\Domain\Model\AccessGroup;
@@ -41,6 +43,8 @@ use Core\Service\Domain\Model\Service;
 use Core\Service\Domain\Model\ServiceInheritance;
 use Core\Service\Domain\Model\ServiceLight;
 use Core\Service\Domain\Model\ServiceNamesByHost;
+use Core\Service\Domain\Model\ServiceRelation;
+use Core\ServiceCategory\Infrastructure\Repository\ServiceCategoryRepositoryTrait;
 use Core\ServiceGroup\Domain\Model\ServiceGroupRelation;
 use Utility\SqlConcatenator;
 
@@ -96,6 +100,8 @@ use Utility\SqlConcatenator;
 class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServiceRepositoryInterface
 {
     use LoggerTrait;
+    use ServiceCategoryRepositoryTrait;
+    use SqlMultipleBindTrait;
 
     /**
      * @param DatabaseConnection $db
@@ -112,7 +118,7 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
     {
         $this->debug('Check existence of services', ['service_ids' => $serviceIds]);
 
-        if ([] === $serviceIds) {
+        if ($serviceIds === []) {
             return [];
         }
 
@@ -151,30 +157,76 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
      */
     public function exists(int $serviceId): bool
     {
-        $concatenator = $this->getServiceRequestConcatenator();
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<'SQL'
+                SELECT 1
+                FROM `:db`.`service` s
+                WHERE s.`service_id` = :service_id
+                AND s.`service_register` = '1'
+                SQL
+        ));
+        $statement->bindValue(':service_id', $serviceId, \PDO::PARAM_INT);
+        $statement->execute();
 
-        return $this->existsService($concatenator, $serviceId);
+        return (bool) $statement->fetchColumn();
     }
 
     /**
      * @inheritDoc
      */
-    public function existsByAccessGroups(int $serviceId, array $accessGroups): bool
+    public function existsByAccessGroups(int $serviceId, array $accessGroups, ?int $hostId = null): bool
     {
-        if (empty($accessGroups)) {
+        if ($accessGroups === []) {
             $this->debug('Access groups array empty');
 
             return false;
         }
 
         $accessGroupIds = array_map(
-            static fn(AccessGroup $accessGroup) => $accessGroup->getId(),
+            static fn (AccessGroup $accessGroup) => $accessGroup->getId(),
             $accessGroups
         );
 
-        $concatenator = $this->getServiceRequestConcatenator($accessGroupIds);
+        $bindValuesArray = [];
+        foreach ($accessGroupIds as $index => $id) {
+            $bindValuesArray[':access_group_id_' . $index] = $id;
+        }
+        $bindParamsAsString = implode(',', array_keys($bindValuesArray));
 
-        return $this->existsService($concatenator, $serviceId);
+        $subRequest = $this->generateServiceCategoryAclSubRequest($accessGroupIds);
+        $categoryAcls = empty($subRequest)
+            ? ''
+            : <<<SQL
+                AND scr.sc_id IN ({$subRequest})
+                SQL;
+
+        $hostFilter = $hostId === null ? '' : 'AND acl.`host_id` = :host_id';
+
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<SQL
+                SELECT 1
+                FROM `:db`.`service` s
+                LEFT JOIN `:db`.`service_categories_relation` scr
+                    ON scr.`service_service_id` = s.`service_id`
+                JOIN `:dbstg`.`centreon_acl` acl
+                    ON s.`service_id` = acl.`service_id`
+                WHERE acl.`group_id` IN ({$bindParamsAsString})
+                    {$hostFilter}
+                    AND s.`service_id` = :service_id
+                    {$categoryAcls}
+                SQL
+        ));
+        $statement->bindValue(':service_id', $serviceId, \PDO::PARAM_INT);
+        if ($hostId !== null) {
+            $statement->bindValue(':host_id', $hostId, \PDO::PARAM_INT);
+        }
+        foreach ($bindValuesArray as $bindParam => $bindValue) {
+            $statement->bindValue($bindParam, $bindValue, \PDO::PARAM_INT);
+        }
+
+        $statement->execute();
+
+        return (bool) $statement->fetchColumn();
     }
 
     /**
@@ -182,15 +234,16 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
      */
     public function findMonitoringServerId(int $serviceId): int
     {
-        $request = $this->translateDbName(<<<'SQL'
-            SELECT id
-            FROM `:db`.`nagios_server` ns
-            INNER JOIN `:db`.`ns_host_relation` nshr
-                ON nshr.nagios_server_id = ns.id
-            INNER JOIN `:db`.`host_service_relation` hsr
-                ON hsr.host_host_id = nshr.host_host_id
-            WHERE hsr.service_service_id = :service_id
-            SQL
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT id
+                FROM `:db`.`nagios_server` ns
+                INNER JOIN `:db`.`ns_host_relation` nshr
+                    ON nshr.nagios_server_id = ns.id
+                INNER JOIN `:db`.`host_service_relation` hsr
+                    ON hsr.host_host_id = nshr.host_host_id
+                WHERE hsr.service_service_id = :service_id
+                SQL
         );
         $statement = $this->db->prepare($request);
         $statement->bindValue(':service_id', $serviceId, \PDO::PARAM_INT);
@@ -204,14 +257,80 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
      */
     public function findServiceIdsLinkedToHostId(int $hostId): array
     {
-        $request = $this->translateDbName(<<<'SQL'
-            SELECT service.service_id
-            FROM `:db`.service
-            INNER JOIN `:db`.host_service_relation hsr
-                ON hsr.service_service_id = service.service_id
-            WHERE hsr.host_host_id = :host_id
-                AND service.service_register = '1'
-            SQL
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT service.service_id
+                FROM `:db`.service
+                INNER JOIN `:db`.host_service_relation hsr
+                    ON hsr.service_service_id = service.service_id
+                WHERE hsr.host_host_id = :host_id
+                    AND service.service_register = '1'
+                SQL
+        );
+
+        $statement = $this->db->prepare($request);
+        $statement->bindValue(':host_id', $hostId, \PDO::PARAM_INT);
+        $statement->execute();
+
+        $serviceIds = [];
+        while (($serviceId = $statement->fetchColumn()) !== false) {
+            $serviceIds[] = (int) $serviceId;
+        }
+
+        return $serviceIds;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findServiceIdsLinkedToHostThroughHostGroups(int $hostId): array
+    {
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT service.service_id
+                FROM `:db`.service
+                INNER JOIN `:db`.host_service_relation hsr
+                    ON hsr.service_service_id = service.service_id
+                INNER JOIN `:db`.hostgroup_relation hgr
+                    ON hgr.hostgroup_hg_id = hsr.hostgroup_hg_id
+                WHERE hgr.host_host_id = :host_id
+                    AND service.service_register = '1'
+                SQL
+        );
+
+        $statement = $this->db->prepare($request);
+        $statement->bindValue(':host_id', $hostId, \PDO::PARAM_INT);
+        $statement->execute();
+
+        $serviceIds = [];
+        while (($serviceId = $statement->fetchColumn()) !== false) {
+            $serviceIds[] = (int) $serviceId;
+        }
+
+        return $serviceIds;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findServiceIdsExclusivelyLinkedToHostId(int $hostId): array
+    {
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT hsr.service_service_id
+                FROM `:db`.host_service_relation hsr
+                INNER JOIN `:db`.host h
+                    ON h.host_id = hsr.host_host_id
+                INNER JOIN (
+                    SELECT service_service_id
+                    FROM `:db`.host_service_relation
+                    GROUP BY service_service_id
+                    HAVING COUNT(*) = 1
+                ) uniq
+                    ON uniq.service_service_id = hsr.service_service_id
+                WHERE hsr.host_host_id = :host_id
+                    AND h.host_register = '1'
+                SQL
         );
 
         $statement = $this->db->prepare($request);
@@ -231,14 +350,15 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
      */
     public function findServiceNamesByHost(int $hostId): ?ServiceNamesByHost
     {
-        $request = $this->translateDbName(<<<'SQL'
-            SELECT service.service_description as service_name
-            FROM `:db`.service
-            INNER JOIN `:db`.host_service_relation hsr
-                ON hsr.service_service_id = service.service_id
-            WHERE hsr.host_host_id = :host_id
-                AND service.service_register = '1'
-            SQL
+        $request = $this->translateDbName(
+            <<<'SQL'
+                SELECT service.service_description as service_name
+                FROM `:db`.service
+                INNER JOIN `:db`.host_service_relation hsr
+                    ON hsr.service_service_id = service.service_id
+                WHERE hsr.host_host_id = :host_id
+                    AND service.service_register = '1'
+                SQL
         );
         $statement = $this->db->prepare($request);
         $statement->bindValue(':host_id', $hostId, \PDO::PARAM_INT);
@@ -313,7 +433,15 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
                     AND host.host_register = '1'
                 WHERE service.service_id = :id
                     AND service.service_register = '1'
-                GROUP BY service.service_id
+                    AND hsr.host_host_id IS NOT NULL
+                GROUP BY
+                    service.service_id,
+                    esi.esi_action_url,
+                    esi.esi_icon_image,
+                    esi.esi_icon_image_alt,
+                    esi.esi_notes,
+                    esi.esi_notes_url,
+                    esi.graph_id
             SQL;
         $statement = $this->db->prepare($this->translateDbName($request));
         $statement->bindValue(':id', $serviceId, \PDO::PARAM_INT);
@@ -325,6 +453,50 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
         }
 
         return null;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByIds(int ...$serviceIds): array
+    {
+        [$bindValues, $serviceIdsQuery] = $this->createMultipleBindQuery($serviceIds, ':id_');
+        $request = <<<SQL
+            SELECT service_id,
+                   service_description,
+                   host.host_name
+            FROM `:db`.service
+            LEFT JOIN `:db`.host_service_relation hsr
+                ON hsr.service_service_id = service.service_id
+            LEFT JOIN `:db`.host
+                ON host.host_id = hsr.host_host_id
+                AND host.host_register = '1'
+            WHERE service.service_id IN ({$serviceIdsQuery})
+                AND service.service_register = '1'
+            ORDER BY service.service_id
+            SQL;
+        $statement = $this->db->prepare($this->translateDbName($request));
+        foreach ($bindValues as $bindKey => $serviceId) {
+            $statement->bindValue($bindKey, $serviceId, \PDO::PARAM_INT);
+        }
+        $statement->setFetchMode(\PDO::FETCH_ASSOC);
+        $statement->execute();
+
+        $services = [];
+        foreach ($statement as $result) {
+            /** @var array{service_id: int, service_description: string, host_name: string} $result */
+            $services[] = TinyServiceFactory::createFromDb($result);
+        }
+
+        return $services;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findAll(): \Traversable&\Countable
+    {
+        throw RepositoryException::notYetImplemented();
     }
 
     /**
@@ -369,6 +541,26 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
     public function findByRequestParameter(RequestParametersInterface $requestParameters): array
     {
         $concatenator = $this->findServicesRequest();
+        $concatenator->defineSelect(
+            <<<'SQL'
+                SELECT  service.service_id,
+                        service.service_description,
+                        service.timeperiod_tp_id as check_timeperiod_id,
+                        checktp.tp_name as check_timeperiod_name,
+                        service.timeperiod_tp_id2 as notification_timeperiod_id,
+                        notificationtp.tp_name as notification_timeperiod_name,
+                        service.service_activate,
+                        service.service_normal_check_interval,
+                        service.service_retry_check_interval,
+                        service.service_template_model_stm_id as service_template_id,
+                        serviceTemplate.service_description as service_template_name,
+                        GROUP_CONCAT(DISTINCT severity.sc_id) as severity_id,
+                        GROUP_CONCAT(DISTINCT severity.sc_name) as severity_name,
+                        GROUP_CONCAT(DISTINCT category.sc_id) as category_ids,
+                        GROUP_CONCAT(DISTINCT hsr.host_host_id) AS host_ids,
+                        GROUP_CONCAT(DISTINCT CONCAT(sgr.servicegroup_sg_id, '-', sgr.host_host_id)) as sg_host_concat
+                SQL
+        );
         $concatenator->withCalcFoundRows(true);
 
         return $this->retrieveServices($concatenator, $requestParameters);
@@ -379,9 +571,8 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
      */
     public function findByRequestParameterAndAccessGroup(
         RequestParametersInterface $requestParameters,
-        array $accessGroups
-    ): array
-    {
+        array $accessGroups,
+    ): array {
         if ($accessGroups === []) {
             $this->debug('No access group for this user, return empty');
 
@@ -389,11 +580,31 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
         }
 
         $accessGroupIds = array_map(
-            static fn($accessGroup) => $accessGroup->getId(),
+            static fn ($accessGroup) => $accessGroup->getId(),
             $accessGroups
         );
 
         $concatenator = $this->findServicesRequest($accessGroupIds);
+        $concatenator->defineSelect(
+            <<<'SQL'
+                SELECT  service.service_id,
+                        service.service_description,
+                        service.timeperiod_tp_id as check_timeperiod_id,
+                        checktp.tp_name as check_timeperiod_name,
+                        service.timeperiod_tp_id2 as notification_timeperiod_id,
+                        notificationtp.tp_name as notification_timeperiod_name,
+                        service.service_activate,
+                        service.service_normal_check_interval,
+                        service.service_retry_check_interval,
+                        service.service_template_model_stm_id as service_template_id,
+                        serviceTemplate.service_description as service_template_name,
+                        GROUP_CONCAT(DISTINCT severity.sc_id) as severity_id,
+                        GROUP_CONCAT(DISTINCT severity.sc_name) as severity_name,
+                        GROUP_CONCAT(DISTINCT category.sc_id) as category_ids,
+                        GROUP_CONCAT(DISTINCT hsr.host_host_id) AS host_ids,
+                        GROUP_CONCAT(DISTINCT CONCAT(sgr.servicegroup_sg_id, '-', sgr.host_host_id)) as sg_host_concat
+                SQL
+        );
         $concatenator->withCalcFoundRows(true);
 
         $concatenator->appendJoins(
@@ -413,6 +624,294 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
     }
 
     /**
+     * @inheritDoc
+     */
+    public function findServiceRelationsByHostGroupId(int $hostGroupId): array
+    {
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<'SQL'
+                    SELECT (
+                        SELECT GROUP_CONCAT(DISTINCT host_service_relation.hostgroup_hg_id)
+                        FROM `:db`.host_service_relation
+                                WHERE service_service_id = hsr.service_service_id
+                                GROUP BY service_service_id
+                    ) AS hostgroups,
+                        hsr.service_service_id
+                    FROM `:db`.host_service_relation hsr
+                    WHERE hsr.hostgroup_hg_id = :hostGroupId;
+                SQL
+        ));
+
+        $statement->bindValue(':hostGroupId', $hostGroupId, \PDO::PARAM_INT);
+        $statement->execute();
+
+        $serviceRelations = [];
+
+        while (is_array($result = $statement->fetch(\PDO::FETCH_ASSOC))) {
+            /**
+             * @var array{hostgroups: string, service_service_id: string} $result
+             */
+            $serviceRelations[] = new ServiceRelation(
+                serviceId: (int) $result['service_service_id'],
+                hostGroupIds: array_map('intval', explode(',', $result['hostgroups']))
+            );
+        }
+
+        return $serviceRelations;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findNameById(int $serviceId): ?string
+    {
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<'SQL'
+                SELECT service_description
+                FROM `:db`.service
+                WHERE service_id = :service_id
+                SQL
+        ));
+        $statement->bindValue(':service_id', $serviceId, \PDO::PARAM_INT);
+        $statement->execute();
+
+        $result = $statement->fetchColumn();
+
+        return is_string($result) ? $result : null;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findIdsByCommandNames(array $commandNames, array $pollerIds = [], array $hostIds = []): array
+    {
+        if ($commandNames === []) {
+            return [];
+        }
+
+        [$bindValues, $commandPlaceholders] = $this->createMultipleBindQuery($commandNames, ':command_');
+
+        $sql = <<<SQL
+                SELECT DISTINCT s.service_id
+                FROM `:db`.`service` s
+                INNER JOIN `:db`.command c ON s.command_command_id = c.command_id
+                INNER JOIN `:db`.host_service_relation hsr ON s.service_id = hsr.service_service_id
+                INNER JOIN `:db`.host h ON h.host_id = hsr.host_host_id
+                WHERE s.service_register = '1'
+                AND c.command_name IN ({$commandPlaceholders})
+            SQL;
+
+        $conditions = [];
+
+        if ($hostIds !== []) {
+            [$hostBindValues, $hostPlaceholders] = $this->createMultipleBindQuery($hostIds, ':host_');
+            $conditions[] = "h.host_id IN ({$hostPlaceholders})";
+            $bindValues += $hostBindValues;
+        }
+
+        if ($pollerIds !== []) {
+            [$pollerBindValues, $pollerPlaceholders] = $this->createMultipleBindQuery($pollerIds, ':poller_');
+            $conditions[] = "h.host_id IN (
+                SELECT hr.host_host_id FROM `:db`.ns_host_relation hr
+                WHERE hr.nagios_server_id IN ({$pollerPlaceholders})
+            )";
+            $bindValues += $pollerBindValues;
+        }
+
+        if ($conditions !== []) {
+            $sql .= ' AND (' . implode(' OR ', $conditions) . ')';
+        }
+
+        $statement = $this->db->prepare($this->translateDbName($sql));
+        foreach ($bindValues as $placeHolder => $value) {
+            $statement->bindValue($placeHolder, $value, is_int($value) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
+        }
+        $statement->execute();
+
+        return $statement->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findByHostIdAndServiceTemplateId(int $hostId, int $serviceTemplateId): array
+    {
+        $statement = $this->db->prepare($this->translateDbName(
+            <<<'SQL'
+                SELECT svc.service_id, svc.service_description
+                FROM `:db`.`service` svc
+                INNER JOIN `:db`.`host_service_relation` hsr
+                    ON hsr.service_service_id = svc.service_id
+                WHERE hsr.host_host_id = :hostId
+                    AND svc.service_template_model_stm_id = :serviceTemplateId
+                    AND svc.service_register = '1'
+                SQL
+        ));
+        $statement->bindValue(':hostId', $hostId, \PDO::PARAM_INT);
+        $statement->bindValue(':serviceTemplateId', $serviceTemplateId, \PDO::PARAM_INT);
+        $statement->execute();
+
+        $services = [];
+        while ($row = $statement->fetch(\PDO::FETCH_ASSOC)) {
+            /** @var array{service_id: int, service_description: string} $row */
+            $services[] = [
+                'id' => (int) $row['service_id'],
+                'name' => $row['service_description'],
+            ];
+        }
+
+        return $services;
+    }
+
+    public function findServiceIdsLinkedToHostIds(array $hostIds): array
+    {
+        if ($hostIds === []) {
+            return [];
+        }
+
+        [$bindValues, $hostIdsQuery] = $this->createMultipleBindQuery($hostIds, ':host_');
+
+        $request = $this->translateDbName(
+            <<<SQL
+                SELECT hsr.host_host_id, service.service_id
+                FROM `:db`.service
+                INNER JOIN `:db`.host_service_relation hsr
+                    ON hsr.service_service_id = service.service_id
+                WHERE hsr.host_host_id IN ({$hostIdsQuery})
+                    AND service.service_register = '1'
+                SQL
+        );
+
+        $statement = $this->db->prepare($request);
+        foreach ($bindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
+        $statement->execute();
+
+        $result = [];
+        while ($row = $statement->fetch(\PDO::FETCH_ASSOC)) {
+            /** @var array{host_host_id: int, service_id: int} $row */
+            $hostId = (int) $row['host_host_id'];
+            $result[$hostId][] = (int) $row['service_id'];
+        }
+
+        return $result;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findServiceIdsLinkedToHostsThroughHostGroups(array $hostIds): array
+    {
+        if ($hostIds === []) {
+            return [];
+        }
+
+        [$bindValues, $hostIdsQuery] = $this->createMultipleBindQuery($hostIds, ':host_');
+
+        $request = $this->translateDbName(
+            <<<SQL
+                SELECT hgr.host_host_id, service.service_id
+                FROM `:db`.service
+                INNER JOIN `:db`.host_service_relation hsr
+                    ON hsr.service_service_id = service.service_id
+                INNER JOIN `:db`.hostgroup_relation hgr
+                    ON hgr.hostgroup_hg_id = hsr.hostgroup_hg_id
+                WHERE hgr.host_host_id IN ({$hostIdsQuery})
+                    AND service.service_register = '1'
+                SQL
+        );
+
+        $statement = $this->db->prepare($request);
+        foreach ($bindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
+        $statement->execute();
+
+        $result = [];
+        while ($row = $statement->fetch(\PDO::FETCH_ASSOC)) {
+            /** @var array{host_host_id: int, service_id: int} $row */
+            $hostId = (int) $row['host_host_id'];
+            $result[$hostId][] = (int) $row['service_id'];
+        }
+
+        return $result;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findParentsByServiceIds(array $serviceIds): array
+    {
+        if ($serviceIds === []) {
+            return [];
+        }
+
+        [$bindValues, $serviceIdsQuery] = $this->createMultipleBindQuery($serviceIds, ':svc_');
+
+        $request = $this->translateDbName(
+            <<<SQL
+                WITH RECURSIVE parents AS (
+                    SELECT * FROM `:db`.`service`
+                    WHERE `service_id` IN ({$serviceIdsQuery})
+                        AND `service_register` = '1'
+                    UNION
+                    SELECT rel.* FROM `:db`.`service` AS rel, parents AS p
+                    WHERE rel.`service_id` = p.`service_template_model_stm_id`
+                )
+                SELECT `service_id` AS child_id, `service_template_model_stm_id` AS parent_id
+                FROM parents
+                WHERE `service_template_model_stm_id` IS NOT NULL
+                SQL
+        );
+
+        $statement = $this->db->prepare($request);
+        foreach ($bindValues as $key => $value) {
+            $statement->bindValue($key, $value, \PDO::PARAM_INT);
+        }
+        $statement->execute();
+
+        // Index inheritances by child ID once, so that walking the template chain of each
+        // service is a lookup instead of a scan of the whole list (O(N) instead of O(N²)).
+        // A service has at most one parent template, so there is one inheritance per child.
+        $inheritanceByChildId = [];
+        while ($row = $statement->fetch(\PDO::FETCH_ASSOC)) {
+            /** @var array{child_id: int, parent_id: int} $row */
+            $childId = (int) $row['child_id'];
+            $inheritanceByChildId[$childId] = new ServiceInheritance((int) $row['parent_id'], $childId);
+        }
+
+        $result = [];
+        foreach ($serviceIds as $serviceId) {
+            $result[$serviceId] = $this->filterInheritancesForService($serviceId, $inheritanceByChildId);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Walk up the template chain of a service (a service has at most one parent template).
+     *
+     * @param int $serviceId
+     * @param array<int, ServiceInheritance> $inheritanceByChildId Inheritance indexed by child ID
+     *
+     * @return ServiceInheritance[]
+     */
+    private function filterInheritancesForService(int $serviceId, array $inheritanceByChildId): array
+    {
+        $relevant = [];
+        $visited = [];
+        $currentId = $serviceId;
+        while (isset($inheritanceByChildId[$currentId]) && ! isset($visited[$currentId])) {
+            $visited[$currentId] = true;
+            $relevant[] = $inheritanceByChildId[$currentId];
+            $currentId = $inheritanceByChildId[$currentId]->getParentId();
+        }
+
+        return $relevant;
+    }
+
+    /**
      * @param int[] $accessGroupIds
      *
      * @throws \Throwable
@@ -423,6 +922,8 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
     {
         $categoryAcls = '';
         $groupAcls = '';
+        $hostGroupAcls = '';
+        $hostCategoryAcls = '';
         if ($accessGroupIds !== []) {
             if ($this->hasRestrictedAccessToServiceCategories($accessGroupIds)) {
                 $categoryAcls = <<<'SQL'
@@ -431,6 +932,21 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
                         FROM `:db`.acl_resources_sc_relations arscr
                         INNER JOIN `:db`.acl_resources res
                             ON arscr.acl_res_id = res.acl_res_id
+                        INNER JOIN `:db`.acl_res_group_relations argr
+                            ON res.acl_res_id = argr.acl_res_id
+                        INNER JOIN `:db`.acl_groups ag
+                            ON argr.acl_group_id = ag.acl_group_id
+                        WHERE ag.acl_group_id IN (:access_group_ids)
+                    )
+                    SQL;
+            }
+            if ($this->hasRestrictedAccessToHostCategories($accessGroupIds)) {
+                $hostCategoryAcls = <<<'SQL'
+                    AND hcr.hostcategories_hc_id IN (
+                        SELECT arhcr.hc_id
+                        FROM `:db`.acl_resources_hc_relations arhcr
+                        INNER JOIN `:db`.acl_resources res
+                            ON arhcr.acl_res_id = res.acl_res_id
                         INNER JOIN `:db`.acl_res_group_relations argr
                             ON res.acl_res_id = argr.acl_res_id
                         INNER JOIN `:db`.acl_groups ag
@@ -454,30 +970,25 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
                     )
                     SQL;
             }
+            if (! $this->hasAccessToAllHostGroups($accessGroupIds)) {
+                $hostGroupAcls = <<<'SQL'
+                    AND hgr.hostgroup_hg_id IN (
+                        SELECT arhgr.hg_hg_id
+                        FROM `:db`.acl_resources_hg_relations arhgr
+                        INNER JOIN `:db`.acl_resources res
+                            ON arhgr.acl_res_id = res.acl_res_id
+                        INNER JOIN `:db`.acl_res_group_relations argr
+                            ON res.acl_res_id = argr.acl_res_id
+                        INNER JOIN `:db`.acl_groups ag
+                            ON argr.acl_group_id = ag.acl_group_id
+                        WHERE ag.acl_group_id IN (:access_group_ids)
+                    )
+                    SQL;
+            }
         }
 
         $concatenator = new SqlConcatenator();
-        $concatenator->defineSelect(
-            <<<'SQL'
-                SELECT service.service_id,
-                    service.service_description,
-                    service.timeperiod_tp_id as check_timeperiod_id,
-                    checktp.tp_name as check_timeperiod_name,
-                    service.timeperiod_tp_id2 as notification_timeperiod_id,
-                    notificationtp.tp_name as notification_timeperiod_name,
-                    service.service_activate,
-                    service.service_normal_check_interval,
-                    service.service_retry_check_interval,
-                    service.service_template_model_stm_id as service_template_id,
-                    serviceTemplate.service_description as service_template_name,
-                    GROUP_CONCAT(DISTINCT severity.sc_id) as severity_id,
-                    GROUP_CONCAT(DISTINCT severity.sc_name) as severity_name,
-                    GROUP_CONCAT(DISTINCT category.sc_id) as category_ids,
-                    GROUP_CONCAT(DISTINCT hsr.host_host_id) AS host_ids,
-                    GROUP_CONCAT(DISTINCT CONCAT(sgr.servicegroup_sg_id, '-', sgr.host_host_id)) as groups
-                FROM `:db`.service
-                SQL
-        );
+        $concatenator->defineFrom('`:db`.service');
         $concatenator
             ->appendJoins(
                 <<<SQL
@@ -508,11 +1019,23 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
                     LEFT JOIN `:db`.host
                         ON host.host_id = hsr.host_host_id
                         AND host.host_register = '1'
+                    LEFT JOIN `:db`.hostgroup_relation hgr
+                        ON hgr.host_host_id = host.host_id
+                        {$hostGroupAcls}
+                    LEFT JOIN `:db`.hostgroup
+                        ON hostgroup.hg_id = hgr.hostgroup_hg_id
+                    LEFT JOIN `:db`.hostcategories_relation hcr
+                        ON hcr.host_host_id = host.host_id
+                        {$hostCategoryAcls}
+                    LEFT JOIN `:db`.hostcategories
+                        ON hostcategories.hc_id = hcr.hostcategories_hc_id
+                        AND hostcategories.level IS NULL
                     SQL
             )
             ->appendWhere(
                 <<<'SQL'
                     WHERE service.service_register = '1'
+                        AND hsr.host_host_id IS NOT NULL
                     SQL
             )
             ->appendGroupBy(
@@ -546,6 +1069,10 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
             'severity.name' => 'severity.sc_name',
             'group.id' => 'servicegroup.sg_id',
             'group.name' => 'servicegroup.sg_name',
+            'hostgroup.id' => 'hostgroup.hg_id',
+            'hostgroup.name' => 'hostgroup.hg_name',
+            'hostcategory.id' => 'hostcategories.hc_id',
+            'hostcategory.name' => 'hostcategories.hc_name',
         ]);
         $sqlTranslator->addNormalizer('is_activated', new BoolToEnumNormalizer());
         $sqlTranslator->translateForConcatenator($concatenator);
@@ -567,7 +1094,7 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
                 categoryIds: $result['category_ids']
                     ? array_map('intval', explode(',', $result['category_ids']))
                     : [],
-                groups: $result['groups']
+                groups: $result['sg_host_concat']
                     ? array_map(
                         static function (string $sgRel) use ($result): ServiceGroupRelation {
                             [$sgId, $hostId] = explode('-', $sgRel);
@@ -578,7 +1105,7 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
                                 hostId: (int) $hostId
                             );
                         },
-                        explode(',', $result['groups'])
+                        explode(',', $result['sg_host_concat'])
                     )
                     : [],
                 serviceTemplate: $result['service_template_id'] !== null
@@ -656,6 +1183,44 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
     }
 
     /**
+     * Determine if host categories are filtered for given access group ids
+     * true: accessible host categories are filtered (only specified are accessible)
+     * false: accessible host categories are not filtered (all are accessible).
+     *
+     * @param int[] $accessGroupIds
+     *
+     * @phpstan-param non-empty-array<int> $accessGroupIds
+     *
+     * @return bool
+     */
+    private function hasRestrictedAccessToHostCategories(array $accessGroupIds): bool
+    {
+        $concatenator = new SqlConcatenator();
+        $concatenator->defineSelect(
+            <<<'SQL'
+                SELECT 1
+                FROM `:db`.acl_resources_hc_relations arhcr
+                INNER JOIN `:db`.acl_resources res
+                    ON arhcr.acl_res_id = res.acl_res_id
+                INNER JOIN `:db`.acl_res_group_relations argr
+                    ON res.acl_res_id = argr.acl_res_id
+                INNER JOIN `:db`.acl_groups ag
+                    ON argr.acl_group_id = ag.acl_group_id
+                SQL
+        );
+
+        $concatenator->storeBindValueMultiple(':access_group_ids', $accessGroupIds, \PDO::PARAM_INT)
+            ->appendWhere('ag.acl_group_id IN (:access_group_ids)');
+
+        $statement = $this->db->prepare($this->translateDbName($concatenator->__toString()));
+
+        $concatenator->bindValuesToStatement($statement);
+        $statement->execute();
+
+        return (bool) $statement->fetchColumn();
+    }
+
+    /**
      * Determine if accessGroups give access to all serviceGroups
      * true: all service groups are accessible
      * false: all service groups are NOT accessible.
@@ -690,7 +1255,7 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
         $statement->execute();
 
         while (false !== ($hasAccessToAll = $statement->fetchColumn())) {
-            if (true === (bool) $hasAccessToAll) {
+            if ((bool) $hasAccessToAll === true) {
                 return true;
             }
         }
@@ -699,63 +1264,45 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
     }
 
     /**
+     * Determine if access groups give access to all host groups
+     * true: all host groups are accessible
+     * false: all host groups are NOT accessible.
+     *
      * @param int[] $accessGroupIds
      *
-     * @return SqlConcatenator
-     */
-    private function getServiceRequestConcatenator(array $accessGroupIds = []): SqlConcatenator
-    {
-        $concatenator = (new SqlConcatenator())
-            ->defineFrom(
-                <<<'SQL'
-                    FROM
-                        `:db`.`service` s
-                    SQL
-            );
-
-        if ([] !== $accessGroupIds) {
-            $concatenator->appendJoins(
-                <<<'SQL'
-                    JOIN `:dbstg`.centreon_acl acl
-                        ON s.service_id = acl.service_id
-                    SQL
-            );
-            $concatenator->appendWhere(
-                <<<'SQL'
-                    WHERE acl.group_id IN (:access_group_ids)
-                    SQL
-            );
-            $concatenator->storeBindValueMultiple(':access_group_ids', $accessGroupIds, \PDO::PARAM_INT);
-        }
-
-        return $concatenator;
-    }
-
-    /**
-     * @param SqlConcatenator $concatenator
-     * @param int $serviceId
-     *
-     * @throws \PDOException
+     * @phpstan-param non-empty-array<int> $accessGroupIds
      *
      * @return bool
      */
-    private function existsService(SqlConcatenator $concatenator, int $serviceId): bool
+    private function hasAccessToAllHostGroups(array $accessGroupIds): bool
     {
+        $concatenator = new SqlConcatenator();
         $concatenator->defineSelect(
-                <<<'SQL'
-                    SELECT 1
-                    SQL
-            )->appendWhere(
-                <<<'SQL'
-                    WHERE s.service_id = :service_id
-                    AND s.service_register = '1'
-                    SQL
-            )->storeBindValue(':service_id', $serviceId, \PDO::PARAM_INT);
-        $statement = $this->db->prepare($this->translateDbName($concatenator->concatAll()));
+            <<<'SQL'
+                SELECT res.all_hostgroups
+                    FROM `:db`.acl_resources res
+                INNER JOIN `:db`.acl_res_group_relations argr
+                    ON res.acl_res_id = argr.acl_res_id
+                INNER JOIN `:db`.acl_groups ag
+                    ON argr.acl_group_id = ag.acl_group_id
+                SQL
+        );
+
+        $concatenator->storeBindValueMultiple(':access_group_ids', $accessGroupIds, \PDO::PARAM_INT)
+            ->appendWhere('ag.acl_group_id IN (:access_group_ids)');
+
+        $statement = $this->db->prepare($this->translateDbName($concatenator->__toString()));
+
         $concatenator->bindValuesToStatement($statement);
         $statement->execute();
 
-        return (bool) $statement->fetchColumn();
+        while (false !== ($hasAccessToAll = $statement->fetchColumn())) {
+            if ((bool) $hasAccessToAll === true) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -781,7 +1328,7 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
                 'f' => NotificationType::Flapping,
                 's' => NotificationType::DowntimeScheduled,
                 'n' => NotificationType::None,
-                default => throw new \Exception("Notification type '{$type}' unknown")
+                default => throw new \Exception("Notification type '{$type}' unknown"),
             };
         }
 
@@ -876,7 +1423,7 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
         return match ($value) {
             '0' => YesNoDefault::No,
             '1' => YesNoDefault::Yes,
-            default => YesNoDefault::Default
+            default => YesNoDefault::Default,
         };
     }
 }

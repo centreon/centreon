@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Copyright 2005 - 2021 Centreon (https://www.centreon.com/)
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * https://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -18,20 +18,20 @@
  * For more information : contact@centreon.com
  *
  */
+
 declare(strict_types=1);
 
 namespace Centreon\Infrastructure\MetaServiceConfiguration\Repository;
 
 use Assert\AssertionFailedException;
-use Centreon\Infrastructure\DatabaseConnection;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
-use Centreon\Domain\RequestParameters\RequestParameters;
-use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
+use Centreon\Domain\MetaServiceConfiguration\Interfaces\MetaServiceConfigurationReadRepositoryInterface;
 use Centreon\Domain\MetaServiceConfiguration\Model\MetaServiceConfiguration;
+use Centreon\Infrastructure\DatabaseConnection;
+use Centreon\Infrastructure\MetaServiceConfiguration\Repository\Model\MetaServiceConfigurationFactoryRdb;
+use Centreon\Infrastructure\Repository\AbstractRepositoryDRB;
 use Centreon\Infrastructure\RequestParameters\Interfaces\NormalizerInterface;
 use Centreon\Infrastructure\RequestParameters\SqlRequestParametersTranslator;
-use Centreon\Domain\MetaServiceConfiguration\Interfaces\MetaServiceConfigurationReadRepositoryInterface;
-use Centreon\Infrastructure\MetaServiceConfiguration\Repository\Model\MetaServiceConfigurationFactoryRdb;
 
 /**
  * This class is designed to represent the MariaDb repository to manage meta service configuration.
@@ -41,9 +41,7 @@ use Centreon\Infrastructure\MetaServiceConfiguration\Repository\Model\MetaServic
 class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implements
     MetaServiceConfigurationReadRepositoryInterface
 {
-    /**
-     * @var SqlRequestParametersTranslator
-     */
+    /** @var SqlRequestParametersTranslator */
     private $sqlRequestTranslator;
 
     /**
@@ -54,9 +52,6 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
     {
         $this->db = $db;
         $this->sqlRequestTranslator = $sqlRequestTranslator;
-        $this->sqlRequestTranslator
-            ->getRequestParameters()
-            ->setConcordanceStrictMode(RequestParameters::CONCORDANCE_MODE_STRICT);
     }
 
     /**
@@ -76,12 +71,30 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
     }
 
     /**
+     * @inheritDoc
+     * @throws AssertionFailedException
+     */
+    public function findById(int $metaId): ?MetaServiceConfiguration
+    {
+        return $this->findByIdRequest($metaId, null);
+    }
+
+    /**
+     * @inheritDoc
+     * @throws AssertionFailedException
+     */
+    public function findByIdAndContact(int $metaId, ContactInterface $contact): ?MetaServiceConfiguration
+    {
+        return $this->findByIdRequest($metaId, $contact->getId());
+    }
+
+    /**
      * Find all meta services configurations filtered by contact id.
      *
      * @param int|null $contactId Contact id related to host categories
-     * @return MetaServiceConfiguration[]
      * @throws AssertionFailedException
      * @throws \InvalidArgumentException
+     * @return MetaServiceConfiguration[]
      */
     private function findAllRequest(?int $contactId): array
     {
@@ -92,16 +105,16 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
         ]);
         $this->sqlRequestTranslator->addNormalizer(
             'is_activated',
-            new class implements NormalizerInterface
-            {
+            new class () implements NormalizerInterface {
                 /**
                  * @inheritDoc
                  */
-                public function normalize($valueToNormalize)
+                public function normalize($valueToNormalize): string
                 {
                     if (is_bool($valueToNormalize)) {
                         return ($valueToNormalize === true) ? '1' : '0';
                     }
+
                     return $valueToNormalize;
                 }
             }
@@ -134,7 +147,7 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
         FROM `:db`.meta_service ms";
 
         if ($contactId !== null) {
-            $request .= " INNER JOIN `:db`.acl_resources_meta_relations armr
+            $request .= ' INNER JOIN `:db`.acl_resources_meta_relations armr
                     ON ms.meta_id = armr.meta_id
                 INNER JOIN `:db`.acl_resources res
                     ON armr.acl_res_id = res.acl_res_id
@@ -142,23 +155,22 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
                     ON res.acl_res_id = argr.acl_res_id
                 INNER JOIN `:db`.acl_groups ag
                     ON argr.acl_group_id = ag.acl_group_id
-                    AND agcr.contact_contact_id = :contact_id
                 LEFT JOIN `:db`.acl_group_contacts_relations agcr
                     ON ag.acl_group_id = agcr.acl_group_id
                 LEFT JOIN `:db`.acl_group_contactgroups_relations agcgr
                     ON ag.acl_group_id = agcgr.acl_group_id
                 LEFT JOIN `:db`.contactgroup_contact_relation cgcr
                     ON cgcr.contactgroup_cg_id = agcgr.cg_cg_id
-                    AND cgcr.contact_contact_id = :contact_id";
+                    AND cgcr.contact_contact_id = :contact_id';
         }
 
         // Search
         $searchRequest = $this->sqlRequestTranslator->translateSearchParameterToSql();
-        $request .= !is_null($searchRequest) ? $searchRequest : '';
+        $request .= ! is_null($searchRequest) ? $searchRequest : '';
 
         // Sort
         $sortRequest = $this->sqlRequestTranslator->translateSortParameterToSql();
-        $request .= !is_null($sortRequest)
+        $request .= ! is_null($sortRequest)
             ? $sortRequest
             : ' ORDER BY ms.meta_name ASC';
 
@@ -185,25 +197,8 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
         while (($record = $statement->fetch(\PDO::FETCH_ASSOC)) !== false) {
             $metaServicesConfigurations[] = MetaServiceConfigurationFactoryRdb::create($record);
         }
+
         return $metaServicesConfigurations;
-    }
-
-    /**
-     * @inheritDoc
-     * @throws AssertionFailedException
-     */
-    public function findById(int $metaId): ?MetaServiceConfiguration
-    {
-        return $this->findByIdRequest($metaId, null);
-    }
-
-    /**
-     * @inheritDoc
-     * @throws AssertionFailedException
-     */
-    public function findByIdAndContact(int $metaId, ContactInterface $contact): ?MetaServiceConfiguration
-    {
-        return $this->findByIdRequest($metaId, $contact->getId());
     }
 
     /**
@@ -211,8 +206,8 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
      *
      * @param int $metaId Id of the meta service configuration to be found
      * @param int|null $contactId Contact id related to host categories
-     * @return MetaServiceConfiguration|null
      * @throws AssertionFailedException
+     * @return MetaServiceConfiguration|null
      */
     private function findByIdRequest(int $metaId, ?int $contactId): ?MetaServiceConfiguration
     {
@@ -242,7 +237,7 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
         FROM `:db`.meta_service ms";
 
         if ($contactId !== null) {
-                $request .= " INNER JOIN `:db`.acl_resources_meta_relations armr
+            $request .= ' INNER JOIN `:db`.acl_resources_meta_relations armr
                         ON ms.meta_id = armr.meta_id
                     INNER JOIN `:db`.acl_resources res
                         ON armr.acl_res_id = res.acl_res_id
@@ -255,13 +250,13 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
                     LEFT JOIN `:db`.acl_group_contactgroups_relations agcgr
                         ON ag.acl_group_id = agcgr.acl_group_id
                     LEFT JOIN `:db`.contactgroup_contact_relation cgcr
-                        ON cgcr.contactgroup_cg_id = agcgr.cg_cg_id";
+                        ON cgcr.contactgroup_cg_id = agcgr.cg_cg_id';
         }
 
         $request .= ' WHERE ms.meta_id = :id';
 
         if ($contactId !== null) {
-            $request .= " AND (agcr.contact_contact_id = :contact_id OR cgcr.contact_contact_id = :contact_id)";
+            $request .= ' AND (agcr.contact_contact_id = :contact_id OR cgcr.contact_contact_id = :contact_id)';
         }
 
         $statement = $this->db->prepare($this->translateDbName($request));
@@ -276,6 +271,7 @@ class MetaServiceConfigurationRepositoryRDB extends AbstractRepositoryDRB implem
         if (($result = $statement->fetch(\PDO::FETCH_ASSOC)) !== false) {
             return MetaServiceConfigurationFactoryRdb::create($result);
         }
+
         return null;
     }
 }

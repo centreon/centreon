@@ -1,21 +1,126 @@
 {
   "name": "centreon/centreon-open-tickets",
   "description": "Module dedicated to open case on various Ticket systems",
-  "version": "23.04.0",
+  "version": "27.02",
   "type": "project",
+  "keywords": [
+    "centreon",
+    "centreon-open-tickets"
+  ],
   "license": "GPL-2.0-only",
-  "scripts": {
-    "codestyle": "phpcs --extensions=php --standard=./ruleset.xml ./",
-    "codestyle:ci": "@codestyle --report=checkstyle --report-file=./build/checkstyle.xml --no-cache"
+  "require": {
+    "php": "8.4.*",
+    "ext-curl": "*",
+    "ext-ctype": "*",
+    "ext-fileinfo": "*",
+    "ext-filter": "*",
+    "ext-gettext": "*",
+    "ext-intl": "*",
+    "ext-json": "*",
+    "ext-openssl": "*",
+    "ext-mbstring": "*",
+    "ext-pdo": "*",
+    "ext-session": "*"
   },
   "require-dev": {
-    "phpunit/phpunit": "^8.5",
-    "squizlabs/php_codesniffer": "^3.6"
+    "beberlei/assert": "3.3.*",
+    "centreon/centreon": "@dev",
+    "pestphp/pest": "3.*",
+    "symfony/console": "8.1.*"
   },
+  "autoload": {
+    "psr-4": {
+      "CentreonOpenTickets\\": "src/CentreonOpenTickets"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/php/"
+    }
+  },
+  "repositories": [
+    {
+      "type": "path",
+      "url": "../centreon"
+    }
+  ],
   "config": {
     "secure-http": false,
+    "sort-packages": true,
     "platform": {
-      "php": "7.2"
+      "php": "8.4.1"
+    },
+    "preferred-install": {
+      "*": "dist"
+    },
+    "allow-plugins": {
+      "pestphp/pest-plugin": true,
+      "symfony/flex": false,
+      "symfony/runtime": false
+    }
+  },
+  "scripts": {
+    "require:check": "../php-tools/vendor/bin/composer-require-checker check --config-file=composer-require-checker.json composer.json",
+    "rector:diff": "php rector.diff.php --dry-run ${PHP_DIFF_FILES:-$(git diff --name-only -- '*.php')}",
+    "rector:diff:fix": "php rector.diff.php ${PHP_DIFF_FILES:-$(git diff --name-only -- '*.php')}",
+    "rector:legacy": "../php-tools/vendor/bin/rector process --config=rector.legacy.php --dry-run",
+    "rector:legacy:fix": "../php-tools/vendor/bin/rector process --config=rector.legacy.php",
+    "cs:diff": "php .php-cs-fixer.diff.php --dry-run ${PHP_DIFF_FILES:-$(git diff --name-only -- '*.php')}",
+    "cs:diff:fix": "php .php-cs-fixer.diff.php ${PHP_DIFF_FILES:-$(git diff --name-only -- '*.php')}",
+    "cs:legacy:www": "../php-tools/vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.legacy.www.php --verbose --dry-run --diff",
+    "cs:legacy:www:fix": "../php-tools/vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.legacy.www.php --verbose --diff",
+    "cs:legacy:src": "../php-tools/vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.legacy.src.php --verbose --dry-run --diff",
+    "cs:legacy:src:fix": "../php-tools/vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.legacy.src.php --verbose --diff",
+    "cs:legacy": [
+      "@cs:legacy:www",
+      "@cs:legacy:src"
+    ],
+    "cs:legacy:fix": [
+      "@cs:legacy:www:fix",
+      "@cs:legacy:src:fix"
+    ],
+    "stan:legacy:www": "../php-tools/vendor/bin/phpstan analyse -c phpstan.legacy.www.neon --memory-limit=1G",
+    "stan:legacy:www:baseline": "../php-tools/vendor/bin/phpstan analyse --generate-baseline -c phpstan.legacy.www.neon --memory-limit=1G",
+    "stan:legacy:src": "../php-tools/vendor/bin/phpstan analyse -c phpstan.legacy.src.neon --memory-limit=1G",
+    "stan:legacy:src:baseline": "../php-tools/vendor/bin/phpstan analyse --generate-baseline -c phpstan.legacy.src.neon --memory-limit=1G",
+    "stan:legacy:test": "../php-tools/vendor/bin/phpstan analyse -c phpstan.legacy.test.neon --memory-limit=1G",
+    "stan:legacy:test:baseline": "../php-tools/vendor/bin/phpstan analyse --generate-baseline -c phpstan.legacy.test.neon --memory-limit=1G",
+    "stan:legacy": [
+      "@stan:legacy:www",
+      "@stan:legacy:src",
+      "@stan:legacy:test"
+    ],
+    "test": "pest --do-not-cache-result",
+    "test:ci": "@test --log-junit ./build/phpunit.xml --coverage-clover ./build/coverage.xml",
+    "rector": [
+      "@rector:legacy"
+    ],
+    "rector:fix": [
+      "@rector:legacy:fix"
+    ],
+    "cs": [
+      "@cs:legacy"
+    ],
+    "cs:fix": [
+      "@cs:legacy:fix"
+    ],
+    "stan": [
+      "@stan:legacy"
+    ],
+    "legacy:check": [
+      "@rector:legacy",
+      "@cs:legacy",
+      "@stan:legacy"
+    ],
+    "ci": [
+      "@legacy:check",
+      "@test"
+    ]
+  },
+  "extra": {
+    "symfony": {
+      "allow-contrib": true,
+      "require": "8.1.*"
     }
   }
 }
