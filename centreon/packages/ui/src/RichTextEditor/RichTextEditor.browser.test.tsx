@@ -565,3 +565,105 @@ describe('Rich Text Editor', () => {
     });
   });
 });
+
+describe('Rich Text Editor, given a text which is not an editor state', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
+  const getParagraphs = (): Array<string | null> =>
+    Array.from(
+      getEditor().querySelectorAll('p'),
+      (paragraph) => paragraph.textContent
+    );
+
+  it.each([
+    ['a plain text', 'Host is down', ['Host is down']],
+    [
+      'several lines',
+      'Host is down\r\n\nCheck it',
+      ['Host is down', '', 'Check it']
+    ],
+    ['a JSON number', '123', ['123']],
+    ['a JSON null', 'null', ['null']],
+    ['another JSON object', '{"a":1}', ['{"a":1}']],
+    ['an HTML text', '<b>bold</b>', ['<b>bold</b>']]
+  ])('shows %s as paragraphs of plain text', async (_, text, paragraphs) => {
+    render(<RichTextEditor editable initialEditorState={text} />);
+
+    await waitFor(() => {
+      expect(getParagraphs()).toEqual(paragraphs);
+    });
+    expect(getEditor().querySelector('b')).toBeNull();
+    expect(screen.queryByText('Type here...')).not.toBeInTheDocument();
+  });
+
+  it('shows it too when it cannot be edited', async () => {
+    render(<RichTextEditor editable={false} editorState="Host is down" />);
+
+    await waitFor(() => {
+      expect(getParagraphs()).toEqual(['Host is down']);
+    });
+  });
+
+  it('gives the editor state of the text once it is edited, and not before', async () => {
+    const getEditorState = rstest.fn();
+
+    render(
+      <RichTextEditor
+        editable
+        getEditorState={getEditorState}
+        initialEditorState="See www.centreon.com"
+      />
+    );
+
+    await userEvent.click(getEditor());
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+
+    expect(getEditorState).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('X');
+
+    await waitFor(() => {
+      expect(getEditorState).toHaveBeenCalled();
+    });
+
+    const [state] = getEditorState.mock.lastCall ?? [];
+    const { root } = state.toJSON();
+
+    expect(root.type).toBe('root');
+    expect(getEditor().textContent).toContain('X');
+  });
+
+  it('gives the editor state once the text is only formatted', async () => {
+    const getEditorState = rstest.fn();
+
+    render(
+      <RichTextEditor
+        editable
+        getEditorState={getEditorState}
+        initialEditorState="Host is down"
+      />
+    );
+
+    await selectAll(getEditor());
+    await clickMenuEntry('format', 'bold');
+
+    await waitFor(() => {
+      expect(getEditorState).toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ['an empty text', ''],
+    [
+      'an editor state without any block',
+      '{"root":{"type":"root","children":[]}}'
+    ]
+  ])('keeps %s empty', (_, state) => {
+    render(<RichTextEditor editable initialEditorState={state} />);
+
+    expect(getEditor()).toHaveTextContent(/^$/);
+    expect(screen.getByText('Type here...')).toBeVisible();
+  });
+});

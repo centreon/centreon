@@ -14,12 +14,15 @@ import { HeadingNode } from '@lexical/rich-text';
 import anylogger from 'anylogger';
 import type { EditorState, LexicalEditor } from 'lexical';
 import { equals } from 'ramda';
+import { useRef } from 'react';
 import { makeStyles } from 'tss-react/mui';
 
 import ContentEditable from './ContentEditable';
 import AutoCompleteLinkPlugin from './plugins/AutoLinkPlugin/index';
 import FloatingLinkEditorPlugin from './plugins/FloatingLinkEditorPlugin';
 import ToolbarPlugin from './plugins/ToolbarPlugin/index';
+import { isStillText } from './utils/isStillText';
+import { toEditorState } from './utils/toEditorState';
 
 export interface RichTextEditorProps {
   contentClassName?: string;
@@ -144,13 +147,16 @@ const RichTextEditor = ({
 }: RichTextEditorProps): JSX.Element => {
   const { classes } = useStyles({ toolbarPositions });
 
-  const hasInitialTextContent = initialEditorState
-    ? JSON.parse(initialEditorState).root?.children.length > 0
+  const initialState = toEditorState(initialEditorState);
+  const isEdited = useRef(false);
+
+  const hasInitialTextContent = initialState
+    ? JSON.parse(initialState).root.children.length > 0
     : false;
 
   const initialConfig = {
     editable,
-    editorState: initialEditorState,
+    editorState: initialState,
     namespace,
     nodes: [AutoLinkNode, LinkNode, HeadingNode, ListNode, ListItemNode],
     onError,
@@ -179,6 +185,19 @@ const RichTextEditor = ({
     editor.update(() => {
       setHtmlString?.($generateHtmlFromNodes(editor, null));
     });
+
+    // Focusing the editor reports a change: a value given as plain text is kept
+    // until its content differs.
+    if (
+      !isEdited.current &&
+      initialEditorState &&
+      initialState !== initialEditorState &&
+      isStillText(state, initialEditorState)
+    ) {
+      return;
+    }
+
+    isEdited.current = true;
     getEditorState?.(state, editor);
   };
 
@@ -203,10 +222,10 @@ const RichTextEditor = ({
                 className={contentClassName || ''}
                 disabled={disabled}
                 editable={editable}
-                editorState={editorState}
+                editorState={toEditorState(editorState)}
                 error={error}
                 hasInitialTextContent={hasInitialTextContent}
-                initialEditorState={initialEditorState}
+                initialEditorState={initialState}
                 initialize={initialize}
                 inputClassname={inputClassname}
                 minInputHeight={minInputHeight}
