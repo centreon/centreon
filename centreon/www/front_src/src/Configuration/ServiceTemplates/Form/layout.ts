@@ -100,8 +100,23 @@ export const layout: Array<LayoutSection> = [
     ]
   },
   {
+    // Absent on cloud (no notification block). As the service form.
     label: labelNotifications,
-    nodes: []
+    nodes: [
+      {
+        className: twoColumnsFromWide,
+        columnSeparator: true,
+        columns: [
+          'notificationRecipients',
+          {
+            className: stackedColumns,
+            columns: ['notifyOn', 'notificationDelays'],
+            name: 'notifications-when'
+          }
+        ],
+        name: 'notifications-layout'
+      }
+    ]
   },
   {
     label: labelAdvanced,

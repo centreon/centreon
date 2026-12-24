@@ -195,8 +195,40 @@ const schedulingDetails: Record<number, Detail> = {
 
 const getSchedulingDetail = (id: number): Detail => schedulingDetails[id] ?? {};
 
-// Notifications.
-const getNotificationsDetail = (_id: number): Detail => ({});
+// Notifications: template 1 carries them all but `recovery_delay` (left out,
+// as `skip_null_values` does), 2 and 4 none, 3 only an interval. Never
+// `use_only_contacts_from_host`: a template has no host.
+const getNotificationsResponse = (): Detail => ({
+  contact_additive_inheritance: true,
+  contact_group_additive_inheritance: false,
+  contact_groups: [{ id: 3, name: 'Supervisors' }],
+  contacts: [{ id: 1, name: 'admin' }],
+  enabled: 'false',
+  first_delay: 1,
+  interval: 3,
+  options: ['warning', 'critical', 'recovery'],
+  timeperiod: { id: 20, name: '24x7' }
+});
+
+const notificationsDetails: Record<number, Detail> = {
+  1: getNotificationsResponse(),
+  3: { interval: 5 }
+};
+
+const getNotificationsDetail = (id: number): Detail =>
+  notificationsDetails[id] ? { notifications: notificationsDetails[id] } : {};
+
+// What a form that never touched the notifications sends.
+export const untouchedNotificationsPayload = {
+  contact_groups: [],
+  contacts: [],
+  enabled: 'use_default',
+  first_delay: null,
+  interval: null,
+  options: [],
+  recovery_delay: null,
+  timeperiod_id: null
+};
 
 // Advanced.
 const getAdvancedDetail = (_id: number): Detail => ({});
@@ -263,8 +295,14 @@ export const getFormSelectorResponses = (): Record<string, Detail> => ({
     { id: 21, name: 'linkDown', vendor: { id: 3, name: 'Generic' } },
     { id: 22, name: 'linkUp', vendor: { id: 3, name: 'Generic' } }
   ]),
-  [serviceTemplateFormContactsEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormContactsEndpoint]: getSelectorResponse([
+    { id: 1, name: 'admin' },
+    { id: 2, name: 'guest' }
+  ]),
+  [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse([
+    { id: 3, name: 'Supervisors' },
+    { id: 4, name: 'Guests' }
+  ]),
   [serviceTemplateFormMediasEndpoint]: getSelectorResponse([
     { id: 12, name: 'cpu.png', url: serviceTemplateIcon },
     { id: 13, name: 'disk.png', url: serviceTemplateIcon }
