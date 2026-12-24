@@ -95,12 +95,15 @@ $is_admin = $centreon->user->admin;
  *     topology_name: string,
  *     topology_url: string|null,
  *     topology_url_substitute: string|null,
+ *     is_react: string,
+ *     topology_feature_flag: string|null,
  * }
  */
 $loadTopology = function (int $page): mixed {
     global $pearDB;
     $query = <<<'SQL'
-        SELECT topology_parent, topology_name, topology_id, topology_url, topology_page, topology_url_substitute
+        SELECT topology_parent, topology_name, topology_id, topology_url, topology_page, topology_url_substitute,
+            is_react, topology_feature_flag
         FROM topology
         WHERE topology_page = :page
         SQL;
@@ -160,6 +163,8 @@ if (
         if ($ret === false || ! $ret['topology_page']) {
             if (($url = $getTopologyUrl($redirect)) && file_exists($url)) {
                 reset_search_page($url);
+            } elseif ($url && $redirect['is_react'] === '1') {
+                $openReactPage($url);
             } else {
                 $url = './include/core/errors/alt_error.php';
             }
@@ -199,6 +204,8 @@ if (
         if ($ret === false || ! $ret['topology_page']) {
             if (($url = $getTopologyUrl($redirect)) && file_exists($url)) {
                 reset_search_page($url);
+            } elseif ($url && $redirect['is_react'] === '1') {
+                $openReactPage($url);
             } else {
                 $url = './include/core/errors/alt_error.php';
             }
@@ -227,6 +234,8 @@ if (
         if ($ret === false || ! $ret['topology_page']) {
             if ($url && file_exists($url)) {
                 reset_search_page($url);
+            } elseif ($url && $redirect['is_react'] === '1') {
+                $openReactPage($url);
             } else {
                 $url = './include/core/errors/alt_error.php';
             }
