@@ -2296,10 +2296,6 @@ msgstr "Impossible de récupérer le fuseau horaire"
 msgid "Cannot load module"
 msgstr "Impossible de charger le module"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Cannot open statistics file"
-msgstr "Impossible d'ouvrir le fichier des statistiques"
-
 #: centreon/src/Centreon/Domain/PlatformTopology/Exception/PlatformTopologyException.php
 #, php-format
 msgid "Cannot register the '%s' platform : '%s'@'%s' behind a '%s' platform"
@@ -5919,10 +5915,6 @@ msgstr "Erreur lors de la mise à jour. Consultez les journaux pour plus de dét
 msgid "Error from Central's register API"
 msgstr "Erreur de l'enregistrement via API sur le serveur central"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Error in getting stats filename"
-msgstr "Erreur dans la récupération du nom de fichier des stats"
-
 #: centreon/www/include/configuration/configObject/timeperiod/formTimeperiod.php
 msgid "Error in hour definition"
 msgstr "Erreur dans la définition de l'heure"
@@ -9198,10 +9190,6 @@ msgstr "Hériter seulement les contacts/groupes de contacts depuis la définitio
 msgid "Input"
 msgstr "Entrée"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Input accepted events type"
-msgstr "Types d'évènements acceptés en entrée"
-
 #: centreon/www/include/Administration/parameters/centstorage/form.php
 msgid "Input treatment options"
 msgstr "Options de traitement des données de performance"
@@ -11792,10 +11780,6 @@ msgstr "Aucun service trouvé"
 msgid "No session token provided"
 msgstr "Aucun jeton de session fourni"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "No statistics file defined for this poller"
-msgstr "Aucun fichier de statistiques défini pour ce collecteur"
-
 #: centreon/src/Core/Dashboard/Application/Exception/DashboardException.php
 #, php-format
 msgid "No sufficient access rights to contact group [%s] to give role [%s]"
@@ -12527,10 +12511,6 @@ msgstr "Message de sortie"
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 msgid "Output Transform"
 msgstr "Règle de transformation du statut détaillé (regexp)"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Output accepted events type"
-msgstr "Types d'évènements acceptés en sortie"
 
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 msgid "Output format string (printf-style)"
@@ -13416,10 +13396,6 @@ msgstr "Fichier de file d'attente"
 #: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Queued events"
 msgstr "File d'évènements"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Queued file enabled"
-msgstr "File d'évènements activée"
 
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
 msgid "RPN (Reverse Polish Notation) Function"
@@ -24964,3 +24940,19 @@ msgstr "{{value}} sur {{total}}"
 #: centreon/www/install/front_translate.php
 msgid "{{name}} (not loaded)"
 msgstr "{{name}} (non chargé)"
+
+#: centreon/www/install/front_translate.php
+msgid "These statistics are old: this broker is stopped, or its poller cannot be reached."
+msgstr "Ces statistiques sont anciennes : ce broker est arrêté, ou son collecteur est injoignable."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics could not be refreshed: these are the last ones received."
+msgstr "Les statistiques n'ont pas pu être actualisées : voici les dernières reçues."
+
+#: centreon/www/install/front_translate.php
+msgid "Input flow"
+msgstr "Flux d'entrée"
+
+#: centreon/www/install/front_translate.php
+msgid "Output flow"
+msgstr "Flux de sortie"

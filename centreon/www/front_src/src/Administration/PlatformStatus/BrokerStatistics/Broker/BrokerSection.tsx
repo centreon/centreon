@@ -10,6 +10,7 @@ import {
   labelBrokerCollectionDisabled,
   labelBrokerNotCollected,
   labelBrokerNotPublished,
+  labelBrokerOutdated,
   labelBrokerUnreadable,
   labelNoConnection,
   labelUpdatedOn,
@@ -38,7 +39,8 @@ const BrokerSection = ({
 }: Props): ReactElement => {
   const { t } = useTranslation();
   const { toDate } = useFormat();
-  const { endpoints, failure, measuredAt, modules, name, version } = broker;
+  const { endpoints, failure, isOutdated, measuredAt, modules, name, version } =
+    broker;
 
   const renderContent = (): ReactElement => {
     if (failure !== null) {
@@ -55,6 +57,11 @@ const BrokerSection = ({
 
     return (
       <>
+        {isOutdated && (
+          <Alert severity="warning" variant="outlined">
+            {t(labelBrokerOutdated)}
+          </Alert>
+        )}
         {endpoints.length > 0 ? (
           <Connections endpoints={endpoints} />
         ) : (

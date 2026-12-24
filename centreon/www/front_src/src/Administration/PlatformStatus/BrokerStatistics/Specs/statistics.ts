@@ -1,6 +1,7 @@
 // The API leaves the null values out.
 const connection = (name: string, values: object = {}): object => ({
   events_per_second: 0,
+  has_queue_file: false,
   last_connection_attempt_at: '2026-10-05T08:00:00+00:00',
   last_connection_success_at: '2026-10-05T08:00:01+00:00',
   last_event_at: '2026-10-05T10:00:00+00:00',
@@ -36,8 +37,10 @@ export const masterBroker = {
       {
         clients: [
           connection('central-broker-master-input-1', { status: '' }),
+          // waits in a file the broker does not name
           connection('central-broker-master-input-365', {
             events_per_second: 3.63,
+            has_queue_file: true,
             status: '',
             unacknowledged_events: 36
           })
@@ -58,6 +61,7 @@ export const masterBroker = {
     ),
     endpoint(
       connection('central-broker-master-rrd', {
+        has_queue_file: true,
         last_connection_success_at: undefined,
         memory_file: '/var/lib/centreon-broker/master.memory.rrd',
         queue_file: '/var/lib/centreon-broker/master.queue.rrd',
@@ -67,6 +71,7 @@ export const masterBroker = {
       { direction: 'output', failover: connection('rrd-failover') }
     )
   ],
+  is_outdated: false,
   measured_at: '2026-10-05T10:00:05+00:00',
   modules: [
     { is_loaded: true, name: 'neb' },
@@ -83,6 +88,7 @@ export const centralStatistics = {
     {
       endpoints: [],
       failure: 'not_published',
+      is_outdated: false,
       modules: [],
       name: 'central-rrd-master'
     }
@@ -98,6 +104,7 @@ export const pollerStatistics = {
     {
       endpoints: [],
       failure: 'not_collected',
+      is_outdated: false,
       modules: [],
       name: 'poller-module'
     }

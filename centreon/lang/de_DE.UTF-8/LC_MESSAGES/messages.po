@@ -2286,10 +2286,6 @@ msgstr "Die Zeitzoneninformationen können nicht ermittelt werden"
 msgid "Cannot load module"
 msgstr ""
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Cannot open statistics file"
-msgstr "Die Statistikdatei konnte nicht geöffnet werden"
-
 #: centreon/src/Centreon/Domain/PlatformTopology/Exception/PlatformTopologyException.php
 #, php-format
 msgid "Cannot register the '%s' platform : '%s'@'%s' behind a '%s' platform"
@@ -5936,10 +5932,6 @@ msgstr ""
 msgid "Error from Central's register API"
 msgstr "Von der API des zentralen Servers zur Registrierung neuer Server wurde ein Fehler zurückgegeben"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Error in getting stats filename"
-msgstr "Fehler beim Ermitteln des Namens der Statistikdatei"
-
 #: centreon/www/include/configuration/configObject/timeperiod/formTimeperiod.php
 msgid "Error in hour definition"
 msgstr "Fehler in der Stundendefinition"
@@ -9212,10 +9204,6 @@ msgstr "Nur Kontakte/Kontakgruppen vom Host vererben"
 msgid "Input"
 msgstr "Input"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Input accepted events type"
-msgstr "Akzeptierte Eventtypen im Input"
-
 #: centreon/www/include/Administration/parameters/centstorage/form.php
 msgid "Input treatment options"
 msgstr "Input-Behandlungsoptionen"
@@ -11810,10 +11798,6 @@ msgstr ""
 msgid "No session token provided"
 msgstr "Es wurde kein Sessiontoken bereitgestellt"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "No statistics file defined for this poller"
-msgstr "Für diesen Poller wurde keine Statistikdatei angegeben"
-
 #: centreon/src/Core/Dashboard/Application/Exception/DashboardException.php
 #, php-format
 msgid "No sufficient access rights to contact group [%s] to give role [%s]"
@@ -12549,10 +12533,6 @@ msgstr "Outputnachricht"
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 msgid "Output Transform"
 msgstr "Outputtransformation"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Output accepted events type"
-msgstr "Akzeptierte Eventtypen im Output"
 
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 msgid "Output format string (printf-style)"
@@ -13438,10 +13418,6 @@ msgstr "Warteschlangendatei"
 #: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Queued events"
 msgstr "Events in der Warteschlange"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Queued file enabled"
-msgstr "Warteschlangendatei aktiviert"
 
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
 msgid "RPN (Reverse Polish Notation) Function"
@@ -21814,3 +21790,19 @@ msgstr "{{value}} von {{total}}"
 #: centreon/www/install/front_translate.php
 msgid "{{name}} (not loaded)"
 msgstr "{{name}} (nicht geladen)"
+
+#: centreon/www/install/front_translate.php
+msgid "These statistics are old: this broker is stopped, or its poller cannot be reached."
+msgstr "Diese Statistiken sind veraltet: Dieser Broker ist gestoppt oder sein Poller ist nicht erreichbar."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics could not be refreshed: these are the last ones received."
+msgstr "Die Statistiken konnten nicht aktualisiert werden: Dies sind die zuletzt empfangenen."
+
+#: centreon/www/install/front_translate.php
+msgid "Input flow"
+msgstr "Eingang"
+
+#: centreon/www/install/front_translate.php
+msgid "Output flow"
+msgstr "Ausgang"

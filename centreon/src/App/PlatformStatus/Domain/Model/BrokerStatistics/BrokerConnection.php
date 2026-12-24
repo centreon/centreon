@@ -44,6 +44,7 @@ final readonly class BrokerConnection
         public ?\DateTimeImmutable $lastEventAt,
         public ?\DateTimeImmutable $lastConnectionAttemptAt,
         public ?\DateTimeImmutable $lastConnectionSuccessAt,
+        public bool $hasQueueFile,
         public ?string $queueFile,
         public ?string $memoryFile,
         public array $readFilters,

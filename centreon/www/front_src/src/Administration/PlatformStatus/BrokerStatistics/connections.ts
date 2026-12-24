@@ -25,12 +25,16 @@ interface Figures {
   queuedEvents: number;
 }
 
+// What a broker did long ago says nothing of now: only those that answer count.
 export const getFigures = ({ brokers }: BrokerStatistics): Figures => {
-  const connections = brokers.flatMap(getConnections);
+  const brokersThatAnswer = brokers.filter(
+    ({ failure, isOutdated }) => failure === null && !isOutdated
+  );
+  const connections = brokersThatAnswer.flatMap(getConnections);
 
   return {
     brokers: brokers.length,
-    brokersThatAnswer: brokers.filter(({ failure }) => failure === null).length,
+    brokersThatAnswer: brokersThatAnswer.length,
     connections: connections.length,
     connectionsDown: connections.filter(
       (connection) => !isEstablished(connection)

@@ -123,6 +123,25 @@ final class BrokerStatisticsDecoderTest extends TestCase
         );
     }
 
+    public function testANameMayEndWithAParenthesis(): void
+    {
+        $endpoint = $this->decodeEndpoint('sql (main)', ['peers' => '1: 192.0.2.10:38734', 'sql (main)-3' => []], ['sql (main)' => BrokerDirectionEnum::Input]);
+
+        self::assertSame('sql (main)', $endpoint->connection->name);
+        self::assertSame(BrokerDirectionEnum::Input, $endpoint->direction);
+        self::assertCount(1, $endpoint->clients);
+    }
+
+    public function testItReadsThatAPeerWaitsInAFileItDoesNotName(): void
+    {
+        $endpoint = $this->decodeEndpoint('master-input', ['master-input-1' => ['queue_file_enabled' => true]]);
+        $client = iterator_to_array($endpoint->clients)[0];
+
+        self::assertTrue($client->hasQueueFile);
+        self::assertNull($client->queueFile);
+        self::assertFalse($endpoint->connection->hasQueueFile);
+    }
+
     public function testItReadsNoPeerFromAnEndpointNobodyJoined(): void
     {
         self::assertSame([], $this->decodeEndpoint('master-input', ['state' => 'listening', 'peers' => '0: '])->peers);
@@ -168,6 +187,7 @@ final class BrokerStatisticsDecoderTest extends TestCase
         self::assertSame(0.0, $connection->eventsPerSecond);
         self::assertSame(0, $connection->queuedEvents);
         self::assertNull($connection->lastEventAt);
+        self::assertFalse($connection->hasQueueFile);
         self::assertNull($connection->queueFile);
         self::assertSame([], $connection->readFilters);
     }

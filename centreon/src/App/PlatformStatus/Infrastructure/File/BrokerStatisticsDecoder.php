@@ -62,7 +62,7 @@ final readonly class BrokerStatisticsDecoder
             if (! \is_array($value)) {
                 continue;
             }
-            if (preg_match('/^endpoint \(?(.+?)\)?$/', (string) $key, $matches) === 1) {
+            if (preg_match('/^endpoint (?|\((.+)\)|(.+))$/', (string) $key, $matches) === 1) {
                 $endpoints[] = $this->endpoint($matches[1], $value, $directions);
             } elseif (preg_match('#^module.*/\d+-(.+)\.so$#', (string) $key, $matches) === 1) {
                 $modules[] = new BrokerModule($matches[1], ($value['state'] ?? null) === 'loaded');
@@ -128,6 +128,7 @@ final readonly class BrokerStatisticsDecoder
             lastEventAt: $this->date($values['last_event_at'] ?? null),
             lastConnectionAttemptAt: $this->date($values['last_connection_attempt'] ?? null),
             lastConnectionSuccessAt: $this->date($values['last_connection_success'] ?? null),
+            hasQueueFile: $hasQueueFile,
             queueFile: $hasQueueFile ? $this->path($values['queue_file_path'] ?? $values['queue file'] ?? null) : null,
             memoryFile: $this->path($values['memory_file_path'] ?? $values['memory file'] ?? null),
             readFilters: $this->filters($values['read_filters'] ?? null),

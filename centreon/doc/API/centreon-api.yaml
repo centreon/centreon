@@ -17979,8 +17979,11 @@ components:
             - string
             - 'null'
           format: date-time
+        has_queue_file:
+          description: 'Whether events that cannot be sent wait in a file'
+          type: boolean
         queue_file:
-          description: 'Where the events that cannot be sent wait, null when none does'
+          description: 'Where they wait, null when none does or when the broker does not tell'
           type:
             - string
             - 'null'
@@ -18038,8 +18041,11 @@ components:
             - string
             - 'null'
           format: date-time
+        has_queue_file:
+          description: 'Whether events that cannot be sent wait in a file'
+          type: boolean
         queue_file:
-          description: 'Where the events that cannot be sent wait, null when none does'
+          description: 'Where they wait, null when none does or when the broker does not tell'
           type:
             - string
             - 'null'
@@ -18167,6 +18173,9 @@ components:
             - string
             - 'null'
           format: date-time
+        is_outdated:
+          description: 'Whether the statistics are too old to tell what the broker does now'
+          type: boolean
         endpoints:
           type: array
           items:
@@ -18199,6 +18208,9 @@ components:
             - string
             - 'null'
           format: date-time
+        is_outdated:
+          description: 'Whether the statistics are too old to tell what the broker does now'
+          type: boolean
         endpoints:
           type: array
           items:

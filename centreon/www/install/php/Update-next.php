@@ -176,6 +176,24 @@ $clearMenuUrl = function (int $page, string $label) use ($pearDB, &$errorMessage
     );
 };
 
+/**
+ * Give another default page to the contacts and contact templates that open on a page without a URL anymore: they
+ * could not log in.
+ */
+$moveDefaultPage = function (int $from, int $to, string $label) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to move the default page of the contacts that open on {$label}";
+    LoggerUpgrade::create()->info($version, "Moving the default page of the contacts that open on {$label}");
+
+    $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('contact')
+            ->set('default_page', ':to')
+            ->where($pearDB->createExpressionBuilder()->equal('default_page', ':from'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('to', $to), QueryParameter::int('from', $from)])
+    );
+};
+
 $cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to normalize the SNMP versions of hosts and host templates';
     LoggerUpgrade::create()->info($version, 'Normalizing the case and spaces of host and host template SNMP versions');
@@ -369,6 +387,7 @@ try {
     $cleanHostSnmpVersions();
     $switchPageToReact(50501, '/administration/platform-status/broker-statistics', 'Administration > Platform Status > Broker Statistics');
     $clearMenuUrl(505, 'Administration > Platform Status');
+    $moveDefaultPage(505, 50501, 'Administration > Platform Status');
     $decodeContactPagerAndAddressHtmlEntities();
 
     $errorMessage = 'Unable to commit the configuration database transaction';

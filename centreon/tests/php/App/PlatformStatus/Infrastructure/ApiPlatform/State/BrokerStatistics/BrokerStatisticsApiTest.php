@@ -23,7 +23,11 @@ declare(strict_types=1);
 
 namespace Tests\App\PlatformStatus\Infrastructure\ApiPlatform\State\BrokerStatistics;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\PlatformStatus\Domain\Exception\BrokerStatisticsUnavailableException;
+use App\PlatformStatus\Domain\Model\BrokerStatistics\MonitoredBroker;
 use App\PlatformStatus\Domain\Service\BrokerStatisticsReaderInterface;
+use App\PlatformStatus\Infrastructure\File\FileBrokerStatisticsReader;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\App\PlatformStatus\Infrastructure\ApiPlatform\GrantsBrokerStatisticsTopologyRole;
@@ -61,6 +65,16 @@ final class BrokerStatisticsApiTest extends ApiTestCase
         yield 'pollers' => ['/pollers'];
     }
 
+    public function testThePlatformReadsWhatItsBrokersPublish(): void
+    {
+        self::ensureKernelShutdown();
+        $reader = self::getContainer()->get(BrokerStatisticsReaderInterface::class);
+        self::assertInstanceOf(FileBrokerStatisticsReader::class, $reader);
+
+        $this->expectException(BrokerStatisticsUnavailableException::class);
+        $reader->read(new MonitoredBroker(new PollerId(99999999), 'missing', '/var/lib/centreon-broker', isLocal: false));
+    }
+
     #[DataProvider('provideOperations')]
     public function testItRequiresAuthentication(string $path): void
     {
@@ -83,9 +97,10 @@ final class BrokerStatisticsApiTest extends ApiTestCase
     public function testItGivesTheStatisticsOfEachBrokerOfThePoller(): void
     {
         $pollerId = $this->insertPoller('central', isCentral: true);
+        // the daemons come first, whatever the order they were created in
+        $this->insertBroker($pollerId, 'stopped', isDaemon: false);
         $brokerId = $this->insertBroker($pollerId, 'master', isDaemon: true);
         $this->insertEndpoint($brokerId, 'output', 'rrd');
-        $this->insertBroker($pollerId, 'stopped', isDaemon: false);
         $this->insertBroker($pollerId, 'silent', publishes: false);
         $this->insertBroker($pollerId, 'disabled', isActive: false);
         $this->insertBroker($this->insertPoller('other'), 'of-another-poller');
@@ -102,11 +117,14 @@ final class BrokerStatisticsApiTest extends ApiTestCase
             'events_per_second' => 5.8,
             'queued_events' => 36,
             'unacknowledged_events' => 12,
-            'last_event_at' => '2026-10-05T09:59:00+00:00',
-            'last_connection_attempt_at' => '2026-10-05T09:59:00+00:00',
+            'last_event_at' => '2026-10-05T09:59:03+00:00',
+            'last_connection_attempt_at' => '2026-10-05T09:59:01+00:00',
+            'last_connection_success_at' => '2026-10-05T09:59:02+00:00',
+            'has_queue_file' => true,
             'queue_file' => '/queue',
+            'memory_file' => '/memory',
             'read_filters' => ['all'],
-            'write_filters' => [],
+            'write_filters' => ['Host'],
         ];
         // the API leaves the null values out
         self::assertSame([
@@ -119,19 +137,20 @@ final class BrokerStatisticsApiTest extends ApiTestCase
                     'name' => 'master',
                     'version' => '26.10.1',
                     'measured_at' => '2026-10-05T10:00:00+00:00',
+                    'is_outdated' => true,
                     'endpoints' => [
                         [
                             'direction' => 'output',
                             'connection' => $connection('rrd'),
                             'is_one_peer_retention' => false,
-                            'failover' => $connection('rrd'),
+                            'failover' => $connection('rrd-failover'),
                             'clients' => [$connection('rrd-12')],
                             'peers' => ['192.0.2.10:38734'],
                         ],
                     ],
                     'modules' => [['name' => 'neb', 'is_loaded' => true]],
                 ],
-                ['name' => 'stopped', 'failure' => 'not_published', 'endpoints' => [], 'modules' => []],
+                ['name' => 'stopped', 'failure' => 'not_published', 'is_outdated' => false, 'endpoints' => [], 'modules' => []],
             ],
         ], $this->withoutLinkedData($body));
     }

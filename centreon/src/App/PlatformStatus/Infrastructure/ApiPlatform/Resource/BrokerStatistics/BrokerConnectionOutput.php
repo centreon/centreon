@@ -44,7 +44,9 @@ readonly class BrokerConnectionOutput
         public ?\DateTimeImmutable $lastEventAt,
         public ?\DateTimeImmutable $lastConnectionAttemptAt,
         public ?\DateTimeImmutable $lastConnectionSuccessAt,
-        #[ApiProperty(description: 'Where the events that cannot be sent wait, null when none does')]
+        #[ApiProperty(description: 'Whether events that cannot be sent wait in a file')]
+        public bool $hasQueueFile,
+        #[ApiProperty(description: 'Where they wait, null when none does or when the broker does not tell')]
         public ?string $queueFile,
         public ?string $memoryFile,
         #[ApiProperty(description: 'The types of events it receives, or `all`')]

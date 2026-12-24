@@ -23,7 +23,7 @@ import {
   pollerStatistics
 } from './statistics';
 
-const pollers = [
+const allPollers = [
   { id: pollerId, is_local: false, name: 'Paris' },
   { id: centralId, is_local: true, name: 'Central' }
 ];
@@ -31,7 +31,9 @@ const pollers = [
 interface Props {
   central?: object;
   centralStatus?: 200 | 404 | 500;
-  hasNoPoller?: boolean;
+  // how long the poller that is not this server takes to answer
+  pollerDelay?: number;
+  pollers?: Array<object>;
   pollersStatus?: 200 | 500;
   // the query of the URL the page opens at
   query?: string;
@@ -54,7 +56,7 @@ export const interceptCentral = (
 
 export const interceptPollers = (
   statusCode: 200 | 500 = 200,
-  member: Array<object> = pollers
+  member: Array<object> = allPollers
 ): void => {
   interceptAPIRequest({
     alias: 'getPollers',
@@ -71,7 +73,8 @@ export const interceptPollers = (
 const initialize = ({
   central = centralStatistics,
   centralStatus,
-  hasNoPoller = false,
+  pollerDelay = 0,
+  pollers,
   pollersStatus,
   query = '',
   refreshInterval = 3600
@@ -86,10 +89,11 @@ const initialize = ({
     timezone: 'Europe/Paris'
   });
 
-  interceptPollers(pollersStatus, hasNoPoller ? [] : undefined);
+  interceptPollers(pollersStatus, pollers);
   interceptCentral(central, centralStatus);
   interceptAPIRequest({
     alias: 'getPoller',
+    delay: pollerDelay,
     method: Method.GET,
     path: `**/api${getBrokerStatisticsEndpoint(pollerId)}`,
     response: pollerStatistics

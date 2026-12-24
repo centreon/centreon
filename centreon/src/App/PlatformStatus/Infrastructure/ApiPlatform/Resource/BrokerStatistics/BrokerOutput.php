@@ -38,6 +38,8 @@ final readonly class BrokerOutput
         public ?StatisticsFailureEnum $failure,
         public ?string $version = null,
         public ?\DateTimeImmutable $measuredAt = null,
+        #[ApiProperty(description: 'Whether the statistics are too old to tell what the broker does now')]
+        public bool $isOutdated = false,
         public array $endpoints = [],
         public array $modules = [],
     ) {

@@ -85,9 +85,9 @@ const Details = ({ connection, endpoint }: Props): ReactElement => {
           {endpoint.peers.join(', ')}
         </Detail>
       )}
-      {connection.queueFile && (
+      {connection.hasQueueFile && (
         <Detail isWide label={t(labelQueueFile)}>
-          {connection.queueFile}
+          {connection.queueFile ?? t(labelYes)}
         </Detail>
       )}
       {connection.memoryFile && (

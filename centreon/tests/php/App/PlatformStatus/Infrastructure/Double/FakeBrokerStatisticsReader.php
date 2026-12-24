@@ -52,7 +52,7 @@ final class FakeBrokerStatisticsReader implements BrokerStatisticsReaderInterfac
                 $connection,
                 $direction,
                 false,
-                $connection,
+                $this->connection("{$name}-failover"),
                 new Collection([$this->connection("{$name}-12")], BrokerConnection::class),
                 ['192.0.2.10:38734'],
             );
@@ -68,8 +68,23 @@ final class FakeBrokerStatisticsReader implements BrokerStatisticsReaderInterfac
 
     private function connection(string $name): BrokerConnection
     {
-        $date = new \DateTimeImmutable('2026-10-05T09:59:00+00:00');
+        $date = static fn (string $time): \DateTimeImmutable => new \DateTimeImmutable("2026-10-05T{$time}+00:00");
 
-        return new BrokerConnection($name, BrokerConnectionStateEnum::Connected, 'busy', 5.804, 36, 12, $date, $date, null, '/queue', null, ['all'], []);
+        return new BrokerConnection(
+            name: $name,
+            state: BrokerConnectionStateEnum::Connected,
+            status: 'busy',
+            eventsPerSecond: 5.804,
+            queuedEvents: 36,
+            unacknowledgedEvents: 12,
+            lastEventAt: $date('09:59:03'),
+            lastConnectionAttemptAt: $date('09:59:01'),
+            lastConnectionSuccessAt: $date('09:59:02'),
+            hasQueueFile: true,
+            queueFile: '/queue',
+            memoryFile: '/memory',
+            readFilters: ['all'],
+            writeFilters: ['Host'],
+        );
     }
 }

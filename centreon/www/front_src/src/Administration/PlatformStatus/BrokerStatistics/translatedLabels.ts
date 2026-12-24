@@ -8,6 +8,8 @@ export const labelBrokerCollectionDisabled =
   'Nothing was received from this poller.';
 export const labelBrokerStatistics = 'Broker Statistics';
 export const labelBrokersRunning = 'Brokers that answer';
+export const labelBrokerOutdated =
+  'These statistics are old: this broker is stopped, or its poller cannot be reached.';
 export const labelBrokerUnreadable =
   'The statistics of this broker cannot be read.';
 export const labelCollectionDisabled =
@@ -22,7 +24,7 @@ export const labelEventsInQueue = 'Events in queue';
 export const labelEventsPerSecond = 'Events per second';
 export const labelFailover = 'Failover';
 export const labelHideDetails = 'Hide the details of {{name}}';
-export const labelInput = 'Input';
+export const labelInput = 'Input flow';
 export const labelLastConnectionAttempt = 'Last connection attempt';
 export const labelLastConnectionSuccess = 'Last connection success';
 export const labelLastEvent = 'Last event';
@@ -36,7 +38,7 @@ export const labelNoConnection = 'This broker has no connection.';
 export const labelNoEventType = 'None';
 export const labelNotLoaded = '{{name}} (not loaded)';
 export const labelOnePeerRetention = 'One peer retention mode';
-export const labelOutput = 'Output';
+export const labelOutput = 'Output flow';
 export const labelPageDescription =
   'Health and activity of the brokers of a poller';
 export const labelPeers = 'Peers';
@@ -44,6 +46,8 @@ export const labelPollerNotFound =
   'This poller does not exist, is disabled, or is out of your access rights.';
 export const labelQueueFile = 'Queue file';
 export const labelReadFilters = 'Read filters';
+export const labelRefreshFailed =
+  'The statistics could not be refreshed: these are the last ones received.';
 export const labelRefresh = 'Refresh';
 export const labelShowDetails = 'Show the details of {{name}}';
 export const labelSleeping = 'Sleeping';

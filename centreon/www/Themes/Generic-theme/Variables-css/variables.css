@@ -651,15 +651,7 @@
     --refresh-list-border-color: var(--refresh-border-color);
     --refresh-list-background-color: var(--color-alabaster);
     --refresh-list-li-hover-background-color: var(--color-cornflower-blue);
-    --broker-stats-lv2-title-background-color: var(--color-white-lilac);
-    --broker-stats-lv2-title-hover-background-color: var(--color-iron);
-    --broker-stats-title-background-color: var(--color-wild-sand);
-    --broker-stats-title-hover-background-color: var(--color-white-lilac);
-    --broker-stats-title-border-bottom-color: var(--color-white-lilac);
-    --broker-stats-title-border-top-color: var(--broker-stats-title-border-bottom-color);
     --expand-border-color: var(--color-grey-chateau);
-    --broker-stats-info-name-font-color: var(--color-sapphire);
-    --broker-stats-loaded-font-color: var(--color-success);
     /* ------ END : Refresh component for chart variables -----*/
 
     /* ------ START : Generation page variables -----*/

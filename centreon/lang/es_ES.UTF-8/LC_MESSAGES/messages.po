@@ -2291,10 +2291,6 @@ msgstr ""
 msgid "Cannot load module"
 msgstr ""
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Cannot open statistics file"
-msgstr "No se puede abrir el archivo de estadísticas"
-
 #: centreon/src/Centreon/Domain/PlatformTopology/Exception/PlatformTopologyException.php
 #, php-format
 msgid "Cannot register the '%s' platform : '%s'@'%s' behind a '%s' platform"
@@ -6242,10 +6238,6 @@ msgstr ""
 #: centreon/src/Centreon/Infrastructure/PlatformTopology/Repository/Exception/PlatformTopologyRepositoryException.php
 msgid "Error from Central's register API"
 msgstr ""
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Error in getting stats filename"
-msgstr "Error al recuperar el nombre del archivo de estadísticas"
 
 #: centreon/www/include/configuration/configObject/timeperiod/formTimeperiod.php
 msgid "Error in hour definition"
@@ -10609,10 +10601,6 @@ msgstr "Heredar solo contactos / grupos de contactos de la definición de host"
 msgid "Input"
 msgstr "entrada"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Input accepted events type"
-msgstr "Tipos de eventos aceptados como entrada"
-
 #: centreon/www/include/Administration/parameters/centstorage/form.php
 msgid "Input treatment options"
 msgstr "Opciones de procesamiento de datos de rendimiento"
@@ -13355,10 +13343,6 @@ msgstr ""
 msgid "No session token provided"
 msgstr ""
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "No statistics file defined for this poller"
-msgstr "Ningún archivo de estadísticas definido para este colector"
-
 #: centreon/src/Core/Dashboard/Application/Exception/DashboardException.php
 #, php-format
 msgid "No sufficient access rights to contact group [%s] to give role [%s]"
@@ -14098,10 +14082,6 @@ msgstr "Mensaje de salida"
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 msgid "Output Transform"
 msgstr "Regla detallada de transformación de estado (regexp)"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Output accepted events type"
-msgstr "Tipos de eventos aceptados como salida"
 
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 msgid "Output format string (printf-style)"
@@ -14987,10 +14967,6 @@ msgstr "Cola de eventos"
 #: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Queued events"
 msgstr "Cola de eventos"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Queued file enabled"
-msgstr "Cola de eventos habilitada"
 
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
 msgid "RPN (Reverse Polish Notation) Function"
@@ -25652,7 +25628,7 @@ msgstr "Eventos por segundo"
 
 #: centreon/www/install/front_translate.php
 msgid "Health and activity of the brokers of a poller"
-msgstr "Estado y actividad de los brokers de un poller"
+msgstr "Estado y actividad de los brokers de un colector"
 
 #: centreon/www/install/front_translate.php
 msgid "Hide the details of {{name}}"
@@ -25668,15 +25644,15 @@ msgstr "A la escucha"
 
 #: centreon/www/install/front_translate.php
 msgid "No broker of this poller is set to publish its statistics."
-msgstr "Ningún broker de este poller está configurado para publicar sus estadísticas."
+msgstr "Ningún broker de este colector está configurado para publicar sus estadísticas."
 
 #: centreon/www/install/front_translate.php
 msgid "Nothing was received from this poller yet. Its statistics are brought back every five minutes."
-msgstr "Todavía no se ha recibido nada de este poller. Sus estadísticas se recuperan cada cinco minutos."
+msgstr "Todavía no se ha recibido nada de este colector. Sus estadísticas se recuperan cada cinco minutos."
 
 #: centreon/www/install/front_translate.php
 msgid "Nothing was received from this poller."
-msgstr "No se ha recibido nada de este poller."
+msgstr "No se ha recibido nada de este colector."
 
 #: centreon/www/install/front_translate.php
 msgid "Read filters"
@@ -25692,7 +25668,7 @@ msgstr "En reposo"
 
 #: centreon/www/install/front_translate.php
 msgid "The pollers could not be loaded."
-msgstr "No se pudieron cargar los pollers."
+msgstr "No se pudieron cargar los colectores."
 
 #: centreon/www/install/front_translate.php
 msgid "The statistics of the brokers could not be loaded."
@@ -25700,7 +25676,7 @@ msgstr "No se pudieron cargar las estadísticas de los brokers."
 
 #: centreon/www/install/front_translate.php
 msgid "The statistics of the pollers are not updated: their collection is disabled in Administration > Parameters > Gorgone."
-msgstr "Las estadísticas de los pollers no se actualizan: su recopilación está desactivada en Administración > Parámetros > Gorgone."
+msgstr "Las estadísticas de los colectores no se actualizan: su recopilación está desactivada en Administración > configuraciones > Gorgone."
 
 #: centreon/www/install/front_translate.php
 msgid "The statistics of this broker cannot be read."
@@ -25716,7 +25692,7 @@ msgstr "Este broker no tiene ninguna conexión."
 
 #: centreon/www/install/front_translate.php
 msgid "This poller does not exist, is disabled, or is out of your access rights."
-msgstr "Este poller no existe, está desactivado o queda fuera de sus derechos de acceso."
+msgstr "Este colector no existe, está desactivado o queda fuera de sus derechos de acceso."
 
 #: centreon/www/install/front_translate.php
 msgid "Unacknowledged events"
@@ -25736,7 +25712,7 @@ msgstr "Filtros de escritura"
 
 #: centreon/www/install/front_translate.php
 msgid "You have access to no active poller."
-msgstr "No tiene acceso a ningún poller activo."
+msgstr "No tiene acceso a ningún colector activo."
 
 #: centreon/www/install/front_translate.php
 msgid "{{value}} out of {{total}}"
@@ -25745,3 +25721,19 @@ msgstr "{{value}} de {{total}}"
 #: centreon/www/install/front_translate.php
 msgid "{{name}} (not loaded)"
 msgstr "{{name}} (no cargado)"
+
+#: centreon/www/install/front_translate.php
+msgid "These statistics are old: this broker is stopped, or its poller cannot be reached."
+msgstr "Estas estadísticas son antiguas: este broker está detenido o no se puede acceder a su colector."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics could not be refreshed: these are the last ones received."
+msgstr "No se pudieron actualizar las estadísticas: estas son las últimas recibidas."
+
+#: centreon/www/install/front_translate.php
+msgid "Input flow"
+msgstr "Flujo de entrada"
+
+#: centreon/www/install/front_translate.php
+msgid "Output flow"
+msgstr "Flujo de salida"

@@ -1,3 +1,4 @@
+import { getRequestCalls } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -12,6 +13,7 @@ import {
   labelBrokerCollectionDisabled,
   labelBrokerNotCollected,
   labelBrokerNotPublished,
+  labelBrokerOutdated,
   labelBrokersRunning,
   labelBrokerUnreadable,
   labelCollectionDisabled,
@@ -32,6 +34,7 @@ import {
   labelQueueFile,
   labelReadFilters,
   labelRefresh,
+  labelRefreshFailed,
   labelStatisticsLoadFailed,
   labelUnacknowledgedEvents,
   labelWriteFilters
@@ -40,6 +43,7 @@ import initialize, { interceptCentral, interceptPollers } from './initialize';
 import {
   centralStatistics,
   masterBroker,
+  pollerId,
   pollerStatistics
 } from './statistics';
 
@@ -153,6 +157,7 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
     );
 
     expect(getDetail(labelUnacknowledgedEvents)).toBe('36');
+    expect(getDetail(labelQueueFile)).toBe('Yes');
     expect(screen.queryByText(labelPeers)).toBeNull();
   });
 
@@ -184,6 +189,43 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
     expect(window.location.search).toBe('?poller=2');
   });
 
+  it('does not show a poller under the name of another while it loads', async () => {
+    initialize({ pollerDelay: 1000 });
+    await getBroker('central-broker-master');
+
+    await userEvent.click(screen.getByLabelText(labelPoller));
+    await userEvent.click(await screen.findByText('Paris'));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: 'central-broker-master' })
+      ).toBeNull()
+    );
+    expect(screen.queryByRole('region', { name: 'poller-module' })).toBeNull();
+    expect(await getBroker('poller-module')).toBeVisible();
+  });
+
+  it('looks for a poller by its name', async () => {
+    initialize();
+    await getBroker('central-broker-master');
+
+    const input = screen.getByRole('combobox');
+    await userEvent.click(input);
+    await screen.findByText('Paris');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Par');
+
+    await waitFor(
+      () =>
+        expect(
+          getRequestCalls('getPollers')
+            .at(-1)
+            ?.request.url.searchParams.get('name[lk]')
+        ).toBe('Par'),
+      { timeout: 4000 }
+    );
+  });
+
   it('opens on the poller of the URL', async () => {
     initialize({ query: '?poller=2' });
 
@@ -213,6 +255,20 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
     expect(screen.queryByText(labelCollectionDisabled)).toBeNull();
   });
 
+  it('tells that the statistics are old, and counts nothing from them', async () => {
+    initialize({
+      central: {
+        ...centralStatistics,
+        brokers: [{ ...masterBroker, is_outdated: true }]
+      }
+    });
+
+    expect(await screen.findByText(labelBrokerOutdated)).toBeVisible();
+    expect(await getRow('central-broker-master-sql')).toBeVisible();
+    expect(await getFigure(labelBrokersRunning)).toBe('0 out of 1');
+    expect(await getFigure(labelConnectionsDown)).toBe('0 out of 0');
+  });
+
   it('tells what it cannot read', async () => {
     initialize({
       central: {
@@ -221,6 +277,7 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
           {
             endpoints: [],
             failure: 'unreadable',
+            is_outdated: false,
             modules: [],
             name: 'broken'
           },
@@ -247,7 +304,7 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
   });
 
   it('tells that there is no poller to show', async () => {
-    initialize({ hasNoPoller: true });
+    initialize({ pollers: [] });
 
     expect(await screen.findByText(labelNoPoller)).toBeVisible();
   });
@@ -260,6 +317,33 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
     await userEvent.click(screen.getByRole('button', { name: labelRetry }));
 
     expect(await getBroker('central-broker-master')).toBeVisible();
+  });
+
+  it('keeps the last statistics when a refresh fails', async () => {
+    initialize();
+    await getBroker('central-broker-master');
+
+    interceptCentral({}, 500);
+    await userEvent.click(screen.getByRole('button', { name: labelRefresh }));
+
+    expect(await screen.findByText(labelRefreshFailed)).toBeVisible();
+    expect(await getBroker('central-broker-master')).toBeVisible();
+
+    interceptCentral(centralStatistics);
+    await userEvent.click(screen.getByRole('button', { name: labelRefresh }));
+
+    await waitFor(() =>
+      expect(screen.queryByText(labelRefreshFailed)).toBeNull()
+    );
+  });
+
+  it('opens on the first poller when this server is out of the access rights', async () => {
+    initialize({
+      pollers: [{ id: pollerId, is_local: false, name: 'Paris' }]
+    });
+
+    expect(await getBroker('poller-module')).toBeVisible();
+    expect(screen.getByLabelText(labelPoller)).toHaveValue('Paris');
   });
 
   it('loads the pollers again after a failure', async () => {
@@ -303,5 +387,7 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
       () => expect(screen.getByText('Version 26.10.2')).toBeVisible(),
       { timeout: 4000 }
     );
+    // every second, not without a pause
+    expect(getRequestCalls('getCentral').length).toBeLessThan(6);
   });
 });

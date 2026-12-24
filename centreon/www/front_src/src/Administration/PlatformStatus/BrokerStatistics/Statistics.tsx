@@ -14,6 +14,7 @@ import {
   labelCollectionDisabled,
   labelNoBroker,
   labelPollerNotFound,
+  labelRefreshFailed,
   labelStatisticsLoadFailed
 } from './translatedLabels';
 
@@ -31,7 +32,7 @@ const Statistics = ({
     return <Message isAlert message={t(labelPollerNotFound)} />;
   }
 
-  if (hasFailed) {
+  if (hasFailed && data === undefined) {
     return <LoadFailure message={labelStatisticsLoadFailed} retry={refetch} />;
   }
 
@@ -43,6 +44,11 @@ const Statistics = ({
 
   return (
     <>
+      {hasFailed && (
+        <Alert severity="error" variant="outlined">
+          {t(labelRefreshFailed)}
+        </Alert>
+      )}
       {!isLocal && !isCollectionEnabled && (
         <Alert severity="info" variant="outlined">
           {t(labelCollectionDisabled)}

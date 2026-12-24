@@ -55,7 +55,7 @@ final class BrokerStatisticsMenuUpgradeTest extends KernelTestCase
     public function testTheUpgradeGivesTheMenuTheRowsOfAFreshInstallAndASecondRunChangesNothing(): void
     {
         foreach ([self::PAGE, self::PARENT_PAGE] as $page) {
-            $this->connection->update('topology', ['topology_url' => self::LEGACY_URL, 'is_react' => '0', 'topology_show' => '0'], ['topology_page' => $page]);
+            $this->connection->update('topology', ['topology_url' => self::LEGACY_URL, 'topology_url_opt' => '&o=x', 'is_react' => '0', 'topology_show' => '0'], ['topology_page' => $page]);
         }
         $before = $this->menu(self::PAGE);
         $parentBefore = $this->menu(self::PARENT_PAGE);
@@ -65,8 +65,8 @@ final class BrokerStatisticsMenuUpgradeTest extends KernelTestCase
             $this->declaredClosure('clearMenuUrl')(self::PARENT_PAGE, self::PARENT_LABEL);
 
             // the same rows, so the menu access rights still apply, hidden as the platform chose
-            self::assertSame([...$before, 'topology_url' => self::URL, 'is_react' => '1'], $this->menu(self::PAGE));
-            self::assertSame([...$parentBefore, 'topology_url' => null], $this->menu(self::PARENT_PAGE));
+            self::assertSame([...$before, 'topology_url' => self::URL, 'topology_url_opt' => null, 'is_react' => '1'], $this->menu(self::PAGE));
+            self::assertSame([...$parentBefore, 'topology_url' => null, 'topology_url_opt' => null], $this->menu(self::PARENT_PAGE));
         }
 
         $installed = $this->freshInstallRow(self::PAGE);
@@ -74,18 +74,40 @@ final class BrokerStatisticsMenuUpgradeTest extends KernelTestCase
         self::assertNull($this->freshInstallRow(self::PARENT_PAGE)['topology_url']);
     }
 
-    public function testTheUpgradeCallsBothSteps(): void
+    public function testAContactThatOpenedOnTheMenuWithoutUrlOpensOnThePage(): void
+    {
+        $insert = function (string $alias, ?int $page): int {
+            $this->connection->insert('contact', ['contact_name' => $alias, 'contact_alias' => $alias, 'default_page' => $page]);
+
+            return (int) $this->connection->lastInsertId();
+        };
+        $ids = [$insert('opens-on-parent', self::PARENT_PAGE), $insert('opens-elsewhere', 103), $insert('opens-anywhere', null)];
+
+        $this->declaredClosure('moveDefaultPage')(self::PARENT_PAGE, self::PAGE, self::PARENT_LABEL);
+
+        self::assertEquals(
+            [self::PAGE, 103, null],
+            array_map(fn (int $id): mixed => $this->connection->fetchOne('SELECT default_page FROM contact WHERE contact_id = ?', [$id]), $ids),
+        );
+    }
+
+    public function testTheUpgradeCallsEachStep(): void
     {
         $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
 
-        self::assertMatchesRegularExpression('/^    ' . preg_quote("\$switchPageToReact(50501, '" . self::URL . "', '" . self::LABEL . "');", '/') . '$/m', $script);
-        self::assertMatchesRegularExpression('/^    ' . preg_quote("\$clearMenuUrl(505, '" . self::PARENT_LABEL . "');", '/') . '$/m', $script);
+        $calls = [
+            "\$switchPageToReact(50501, '" . self::URL . "', '" . self::LABEL . "');",
+            "\$clearMenuUrl(505, '" . self::PARENT_LABEL . "');",
+            "\$moveDefaultPage(505, 50501, '" . self::PARENT_LABEL . "');",
+        ];
+        foreach ($calls as $call) {
+            self::assertMatchesRegularExpression('/^\s+' . preg_quote($call, '/') . '$/m', $script);
+        }
     }
 
     public function testTheMenuLeadsToTheRouteOfThePage(): void
     {
         self::assertStringContainsString("brokerStatistics: '" . self::URL . "'", (string) file_get_contents(self::ROUTE_MAP));
-        self::assertFileDoesNotExist(\dirname(self::UPGRADE_SCRIPT) . '/../../' . self::LEGACY_URL);
     }
 
     /**

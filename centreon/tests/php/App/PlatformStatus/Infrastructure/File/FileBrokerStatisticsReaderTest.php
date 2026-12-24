@@ -85,6 +85,21 @@ final class FileBrokerStatisticsReaderTest extends TestCase
         self::assertLessThan(4, microtime(true) - $start);
     }
 
+    /**
+     * Closing the pipe halfway would make the broker stop publishing its statistics.
+     */
+    public function testItWaitsForABrokerThatPausesWhileItWrites(): void
+    {
+        $broker = $this->broker();
+        $pipe = $this->pipeOf($broker);
+        [$start, $end] = mb_str_split(self::JSON, 30);
+        $writer = new Process(['sh', '-c', '{ printf %s "$1"; sleep 2.5; printf %s "$2"; } > "$3"', 'sh', $start, $end, $pipe]);
+        $writer->start();
+
+        self::assertSame('26.10.1', $this->reader()->read($broker)->version);
+        self::assertSame(0, $writer->wait());
+    }
+
     public function testItLeavesThePipeToTheOneAlreadyReadingIt(): void
     {
         $broker = $this->broker();
@@ -127,6 +142,17 @@ final class FileBrokerStatisticsReaderTest extends TestCase
 
         symlink("{$this->directory}/elsewhere/broker-stats.json", "{$this->directory}/lib/centreon-broker/broker-stats.json");
         $this->assertFails(StatisticsFailureEnum::Unreadable, $this->broker());
+    }
+
+    public function testItReadsTheDirectoryOfEngineButNoOtherWithANameLikeOurs(): void
+    {
+        (new Filesystem())->mkdir(["{$this->directory}/lib/centreon-engine", "{$this->directory}/lib/centreon-broker-other"]);
+        foreach (['engine', 'broker-other'] as $name) {
+            file_put_contents("{$this->directory}/lib/centreon-{$name}/broker-stats.json", self::JSON);
+        }
+
+        self::assertSame('26.10.1', $this->reader()->read($this->broker(cacheDirectory: "{$this->directory}/lib/centreon-engine"))->version);
+        $this->assertFails(StatisticsFailureEnum::Unreadable, $this->broker(cacheDirectory: "{$this->directory}/lib/centreon-broker-other"));
     }
 
     public function testTheNameOfABrokerCannotLeadToAnotherDirectory(): void

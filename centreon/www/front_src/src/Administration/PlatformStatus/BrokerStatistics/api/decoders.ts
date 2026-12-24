@@ -18,6 +18,7 @@ const eventTypesDecoder = JsonDecoder.array(JsonDecoder.string, 'Event types');
 const connectionDecoder = JsonDecoder.object<BrokerConnection>(
   {
     eventsPerSecond: JsonDecoder.number,
+    hasQueueFile: JsonDecoder.boolean,
     lastConnectionAttemptAt: nullable(JsonDecoder.string),
     lastConnectionSuccessAt: nullable(JsonDecoder.string),
     lastEventAt: nullable(JsonDecoder.string),
@@ -37,6 +38,7 @@ const connectionDecoder = JsonDecoder.object<BrokerConnection>(
   'Broker connection',
   {
     eventsPerSecond: 'events_per_second',
+    hasQueueFile: 'has_queue_file',
     lastConnectionAttemptAt: 'last_connection_attempt_at',
     lastConnectionSuccessAt: 'last_connection_success_at',
     lastEventAt: 'last_event_at',
@@ -86,13 +88,14 @@ const brokerDecoder = JsonDecoder.object<Broker>(
         'Failure'
       )
     ),
+    isOutdated: JsonDecoder.boolean,
     measuredAt: nullable(JsonDecoder.string),
     modules: JsonDecoder.array(moduleDecoder, 'Modules'),
     name: JsonDecoder.string,
     version: nullable(JsonDecoder.string)
   },
   'Broker',
-  { measuredAt: 'measured_at' }
+  { isOutdated: 'is_outdated', measuredAt: 'measured_at' }
 );
 
 export const brokerStatisticsDecoder = JsonDecoder.object<BrokerStatistics>(

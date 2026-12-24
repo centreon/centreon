@@ -27,6 +27,9 @@ use App\Shared\Domain\Collection;
 
 final readonly class BrokerStatistics
 {
+    /** Gorgone brings them back every five minutes: three times missed. */
+    private const MAXIMUM_AGE_IN_SECONDS = 900;
+
     /**
      * @param Collection<BrokerEndpoint> $endpoints
      * @param Collection<BrokerModule> $modules
@@ -37,5 +40,13 @@ final readonly class BrokerStatistics
         public Collection $endpoints,
         public Collection $modules,
     ) {
+    }
+
+    /**
+     * Whether they tell the past rather than what the broker does now.
+     */
+    public function isOutdated(\DateTimeImmutable $now): bool
+    {
+        return $now->getTimestamp() - $this->measuredAt->getTimestamp() > self::MAXIMUM_AGE_IN_SECONDS;
     }
 }

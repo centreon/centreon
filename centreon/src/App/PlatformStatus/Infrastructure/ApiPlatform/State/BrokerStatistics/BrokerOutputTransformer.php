@@ -32,12 +32,18 @@ use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\Brok
 use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\BrokerModuleOutput;
 use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\BrokerOutput;
 use App\Shared\Infrastructure\TransformerInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * @implements TransformerInterface<PublishedBroker, BrokerOutput>
  */
 final readonly class BrokerOutputTransformer implements TransformerInterface
 {
+    public function __construct(
+        private ClockInterface $clock,
+    ) {
+    }
+
     public function transform(mixed $from): BrokerOutput
     {
         if (! $from->statistics instanceof BrokerStatistics) {
@@ -49,6 +55,7 @@ final readonly class BrokerOutputTransformer implements TransformerInterface
             failure: null,
             version: $from->statistics->version,
             measuredAt: $from->statistics->measuredAt,
+            isOutdated: $from->statistics->isOutdated($this->clock->now()),
             endpoints: array_values(array_map($this->endpoint(...), iterator_to_array($from->statistics->endpoints))),
             modules: array_values(array_map(
                 static fn (BrokerModule $module): BrokerModuleOutput => new BrokerModuleOutput($module->name, $module->isLoaded),
@@ -81,6 +88,7 @@ final readonly class BrokerOutputTransformer implements TransformerInterface
             lastEventAt: $connection->lastEventAt,
             lastConnectionAttemptAt: $connection->lastConnectionAttemptAt,
             lastConnectionSuccessAt: $connection->lastConnectionSuccessAt,
+            hasQueueFile: $connection->hasQueueFile,
             queueFile: $connection->queueFile,
             memoryFile: $connection->memoryFile,
             readFilters: $connection->readFilters,

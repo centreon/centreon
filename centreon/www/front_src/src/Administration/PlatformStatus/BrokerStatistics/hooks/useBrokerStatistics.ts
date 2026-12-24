@@ -37,8 +37,9 @@ export const useBrokerStatistics = (
   });
 
   return {
-    // `useFetchQuery` goes on with the previous poller until the next loads
-    data: !error && data?.pollerId === pollerId ? data : undefined,
+    // `useFetchQuery` goes on with the last ones it received: those of the
+    // previous poller until the next loads, those of this one when a refresh fails
+    data: data?.pollerId === pollerId ? data : undefined,
     hasFailed: !!error,
     isFetching,
     isNotFound: error?.statusCode === 404,
