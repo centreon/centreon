@@ -117,6 +117,16 @@ if ($moveable) {
 
                         return;
                     }
+                    if (data !== null && data.warning) {
+                        // The upgrade is complete: only the way to the login page is left.
+                        jQuery('#post_update_error').removeAttr('style').addClass('warning-msg').text(data.msg);
+                        jQuery('#previous, #refresh').hide();
+                        jQuery('#finish').val('Log in').removeAttr('onclick').on('click', () => {
+                            self.location = "../index.html";
+                        });
+
+                        return;
+                    }
                     self.location = "../index.html";
                 }
             })
