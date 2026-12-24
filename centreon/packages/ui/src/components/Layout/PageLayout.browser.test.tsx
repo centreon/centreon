@@ -87,6 +87,26 @@ describe('Page layout', () => {
     expect(screen.queryByText('Entity')).not.toBeInTheDocument();
   });
 
+  it('spaces the page header as the title row of the Design System', async () => {
+    // 6px, a 36px title line, 6px, then the 1px divider.
+    const header = document.querySelector('#header') as HTMLElement;
+
+    const title = await within(header).findByRole('heading', {
+      name: 'page header title'
+    });
+
+    const pageHeader = header.querySelector('section') as HTMLElement;
+    const pageHeaderStyle = getComputedStyle(pageHeader);
+
+    expect(getComputedStyle(header).padding).toBe('0px');
+    expect(pageHeaderStyle.padding).toBe('6px 16px');
+    expect(title.getBoundingClientRect().height).toBe(36);
+    expect(pageHeaderStyle.borderBottomStyle).toBe('solid');
+    expect(pageHeaderStyle.borderBottomWidth).toBe('1px');
+    // The light theme's `divider`, #E3E3E3.
+    expect(pageHeaderStyle.borderBottomColor).toBe('rgb(227, 227, 227)');
+  });
+
   it('opens the quick access poppin when the corresponding logo is displayed', async () => {
     await userEvent.click(await screen.findByTestId('quickaccess'));
 

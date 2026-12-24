@@ -1,9 +1,9 @@
 import { Typography as MuiTypography } from '@mui/material';
 
+import clsx from 'clsx';
 import type { ReactElement, ReactNode } from 'react';
 
 import { TextOverflowTooltip } from '../../Tooltip/TextOverflowTooltip';
-import { useStyles } from './PageHeader.styles';
 
 type PageHeaderTitleProps = {
   actions?: ReactNode;
@@ -18,15 +18,13 @@ const PageHeaderTitle = ({
   description,
   descriptionPosition = 'below'
 }: PageHeaderTitleProps): ReactElement => {
-  const { classes } = useStyles();
-
   const isInline = descriptionPosition === 'inline';
 
   const descriptionElement = description && (
     <TextOverflowTooltip label={description}>
       <MuiTypography
         aria-label="page header description"
-        className={classes.pageHeaderTitleDescription}
+        className="max-w-140 truncate leading-[1.8] text-header-page-description"
         variant="body2"
       >
         {description}
@@ -34,39 +32,39 @@ const PageHeaderTitle = ({
     </TextOverflowTooltip>
   );
 
-  // Inline, the title owns its typography: the `pageHeaderTitle` rules that
-  // style the `h1` of the stacked layout only apply to that layout.
-  const titleElement = isInline ? (
+  // Inline, the title keeps its width next to the description.
+  const titleElement = (
     <MuiTypography
       aria-label="page header title"
-      className="m-0 shrink-0 font-bold leading-none"
+      className={clsx(
+        'm-0 font-bold text-[24px] leading-9',
+        isInline && 'shrink-0'
+      )}
       component="h1"
       variant="h5"
     >
       {title}
     </MuiTypography>
-  ) : (
-    <MuiTypography aria-label="page header title" variant="h1">
-      {title}
-    </MuiTypography>
   );
 
   const actionsElement = actions && (
-    <div className={classes.pageHeaderTitleActions}>{actions}</div>
+    <div className="flex gap-2 pt-1 [&>button]:p-0 [&>button]:opacity-20">
+      {actions}
+    </div>
   );
 
   if (isInline) {
     return (
-      <div className="flex min-w-0 items-baseline gap-4 self-start">
+      // Centred, not aligned on their baselines: the smaller subtitle would
+      // otherwise sit below the middle of the title.
+      <div className="flex min-w-0 items-center gap-4">
         {titleElement}
         {description && (
           <>
             <span
               aria-hidden
-              className="shrink-0 text-2xl font-light leading-none text-header-page-description"
-            >
-              |
-            </span>
+              className="h-5 w-px shrink-0 bg-header-page-description"
+            />
             <div className="min-w-0">{descriptionElement}</div>
           </>
         )}
@@ -76,8 +74,8 @@ const PageHeaderTitle = ({
   }
 
   return (
-    <div className={classes.pageHeaderTitle}>
-      <span>
+    <div className="flex flex-col [&>div]:grid">
+      <span className="flex items-center gap-4">
         {titleElement}
         {actionsElement}
       </span>

@@ -2,31 +2,27 @@ import { Box, Typography } from '@mui/material';
 
 import type { ReactElement } from 'react';
 
-import { useStyles } from './PageHeader.styles';
-
 type PageHeaderMessageProps = {
   message: string;
 };
 
 const PageHeaderMessage = ({
   message
-}: PageHeaderMessageProps): ReactElement => {
-  const { classes } = useStyles();
-
-  return (
-    <Box className={classes.pageHeaderMessage}>
-      {message && (
-        <>
-          <Box className={classes.pageHeaderMessageIconWrapper}>
-            <Box className={classes.pageHeaderMessageIcon}>!</Box>
+}: PageHeaderMessageProps): ReactElement => (
+  <Box className="flex items-center gap-2 text-warning-main">
+    {message && (
+      <>
+        <Box className="flex size-7 items-center justify-center rounded-full bg-warning-main/70">
+          <Box className="flex size-5 items-center justify-center rounded-full bg-warning-main text-white">
+            !
           </Box>
-          <Typography aria-label="page header message" variant="h6">
-            {message}
-          </Typography>
-        </>
-      )}
-    </Box>
-  );
-};
+        </Box>
+        <Typography aria-label="page header message" variant="h6">
+          {message}
+        </Typography>
+      </>
+    )}
+  </Box>
+);
 
 export { PageHeaderMessage };
