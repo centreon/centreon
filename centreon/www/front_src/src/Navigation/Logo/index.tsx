@@ -1,12 +1,10 @@
-import { isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
 import { labelCentreonLogo } from '../translatedLabels';
 
 interface Props {
   isMiniLogo: boolean;
-  /** Without it, the logo is only an image. */
-  onClick?: () => void;
+  onClick: () => void;
 }
 
 // The official logo provided by the UX team: glyph, wordmark and tagline. The
@@ -23,11 +21,13 @@ const viewBoxes = { full: '8 8 173.69 35', mini: '8 8 30 35' };
 // Navy on the light page, white in dark mode. The glyph fills the 24px box
 // of the menu icons below it (28px tall), 10px from the edge of the menu, so
 // that it is aligned with them in both modes.
+// Preflight already resets the padding. No p-0: the modules ship their own
+// Tailwind build, loaded later, whose .p-0 would cancel pl-2.5.
 const Logo = ({ onClick, isMiniLogo }: Props): JSX.Element => {
   const { t } = useTranslation();
 
   const className =
-    'flex items-center border-0 bg-transparent p-0 pl-2.5 text-background-navigation dark:text-white';
+    'flex items-center border-0 bg-transparent pl-2.5 text-background-navigation dark:text-white';
 
   const image = (
     <svg
@@ -44,14 +44,6 @@ const Logo = ({ onClick, isMiniLogo }: Props): JSX.Element => {
       )}
     </svg>
   );
-
-  if (isNil(onClick)) {
-    return (
-      <span aria-label={t(labelCentreonLogo)} className={className} role="img">
-        {image}
-      </span>
-    );
-  }
 
   return (
     <button
