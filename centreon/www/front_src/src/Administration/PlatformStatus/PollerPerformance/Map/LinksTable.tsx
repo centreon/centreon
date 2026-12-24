@@ -17,6 +17,7 @@ import {
   labelEncrypted,
   labelSource
 } from '../translatedLabels';
+import { getNotice } from './getNotice';
 
 const columns = [
   labelSource,
@@ -31,7 +32,18 @@ const columns = [
 const LinksTable = ({ links, nodes }: DataFlow): ReactElement => {
   const { t } = useTranslation();
   const { toNumber } = useFormat();
-  const names = new Map(nodes.map(({ id, name }) => [id, name]));
+  const nodesById = new Map(nodes.map((node) => [node.id, node]));
+  const renderNode = (id: string): ReactElement => {
+    const node = nodesById.get(id);
+    const notice = node ? getNotice(node) : null;
+
+    return (
+      <td>
+        {node?.name}
+        {notice && <p>{t(notice)}</p>}
+      </td>
+    );
+  };
   const toFigure = (value: number | null): string =>
     value === null ? '-' : toNumber(value);
 
@@ -51,8 +63,8 @@ const LinksTable = ({ links, nodes }: DataFlow): ReactElement => {
         <tbody>
           {links.map((link) => (
             <tr key={`${link.source}-${link.target}-${link.name}`}>
-              <td>{names.get(link.source)}</td>
-              <td>{names.get(link.target)}</td>
+              {renderNode(link.source)}
+              {renderNode(link.target)}
               <td>
                 <StateChip state={link.state} />
               </td>

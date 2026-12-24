@@ -104,10 +104,6 @@ final class BrokerMapBuilderTest extends TestCase
 
         yield 'its own server' => [$output('127.0.0.1', 5669), 'broker-11'];
 
-        yield 'an address no poller has, with two that listen to the port' => [$output('203.0.113.9', 5669), 'server-203.0.113.9:5669'];
-
-        yield 'an address no poller has, with one that listens to the port' => [$output('203.0.113.9', 5671), 'broker-20'];
-
         yield 'a poller that does not listen to the port' => [$output('192.0.2.2', 9999), 'server-192.0.2.2:9999'];
 
         yield 'a port of its own server nothing listens to' => [$output('localhost', 5671), 'server-localhost:5671-1'];
@@ -127,6 +123,50 @@ final class BrokerMapBuilderTest extends TestCase
         self::assertSame(["out: broker-10 > {$target}"], $this->linksOf($map));
     }
 
+    public function testAnAddressNoPollerHasIsTheCentralWhenItHasALocalOne(): void
+    {
+        $brokers = [
+            $this->broker(20, self::POLLER, 'poller', [$this->sendTo('out', '203.0.113.9', 5669)]),
+            // a remote server listens to the same port
+            $this->broker(30, 3, 'remote', [$this->receiveOn('in', port: 5669)]),
+        ];
+        $central = $this->broker(10, self::CENTRAL, 'central', [$this->receiveOn('in', port: 5669)]);
+
+        self::assertSame(['out: broker-20 > broker-10'], $this->linksOf($this->build([...$brokers, $central])));
+        // a user who does not see the central
+        self::assertSame(['out: broker-20 > server-203.0.113.9:5669'], $this->linksOf($this->build($brokers, centralId: null)));
+        // the central has its own address: this one is something else
+        self::assertSame(
+            ['out: broker-20 > server-203.0.113.9:5669'],
+            $this->linksOf($this->build([...$brokers, $central], addresses: [self::CENTRAL => '192.0.2.1', self::POLLER => '192.0.2.2'])),
+        );
+    }
+
+    public function testTheCentralDoesNotSendToItselfThroughAnAddressNoPollerHas(): void
+    {
+        $map = $this->build([
+            $this->broker(10, self::CENTRAL, 'sender', [$this->sendTo('out', '203.0.113.9', 5669)]),
+            $this->broker(11, self::CENTRAL, 'other', [$this->receiveOn('in', port: 5669)]),
+        ]);
+
+        self::assertSame(['out: broker-10 > server-203.0.113.9:5669'], $this->linksOf($map));
+    }
+
+    public function testTheEventsWaitWhereTheyAreSentFrom(): void
+    {
+        $brokers = [
+            $this->broker(10, self::CENTRAL, 'central', [$this->receiveOn('fetch', '192.0.2.2', 5669)]),
+            $this->broker(20, self::POLLER, 'poller', [$this->sendTo('wait', port: 5669)], isEngineModule: true),
+        ];
+        $receiver = $this->statistics('fetch', BrokerConnectionStateEnum::Disconnected, 0);
+
+        self::assertEquals(
+            [new MapLink('broker-20', 'broker-10', 'fetch', BrokerConnectionStateEnum::Disconnected, 1.5, 50000, false)],
+            $this->build($brokers, [10 => $receiver, 20 => $this->statistics('wait', BrokerConnectionStateEnum::Listening, 50000)])->links->toArray(),
+        );
+        self::assertNull($this->build($brokers, [10 => $receiver])->links->toArray()[0]->queuedEvents);
+    }
+
     public function testAnInputThatReadsAFileIsNotOnTheMap(): void
     {
         $map = $this->build([
@@ -139,20 +179,12 @@ final class BrokerMapBuilderTest extends TestCase
 
     public function testTheStatisticsTellTheStateOfALink(): void
     {
-        $connection = new BrokerConnection('known', BrokerConnectionStateEnum::Disconnected, 'retry', 1.5, 12, 0, null, null, null, false, null, null, [], []);
-        $statistics = new BrokerStatistics(
-            null,
-            new \DateTimeImmutable('2026-10-05T10:00:00Z'),
-            new Collection([new BrokerEndpoint($connection, BrokerDirectionEnum::Output, null, null, new Collection([], BrokerConnection::class), [])], BrokerEndpoint::class),
-            new Collection([], BrokerModule::class),
-        );
-
         $links = $this->build([
             $this->broker(10, self::CENTRAL, 'broker', [
                 new ConfiguredEndpoint('known', BrokerDirectionEnum::Output, 'lua', isEncrypted: true),
                 new ConfiguredEndpoint('not-published', BrokerDirectionEnum::Output, 'lua'),
             ]),
-        ], [10 => $statistics])->links->toArray();
+        ], [10 => $this->statistics('known', BrokerConnectionStateEnum::Disconnected, 12)])->links->toArray();
 
         self::assertEquals([
             new MapLink('broker-10', 'broker-10-0', 'known', BrokerConnectionStateEnum::Disconnected, 1.5, 12, true),
@@ -163,10 +195,23 @@ final class BrokerMapBuilderTest extends TestCase
     /**
      * @param list<ConfiguredBroker> $brokers
      * @param array<int, BrokerStatistics> $statistics
+     * @param array<int, string> $addresses
      */
-    private function build(array $brokers, array $statistics = []): BrokerMap
+    private function build(array $brokers, array $statistics = [], ?int $centralId = self::CENTRAL, array $addresses = self::ADDRESSES): BrokerMap
     {
-        return (new BrokerMapBuilder())->build(new Collection($brokers, ConfiguredBroker::class), self::ADDRESSES, $statistics);
+        return (new BrokerMapBuilder())->build(new Collection($brokers, ConfiguredBroker::class), $addresses, $centralId, $statistics);
+    }
+
+    private function statistics(string $name, BrokerConnectionStateEnum $state, int $queuedEvents): BrokerStatistics
+    {
+        $connection = new BrokerConnection($name, $state, 'status', 1.5, $queuedEvents, 0, null, null, null, false, null, null, [], []);
+
+        return new BrokerStatistics(
+            null,
+            new \DateTimeImmutable('2026-10-05T10:00:00Z'),
+            new Collection([new BrokerEndpoint($connection, null, null, null, new Collection([], BrokerConnection::class), [])], BrokerEndpoint::class),
+            new Collection([], BrokerModule::class),
+        );
     }
 
     /**

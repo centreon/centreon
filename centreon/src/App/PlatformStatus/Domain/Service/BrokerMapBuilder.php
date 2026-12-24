@@ -44,9 +44,10 @@ final readonly class BrokerMapBuilder
     /**
      * @param Collection<ConfiguredBroker> $brokers
      * @param array<int, string> $addresses of the pollers, by id
+     * @param int|null $centralId null when it is not one of these pollers
      * @param array<int, BrokerStatistics> $statistics by id of broker, those that tell what it does now
      */
-    public function build(Collection $brokers, array $addresses, array $statistics): BrokerMap
+    public function build(Collection $brokers, array $addresses, ?int $centralId, array $statistics): BrokerMap
     {
         $nodes = [];
         $links = [];
@@ -72,20 +73,31 @@ final readonly class BrokerMapBuilder
                     continue;
                 }
 
-                $other = $endpoint->isOnNetwork()
-                    ? $this->findPeer($broker, $endpoint, $brokers, $addresses)
-                    : new MapNode("{$this->idOf($broker)}-{$index}", MapNodeKindEnum::ofEndpointType($endpoint->type), $endpoint->name);
-                $nodes[$other->id] ??= $other;
-
                 $isOutput = $endpoint->direction === BrokerDirectionEnum::Output;
                 $connection = $this->findConnection($statistics[$broker->id] ?? null, $endpoint->name);
+                $queuedEvents = $connection?->queuedEvents;
+
+                $peer = $endpoint->isOnNetwork() ? $this->findPeer($broker, $endpoint, $brokers, $addresses, $centralId) : null;
+                if ($peer !== null) {
+                    [$otherBroker, $otherEndpoint] = $peer;
+                    $otherId = $this->idOf($otherBroker);
+                    if (! $isOutput) {
+                        // the events wait where they are sent from
+                        $queuedEvents = $this->findConnection($statistics[$otherBroker->id] ?? null, $otherEndpoint->name)?->queuedEvents;
+                    }
+                } else {
+                    $other = $this->outside($broker, $endpoint, $index);
+                    $otherId = $other->id;
+                    $nodes[$otherId] ??= $other;
+                }
+
                 $links[] = new MapLink(
-                    source: $isOutput ? $this->idOf($broker) : $other->id,
-                    target: $isOutput ? $other->id : $this->idOf($broker),
+                    source: $isOutput ? $this->idOf($broker) : $otherId,
+                    target: $isOutput ? $otherId : $this->idOf($broker),
                     name: $endpoint->name,
                     state: $connection->state ?? BrokerConnectionStateEnum::Unknown,
                     eventsPerSecond: $connection?->eventsPerSecond,
-                    queuedEvents: $connection?->queuedEvents,
+                    queuedEvents: $queuedEvents,
                     isEncrypted: $endpoint->isEncrypted,
                 );
             }
@@ -95,55 +107,56 @@ final readonly class BrokerMapBuilder
     }
 
     /**
-     * What listens where the endpoint connects.
+     * What listens where the endpoint connects, null when it is none of the brokers.
      *
      * @param Collection<ConfiguredBroker> $brokers
      * @param array<int, string> $addresses
+     *
+     * @return array{ConfiguredBroker, ConfiguredEndpoint}|null
      */
-    private function findPeer(ConfiguredBroker $from, ConfiguredEndpoint $endpoint, Collection $brokers, array $addresses): MapNode
+    private function findPeer(ConfiguredBroker $from, ConfiguredEndpoint $endpoint, Collection $brokers, array $addresses, ?int $centralId): ?array
     {
-        $listeningBrokers = array_values(array_filter(
-            $brokers->toArray(),
-            fn (ConfiguredBroker $broker): bool => $broker->id !== $from->id && $this->listensFor($broker, $endpoint),
-        ));
-        $isOnTheSameServer = static fn (ConfiguredBroker $broker): bool => $broker->pollerId->value === $from->pollerId->value;
+        $pollerIds = $endpoint->connectsToItsOwnServer()
+            ? [$from->pollerId->value]
+            : array_keys($addresses, $endpoint->host, true);
+        // the central is installed with a local address: the others connect to one that no poller has
+        if ($pollerIds === [] && $centralId !== null && $centralId !== $from->pollerId->value && ConfiguredEndpoint::isLocal($addresses[$centralId] ?? '')) {
+            $pollerIds = [$centralId];
+        }
 
-        if ($endpoint->connectsToItsOwnServer()) {
-            $peers = array_filter($listeningBrokers, $isOnTheSameServer);
-        } else {
-            $pollersAtTheAddress = array_keys($addresses, $endpoint->host, true);
-            $peers = array_filter(
-                $listeningBrokers,
-                static fn (ConfiguredBroker $broker): bool => \in_array($broker->pollerId->value, $pollersAtTheAddress, true),
-            );
-            // the central server often has a local address: the only one that listens to the port must be the one
-            if ($peers === [] && $pollersAtTheAddress === []) {
-                $others = array_filter($listeningBrokers, static fn (ConfiguredBroker $broker): bool => ! $isOnTheSameServer($broker));
-                $peers = \count($others) === 1 ? $others : [];
+        foreach ($brokers as $broker) {
+            if ($broker->id === $from->id) {
+                continue;
+            }
+            if (! \in_array($broker->pollerId->value, $pollerIds, true)) {
+                continue;
+            }
+            foreach ($broker->endpoints as $candidate) {
+                if ($candidate->isListening() && $candidate->port === $endpoint->port && $candidate->direction !== $endpoint->direction) {
+                    return [$broker, $candidate];
+                }
             }
         }
 
-        $peer = array_values($peers)[0] ?? null;
-
-        return $peer instanceof ConfiguredBroker
-            ? new MapNode($this->idOf($peer), MapNodeKindEnum::Broker, $peer->name, $peer->pollerId, $peer->id)
-            : new MapNode(
-                // `localhost` is not the same server for all
-                "server-{$endpoint->host}:{$endpoint->port}" . ($endpoint->connectsToItsOwnServer() ? "-{$from->pollerId->value}" : ''),
-                MapNodeKindEnum::Server,
-                "{$endpoint->host}:{$endpoint->port}",
-            );
+        return null;
     }
 
-    private function listensFor(ConfiguredBroker $broker, ConfiguredEndpoint $endpoint): bool
+    /**
+     * What the endpoint reaches that is no broker.
+     */
+    private function outside(ConfiguredBroker $broker, ConfiguredEndpoint $endpoint, int $index): MapNode
     {
-        foreach ($broker->endpoints as $candidate) {
-            if ($candidate->isListening() && $candidate->port === $endpoint->port && $candidate->direction !== $endpoint->direction) {
-                return true;
-            }
+        if (! $endpoint->isOnNetwork()) {
+            return new MapNode("{$this->idOf($broker)}-{$index}", MapNodeKindEnum::ofEndpointType($endpoint->type), $endpoint->name);
         }
+        $address = "{$endpoint->host}:{$endpoint->port}";
 
-        return false;
+        return new MapNode(
+            // `localhost` is not the same server for all
+            "server-{$address}" . ($endpoint->connectsToItsOwnServer() ? "-{$broker->pollerId->value}" : ''),
+            MapNodeKindEnum::Server,
+            $address,
+        );
     }
 
     private function findConnection(?BrokerStatistics $statistics, string $name): ?BrokerConnection

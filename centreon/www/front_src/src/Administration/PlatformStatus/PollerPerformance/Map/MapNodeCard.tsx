@@ -12,17 +12,11 @@ import type { SvgIconProps } from '@mui/material';
 
 import { Tooltip } from '@centreon/ui/components';
 
-import type { ComponentType, ReactElement } from 'react';
+import { type ComponentType, type ReactElement, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { Failure } from '../../BrokerStatistics/models';
-import {
-  labelBrokerNotCollected,
-  labelBrokerNotPublished,
-  labelBrokerNotRenewed,
-  labelBrokerUnreadable
-} from '../../BrokerStatistics/translatedLabels';
 import { unescaped } from '../../unescaped';
+import PollerStateChip from '../components/PollerStateChip';
 import type { MapNode, NodeKind, PollerActivity } from '../models';
 import {
   labelDatabase,
@@ -35,6 +29,7 @@ import {
   labelStreamConnector
 } from '../translatedLabels';
 import type { Point } from './curve';
+import { getNotice } from './getNotice';
 import { nodeSize } from './layout';
 
 interface Props {
@@ -69,26 +64,21 @@ const destinations: Partial<Record<NodeKind, string>> = {
   stream_connector: labelStreamConnector
 };
 
-const failures: Record<Failure, string> = {
-  not_collected: labelBrokerNotCollected,
-  not_published: labelBrokerNotPublished,
-  unreadable: labelBrokerUnreadable
-};
-
 const MapNodeCard = ({
   isDimmed,
-  node: { failure, isOutdated, kind, name },
+  node,
   poller,
   position,
   selectPoller,
   setIsHighlighted
 }: Props): ReactElement => {
   const { t } = useTranslation();
+  const descriptionId = useId();
+  const { kind, name } = node;
   const Icon = icons[kind];
   const isStopped = poller?.state === 'stopped';
   const destination = destinations[kind];
-  const outdatedNotice = isOutdated ? labelBrokerNotRenewed : null;
-  const notice = failure === null ? outdatedNotice : failures[failure];
+  const notice = getNotice(node);
 
   const title = destination
     ? t(destination)
@@ -121,14 +111,15 @@ const MapNodeCard = ({
           </span>
         )}
       </span>
-      {notice && (
-        <Tooltip label={t(notice)}>
-          <WarningIcon
-            className="shrink-0 text-warning-dark"
-            fontSize="small"
-          />
-        </Tooltip>
-      )}
+      <span className="flex shrink-0 items-center gap-1" id={descriptionId}>
+        {isStopped && <PollerStateChip state="stopped" />}
+        {notice && (
+          <>
+            <WarningIcon className="text-warning-dark" fontSize="small" />
+            <span className="sr-only">{t(notice)}</span>
+          </>
+        )}
+      </span>
     </>
   );
   const highlight = {
@@ -138,10 +129,11 @@ const MapNodeCard = ({
     onMouseLeave: () => setIsHighlighted(false)
   };
 
-  if (poller && selectPoller) {
-    return (
+  const card =
+    poller && selectPoller ? (
       <button
         {...highlight}
+        aria-describedby={descriptionId}
         aria-label={t(labelShowPoller, {
           ...unescaped,
           name: `${poller.name} (${name})`
@@ -153,13 +145,19 @@ const MapNodeCard = ({
       >
         {content}
       </button>
+    ) : (
+      <div {...highlight} className={className} style={style}>
+        {content}
+      </div>
     );
-  }
 
-  return (
-    <div {...highlight} className={className} style={style}>
-      {content}
-    </div>
+  // on the whole card, so that it opens for the keyboard too
+  return notice ? (
+    <Tooltip describeChild followCursor={false} label={t(notice)}>
+      {card}
+    </Tooltip>
+  ) : (
+    card
   );
 };
 

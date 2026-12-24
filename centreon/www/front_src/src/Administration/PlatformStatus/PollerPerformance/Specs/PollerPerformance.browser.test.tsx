@@ -1,5 +1,5 @@
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -26,7 +26,8 @@ import {
   labelNoLink,
   labelPerformanceLoadFailed,
   labelPollers,
-  labelPollersRunning
+  labelPollersRunning,
+  labelStopped
 } from '../translatedLabels';
 import initialize, { interceptPerformance } from './initialize';
 import { performance } from './performance';
@@ -72,7 +73,7 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
       'Yes'
     ]);
     expect(rows[2]).toEqual([
-      'mobile-module',
+      `mobile-module${labelBrokerNotCollected}`,
       'central-broker-master',
       'Disconnected',
       '0',
@@ -218,11 +219,21 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
     expect(await screen.findByText(labelPollerNotFound)).toBeVisible();
   });
 
-  it('tells why the state of a link is not known', async () => {
+  it('tells that a poller is stopped, and why the state of its links is not known', async () => {
     initialize();
 
-    const map = await getMap();
-    expect(within(map).getByLabelText(labelBrokerNotCollected)).toBeVisible();
+    const mobile = within(await getMap()).getByRole('button', {
+      name: 'Show the performance of Mobile (mobile-module)'
+    });
+    expect(mobile).toHaveAccessibleDescription(
+      new RegExp(`${labelStopped}.*${labelBrokerNotCollected}`)
+    );
+
+    act(() => mobile.focus());
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      labelBrokerNotCollected
+    );
   });
 
   it('tells that the statistics of the pollers are not collected', async () => {

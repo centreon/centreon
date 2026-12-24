@@ -67,9 +67,13 @@ final readonly class GetPollerPerformanceProvider implements ProviderInterface
         $activities = $this->activityRepository->findByPollers($pollers)->toArray();
         $pollerIds = [];
         $addresses = [];
+        $centralId = null;
         foreach ($pollers as $poller) {
             $pollerIds[] = $poller->id();
             $addresses[$poller->id()->value] = $poller->address->value;
+            if ($poller->isCentral) {
+                $centralId = $poller->id()->value;
+            }
         }
         $brokers = $this->configuredBrokerRepository->findByPollers($pollerIds);
         $published = $this->publish($pollers);
@@ -89,7 +93,7 @@ final readonly class GetPollerPerformanceProvider implements ProviderInterface
                 $statistics[$broker->id] = $publishedBroker->statistics;
             }
         }
-        $map = $this->mapBuilder->build($brokers, $addresses, $statistics);
+        $map = $this->mapBuilder->build($brokers, $addresses, $centralId, $statistics);
 
         return new PollerPerformanceResource(
             isCollectionEnabled: $this->monitoredBrokerRepository->isCollectionEnabled(),

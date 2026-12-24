@@ -123,10 +123,11 @@ final class PollerPerformanceApiTest extends ApiTestCase
             ['id' => "broker-{$broker}", 'kind' => 'broker', 'name' => 'master', 'poller_id' => $central, 'is_outdated' => false],
             ['id' => "broker-{$module}", 'kind' => 'engine', 'name' => 'stopped-module', 'poller_id' => $legacy, 'failure' => 'not_published', 'is_outdated' => false],
             ['id' => "broker-{$broker}-1", 'kind' => 'database', 'name' => 'sql', 'is_outdated' => false],
+            ['id' => 'server-203.0.113.9:5669', 'kind' => 'server', 'name' => '203.0.113.9:5669', 'is_outdated' => false],
         ], $body['nodes']);
         self::assertSame([
             ['source' => "broker-{$broker}", 'target' => "broker-{$broker}-1", 'name' => 'sql', 'state' => 'connected', 'events_per_second' => 5.8, 'queued_events' => 36, 'is_encrypted' => false],
-            ['source' => "broker-{$module}", 'target' => "broker-{$broker}", 'name' => 'to-central', 'state' => 'unknown', 'is_encrypted' => true],
+            ['source' => "broker-{$module}", 'target' => 'server-203.0.113.9:5669', 'name' => 'to-central', 'state' => 'unknown', 'is_encrypted' => true],
         ], $body['links']);
     }
 
@@ -160,6 +161,25 @@ final class PollerPerformanceApiTest extends ApiTestCase
         self::assertIsArray($body['nodes']);
         self::assertSame([$visible], array_column($body['pollers'], 'id'));
         self::assertSame(['module', '192.0.2.77:5669'], array_column($body['nodes'], 'name'));
+    }
+
+    public function testABbdoServerListensToTheAddressOfItsHost(): void
+    {
+        $this->publishStatisticsOf('now');
+        $pollerId = $this->insertPoller('poller', 1);
+        $server = $this->insertBroker($pollerId, 'server', isDaemon: true);
+        $this->insertEndpoint($server, 'input', 0, ['name' => 'in', 'type' => 'bbdo_server', 'port' => '5669', 'host' => '0.0.0.0']);
+        $client = $this->insertBroker($pollerId, 'client', isDaemon: false);
+        $this->insertEndpoint($client, 'output', 0, ['name' => 'out', 'type' => 'bbdo_client', 'port' => '5669', 'host' => 'localhost']);
+        $this->loginWithPollers($pollerId);
+
+        $body = $this->request('GET', self::ENDPOINT)->toArray();
+
+        self::assertIsArray($body['links']);
+        self::assertSame([["broker-{$client}", "broker-{$server}"]], array_map(
+            static fn (mixed $link): array => \is_array($link) ? [$link['source'], $link['target']] : [],
+            array_values($body['links']),
+        ));
     }
 
     private function publishStatisticsOf(string $time): void

@@ -58,7 +58,14 @@ final readonly class ConfiguredEndpoint
 
     public function connectsToItsOwnServer(): bool
     {
-        return $this->host !== null
-            && (\in_array(mb_strtolower($this->host), ['localhost', '::1'], true) || str_starts_with($this->host, '127.'));
+        return $this->host !== null && self::isLocal($this->host);
+    }
+
+    /**
+     * Whether the address is the one a server gives to itself.
+     */
+    public static function isLocal(string $address): bool
+    {
+        return \in_array(mb_strtolower($address), ['localhost', '::1'], true) || str_starts_with($address, '127.');
     }
 }
