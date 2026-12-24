@@ -13,13 +13,13 @@ import {
 import Name from './Name';
 import Templates from './Templates';
 
-interface Props {
+interface UseColumnsState {
   columns: Array<Column>;
 }
 
 // `getFormattedString` is mandatory: DataCell falls back to an empty string,
 // not to `row[id]`.
-const useColumns = (): Props => {
+const useColumns = (): UseColumnsState => {
   const { t } = useTranslation();
 
   const columns: Array<Column> = [
