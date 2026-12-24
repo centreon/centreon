@@ -83,6 +83,8 @@ class Module implements SourceDataInterface
      */
     private array $dependencies = [];
 
+    private ?string $configurationError = null;
+
     /**
      * @return string
      */
@@ -378,5 +380,15 @@ class Module implements SourceDataInterface
         foreach ($dependencies as $dependency) {
             $this->addDependency($dependency);
         }
+    }
+
+    public function getConfigurationError(): ?string
+    {
+        return $this->configurationError;
+    }
+
+    public function setConfigurationError(?string $configurationError): void
+    {
+        $this->configurationError = $configurationError;
     }
 }

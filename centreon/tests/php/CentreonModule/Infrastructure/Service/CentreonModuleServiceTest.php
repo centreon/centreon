@@ -190,6 +190,20 @@ class CentreonModuleServiceTest extends TestCase
         $this->assertSame(['single-metric'], $updatedWidgets, 'A failing widget does not stop the others, and only internal ones are updated');
     }
 
+    public function testUpdateInternalWidgetsReportsAWidgetWithAnUnreadableConfigurationFileWithoutUpdatingIt(): void
+    {
+        $unreadable = $this->module('grid-map', updated: true);
+        $unreadable->setConfigurationError('unreadable configs.xml (/usr/share/centreon/www/widgets/grid-map/configs.xml): expected \'>\'');
+        $source = $this->createMock(WidgetSource::class);
+        $source->method('getList')->willReturn([$unreadable, $this->module('single-metric', updated: true, internal: true)]);
+        $source->expects($this->once())->method('update')->with('single-metric')->willReturn($this->module('single-metric', updated: true, internal: true));
+
+        $this->assertSame(
+            ['grid-map: unreadable configs.xml (/usr/share/centreon/www/widgets/grid-map/configs.xml): expected \'>\''],
+            $this->service($source, WidgetSource::TYPE)->updateInternalWidgets(),
+        );
+    }
+
     public function testUpdateInternalWidgetsReturnsNoFailureWhenEveryWidgetIsUpdated(): void
     {
         $source = $this->createMock(WidgetSource::class);

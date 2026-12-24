@@ -21,6 +21,8 @@
 
 namespace CentreonModule\Infrastructure\Source;
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
 use CentreonLegacy\ServiceProvider as ServiceProviderLegacy;
 use CentreonModule\Domain\Repository\WidgetModelsRepository;
 use CentreonModule\Infrastructure\Entity\Module;
@@ -75,7 +77,7 @@ class WidgetSource extends SourceAbstract
         $result = [];
 
         foreach ($files as $file) {
-            $entity = $this->createEntityFromConfig($file->getPathName());
+            $entity = $this->createEntityOrReportUnreadable($file->getPathName());
 
             if (! $this->isEligible($entity, $search, $installed, $updated)) {
                 continue;
@@ -109,7 +111,7 @@ class WidgetSource extends SourceAbstract
             ->in($path);
 
         foreach ($files as $file) {
-            $result = $this->createEntityFromConfig($file->getPathName());
+            $result = $this->createEntityOrReportUnreadable($file->getPathName());
         }
 
         return $result;
@@ -118,6 +120,8 @@ class WidgetSource extends SourceAbstract
     /**
      * @param string $configFile
      *
+     * @throws UnreadableWidgetConfigurationException
+     *
      * @return Module
      */
     public function createEntityFromConfig(string $configFile): Module
@@ -125,7 +129,7 @@ class WidgetSource extends SourceAbstract
         // force linux path format
         $configFile = str_replace(DIRECTORY_SEPARATOR, '/', $configFile);
 
-        $xml = simplexml_load_file($configFile);
+        $xml = $this->loadConfiguration($configFile);
 
         $entity = new Module();
         $entity->setId(basename(dirname($configFile)));
@@ -168,15 +172,7 @@ class WidgetSource extends SourceAbstract
             unset($image);
         }
 
-        // load information about installed modules/widgets
-        if ($this->info === null) {
-            $this->initInfo();
-        }
-
-        if (array_key_exists($entity->getId(), $this->info)) {
-            $entity->setVersionCurrent($this->info[$entity->getId()]);
-            $entity->setInstalled(true);
-
+        if ($this->loadInstalledVersion($entity)) {
             $isUpdated
                 = $entity->isInternal() || $this->isUpdated($this->info[$entity->getId()], $entity->getVersion());
             $entity->setUpdated($isUpdated);
@@ -193,5 +189,75 @@ class WidgetSource extends SourceAbstract
     protected function getPath(): string
     {
         return $this->path . static::PATH;
+    }
+
+    /**
+     * @throws UnreadableWidgetConfigurationException
+     */
+    private function loadConfiguration(string $configFile): \SimpleXMLElement
+    {
+        $useInternalErrors = libxml_use_internal_errors(true);
+        try {
+            $xml = simplexml_load_file($configFile);
+            $error = libxml_get_errors()[0] ?? null;
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($useInternalErrors);
+        }
+
+        if ($xml === false) {
+            throw UnreadableWidgetConfigurationException::create($configFile, $error !== null ? trim($error->message) : 'cannot be loaded');
+        }
+        if (! isset($xml->title)) {
+            throw UnreadableWidgetConfigurationException::create($configFile, 'no title');
+        }
+
+        return $xml;
+    }
+
+    /**
+     * Listed with its error rather than failing the whole listing.
+     */
+    private function createEntityOrReportUnreadable(string $configFile): Module
+    {
+        try {
+            return $this->createEntityFromConfig($configFile);
+        } catch (UnreadableWidgetConfigurationException $exception) {
+            Logger::create(LogChannelEnum::WEB)->error('A widget configuration file cannot be read', ['exception' => $exception]);
+
+            $id = basename(dirname($configFile));
+            $entity = new Module();
+            $entity->setId($id);
+            $entity->setPath(dirname($configFile));
+            $entity->setType(static::TYPE);
+            $entity->setName(sprintf('%s: %s', $id, $exception->getMessage()));
+            $entity->setDescription($exception->getMessage());
+            $entity->setAuthor('');
+            $entity->setKeywords('');
+            $entity->setConfigurationError($exception->getMessage());
+            // Nothing to offer: updating it fails the same way.
+            $entity->setUpdated($this->loadInstalledVersion($entity));
+
+            return $entity;
+        }
+    }
+
+    /**
+     * @return bool false when the widget is not installed
+     */
+    private function loadInstalledVersion(Module $entity): bool
+    {
+        if ($this->info === null) {
+            $this->initInfo();
+        }
+
+        if (! array_key_exists($entity->getId(), $this->info)) {
+            return false;
+        }
+
+        $entity->setVersionCurrent($this->info[$entity->getId()]);
+        $entity->setInstalled(true);
+
+        return true;
     }
 }

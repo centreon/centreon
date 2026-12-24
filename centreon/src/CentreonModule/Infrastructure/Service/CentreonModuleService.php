@@ -212,6 +212,16 @@ class CentreonModuleService
         $failures = [];
         $widgets = $this->getList(null, true, null, [Source\WidgetSource::TYPE])[Source\WidgetSource::TYPE] ?? [];
         foreach ($widgets as $widget) {
+            $configurationError = $widget->getConfigurationError();
+            if ($configurationError !== null) {
+                $failures[] = sprintf('%s: %s', $widget->getId(), $configurationError);
+                LoggerUpgrade::create()->error(
+                    InstalledVersions::getRootPackage()['pretty_version'],
+                    sprintf('The update of the "%s" widget failed: %s', $widget->getId(), $configurationError)
+                );
+
+                continue;
+            }
             if (! $widget->isInternal()) {
                 continue;
             }
