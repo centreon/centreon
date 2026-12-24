@@ -21,16 +21,14 @@
 
 declare(strict_types=1);
 
-namespace Core\Platform\Application\Repository;
+namespace App\Upgrade\Application\Command;
 
-interface ReadUpdateRepositoryInterface
+use App\Shared\Application\Command\NonTransactionalCommand;
+
+final readonly class UpdatePlatformToVersionCommand implements NonTransactionalCommand
 {
-    /**
-     * Get ordered available updates.
-     *
-     * @param string $currentVersion
-     *
-     * @return string[]
-     */
-    public function findOrderedAvailableUpdates(string $currentVersion): array;
+    public function __construct(
+        public string $version,
+    ) {
+    }
 }

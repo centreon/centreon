@@ -24,6 +24,7 @@ require_once __DIR__ . '/../../class/centreonAuth.class.php';
 
 use Adaptation\Log\LoggerUpgrade;
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
+use App\Upgrade\Infrastructure\Console\UpdatePlatformToVersionConsoleCommand;
 use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Centreon\Domain\VersionHelper;
 use CentreonLegacy\Core\Migration\MigrationLauncher;
@@ -271,6 +272,64 @@ function getUpgradeTargetVersion(string $lastLegacyVersion): string
     );
 
     return $lastLegacyVersion;
+}
+
+/**
+ * @throws RuntimeException with the reason the update to $version failed
+ *
+ * @return string the next update, empty after the last one
+ */
+function runPlatformUpdateTo(string $version): string
+{
+    $output = runUpgradeConsole(['centreon:upgrade:update-to', '--', $version]);
+    // A legacy script may print to the same output.
+    foreach (array_reverse(preg_split('/\R/', $output) ?: []) as $line) {
+        if (str_starts_with($line, UpdatePlatformToVersionConsoleCommand::NEXT_PREFIX)) {
+            return mb_substr($line, mb_strlen(UpdatePlatformToVersionConsoleCommand::NEXT_PREFIX));
+        }
+    }
+
+    throw new RuntimeException(sprintf('Unexpected output: "%s"', $output));
+}
+
+/**
+ * @throws RuntimeException with the reason the install directory could not be backed up or removed
+ */
+function finishPlatformUpdate(): void
+{
+    runUpgradeConsole(['centreon:upgrade:finish']);
+}
+
+/**
+ * @param list<string> $arguments
+ *
+ * @throws RuntimeException with the reason reported by the console
+ */
+function runUpgradeConsole(array $arguments): string
+{
+    // A wide terminal keeps the rendered exception message on a single line.
+    $process = PhpConsole::process(['bin/console.new', '--no-interaction', ...$arguments], ['COLUMNS' => '1000']);
+    $process->setTimeout(null);
+    $process->run();
+
+    if (! $process->isSuccessful()) {
+        // The whole output: the console may have failed before logging anything.
+        LoggerUpgrade::create()->error(
+            InstalledVersions::getRootPackage()['pretty_version'],
+            sprintf('"%s" failed', $arguments[0]),
+            new ProcessFailedException($process)
+        );
+        $reason = MigrationLauncher::extractFailureReason($process->getErrorOutput() . $process->getOutput());
+
+        throw new RuntimeException($reason !== '' ? $reason : sprintf(
+            'Exit code %s (%s): check "%s"',
+            $process->getExitCode(),
+            $process->getExitCodeText(),
+            LoggerUpgrade::logFile()
+        ));
+    }
+
+    return trim($process->getOutput());
 }
 
 /**

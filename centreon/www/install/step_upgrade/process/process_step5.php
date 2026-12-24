@@ -25,11 +25,6 @@ require_once __DIR__ . '/../../steps/functions.php';
 adoptUpgradeRunId();
 
 use Adaptation\Log\LoggerUpgrade;
-use Core\Platform\Application\Repository\WriteUpdateRepositoryInterface;
-
-$kernel = App\Kernel::createForWeb();
-
-$updateWriteRepository = $kernel->getContainer()->get(WriteUpdateRepositoryInterface::class);
 
 $parameters = filter_input_array(INPUT_POST);
 $current = filter_var($_POST['current'] ?? 'step 5', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
@@ -65,7 +60,7 @@ try {
         throw new RuntimeException('An update is still running: wait, then retry');
     }
 
-    $updateWriteRepository->runPostUpdate($_SESSION['CURRENT_VERSION']);
+    finishPlatformUpdate();
 
     $durationMs = (int) ((microtime(true) - $startedAt) * 1000);
     LoggerUpgrade::create()->stepCompleted(
