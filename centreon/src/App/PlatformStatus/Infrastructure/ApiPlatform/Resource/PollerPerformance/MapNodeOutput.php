@@ -37,7 +37,7 @@ final readonly class MapNodeOutput
         public string $name,
         #[ApiProperty(description: 'The poller of an engine or a broker')]
         public ?int $pollerId,
-        #[ApiProperty(description: 'Why the state of its links is not known, null when it is')]
+        #[ApiProperty(description: 'Why its statistics do not tell the state of its links, null when they are there. `not_enabled`: its configuration turns them off')]
         public ?StatisticsFailureEnum $failure,
         #[ApiProperty(description: 'Whether its statistics are too old to tell the state of its links')]
         public bool $isOutdated,

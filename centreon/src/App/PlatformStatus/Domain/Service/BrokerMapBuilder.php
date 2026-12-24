@@ -45,12 +45,16 @@ final readonly class BrokerMapBuilder
      * @param Collection<ConfiguredBroker> $brokers
      * @param array<int, string> $addresses of the pollers, by id
      * @param int|null $centralId null when it is not one of these pollers
+     * @param list<string> $takenAddresses of all the pollers, those the user does not see included
      * @param array<int, BrokerStatistics> $statistics by id of broker, those that tell what it does now
      */
-    public function build(Collection $brokers, array $addresses, ?int $centralId, array $statistics): BrokerMap
+    public function build(Collection $brokers, array $addresses, ?int $centralId, array $takenAddresses, array $statistics): BrokerMap
     {
         $nodes = [];
         $links = [];
+        // the central is installed with a local address: the others connect to one that no poller has
+        $unlocatedCentralId = $centralId !== null && ConfiguredEndpoint::isLocal($addresses[$centralId] ?? '') ? $centralId : null;
+
         foreach ($brokers as $broker) {
             $id = $this->idOf($broker);
             $nodes[$id] = new MapNode(
@@ -77,7 +81,7 @@ final readonly class BrokerMapBuilder
                 $connection = $this->findConnection($statistics[$broker->id] ?? null, $endpoint->name);
                 $queuedEvents = $connection?->queuedEvents;
 
-                $peer = $endpoint->isOnNetwork() ? $this->findPeer($broker, $endpoint, $brokers, $addresses, $centralId) : null;
+                $peer = $endpoint->isOnNetwork() ? $this->findPeer($broker, $endpoint, $brokers, $addresses, $unlocatedCentralId, $takenAddresses) : null;
                 if ($peer !== null) {
                     [$otherBroker, $otherEndpoint] = $peer;
                     $otherId = $this->idOf($otherBroker);
@@ -111,16 +115,17 @@ final readonly class BrokerMapBuilder
      *
      * @param Collection<ConfiguredBroker> $brokers
      * @param array<int, string> $addresses
+     * @param int|null $centralId when its address is not known
+     * @param list<string> $takenAddresses
      *
      * @return array{ConfiguredBroker, ConfiguredEndpoint}|null
      */
-    private function findPeer(ConfiguredBroker $from, ConfiguredEndpoint $endpoint, Collection $brokers, array $addresses, ?int $centralId): ?array
+    private function findPeer(ConfiguredBroker $from, ConfiguredEndpoint $endpoint, Collection $brokers, array $addresses, ?int $centralId, array $takenAddresses): ?array
     {
         $pollerIds = $endpoint->connectsToItsOwnServer()
             ? [$from->pollerId->value]
             : array_keys($addresses, $endpoint->host, true);
-        // the central is installed with a local address: the others connect to one that no poller has
-        if ($pollerIds === [] && $centralId !== null && $centralId !== $from->pollerId->value && ConfiguredEndpoint::isLocal($addresses[$centralId] ?? '')) {
+        if ($pollerIds === [] && $centralId !== null && $centralId !== $from->pollerId->value && ! \in_array($endpoint->host, $takenAddresses, true)) {
             $pollerIds = [$centralId];
         }
 

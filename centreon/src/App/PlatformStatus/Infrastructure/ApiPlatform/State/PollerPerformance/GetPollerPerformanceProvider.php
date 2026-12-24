@@ -28,6 +28,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
 use App\PlatformStatus\Domain\Exception\BrokerStatisticsUnavailableException;
 use App\PlatformStatus\Domain\Model\BrokerStatistics\BrokerStatistics;
+use App\PlatformStatus\Domain\Model\BrokerStatistics\StatisticsFailureEnum;
 use App\PlatformStatus\Domain\Model\PollerPerformance\EngineActivity;
 use App\PlatformStatus\Domain\Model\PollerPerformance\MapLink;
 use App\PlatformStatus\Domain\Model\PollerPerformance\MapNode;
@@ -83,7 +84,7 @@ final readonly class GetPollerPerformanceProvider implements ProviderInterface
         $statistics = [];
         foreach ($brokers as $broker) {
             $publishedBroker = $published[$broker->pollerId->value][$broker->name] ?? null;
-            $failures[$broker->id] = $publishedBroker?->failure;
+            $failures[$broker->id] = $publishedBroker instanceof PublishedBroker ? $publishedBroker->failure : StatisticsFailureEnum::NotEnabled;
             if (! $publishedBroker?->statistics instanceof BrokerStatistics) {
                 continue;
             }
@@ -93,7 +94,7 @@ final readonly class GetPollerPerformanceProvider implements ProviderInterface
                 $statistics[$broker->id] = $publishedBroker->statistics;
             }
         }
-        $map = $this->mapBuilder->build($brokers, $addresses, $centralId, $statistics);
+        $map = $this->mapBuilder->build($brokers, $addresses, $centralId, $this->configuredBrokerRepository->findPollerAddresses(), $statistics);
 
         return new PollerPerformanceResource(
             isCollectionEnabled: $this->monitoredBrokerRepository->isCollectionEnabled(),

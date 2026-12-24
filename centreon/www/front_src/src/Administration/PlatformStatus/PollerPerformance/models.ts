@@ -32,9 +32,11 @@ export const nodeKinds = [
 export type NodeKind = (typeof nodeKinds)[number];
 
 // A place the monitoring data goes through.
+export type NodeFailure = Failure | 'not_enabled';
+
 export interface MapNode {
   // why the state of its links is not known, null when it is
-  failure: Failure | null;
+  failure: NodeFailure | null;
   id: string;
   // its statistics are too old to tell the state of its links
   isOutdated: boolean;

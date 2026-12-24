@@ -82,6 +82,19 @@ final readonly class DbalConfiguredBrokerRepository implements ConfiguredBrokerR
         );
     }
 
+    public function findPollerAddresses(): array
+    {
+        /** @var list<array{ns_ip_address: string}> $rows */
+        $rows = $this->connection->createQueryBuilder()
+            ->select('DISTINCT ns_ip_address')
+            ->from('nagios_server')
+            ->where('ns_ip_address IS NOT NULL')
+            ->executeQuery()
+            ->fetchAllAssociative();
+
+        return array_column($rows, 'ns_ip_address');
+    }
+
     /**
      * @param list<int> $brokerIds
      *

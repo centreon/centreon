@@ -152,12 +152,10 @@ const MapNodeCard = ({
     );
 
   // on the whole card, so that it opens for the keyboard too
-  return notice ? (
-    <Tooltip describeChild followCursor={false} label={t(notice)}>
+  return (
+    <Tooltip describeChild followCursor={false} label={notice ? t(notice) : ''}>
       {card}
     </Tooltip>
-  ) : (
-    card
   );
 };
 

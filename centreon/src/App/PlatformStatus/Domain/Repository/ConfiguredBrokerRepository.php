@@ -35,4 +35,11 @@ interface ConfiguredBrokerRepository
      * @return Collection<ConfiguredBroker> the active ones
      */
     public function findByPollers(array $pollerIds): Collection;
+
+    /**
+     * Those of all the pollers, even disabled or out of the access rights of the user: never to be shown.
+     *
+     * @return list<string>
+     */
+    public function findPollerAddresses(): array;
 }

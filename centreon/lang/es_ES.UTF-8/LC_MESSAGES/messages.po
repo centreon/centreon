@@ -25880,3 +25880,7 @@ msgstr "Destino"
 #: centreon/www/install/front_translate.php
 msgid "Source"
 msgstr "Origen"
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of this broker are turned off in its configuration."
+msgstr "Las estadísticas de este broker están desactivadas en su configuración."

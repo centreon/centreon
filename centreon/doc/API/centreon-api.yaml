@@ -18286,6 +18286,7 @@ components:
             - string
             - 'null'
           enum:
+            - not_enabled
             - not_published
             - not_collected
             - unreadable
@@ -18321,6 +18322,7 @@ components:
             - string
             - 'null'
           enum:
+            - not_enabled
             - not_published
             - not_collected
             - unreadable
@@ -18617,11 +18619,12 @@ components:
             - integer
             - 'null'
         failure:
-          description: 'Why the state of its links is not known, null when it is'
+          description: 'Why its statistics do not tell the state of its links, null when they are there. `not_enabled`: its configuration turns them off'
           type:
             - string
             - 'null'
           enum:
+            - not_enabled
             - not_published
             - not_collected
             - unreadable
@@ -18655,11 +18658,12 @@ components:
             - integer
             - 'null'
         failure:
-          description: 'Why the state of its links is not known, null when it is'
+          description: 'Why its statistics do not tell the state of its links, null when they are there. `not_enabled`: its configuration turns them off'
           type:
             - string
             - 'null'
           enum:
+            - not_enabled
             - not_published
             - not_collected
             - unreadable

@@ -135,6 +135,11 @@ final class BrokerMapBuilderTest extends TestCase
         self::assertSame(['out: broker-20 > broker-10'], $this->linksOf($this->build([...$brokers, $central])));
         // a user who does not see the central
         self::assertSame(['out: broker-20 > server-203.0.113.9:5669'], $this->linksOf($this->build($brokers, centralId: null)));
+        // the address of a poller the user does not see
+        self::assertSame(
+            ['out: broker-20 > server-203.0.113.9:5669'],
+            $this->linksOf($this->build([...$brokers, $central], takenAddresses: ['203.0.113.9'])),
+        );
         // the central has its own address: this one is something else
         self::assertSame(
             ['out: broker-20 > server-203.0.113.9:5669'],
@@ -196,10 +201,11 @@ final class BrokerMapBuilderTest extends TestCase
      * @param list<ConfiguredBroker> $brokers
      * @param array<int, BrokerStatistics> $statistics
      * @param array<int, string> $addresses
+     * @param list<string> $takenAddresses
      */
-    private function build(array $brokers, array $statistics = [], ?int $centralId = self::CENTRAL, array $addresses = self::ADDRESSES): BrokerMap
+    private function build(array $brokers, array $statistics = [], ?int $centralId = self::CENTRAL, array $addresses = self::ADDRESSES, array $takenAddresses = []): BrokerMap
     {
-        return (new BrokerMapBuilder())->build(new Collection($brokers, ConfiguredBroker::class), $addresses, $centralId, $statistics);
+        return (new BrokerMapBuilder())->build(new Collection($brokers, ConfiguredBroker::class), $addresses, $centralId, $takenAddresses, $statistics);
     }
 
     private function statistics(string $name, BrokerConnectionStateEnum $state, int $queuedEvents): BrokerStatistics

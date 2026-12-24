@@ -1,19 +1,20 @@
-import type { Failure } from '../../BrokerStatistics/models';
 import {
   labelBrokerNotCollected,
   labelBrokerNotPublished,
   labelBrokerNotRenewed,
   labelBrokerUnreadable
 } from '../../BrokerStatistics/translatedLabels';
-import type { MapNode } from '../models';
+import type { MapNode, NodeFailure } from '../models';
+import { labelBrokerNotEnabled } from '../translatedLabels';
 
-const failures: Record<Failure, string> = {
+const failures: Record<NodeFailure, string> = {
   not_collected: labelBrokerNotCollected,
+  not_enabled: labelBrokerNotEnabled,
   not_published: labelBrokerNotPublished,
   unreadable: labelBrokerUnreadable
 };
 
-// Why the state of the links of a node is not known, null when it is.
+// Why the statistics of a node do not tell the state of its links, null when they do.
 export const getNotice = ({ failure, isOutdated }: MapNode): string | null => {
   if (failure !== null) {
     return failures[failure];

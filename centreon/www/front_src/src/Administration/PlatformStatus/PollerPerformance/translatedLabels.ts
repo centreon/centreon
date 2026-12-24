@@ -1,4 +1,6 @@
 export const labelAllPollers = 'All pollers';
+export const labelBrokerNotEnabled =
+  'The statistics of this broker are turned off in its configuration.';
 export const labelBrokerActivity = 'Broker activity';
 export const labelDatabase = 'Database';
 export const labelDataFlow = 'Data flow';

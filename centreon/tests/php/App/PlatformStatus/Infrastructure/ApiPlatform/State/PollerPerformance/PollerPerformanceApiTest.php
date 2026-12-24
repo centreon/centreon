@@ -149,18 +149,38 @@ final class PollerPerformanceApiTest extends ApiTestCase
     public function testAPollerOutOfTheAccessRightsIsAnAddressOnTheMap(): void
     {
         $this->publishStatisticsOf('now');
-        $visible = $this->insertPoller('visible', 1);
-        $hidden = $this->insertPoller('hidden', 2, address: '192.0.2.77');
-        $this->insertEndpoint($this->insertBroker($visible, 'module', isDaemon: false), 'output', 0, ['name' => 'out', 'type' => 'ipv4', 'port' => '5669', 'host' => '192.0.2.77']);
+        $this->connection->update('nagios_server', ['localhost' => '0'], ['localhost' => '1']);
+        // what a poller sends to an address no poller has goes to it
+        $central = $this->insertPoller('central', 1, address: '127.0.0.1', isCentral: true);
+        $visible = $this->insertPoller('visible', 2);
+        $hidden = $this->insertPoller('hidden', 3, address: '192.0.2.77');
+        $this->insertEndpoint($this->insertBroker($central, 'central-broker', isDaemon: true), 'input', 0, ['name' => 'in', 'type' => 'ipv4', 'port' => '5669']);
+        $module = $this->insertBroker($visible, 'module', isDaemon: false);
+        $this->insertEndpoint($module, 'output', 0, ['name' => 'out', 'type' => 'ipv4', 'port' => '5669', 'host' => '192.0.2.77']);
         $this->insertEndpoint($this->insertBroker($hidden, 'secret', isDaemon: true), 'input', 0, ['name' => 'in', 'type' => 'ipv4', 'port' => '5669']);
-        $this->loginWithPollers($visible);
+        $this->loginWithPollers($central, $visible);
 
         $body = $this->request('GET', self::ENDPOINT)->toArray();
 
         self::assertIsArray($body['pollers']);
         self::assertIsArray($body['nodes']);
-        self::assertSame([$visible], array_column($body['pollers'], 'id'));
-        self::assertSame(['module', '192.0.2.77:5669'], array_column($body['nodes'], 'name'));
+        self::assertIsArray($body['links']);
+        self::assertSame([$central, $visible], array_column($body['pollers'], 'id'));
+        self::assertSame(['central-broker', 'module', '192.0.2.77:5669'], array_column($body['nodes'], 'name'));
+        self::assertSame(['server-192.0.2.77:5669'], array_column($body['links'], 'target'));
+    }
+
+    public function testItTellsThatABrokerIsNotConfiguredToPublishItsStatistics(): void
+    {
+        $this->publishStatisticsOf('now');
+        $pollerId = $this->insertPoller('poller', 1);
+        $this->insertBroker($pollerId, 'silent', isDaemon: true, publishes: false);
+        $this->loginWithPollers($pollerId);
+
+        $body = $this->request('GET', self::ENDPOINT)->toArray();
+
+        self::assertIsArray($body['nodes']);
+        self::assertSame(['not_enabled'], array_column($body['nodes'], 'failure'));
     }
 
     public function testABbdoServerListensToTheAddressOfItsHost(): void
@@ -195,11 +215,11 @@ final class PollerPerformanceApiTest extends ApiTestCase
         }
     }
 
-    private function insertPoller(string $name, int $uid, bool $isActive = true, string $address = '192.0.2.1'): int
+    private function insertPoller(string $name, int $uid, bool $isActive = true, string $address = '192.0.2.1', bool $isCentral = false): int
     {
         $this->connection->insert('nagios_server', [
             'name' => "{$name}-{$this->tag}",
-            'localhost' => '0',
+            'localhost' => $isCentral ? '1' : '0',
             'ns_activate' => $isActive ? '1' : '0',
             'is_default' => '0',
             'ns_ip_address' => $address,
@@ -228,13 +248,13 @@ final class PollerPerformanceApiTest extends ApiTestCase
         $this->realtimeConnection->insert('nagios_stats', ['instance_id' => $instanceId, 'stat_key' => 'Average', 'stat_label' => $label, 'stat_value' => $value]);
     }
 
-    private function insertBroker(int $pollerId, string $name, bool $isDaemon, bool $isActive = true): int
+    private function insertBroker(int $pollerId, string $name, bool $isDaemon, bool $isActive = true, bool $publishes = true): int
     {
         $this->connection->insert('cfg_centreonbroker', [
             'config_name' => $name,
             'config_filename' => "{$name}.json",
             'config_activate' => $isActive ? '1' : '0',
-            'stats_activate' => '1',
+            'stats_activate' => $publishes ? '1' : '0',
             'ns_nagios_server' => $pollerId,
             'cache_directory' => '/var/lib/centreon-broker/',
             'daemon' => (int) $isDaemon,

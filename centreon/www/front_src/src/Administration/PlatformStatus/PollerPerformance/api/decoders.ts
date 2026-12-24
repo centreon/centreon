@@ -3,12 +3,12 @@ import { JsonDecoder } from 'ts.data.json';
 import { nullable } from '../../api/decoders';
 import {
   type ConnectionState,
-  connectionStates,
-  type Failure
+  connectionStates
 } from '../../BrokerStatistics/models';
 import {
   type MapLink,
   type MapNode,
+  type NodeFailure,
   type NodeKind,
   nodeKinds,
   type PollerActivity,
@@ -49,8 +49,9 @@ const pollerDecoder = JsonDecoder.object<PollerActivity>(
 const nodeDecoder = JsonDecoder.object<MapNode>(
   {
     failure: nullable(
-      JsonDecoder.oneOf<Failure>(
+      JsonDecoder.oneOf<NodeFailure>(
         [
+          JsonDecoder.isExactly('not_enabled'),
           JsonDecoder.isExactly('not_published'),
           JsonDecoder.isExactly('not_collected'),
           JsonDecoder.isExactly('unreadable')
