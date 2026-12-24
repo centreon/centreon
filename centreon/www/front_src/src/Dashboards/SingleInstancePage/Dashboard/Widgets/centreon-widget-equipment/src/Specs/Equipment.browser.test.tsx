@@ -1,0 +1,254 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  labelEquipmentError,
+  labelNoEquipment,
+  labelNotOnPublicPages,
+  labelPartialData
+} from '../translatedLabels';
+import {
+  accessPointHost,
+  allHosts,
+  antennaHost,
+  esxHost,
+  firewallHost,
+  otherHost,
+  podHost,
+  podWithContainersHost,
+  routerHost,
+  serverHost,
+  switchHost,
+  vcenterHost,
+  vmHost
+} from './fixtures';
+import initialize from './initialize';
+
+const findEquipment = async (name: string): Promise<HTMLElement> =>
+  screen.findByRole('link', { name: new RegExp(`^${name},`) });
+
+const getConditions = (container: HTMLElement, part: string): Array<string> =>
+  within(container)
+    .getAllByTestId(part)
+    .map((element) => element.dataset.condition ?? '');
+
+describe('Equipment widget', () => {
+  it('draws each host as the equipment it is, sorted by type', async () => {
+    const { container } = initialize({ hosts: allHosts });
+
+    await findEquipment('sw-core-01');
+
+    expect(
+      [...container.querySelectorAll<HTMLElement>('[data-type]')].map(
+        ({ dataset }) => dataset.type
+      )
+    ).toEqual([
+      'router',
+      'firewall',
+      'switch',
+      'server',
+      'vcenter',
+      'esx',
+      'pod',
+      'pod',
+      'vm',
+      'vm',
+      'accessPoint',
+      'antenna',
+      'other'
+    ]);
+  });
+
+  it('colours only the ports that the monitoring names', async () => {
+    initialize({ hosts: [switchHost] });
+
+    const ports = getConditions(await findEquipment('sw-core-01'), 'port');
+
+    expect(ports).toHaveLength(48);
+    expect(ports[17]).toBe('critical');
+    expect(ports[1]).toBe('warning');
+    expect(ports.filter((condition) => condition === 'ok')).toHaveLength(46);
+  });
+
+  it('draws no port when none is monitored', async () => {
+    initialize({ equipmentType: 'switch', hosts: [otherHost] });
+
+    const equipment = await findEquipment('192.168.68.58');
+
+    expect(equipment).toHaveAccessibleName(/, Switch, OK$/);
+    expect(within(equipment).queryByTestId('port')).not.toBeInTheDocument();
+  });
+
+  it('gives a port the state of its own service', async () => {
+    initialize({ hosts: [routerHost] });
+
+    expect(getConditions(await findEquipment('rtr-par-01'), 'port')).toEqual([
+      'ok',
+      'ok',
+      'ok',
+      'warning'
+    ]);
+  });
+
+  it('fills the disks and the gauges of a server', async () => {
+    initialize({ hosts: [serverHost] });
+
+    const equipment = await findEquipment('srv-db-01');
+
+    expect(getConditions(equipment, 'disk')).toEqual([
+      'ok',
+      'warning',
+      'ok',
+      'critical',
+      'ok'
+    ]);
+    expect(within(equipment).getByText('71%')).toBeVisible();
+    expect(within(equipment).getByText('83%')).toBeVisible();
+  });
+
+  it('shows the machines of an ESX host and the datastores of a vCenter', async () => {
+    initialize({ hosts: [esxHost, vcenterHost] });
+
+    const esx = await findEquipment('esx-par-01');
+    const vcenter = await findEquipment('vcenter-demo');
+
+    expect(within(esx).getAllByTestId('vm-on')).toHaveLength(7);
+    expect(within(esx).getAllByTestId('vm-off')).toHaveLength(2);
+    expect(within(esx).getAllByTestId('port')).toHaveLength(2);
+    expect(within(esx).getByText('33%')).toBeVisible();
+    expect(getConditions(vcenter, 'datastore')).toEqual([
+      'ok',
+      'ok',
+      'ok',
+      'warning',
+      'ok'
+    ]);
+  });
+
+  it('shows the containers, counted or named', async () => {
+    initialize({ hosts: [podHost, podWithContainersHost] });
+
+    expect(
+      getConditions(await findEquipment('mac-mini-docker'), 'container')
+    ).toHaveLength(25);
+    expect(
+      getConditions(await findEquipment('cart-7f9c'), 'container')
+    ).toEqual(['ok', 'ok', 'warning']);
+  });
+
+  it('tells the figure that matters', async () => {
+    initialize({ hosts: [accessPointHost, antennaHost, firewallHost] });
+
+    expect(await findEquipment('wifi-hall-02')).toHaveTextContent('42 clients');
+    expect(await findEquipment('antenna-roof')).toHaveTextContent('-61 dBm');
+    expect(await findEquipment('fw-par-01')).toHaveTextContent(
+      '48210 sessions'
+    );
+  });
+
+  it('stops the waves of an access point that is down', async () => {
+    initialize({ hosts: [{ ...accessPointHost, severity: 1 }] });
+
+    const equipment = await findEquipment('wifi-hall-02');
+
+    expect(equipment).toHaveAccessibleName(/, Critical, Down$/);
+    expect(within(equipment).queryByTestId('wave')).not.toBeInTheDocument();
+  });
+
+  it('tells a handled problem apart', async () => {
+    initialize({
+      hosts: [
+        {
+          ...switchHost,
+          services: [
+            {
+              ...switchHost.services?.[0],
+              acknowledged: true,
+              name: 'Interfaces'
+            }
+          ]
+        }
+      ]
+    });
+
+    const equipment = await findEquipment('sw-core-01');
+
+    expect(equipment).toHaveAccessibleName(/, Acknowledged,/);
+    expect(getConditions(equipment, 'port')[17]).toBe('acknowledged');
+  });
+
+  it('lists the services, the problems first, and links to Resources Status', async () => {
+    initialize({ hosts: [serverHost] });
+
+    const equipment = await findEquipment('srv-db-01');
+    await userEvent.hover(equipment);
+
+    const tooltip = await screen.findByRole('tooltip');
+    expect(
+      within(tooltip)
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent)
+    ).toEqual(['DisksCritical', 'MemoryWarning', 'CpuOK']);
+    expect(equipment).toHaveAttribute(
+      'href',
+      expect.stringContaining('/monitoring/resources?details=')
+    );
+  });
+
+  it('has no link in the preview', async () => {
+    initialize({ hosts: [vmHost(20, 'web-01')], isFromPreview: true });
+
+    expect(
+      await screen.findByRole('img', { name: /^web-01, Virtual machine, OK$/ })
+    ).toBeVisible();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('reads the services and metrics of the hosts found, and only theirs', async () => {
+    const { requests } = initialize({ hosts: [esxHost, switchHost] });
+
+    await findEquipment('esx-par-01');
+
+    expect(requests.hosts[0].searchParams.get('hostgroup_names')).toBe(
+      '["Paris"]'
+    );
+    expect(requests.hosts[0].searchParams.has('search')).toBe(false);
+    expect(requests.services[0].searchParams.get('search')).toBe(
+      '{"$and":[{"parent_id":{"$in":[6,1]}}]}'
+    );
+    expect(requests.metrics[0].searchParams.get('search')).toBe(
+      '{"$and":[{"host.id":{"$in":[6,1]}}]}'
+    );
+  });
+
+  it('tells how many hosts are not shown', async () => {
+    initialize({ hosts: [otherHost], total: 75 });
+
+    await findEquipment('192.168.68.58');
+
+    expect(screen.getByText('74 other hosts are not shown')).toBeVisible();
+    expect(screen.queryByText(labelPartialData)).not.toBeInTheDocument();
+  });
+
+  it('says when there is no host, or when they cannot be read', async () => {
+    const { requests, unmount } = initialize({ hosts: [] });
+
+    expect(await screen.findByText(labelNoEquipment)).toBeVisible();
+    expect(requests.services).toHaveLength(0);
+    unmount();
+
+    initialize({ statusCode: 500 });
+
+    expect(await screen.findByText(labelEquipmentError)).toBeVisible();
+  });
+
+  it('asks for nothing on a public page', async () => {
+    const { requests } = initialize({
+      hosts: [switchHost],
+      isOnPublicPage: true
+    });
+
+    expect(await screen.findByText(labelNotOnPublicPages)).toBeVisible();
+    await waitFor(() => expect(requests.hosts).toHaveLength(0));
+  });
+});

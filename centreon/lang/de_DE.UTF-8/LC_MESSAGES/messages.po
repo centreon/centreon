@@ -9116,7 +9116,7 @@ msgstr "In einer angesetzten Ausfallszeit?"
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "In downtime"
-msgstr ""
+msgstr "In Ausfallzeit"
 
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
 msgid "Include all hostgroups"
@@ -11759,7 +11759,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "No host found"
-msgstr ""
+msgstr "Kein Host gefunden"
 
 #: centreon/www/install/front_translate.php
 msgid "No hosts in this group are currently disabled."
@@ -21678,3 +21678,119 @@ msgstr ""
 #: unknown
 msgid "Linked host templates"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Antenna"
+msgstr "Antenne"
+
+#: centreon/www/install/front_translate.php
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: centreon/www/install/front_translate.php
+msgid "Click to open in Resources Status"
+msgstr "Zum Öffnen in Ressourcenstatus klicken"
+
+#: centreon/www/install/front_translate.php
+msgid "Draw the hosts as"
+msgstr "Hosts zeichnen als"
+
+#: centreon/www/install/front_translate.php
+msgid "Draws the selected hosts as the equipment they are, with their ports, disks or virtual machines coloured by their state."
+msgstr "Zeichnet die ausgewählten Hosts als die Geräte, die sie sind, mit ihren Ports, Festplatten oder virtuellen Maschinen in der Farbe ihres Zustands."
+
+#: centreon/www/install/front_translate.php
+msgid "ESX host"
+msgstr "ESX-Host"
+
+#: centreon/www/install/front_translate.php
+msgid "Equipment"
+msgstr "Geräte"
+
+#: centreon/www/install/front_translate.php
+msgid "Firewall"
+msgstr "Firewall"
+
+#: centreon/www/install/front_translate.php
+msgid "Other equipment"
+msgstr "Anderes Gerät"
+
+#: centreon/www/install/front_translate.php
+msgid "Pod"
+msgstr "Pod"
+
+#: centreon/www/install/front_translate.php
+msgid "Router"
+msgstr "Router"
+
+#: centreon/www/install/front_translate.php
+msgid "Server"
+msgstr "Server"
+
+#: centreon/www/install/front_translate.php
+msgid "Switch"
+msgstr "Switch"
+
+#: centreon/www/install/front_translate.php
+msgid "The equipment could not be loaded"
+msgstr "Die Geräte konnten nicht geladen werden"
+
+#: centreon/www/install/front_translate.php
+msgid "The last refresh failed. The equipment may be out of date."
+msgstr "Die letzte Aktualisierung ist fehlgeschlagen. Die Geräte sind möglicherweise nicht aktuell."
+
+#: centreon/www/install/front_translate.php
+msgid "This widget is not available on public pages yet"
+msgstr "Dieses Widget ist auf öffentlichen Seiten noch nicht verfügbar"
+
+#: centreon/www/install/front_translate.php
+msgid "Too many services to read them all. Some details are missing."
+msgstr "Zu viele Services, um alle zu lesen. Einige Details fehlen."
+
+#: centreon/www/install/front_translate.php
+msgid "Virtual machine"
+msgstr "Virtuelle Maschine"
+
+#: centreon/www/install/front_translate.php
+msgid "Wi-Fi access point"
+msgstr "WLAN-Zugangspunkt"
+
+#: centreon/www/install/front_translate.php
+msgid "vCenter"
+msgstr "vCenter"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} clients"
+msgstr "{{count}} Clients"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} containers"
+msgstr "{{count}} Container"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} datastores"
+msgstr "{{count}} Datastores"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} disks"
+msgstr "{{count}} Festplatten"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} other hosts are not shown"
+msgstr "{{count}} weitere Hosts werden nicht angezeigt"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} other services"
+msgstr "{{count}} weitere Services"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} ports"
+msgstr "{{count}} Ports"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} sessions"
+msgstr "{{count}} Sitzungen"
+
+#: centreon/www/install/front_translate.php
+msgid "{{on}} VMs on, {{off}} off"
+msgstr "{{on}} VMs an, {{off}} aus"

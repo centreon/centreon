@@ -50,6 +50,13 @@ const internalWidgets: Array<
     panelMinWidth: 8
   },
   {
+    name: 'equipment',
+    panelDefaultHeight: 5,
+    panelDefaultWidth: 12,
+    panelMinHeight: 2,
+    panelMinWidth: 3
+  },
+  {
     name: 'clock',
     panelDefaultHeight: 3,
     panelDefaultWidth: 6

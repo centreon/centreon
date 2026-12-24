@@ -276,6 +276,30 @@ $decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMes
     LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
 };
 
+$registerEquipmentWidget = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to register the equipment dashboard widget';
+    LoggerUpgrade::create()->info($version, 'Registering the equipment dashboard widget');
+
+    $isRegistered = $pearDB->fetchOne(
+        <<<'SQL'
+            SELECT 1 FROM `dashboard_widgets` WHERE `name` = 'centreon-widget-equipment'
+            SQL
+    );
+    if ($isRegistered !== false) {
+        LoggerUpgrade::create()->info($version, 'The equipment dashboard widget is already registered');
+
+        return;
+    }
+
+    $pearDB->insert(
+        <<<'SQL'
+            INSERT INTO `dashboard_widgets` (`name`) VALUES ('centreon-widget-equipment')
+            SQL
+    );
+
+    LoggerUpgrade::create()->info($version, 'Registered the equipment dashboard widget');
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -300,6 +324,7 @@ try {
     $normalizeGeoCoords('meta_service', 'meta_id');
     $cleanHostSnmpVersions();
     $decodeContactPagerAndAddressHtmlEntities();
+    $registerEquipmentWidget();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

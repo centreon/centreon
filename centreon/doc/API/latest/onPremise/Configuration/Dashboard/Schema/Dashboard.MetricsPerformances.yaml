@@ -59,3 +59,21 @@ properties:
             - 'null'
           description: critical low threshold
           example: 400
+        current_value:
+          type:
+            - number
+            - 'null'
+          description: last value of the metric
+          example: 12.5
+        min:
+          type:
+            - number
+            - 'null'
+          description: lowest value the metric can take
+          example: 0
+        max:
+          type:
+            - number
+            - 'null'
+          description: highest value the metric can take
+          example: 100

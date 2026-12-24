@@ -126,6 +126,9 @@ final readonly class FindPerformanceMetrics
                     'critical_high_threshold' => $metric->getCriticalHighThreshold(),
                     'warning_low_threshold' => $metric->getWarningLowThreshold(),
                     'critical_low_threshold' => $metric->getCriticalLowThreshold(),
+                    'current_value' => $metric->getCurrentValue(),
+                    'min' => $metric->getMinimumValue(),
+                    'max' => $metric->getMaximumValue(),
                 ],
                 $resourceMetric->getMetrics()
             );

@@ -1558,4 +1558,5 @@ INSERT INTO dashboard_widgets (`name`) VALUES
 ('centreon-widget-groupmonitoring'),
 ('centreon-widget-statuschart'),
 ('centreon-widget-clock'),
-('centreon-widget-webpage');
+('centreon-widget-webpage'),
+('centreon-widget-equipment');

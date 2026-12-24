@@ -1,0 +1,42 @@
+{
+  "title": "Equipment",
+  "description": "Draws the selected hosts as the equipment they are, with their ports, disks or virtual machines coloured by their state.",
+  "icon": "<rect x=\"6\" y=\"8\" width=\"48\" height=\"13\" rx=\"3\" ry=\"3\"></rect><rect x=\"6\" y=\"24\" width=\"48\" height=\"13\" rx=\"3\" ry=\"3\" opacity=\"0.7\"></rect><rect x=\"6\" y=\"40\" width=\"48\" height=\"13\" rx=\"3\" ry=\"3\" opacity=\"0.5\"></rect>",
+  "moduleName": "centreon-widget-equipment",
+  "canExpand": true,
+  "widgetType": "realtime",
+  "options": {
+    "equipmentType": {
+      "type": "select",
+      "label": "Draw the hosts as",
+      "defaultValue": "auto",
+      "options": [
+        { "id": "auto", "name": "Automatic" },
+        { "id": "switch", "name": "Switch" },
+        { "id": "router", "name": "Router" },
+        { "id": "firewall", "name": "Firewall" },
+        { "id": "server", "name": "Server" },
+        { "id": "pod", "name": "Pod" },
+        { "id": "vm", "name": "Virtual machine" },
+        { "id": "esx", "name": "ESX host" },
+        { "id": "vcenter", "name": "vCenter" },
+        { "id": "accessPoint", "name": "Wi-Fi access point" },
+        { "id": "antenna", "name": "Antenna" }
+      ]
+    },
+    "refreshInterval": {
+      "type": "refresh-interval",
+      "label": "Interval",
+      "defaultValue": "default"
+    }
+  },
+  "data": {
+    "resources": {
+      "type": "resources",
+      "defaultValue": [],
+      "required": true,
+      "requireResourceType": true,
+      "restrictedResourceTypes": ["host-group", "host-category", "host"]
+    }
+  }
+}
