@@ -186,8 +186,9 @@ class DbNotifiableResourceFactory
         array $records,
     ): NotifiableHost {
         $notificationServices = [];
-        $currentServiceEvents = [];
         foreach ($records as $record) {
+            $currentServiceEvents = [];
+
             // The row of a host without services.
             if ($record['service_name'] === null) {
                 continue;
