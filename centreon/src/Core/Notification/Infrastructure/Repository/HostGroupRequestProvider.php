@@ -38,18 +38,20 @@ class HostGroupRequestProvider implements NotifiableResourceRequestProviderInter
                 h.`host_name` AS `host_name`,
                 h.`host_alias` AS `host_alias`,
                 n.`hostgroup_events` AS `host_events`,
-                hsr.`service_service_id` AS `service_id`,
+                s.`service_id` AS `service_id`,
                 s.`service_description` AS `service_name`,
                 s.`service_alias` AS `service_alias`,
                 0 AS `service_events`,
                 n.`included_service_events`
             FROM `:db`.`host` h
                 INNER JOIN `:db`.`hostgroup_relation` hgr ON hgr.`host_host_id` = h.`host_id`
-                INNER JOIN `:db`.`host_service_relation` hsr ON hsr.`host_host_id` = h.`host_id`
                 INNER JOIN `:db`.`notification_hg_relation` nhgr ON nhgr.`hg_id` = hgr.`hostgroup_hg_id`
                 INNER JOIN `:db`.`notification` n ON n.`id` = nhgr.`notification_id`
-                INNER JOIN `:db`.`service` s ON s.`service_id` = hsr.`service_service_id`
+                LEFT JOIN `:db`.`host_service_relation` hsr ON hsr.`host_host_id` = h.`host_id`
+                LEFT JOIN `:db`.`service` s ON s.`service_id` = hsr.`service_service_id`
             WHERE n.`is_activated` = 1
+                -- A host without services is only kept for its own events
+                AND (s.`service_id` IS NOT NULL OR n.`hostgroup_events` <> 0)
             SQL;
     }
 }

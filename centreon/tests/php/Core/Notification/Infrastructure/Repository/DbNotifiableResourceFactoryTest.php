@@ -103,3 +103,53 @@ it('can create an array of notifiable resources from an array of records', funct
         }
     }
 })->with('$records');
+
+it('keeps the host events of a host without services and gives it no service', function (): void {
+    $records = [
+        [
+            'notification_id' => 1,
+            'host_id' => 16,
+            'host_name' => 'myHost',
+            'host_alias' => 'myAlias',
+            'host_events' => 2,
+            'service_id' => null,
+            'service_name' => null,
+            'service_alias' => null,
+            'service_events' => 0,
+            // the rule includes services, which is what makes the factory read the service columns
+            'included_service_events' => 4,
+        ],
+    ];
+
+    $resources = iterator_to_array(DbNotifiableResourceFactory::createFromRecords($records), false);
+
+    expect($resources)->toHaveCount(1);
+    $hosts = $resources[0]->getHosts();
+    expect($hosts)->toHaveCount(1)
+        ->and($hosts[0]->getId())->toBe(16)
+        ->and($hosts[0]->getEvents())->toBe([HostEvent::Down])
+        ->and($hosts[0]->getServices())->toBe([]);
+});
+
+it('does not give the events of a service to the next one of the host', function (): void {
+    // A rule on a service group and a host group, without the services of the host group
+    $record = [
+        'notification_id' => 1,
+        'host_id' => 16,
+        'host_name' => 'myHost',
+        'host_alias' => 'myAlias',
+        'host_events' => 2,
+        'service_alias' => null,
+        'included_service_events' => 0,
+    ];
+    $records = [
+        ['service_id' => 27, 'service_name' => 'Ping', 'service_events' => 4] + $record,
+        ['service_id' => 28, 'service_name' => 'Disk', 'service_events' => 0] + $record,
+    ];
+
+    $resources = iterator_to_array(DbNotifiableResourceFactory::createFromRecords($records), false);
+
+    $services = $resources[0]->getHosts()[0]->getServices();
+    expect($services)->toHaveCount(1)
+        ->and($services[0]->getId())->toBe(27);
+});
