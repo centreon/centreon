@@ -30,7 +30,7 @@ class HostHypermediaProvider extends AbstractHypermediaProvider implements Hyper
 {
     public const URI_CONFIGURATION = '/main.php?p=60101&o=c&host_id={hostId}';
     public const URI_EVENT_LOGS = '/main.php?p=20301&h={hostId}';
-    public const URI_REPORTING = '/main.php?p=307&host={hostId}';
+    public const URI_REPORTING = '/reporting/availability/hosts?host={hostId}';
     public const URI_HOST_CATEGORY_CONFIGURATION = '/main.php?p=60104&o=c&hc_id={hostCategoryId}';
     public const ENDPOINT_HOST_ACKNOWLEDGEMENT = 'centreon_application_acknowledgement_addhostacknowledgement';
     public const ENDPOINT_DETAILS = 'centreon_application_monitoring_resource_details_host';

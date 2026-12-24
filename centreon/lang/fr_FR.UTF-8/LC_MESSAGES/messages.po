@@ -24828,3 +24828,132 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Select a host to see its availability."
+msgstr "Sélectionnez un hôte pour voir sa disponibilité."
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Select a host, then one of its services, to see its availability."
+msgstr "Sélectionnez un hôte, puis l'un de ses services, pour voir sa disponibilité."
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Select a host group to see its availability."
+msgstr "Sélectionnez un groupe d'hôtes pour voir sa disponibilité."
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Select a service group to see its availability."
+msgstr "Sélectionnez un groupe de services pour voir sa disponibilité."
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Custom period"
+msgstr "Période personnalisée"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "{{start}} to {{end}}"
+msgstr "Du {{start}} au {{end}}"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Days counted in the {{timezone}} time zone"
+msgstr "Jours comptés dans le fuseau horaire {{timezone}}"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Export as CSV"
+msgstr "Exporter en CSV"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Share of the period"
+msgstr "Part de la période"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Share of the known time"
+msgstr "Part du temps connu"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Time spent in each status"
+msgstr "Temps passé dans chaque statut"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Average service"
+msgstr "Service moyen"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "The average of the {{count}} services of the host"
+msgstr "La moyenne des {{count}} services de l'hôte"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "The average of {{count}} members"
+msgstr "La moyenne de {{count}} membres"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "No member to report on"
+msgstr "Aucun membre à présenter"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Search by name"
+msgstr "Rechercher par nom"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Day by day"
+msgstr "Jour par jour"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "No reporting day archived over the period"
+msgstr "Aucun jour de reporting archivé sur la période"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "The report could not be loaded."
+msgstr "Le rapport n'a pas pu être chargé."
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "This resource does not exist, or you are not allowed to report on it."
+msgstr "Cette ressource n'existe pas, ou vous n'êtes pas autorisé à en voir le rapport."
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Back to the host"
+msgstr "Retour à l'hôte"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Back to the host group"
+msgstr "Retour au groupe d'hôtes"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "Back to the service group"
+msgstr "Retour au groupe de services"
+
+msgid "Availability of {{name}}"
+msgstr "Disponibilité de {{name}}"
+
+msgid "Unavailable time"
+msgstr "Temps d'indisponibilité"
+
+msgid "{{percentage}} of the known time"
+msgstr "{{percentage}} du temps connu"
+
+msgid "{{percentage}} of the period"
+msgstr "{{percentage}} de la période"
+
+msgid "Alerts: {{count}}"
+msgstr "Alertes : {{count}}"
+
+msgid "The time spent in each status, day by day. Select a day to report on it."
+msgstr "Le temps passé dans chaque statut, jour par jour. Sélectionnez un jour pour en voir le rapport."
+
+msgid "{{date}}: availability {{availability}}, alerts: {{alerts}}"
+msgstr "{{date}} : disponibilité {{availability}}, alertes : {{alerts}}"
+
+msgid "{{date}}: no known status, alerts: {{alerts}}"
+msgstr "{{date}} : aucun statut connu, alertes : {{alerts}}"
+
+msgid "{{date}}: not reported"
+msgstr "{{date}} : aucune donnée"
+
+#: centreon/www/front_src/src/Reporting/Availability/translatedLabels.ts
+msgid "{{date}}: not reported yet"
+msgstr "{{date}} : pas encore de donnée"
+
+msgid "The days could not be loaded."
+msgstr "Les jours n'ont pas pu être chargés."
+
+msgid "The members could not be loaded."
+msgstr "Les membres n'ont pas pu être chargés."

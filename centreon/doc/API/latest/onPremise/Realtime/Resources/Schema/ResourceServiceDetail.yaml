@@ -437,7 +437,7 @@ properties:
               - string
               - 'null'
             description: "Redirection link to Service resource reporting pre-filtered page"
-            example: "/centreon/main.php?p=30702&period=yesterday&start=&end=&host_id=202&item=1533"
+            example: "/centreon/reporting/availability/services?host=202&service=1533"
       endpoints:
         type: object
         properties:

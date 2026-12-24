@@ -74,6 +74,26 @@ const reactRoutes = [
   {
     comp: lazy(() => import('../Configuration/Commands')),
     path: routeMap.commands
+  },
+  {
+    comp: lazy(() => import('../Reporting/Availability')),
+    path: routeMap.availability
+  },
+  {
+    comp: lazy(() => import('../Reporting/Availability/Hosts')),
+    path: routeMap.availabilityHosts
+  },
+  {
+    comp: lazy(() => import('../Reporting/Availability/Services')),
+    path: routeMap.availabilityServices
+  },
+  {
+    comp: lazy(() => import('../Reporting/Availability/HostGroups')),
+    path: routeMap.availabilityHostGroups
+  },
+  {
+    comp: lazy(() => import('../Reporting/Availability/ServiceGroups')),
+    path: routeMap.availabilityServiceGroups
   }
 ];
 

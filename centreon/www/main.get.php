@@ -95,12 +95,13 @@ $is_admin = $centreon->user->admin;
  *     topology_name: string,
  *     topology_url: string|null,
  *     topology_url_substitute: string|null,
+ *     is_react: '0'|'1',
  * }
  */
 $loadTopology = function (int $page): mixed {
     global $pearDB;
     $query = <<<'SQL'
-        SELECT topology_parent, topology_name, topology_id, topology_url, topology_page, topology_url_substitute
+        SELECT topology_parent, topology_name, topology_id, topology_url, topology_page, topology_url_substitute, is_react
         FROM topology
         WHERE topology_page = :page
         SQL;
@@ -117,6 +118,18 @@ $getTopologyUrl = function (mixed $data): ?string {
     }
 
     return $data['topology_url_substitute'] ?? $data['topology_url'];
+};
+
+// This page is an iframe of the application, which goes to the React page.
+$redirectToReactPage = function (string $url): never {
+    // workaround to update react page without refreshing whole page
+    echo '<script>'
+        . 'window.top.history.pushState("", "", ".' . $url . '");'
+        . 'window.top.history.pushState("", "", ".' . $url . '");'
+        . 'window.top.history.go(-1);'
+        . '</script>';
+
+    exit();
 };
 
 $redirect = $loadTopology((int) $p);
@@ -144,6 +157,12 @@ if (
     $redirect !== false
     && ($acl_page == CentreonACL::ACL_ACCESS_READ_WRITE || $acl_page == CentreonACL::ACL_ACCESS_READ_ONLY)
 ) {
+    // an old link to a page React now serves
+    $reactUrl = $getTopologyUrl($redirect);
+    if ($redirect['is_react'] === '1' && str_starts_with((string) $reactUrl, '/')) {
+        $redirectToReactPage($reactUrl);
+    }
+
     if ($redirect['topology_page'] < 100) {
         $ret = get_child($redirect['topology_page'], $centreon->user->access->topologyStr);
         if ($ret === false || ! $ret['topology_page']) {
@@ -169,14 +188,7 @@ if (
                 }
             } elseif ($url = $getTopologyUrl($ret)) {
                 if ($ret['is_react'] === '1') {
-                    // workaround to update react page without refreshing whole page
-                    echo '<script>'
-                        . 'window.top.history.pushState("", "", ".' . $url . '");'
-                        . 'window.top.history.pushState("", "", ".' . $url . '");'
-                        . 'window.top.history.go(-1);'
-                        . '</script>';
-
-                    exit();
+                    $redirectToReactPage($url);
                 }
             } else {
                 $url = './include/core/errors/alt_error.php';

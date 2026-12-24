@@ -40,7 +40,7 @@ class ServiceHypermediaProvider extends AbstractHypermediaProvider implements Hy
     public const TIMELINE_DOWNLOAD = 'centreon_application_monitoring_download_timeline_by_host_and_service';
     public const URI_CONFIGURATION = '/main.php?p=60201&o=c&service_id={serviceId}';
     public const URI_EVENT_LOGS = '/main.php?p=20301&svc={hostId}_{serviceId}';
-    public const URI_REPORTING = '/main.php?p=30702&period=yesterday&start=&end=&host_id={hostId}&item={serviceId}';
+    public const URI_REPORTING = '/reporting/availability/services?host={hostId}&service={serviceId}';
     public const URI_SERVICEGROUP_CONFIGURATION = '/main.php?p=60203&o=c&sg_id={servicegroupId}';
     public const URI_SERVICE_CATEGORY_CONFIGURATION = '/main.php?p=60209&o=c&sc_id={serviceCategoryId}';
 

@@ -41,6 +41,7 @@ use App\MonitoringConfiguration\Domain\Security\ServiceCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\TimePeriodPermissionEnum;
+use App\Reporting\Domain\Security\AvailabilityPermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
@@ -97,6 +98,15 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_CONTACTS__USERS_RW' => NotificationContactPermissionEnum::CanReadAndWrite->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_R' => TimePeriodPermissionEnum::CanRead->value,
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
+        // the pages of Reporting > Availability are read-only: both menu accesses grant reading them
+        'ROLE_REPORTING_AVAILABILITY_HOSTS_R' => AvailabilityPermissionEnum::CanReadHosts->value,
+        'ROLE_REPORTING_AVAILABILITY_HOSTS_RW' => AvailabilityPermissionEnum::CanReadHosts->value,
+        'ROLE_REPORTING_AVAILABILITY_SERVICES_R' => AvailabilityPermissionEnum::CanReadServices->value,
+        'ROLE_REPORTING_AVAILABILITY_SERVICES_RW' => AvailabilityPermissionEnum::CanReadServices->value,
+        'ROLE_REPORTING_AVAILABILITY_HOST_GROUPS_R' => AvailabilityPermissionEnum::CanReadHostGroups->value,
+        'ROLE_REPORTING_AVAILABILITY_HOST_GROUPS_RW' => AvailabilityPermissionEnum::CanReadHostGroups->value,
+        'ROLE_REPORTING_AVAILABILITY_SERVICE_GROUPS_R' => AvailabilityPermissionEnum::CanReadServiceGroups->value,
+        'ROLE_REPORTING_AVAILABILITY_SERVICE_GROUPS_RW' => AvailabilityPermissionEnum::CanReadServiceGroups->value,
         'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];

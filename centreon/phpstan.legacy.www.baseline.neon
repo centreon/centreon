@@ -510,9 +510,3 @@ parameters:
 			identifier: errorSuppression.forbidden
 			count: 1
 			path: www/include/options/media/images/syncDir.php
-
-		-
-			message: '#^Instantiated class graph not found\.$#'
-			identifier: class.notFound
-			count: 1
-			path: www/include/reporting/dashboard/imagesGenerations/pie-charts.php
