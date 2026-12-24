@@ -256,10 +256,10 @@ describe('TopBottom', () => {
       );
     });
 
-    cy.contains('#1 Centreon_server_Ping_1').should('be.visible');
-    cy.contains('#2 Centreon_server_Ping_2').should('be.visible');
-    cy.contains('#3 Centreon_server_Ping_3').should('be.visible');
-    cy.contains('#4 Centreon_server_Ping_4').should('be.visible');
+    cy.contains('Centreon_server · Ping_1').should('be.visible');
+    cy.contains('Centreon_server · Ping_2').should('be.visible');
+    cy.contains('Centreon_server · Ping_3').should('be.visible');
+    cy.contains('Centreon_server · Ping_4').should('be.visible');
 
     cy.contains('10 B').should('be.visible');
     cy.contains('20 B').should('be.visible');
@@ -267,6 +267,28 @@ describe('TopBottom', () => {
     cy.contains('40 B').should('be.visible');
 
     cy.makeSnapshot();
+  });
+
+  it('ranks the resources in the order of the response', () => {
+    initializeComponent({});
+
+    cy.waitForRequest('@getTop');
+
+    cy.findAllByRole('listitem').each((line, index) => {
+      cy.wrap(line).contains(`${index + 1}`);
+      cy.wrap(line).contains(`Centreon_server · Ping_${index + 1}`);
+    });
+  });
+
+  it('displays the detail of a threshold when its tick is hovered', () => {
+    initializeComponent({});
+
+    cy.waitForRequest('@getTop');
+
+    cy.findAllByTestId('critical-line-100-tooltip').should('be.visible');
+    cy.findAllByTestId('warning-line-80-tooltip').eq(0).trigger('mouseover');
+
+    cy.contains('Warning threshold: 80 B').should('be.visible');
   });
 
   it('retrieves the top values when specific settings are set', () => {
@@ -295,10 +317,10 @@ describe('TopBottom', () => {
       topMetricsPath: 'Widgets/Graph/topBottom.json'
     });
 
-    cy.contains('#1 Centreon_server_Ping_1').should('be.visible');
-    cy.contains('#2 Centreon_server_Ping_2').should('be.visible');
-    cy.contains('#3 Centreon_server_Ping_3').should('be.visible');
-    cy.contains('#4 Centreon_server_Ping_4').should('be.visible');
+    cy.contains('Centreon_server · Ping_1').should('be.visible');
+    cy.contains('Centreon_server · Ping_2').should('be.visible');
+    cy.contains('Centreon_server · Ping_3').should('be.visible');
+    cy.contains('Centreon_server · Ping_4').should('be.visible');
 
     cy.contains('10 B').should('not.exist');
     cy.contains('20 B').should('not.exist');
@@ -308,7 +330,7 @@ describe('TopBottom', () => {
     cy.makeSnapshot();
   });
 
-  it('navigates to the resource with predefined filters when resource name or bar is clicked', () => {
+  it('navigates to the resource with predefined filters when the resource name is clicked', () => {
     initializeComponent({
       topBottomSettings: {
         numberOfValues: 5,
@@ -317,13 +339,11 @@ describe('TopBottom', () => {
       }
     });
 
-    cy.findAllByTestId('link to Ping_1')
-      .eq(0)
-      .should('have.attr', 'href', linkToResourcePing1);
-
-    cy.findAllByTestId('link to Ping_1')
-      .eq(1)
-      .should('have.attr', 'href', linkToResourcePing1);
+    cy.findByTestId('link to Ping_1').should(
+      'have.attr',
+      'href',
+      linkToResourcePing1
+    );
   });
 
   it('sends a request with meta-service when the corresponding data is provided', () => {
@@ -348,15 +368,15 @@ resolutionData.forEach(({ height, width }) => {
       cy.viewport(width, height);
     });
 
-    it(`adapt the resource name area without exceeding the longest name when screen resolution is ${width}px`, () => {
+    it(`truncates a long resource name when screen resolution is ${width}px`, () => {
       initializeComponent({
         topMetricsPath: 'Widgets/Graph/topMetricsWithLongRSname.json',
         viewport: [width, height]
       });
       cy.waitForRequest('@getTop');
-      cy.contains('#1 Centreon_server_Ping_1').should('be.visible');
-      cy.contains('#2 Centreon_server_Ping_2').should('be.visible');
-      cy.contains('#3 Centreon_server_exmaple_200_chars_').should('be.visible');
+      cy.contains('Centreon_server · Ping_1').should('be.visible');
+      cy.contains('Centreon_server · Ping_2').should('be.visible');
+      cy.contains('Centreon_server · exmaple_200_chars_').should('be.visible');
 
       cy.contains('10 B').should('be.visible');
       cy.contains('20 B').should('be.visible');
@@ -364,22 +384,22 @@ resolutionData.forEach(({ height, width }) => {
 
       cy.makeSnapshotWithCustomResolution({
         resolution: { height, width },
-        title: `adapt the resource name area without exceeding the longest name when screen resolution is ${width}px`
+        title: `truncates a long resource name when screen resolution is ${width}px`
       });
     });
 
-    it(`maintain a fixed 24px space between resource name and bar chart when screen resolution is ${width}px`, () => {
+    it(`displays a single resource when screen resolution is ${width}px`, () => {
       initializeComponent({
         topMetricsPath: 'Widgets/Graph/topMetricsWithUniqueRS.json',
         viewport: [width, height]
       });
       cy.waitForRequest('@getTop');
-      cy.contains('#1 Centreon_server_Ping_1').should('be.visible');
+      cy.contains('Centreon_server · Ping_1').should('be.visible');
       cy.contains('10 B').should('be.visible');
 
       cy.makeSnapshotWithCustomResolution({
         resolution: { height, width },
-        title: `maintain a fixed 24px space between resource name and bar chart when screen resolution is${width}px`
+        title: `displays a single resource when screen resolution is ${width}px`
       });
     });
   });
