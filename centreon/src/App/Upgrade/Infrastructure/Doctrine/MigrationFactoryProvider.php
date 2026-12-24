@@ -25,7 +25,7 @@ namespace App\Upgrade\Infrastructure\Doctrine;
 
 use App\Upgrade\Domain\Exception\MigrationSetRefusedException;
 use App\Upgrade\Domain\Model\MigrationSet;
-use App\Upgrade\Infrastructure\Log\FailSafeLogger;
+use App\Upgrade\Infrastructure\Logging\FailSafeLogger;
 use App\Upgrade\Infrastructure\Migration\DdlMigration;
 use App\Upgrade\Infrastructure\Migration\DmlMigration;
 use Doctrine\DBAL\Connection;
