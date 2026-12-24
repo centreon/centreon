@@ -32,7 +32,7 @@ const Summary = ({
   );
 
   return (
-    <dl className="m-0 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <dl className="m-0 grid grid-cols-2 gap-4 @3xl:grid-cols-4">
       <KeyFigure
         isProblem={running < pollers.length}
         label={t(labelPollersRunning)}

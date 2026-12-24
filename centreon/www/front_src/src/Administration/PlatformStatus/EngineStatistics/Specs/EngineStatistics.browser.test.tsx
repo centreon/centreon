@@ -2,6 +2,7 @@ import { waitForRequest } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import routeMap from '../../../../reactRoutes/routeMap';
 import { labelRefresh, labelRetry } from '../../translatedLabels';
 import {
   labelAverageHostLatency,
@@ -144,5 +145,21 @@ describe('Administration > Platform Status > Engine Statistics: ', () => {
         screen.getByRole('region', { name: labelHostCheckLatency })
       ).toBeVisible()
     );
+  });
+
+  it('leads to the same poller on the other pages', async () => {
+    initialize();
+
+    const links = within(
+      await screen.findByRole('navigation', { name: 'See also' })
+    ).getAllByRole('link');
+
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      expect.arrayContaining([
+        `${routeMap.pollerPerformance}?poller=1`,
+        `${routeMap.brokerStatistics}?poller=1`
+      ])
+    );
+    expect(links).toHaveLength(4);
   });
 });

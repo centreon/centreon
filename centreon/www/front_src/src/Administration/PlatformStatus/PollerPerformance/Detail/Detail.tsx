@@ -8,26 +8,22 @@ import { useTranslation } from 'react-i18next';
 
 import type { useBrokerStatistics } from '../../BrokerStatistics/hooks/useBrokerStatistics';
 import BrokerStatistics from '../../BrokerStatistics/Statistics';
-import {
-  labelPollerNotFound,
-  labelVersion
-} from '../../BrokerStatistics/translatedLabels';
+import { labelPollerNotFound } from '../../BrokerStatistics/translatedLabels';
 import Message from '../../components/Message';
+import SeeAlso from '../../components/SeeAlso';
 import type { useEngineStatistics } from '../../EngineStatistics/hooks/useEngineStatistics';
 import PeriodPicker from '../../EngineStatistics/Period/PeriodPicker';
 import type { usePeriod } from '../../EngineStatistics/Period/usePeriod';
 import EngineStatistics from '../../EngineStatistics/Statistics';
-import { useFormat } from '../../hooks/useFormat';
-import { unescaped } from '../../unescaped';
-import PollerStateChip from '../components/PollerStateChip';
+import Exchanges from '../components/Exchanges';
+import PollerHeading from '../components/PollerHeading';
 import { getDataFlowOf } from '../health';
 import BrokerMap from '../Map/BrokerMap';
 import type { PollerPerformance } from '../models';
 import {
   labelAllPollers,
   labelBrokerActivity,
-  labelEngineActivity,
-  labelStartedOn
+  labelEngineActivity
 } from '../translatedLabels';
 
 interface Props {
@@ -37,6 +33,7 @@ interface Props {
   performance: PollerPerformance;
   periodState: ReturnType<typeof usePeriod>;
   pollerId: number;
+  selectPoller: (id: number) => void;
 }
 
 // All that is known of a poller, in the order the data goes: its engine, then
@@ -47,10 +44,10 @@ const Detail = ({
   engine,
   performance,
   periodState,
-  pollerId
+  pollerId,
+  selectPoller
 }: Props): ReactElement => {
   const { t } = useTranslation();
-  const { toDate } = useFormat();
   const { period, zoom, ...picker } = periodState;
   const poller = performance.pollers.find(({ id }) => id === pollerId);
   const dataFlow = useMemo(
@@ -70,31 +67,21 @@ const Detail = ({
         >
           {t(labelAllPollers)}
         </Button>
-        {poller && (
-          <>
-            <Typography component="h2" variant="h5">
-              {poller.name}
-            </Typography>
-            <PollerStateChip state={poller.state} />
-            {poller.version && (
-              <span className="text-sm text-text-secondary">
-                {t(labelVersion, { ...unescaped, version: poller.version })}
-              </span>
-            )}
-            {poller.startedAt && (
-              <span className="text-sm text-text-secondary">
-                {t(labelStartedOn, {
-                  ...unescaped,
-                  date: toDate(poller.startedAt)
-                })}
-              </span>
-            )}
-          </>
-        )}
+        {poller && <PollerHeading poller={poller} />}
       </div>
       {poller ? (
         <>
-          <BrokerMap {...dataFlow} pollers={performance.pollers} />
+          <SeeAlso current="performance" poller={poller} />
+          <BrokerMap
+            {...dataFlow}
+            pollers={performance.pollers}
+            selectPoller={selectPoller}
+          />
+          <Exchanges
+            performance={performance}
+            pollerId={pollerId}
+            selectPoller={selectPoller}
+          />
           <div className="flex flex-wrap items-center justify-between gap-4">
             <Typography component="h2" variant="h6">
               {t(labelEngineActivity)}

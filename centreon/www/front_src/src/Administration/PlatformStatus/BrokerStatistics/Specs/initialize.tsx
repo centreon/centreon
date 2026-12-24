@@ -10,6 +10,7 @@ import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 
+import navigationAtom from '../../../../Navigation/navigationAtoms';
 import routeMap from '../../../../reactRoutes/routeMap';
 import BrokerStatistics from '..';
 import {
@@ -28,7 +29,17 @@ const allPollers = [
   { id: centralId, is_local: true, name: 'Central' }
 ];
 
+const everyPage = [
+  routeMap.brokerStatistics,
+  routeMap.engineStatistics,
+  routeMap.pollerPerformance,
+  routeMap.resources,
+  '60901'
+];
+
 interface Props {
+  // what the menu gives access to: every page unless told
+  allowedPages?: Array<string>;
   central?: object;
   centralStatus?: 200 | 404 | 500;
   // how long the poller that is not this server takes to answer
@@ -71,6 +82,7 @@ export const interceptPollers = (
 };
 
 const initialize = ({
+  allowedPages = everyPage,
   central = centralStatistics,
   centralStatus,
   pollerDelay = 0,
@@ -82,6 +94,14 @@ const initialize = ({
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
   const store = createStore();
+  store.set(navigationAtom, {
+    result: allowedPages.map((page) =>
+      page.startsWith('/')
+        ? { is_react: true, label: page, url: page }
+        : { label: page, page }
+    ),
+    status: true
+  });
   store.set(refreshIntervalAtom, refreshInterval);
   store.set(userAtom, {
     ...store.get(userAtom),

@@ -15,9 +15,11 @@ import {
 import LoadFailure from './LoadFailure';
 import Message from './Message';
 import PollerPicker from './PollerPicker';
+import SeeAlso, { type StatusPageName } from './SeeAlso';
 
 interface Props {
   children: ReactNode;
+  current: StatusPageName;
   description: string;
   isFetching: boolean;
   // the name of the poller, which the URL does not give
@@ -33,6 +35,7 @@ interface Props {
 // A page on the status of a poller: which poller, then what is known of it.
 const StatusPage = ({
   children,
+  current,
   description,
   isFetching,
   loadedPoller,
@@ -43,6 +46,7 @@ const StatusPage = ({
   title
 }: Props): ReactElement => {
   const { t } = useTranslation();
+  const poller = selection.poller ?? loadedPoller;
 
   const renderBody = (): ReactNode => {
     if (selection.hasNoPoller) {
@@ -76,12 +80,12 @@ const StatusPage = ({
       </PageLayout.Header>
       {/* what is known of a poller is longer than the page: its body scrolls */}
       <PageLayout.Body className="overflow-y-auto">
-        <div className="flex min-w-0 flex-col gap-4 pt-4 pb-4 text-text-primary">
+        <div className="@container flex min-w-0 flex-col gap-4 pt-4 pb-4 text-text-primary">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <PollerPicker
               endpoint={pollersEndpoint}
               select={selection.select}
-              value={selection.poller ?? loadedPoller}
+              value={poller}
             />
             {period && <div className="min-w-80 flex-1">{period}</div>}
             <Button
@@ -95,6 +99,7 @@ const StatusPage = ({
               {t(labelRefresh)}
             </Button>
           </div>
+          {poller && <SeeAlso current={current} poller={poller} />}
           {renderBody()}
         </div>
       </PageLayout.Body>

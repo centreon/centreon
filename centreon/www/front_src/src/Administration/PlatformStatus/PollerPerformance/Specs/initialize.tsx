@@ -10,6 +10,7 @@ import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 
+import navigationAtom from '../../../../Navigation/navigationAtoms';
 import routeMap from '../../../../reactRoutes/routeMap';
 import { getBrokerStatisticsEndpoint } from '../../BrokerStatistics/api/endpoints';
 import { pollerStatistics } from '../../BrokerStatistics/Specs/statistics';
@@ -17,7 +18,7 @@ import { engineStatisticsEndpoint } from '../../EngineStatistics/api/endpoints';
 import { centralStatistics } from '../../EngineStatistics/Specs/statistics';
 import PollerPerformance from '..';
 import { pollerPerformanceEndpoint } from '../api/endpoints';
-import { performance, pollerId } from './performance';
+import { centralId, performance, pollerId } from './performance';
 
 export const interceptPerformance = (
   response: object,
@@ -33,7 +34,17 @@ export const interceptPerformance = (
   });
 };
 
+const everyPage = [
+  routeMap.brokerStatistics,
+  routeMap.engineStatistics,
+  routeMap.pollerPerformance,
+  routeMap.resources,
+  '60901'
+];
+
 interface Props {
+  // what the menu gives access to: every page unless told
+  allowedPages?: Array<string>;
   // the query of the URL the page opens at
   query?: string;
   response?: object;
@@ -41,6 +52,7 @@ interface Props {
 }
 
 const initialize = ({
+  allowedPages = everyPage,
   query = '',
   response = performance,
   statusCode
@@ -48,6 +60,14 @@ const initialize = ({
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
 
   const store = createStore();
+  store.set(navigationAtom, {
+    result: allowedPages.map((page) =>
+      page.startsWith('/')
+        ? { is_react: true, label: page, url: page }
+        : { label: page, page }
+    ),
+    status: true
+  });
   store.set(refreshIntervalAtom, 3600);
   store.set(userAtom, {
     ...store.get(userAtom),
@@ -56,18 +76,20 @@ const initialize = ({
   });
 
   interceptPerformance(response, statusCode);
-  interceptAPIRequest({
-    alias: 'getEngine',
-    method: Method.GET,
-    path: `**/api${engineStatisticsEndpoint}/${pollerId}**`,
-    response: { ...centralStatistics, poller_id: pollerId }
-  });
-  interceptAPIRequest({
-    alias: 'getBroker',
-    method: Method.GET,
-    path: `**/api${getBrokerStatisticsEndpoint(pollerId)}`,
-    response: pollerStatistics
-  });
+  for (const id of [centralId, pollerId]) {
+    interceptAPIRequest({
+      alias: 'getEngine',
+      method: Method.GET,
+      path: `**/api${engineStatisticsEndpoint}/${id}**`,
+      response: { ...centralStatistics, poller_id: id }
+    });
+    interceptAPIRequest({
+      alias: 'getBroker',
+      method: Method.GET,
+      path: `**/api${getBrokerStatisticsEndpoint(id)}`,
+      response: { ...pollerStatistics, poller_id: id }
+    });
+  }
 
   // A client of its own, so no cache leaks from one test to the next.
   const queryClient = new QueryClient({

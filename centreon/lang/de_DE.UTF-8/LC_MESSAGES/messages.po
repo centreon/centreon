@@ -13088,7 +13088,7 @@ msgstr "Die ID der Konfiguration des Poller Brokers konnte nicht gefunden werden
 
 #: centreon/www/install/front_translate.php
 msgid "Poller configuration"
-msgstr ""
+msgstr "Poller-Konfiguration"
 
 #: centreon/www/install/front_translate.php
 msgid "Poller global macros"
@@ -21953,3 +21953,27 @@ msgstr "Quelle"
 #: centreon/www/install/front_translate.php
 msgid "The statistics of this broker are turned off in its configuration."
 msgstr "Die Statistiken dieses Brokers sind in seiner Konfiguration deaktiviert."
+
+#: centreon/www/install/front_translate.php
+msgid "Direction"
+msgstr "Richtung"
+
+#: centreon/www/install/front_translate.php
+msgid "Exchanges with the other pollers"
+msgstr "Austausch mit den anderen Pollern"
+
+#: centreon/www/install/front_translate.php
+msgid "Open the full view"
+msgstr "Vollständige Ansicht öffnen"
+
+#: centreon/www/install/front_translate.php
+msgid "Receives from"
+msgstr "Empfängt von"
+
+#: centreon/www/install/front_translate.php
+msgid "See also"
+msgstr "Siehe auch"
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to"
+msgstr "Sendet an"

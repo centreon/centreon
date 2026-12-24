@@ -27,6 +27,7 @@ const Page = (): ReactElement => {
 
   return (
     <StatusPage
+      current="engine"
       description={labelPageDescription}
       isFetching={isFetching}
       loadedPoller={data ? { id: data.pollerId, name: data.pollerName } : null}

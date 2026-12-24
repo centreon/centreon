@@ -1,12 +1,13 @@
 import LockIcon from '@mui/icons-material/LockOutlined';
 import { Typography, useMediaQuery } from '@mui/material';
 
-import { type ReactElement, useMemo, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import Message from '../../components/Message';
 import { useFormat } from '../../hooks/useFormat';
 import { unescaped } from '../../unescaped';
+import type { PanelTab } from '../hooks/usePollerOfUrl';
 import type { DataFlow, MapLink, PollerActivity } from '../models';
 import {
   labelDataFlow,
@@ -25,7 +26,9 @@ import MapNodeCard from './MapNodeCard';
 interface Props extends DataFlow {
   pollers: Array<PollerActivity>;
   // when a node leads to the detail of its poller
-  selectPoller?: (id: number) => void;
+  selectPoller?: (id: number, tab: PanelTab) => void;
+  // the one whose detail shows: its part of the map stands out
+  selectedPollerId?: number | null;
 }
 
 // the length of the arrow
@@ -35,7 +38,8 @@ const BrokerMap = ({
   links,
   nodes,
   pollers,
-  selectPoller
+  selectPoller,
+  selectedPollerId = null
 }: Props): ReactElement => {
   const { t } = useTranslation();
   const { toNumber } = useFormat();
@@ -46,11 +50,45 @@ const BrokerMap = ({
     [links, nodes]
   );
 
+  const container = useRef<HTMLDivElement>(null);
+  const selectedIds = nodes
+    .filter(
+      ({ pollerId }) => pollerId !== null && pollerId === selectedPollerId
+    )
+    .map(({ id }) => id);
+  const { x: selectedX, y: selectedY } = positions[selectedIds[0]] ?? {};
+
+  // the panel that opens leaves less room to the map
+  useEffect(() => {
+    if (
+      container.current &&
+      selectedX !== undefined &&
+      selectedY !== undefined
+    ) {
+      const { clientHeight, clientWidth, scrollLeft, scrollTop } =
+        container.current;
+      const isInView =
+        selectedX >= scrollLeft &&
+        selectedX + nodeSize.width <= scrollLeft + clientWidth &&
+        selectedY >= scrollTop &&
+        selectedY + nodeSize.height <= scrollTop + clientHeight;
+      if (!isInView) {
+        container.current.scrollTo({ left: selectedX, top: selectedY });
+      }
+    }
+  }, [selectedX, selectedY]);
+
+  const focusedIds = highlightedId === null ? selectedIds : [highlightedId];
   const isDimmed = ({ source, target }: MapLink): boolean =>
-    highlightedId !== null && ![source, target].includes(highlightedId);
-  const highlightedIds = links
-    .filter((link) => !isDimmed(link))
-    .flatMap(({ source, target }) => [source, target]);
+    focusedIds.length > 0 &&
+    !focusedIds.includes(source) &&
+    !focusedIds.includes(target);
+  const litIds = [
+    ...focusedIds,
+    ...links
+      .filter((link) => !isDimmed(link))
+      .flatMap(({ source, target }) => [source, target])
+  ];
 
   const lines = links.map((link) => {
     const parallel = links.filter(
@@ -128,7 +166,10 @@ const BrokerMap = ({
         <Message message={t(labelNoLink)} />
       ) : (
         <>
-          <div className="max-h-[36rem] overflow-auto rounded-md bg-background-widget p-6">
+          <div
+            className="max-h-[36rem] overflow-auto rounded-md bg-background-widget p-6"
+            ref={container}
+          >
             <div className="relative mx-auto" style={{ height, width }}>
               <svg
                 aria-hidden
@@ -149,11 +190,8 @@ const BrokerMap = ({
               </svg>
               {nodes.map((node) => (
                 <MapNodeCard
-                  isDimmed={
-                    highlightedId !== null &&
-                    node.id !== highlightedId &&
-                    !highlightedIds.includes(node.id)
-                  }
+                  isDimmed={focusedIds.length > 0 && !litIds.includes(node.id)}
+                  isSelected={selectedIds.includes(node.id)}
                   key={node.id}
                   node={node}
                   poller={pollers.find(({ id }) => id === node.pollerId)}

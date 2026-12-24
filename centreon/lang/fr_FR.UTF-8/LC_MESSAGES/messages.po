@@ -25103,3 +25103,27 @@ msgstr "Source"
 #: centreon/www/install/front_translate.php
 msgid "The statistics of this broker are turned off in its configuration."
 msgstr "Les statistiques de ce broker sont désactivées dans sa configuration."
+
+#: centreon/www/install/front_translate.php
+msgid "Direction"
+msgstr "Sens"
+
+#: centreon/www/install/front_translate.php
+msgid "Exchanges with the other pollers"
+msgstr "Échanges avec les autres collecteurs"
+
+#: centreon/www/install/front_translate.php
+msgid "Open the full view"
+msgstr "Ouvrir la vue complète"
+
+#: centreon/www/install/front_translate.php
+msgid "Receives from"
+msgstr "Reçoit de"
+
+#: centreon/www/install/front_translate.php
+msgid "See also"
+msgstr "Voir aussi"
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to"
+msgstr "Envoie à"

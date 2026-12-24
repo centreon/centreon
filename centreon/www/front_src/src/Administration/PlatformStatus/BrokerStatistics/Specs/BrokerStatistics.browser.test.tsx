@@ -2,6 +2,7 @@ import { getRequestCalls } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import routeMap from '../../../../reactRoutes/routeMap';
 import {
   labelNoPoller,
   labelPoller,
@@ -405,5 +406,21 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
     );
     // every second, not without a pause
     expect(getRequestCalls('getCentral').length).toBeLessThan(6);
+  });
+
+  it('leads to the same poller on the other pages', async () => {
+    initialize();
+
+    const links = within(
+      await screen.findByRole('navigation', { name: 'See also' })
+    ).getAllByRole('link');
+
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      expect.arrayContaining([
+        `${routeMap.pollerPerformance}?poller=1&tab=brokers`,
+        `${routeMap.engineStatistics}?poller=1`
+      ])
+    );
+    expect(links).toHaveLength(4);
   });
 });

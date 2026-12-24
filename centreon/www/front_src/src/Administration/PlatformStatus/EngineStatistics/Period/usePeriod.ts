@@ -1,6 +1,7 @@
 import type { Interval } from '@centreon/ui';
 
 import dayjs from 'dayjs';
+import { atom, useAtom } from 'jotai';
 import { useEffect, useRef, useState } from 'react';
 
 import type { Period } from '../models';
@@ -21,6 +22,12 @@ interface PeriodState {
   zoom: (interval: Interval) => void;
 }
 
+// The last period shown, kept from one page to another.
+const lastPeriodAtom = atom<Pick<PeriodState, 'dates' | 'preset'>>({
+  dates: getDates(defaultPreset),
+  preset: defaultPreset
+});
+
 // the limits of the API
 const earliestStart = dayjs('2000-01-01T00:00:00Z');
 const maximumDurationInYears = 5;
@@ -40,8 +47,12 @@ const toPeriod = ({ end, start }: Interval): Period => ({
 });
 
 export const usePeriod = (): PeriodState => {
-  const [preset, setPreset] = useState<Preset | null>(defaultPreset);
-  const [dates, setDates] = useState<Interval>(() => getDates(defaultPreset));
+  const [last, setLast] = useAtom(lastPeriodAtom);
+  const [preset, setPreset] = useState<Preset | null>(last.preset);
+  // a preset goes up to now, whenever it was picked
+  const [dates, setDates] = useState<Interval>(() =>
+    last.preset === null ? last.dates : getDates(last.preset)
+  );
   const [period, setPeriod] = useState<Period>(() => toPeriod(dates));
 
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -53,6 +64,7 @@ export const usePeriod = (): PeriodState => {
     setPreset(newPreset);
     setDates(newDates);
     setPeriod(toPeriod(newDates));
+    setLast({ dates: newDates, preset: newPreset });
   };
 
   return {
@@ -62,7 +74,7 @@ export const usePeriod = (): PeriodState => {
       setPreset(null);
       setDates(newDates);
       if (isValid(newDates)) {
-        typing.current = setTimeout(() => setPeriod(toPeriod(newDates)), 500);
+        typing.current = setTimeout(() => show(newDates, null), 500);
       }
     },
     dates,

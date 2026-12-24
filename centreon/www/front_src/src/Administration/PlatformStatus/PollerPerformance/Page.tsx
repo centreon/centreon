@@ -21,6 +21,8 @@ import Detail from './Detail/Detail';
 import { usePollerOfUrl } from './hooks/usePollerOfUrl';
 import { usePollerPerformance } from './hooks/usePollerPerformance';
 import Overview from './Overview/Overview';
+import PollerPanel from './Panel/PollerPanel';
+import { usePanelWidth } from './Panel/usePanelWidth';
 import {
   labelPageDescription,
   labelPerformanceLoadFailed,
@@ -29,20 +31,36 @@ import {
 
 const Page = (): ReactElement => {
   const { t } = useTranslation();
-  const { pollerId, selectPoller } = usePollerOfUrl();
+  const {
+    close,
+    isFullView,
+    openFullView,
+    openPanel,
+    pollerId,
+    selectTab,
+    tab
+  } = usePollerOfUrl();
   const { data, hasFailed, isFetching, refetch } = usePollerPerformance();
   const periodState = usePeriod();
-  const engine = useEngineStatistics({ period: periodState.period, pollerId });
-  const broker = useBrokerStatistics(pollerId);
+  // the panel shows one at a time
+  const isEngineShown = pollerId !== null && (isFullView || tab === 'engine');
+  const isBrokerShown = pollerId !== null && (isFullView || tab === 'brokers');
+  const engine = useEngineStatistics({
+    period: periodState.period,
+    pollerId: isEngineShown ? pollerId : null
+  });
+  const broker = useBrokerStatistics(isBrokerShown ? pollerId : null);
+  const { isBeside, ref, resize, width } = usePanelWidth();
+  const isPanelOpen =
+    pollerId !== null && !isFullView && !!data && data.pollers.length > 0;
 
   const refresh = (): void => {
     refetch();
-    if (pollerId === null) {
-      return;
+    if (isBrokerShown) {
+      broker.refetch();
     }
-    broker.refetch();
     // the new period loads by itself
-    if (!periodState.moveToNow()) {
+    if (isEngineShown && !periodState.moveToNow()) {
       engine.refetch();
     }
   };
@@ -60,15 +78,16 @@ const Page = (): ReactElement => {
       return <Message message={t(labelNoPoller)} />;
     }
 
-    if (pollerId !== null) {
+    if (pollerId !== null && isFullView) {
       return (
         <Detail
           broker={broker}
-          close={() => selectPoller(null)}
+          close={close}
           engine={engine}
           performance={data}
           periodState={periodState}
           pollerId={pollerId}
+          selectPoller={openFullView}
         />
       );
     }
@@ -83,48 +102,74 @@ const Page = (): ReactElement => {
             {t(labelCollectionDisabled)}
           </Alert>
         )}
-        <Overview performance={data} selectPoller={selectPoller} />
+        <Overview
+          performance={data}
+          selectedPollerId={pollerId}
+          selectPoller={openPanel}
+        />
       </>
     );
   };
 
   return (
-    <PageLayout>
-      <PageLayout.Header>
-        <PageHeader>
-          <PageHeader.Main>
-            <PageHeader.Title
-              description={t(labelPageDescription)}
-              descriptionPosition="inline"
-              title={t(labelPollerPerformance)}
-            />
-          </PageHeader.Main>
-          <PageHeader.Actions>
-            <Button
-              disabled={isFetching}
-              icon={<RefreshIcon />}
-              iconVariant="start"
-              onClick={refresh}
-              size="small"
-              variant="ghost"
-            >
-              {t(labelRefresh)}
-            </Button>
-          </PageHeader.Actions>
-        </PageHeader>
-      </PageLayout.Header>
-      {/* what is known of the pollers is longer than the page: its body scrolls */}
-      <PageLayout.Body className="overflow-y-auto">
-        <div className="flex min-w-0 flex-col gap-4 pt-4 pb-4 text-text-primary">
-          {hasFailed && data !== undefined && (
-            <Alert severity="error" variant="outlined">
-              {t(labelRefreshFailed)}
-            </Alert>
-          )}
-          {renderBody()}
-        </div>
-      </PageLayout.Body>
-    </PageLayout>
+    <div
+      className="relative h-full"
+      ref={ref}
+      style={{ paddingRight: isPanelOpen && isBeside ? width : 0 }}
+    >
+      <PageLayout>
+        <PageLayout.Header>
+          <PageHeader>
+            <PageHeader.Main>
+              <PageHeader.Title
+                description={t(labelPageDescription)}
+                descriptionPosition="inline"
+                title={t(labelPollerPerformance)}
+              />
+            </PageHeader.Main>
+            <PageHeader.Actions>
+              <Button
+                disabled={isFetching}
+                icon={<RefreshIcon />}
+                iconVariant="start"
+                onClick={refresh}
+                size="small"
+                variant="ghost"
+              >
+                {t(labelRefresh)}
+              </Button>
+            </PageHeader.Actions>
+          </PageHeader>
+        </PageLayout.Header>
+        {/* what is known of the pollers is longer than the page: its body scrolls */}
+        <PageLayout.Body className="overflow-y-auto">
+          <div className="@container flex min-w-0 flex-col gap-4 pt-4 pb-4 text-text-primary">
+            {hasFailed && data !== undefined && (
+              <Alert severity="error" variant="outlined">
+                {t(labelRefreshFailed)}
+              </Alert>
+            )}
+            {renderBody()}
+          </div>
+        </PageLayout.Body>
+      </PageLayout>
+      {isPanelOpen && (
+        <PollerPanel
+          broker={broker}
+          close={close}
+          engine={engine}
+          openFullView={openFullView}
+          performance={data}
+          periodState={periodState}
+          pollerId={pollerId}
+          resize={resize}
+          selectPoller={openPanel}
+          selectTab={selectTab}
+          tab={tab}
+          width={width}
+        />
+      )}
+    </div>
   );
 };
 

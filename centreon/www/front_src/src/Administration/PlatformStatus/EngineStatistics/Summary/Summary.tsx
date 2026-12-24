@@ -31,7 +31,7 @@ const Summary = ({
       : t(labelSecondsShort, { ...unescaped, value: toNumber(value) });
 
   return (
-    <dl className="m-0 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <dl className="m-0 grid grid-cols-2 gap-4 @3xl:grid-cols-4">
       <KeyFigure
         label={t(labelAverageHostLatency)}
         value={toSeconds(

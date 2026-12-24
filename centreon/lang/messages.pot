@@ -22295,3 +22295,27 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "The statistics of this broker are turned off in its configuration."
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Direction"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Exchanges with the other pollers"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Open the full view"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Receives from"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "See also"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to"
+msgstr ""

@@ -28,6 +28,7 @@ import {
 interface Props {
   performance: PollerPerformance;
   selectPoller: (id: number) => void;
+  selectedPollerId: number | null;
 }
 
 const columns = [
@@ -41,7 +42,11 @@ const columns = [
 ];
 
 // Every poller, those with a problem first.
-const PollersTable = ({ performance, selectPoller }: Props): ReactElement => {
+const PollersTable = ({
+  performance,
+  selectPoller,
+  selectedPollerId
+}: Props): ReactElement => {
   const { t } = useTranslation();
   const { toDate, toNumber } = useFormat();
   const toSeconds = useSeconds();
@@ -84,7 +89,8 @@ const PollersTable = ({ performance, selectPoller }: Props): ReactElement => {
           <tbody>
             {pollers.map(({ figures, isProblem, poller }) => (
               <tr
-                className="border-0 border-t border-solid border-divider hover:bg-background-widget"
+                aria-current={poller.id === selectedPollerId || undefined}
+                className={`border-0 border-t border-solid border-divider hover:bg-background-widget ${poller.id === selectedPollerId ? 'bg-background-widget' : ''}`}
                 key={poller.id}
               >
                 <th

@@ -14637,7 +14637,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Poller configuration"
-msgstr ""
+msgstr "Configuración del colector"
 
 #: centreon/www/install/front_translate.php
 msgid "Poller global macros"
@@ -15560,7 +15560,7 @@ msgstr "Gestión de acceso a recursos"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
 msgid "Resources Status"
-msgstr ""
+msgstr "Estado de los recursos"
 
 #: centreon/www/include/options/accessLists/groupsACL/formGroupConfig.php
 msgid "Resources access"
@@ -25884,3 +25884,27 @@ msgstr "Origen"
 #: centreon/www/install/front_translate.php
 msgid "The statistics of this broker are turned off in its configuration."
 msgstr "Las estadísticas de este broker están desactivadas en su configuración."
+
+#: centreon/www/install/front_translate.php
+msgid "Direction"
+msgstr "Dirección"
+
+#: centreon/www/install/front_translate.php
+msgid "Exchanges with the other pollers"
+msgstr "Intercambios con los otros colectores"
+
+#: centreon/www/install/front_translate.php
+msgid "Open the full view"
+msgstr "Abrir la vista completa"
+
+#: centreon/www/install/front_translate.php
+msgid "Receives from"
+msgstr "Recibe de"
+
+#: centreon/www/install/front_translate.php
+msgid "See also"
+msgstr "Ver también"
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to"
+msgstr "Envía a"

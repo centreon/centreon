@@ -2,6 +2,7 @@ import { getRequestCalls, waitForRequest } from '@test-setup/api';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import routeMap from '../../../../reactRoutes/routeMap';
 import {
   labelBrokerNotCollected,
   labelCollectionDisabled,
@@ -11,22 +12,30 @@ import {
   labelRefreshFailed
 } from '../../BrokerStatistics/translatedLabels';
 import {
+  labelCommandBuffer,
   labelHostCheckLatency,
   labelLast7Days
 } from '../../EngineStatistics/translatedLabels';
 import {
   labelNoPoller,
+  labelPollerConfiguration,
   labelRefresh,
-  labelRetry
+  labelResourcesStatus,
+  labelRetry,
+  labelSeeAlso
 } from '../../translatedLabels';
 import {
   labelAllPollers,
   labelDataFlow,
+  labelEngineActivity,
+  labelExchanges,
   labelHighestServiceLatency,
   labelNoLink,
+  labelOpenFullView,
   labelPerformanceLoadFailed,
   labelPollers,
   labelPollersRunning,
+  labelReceivesFrom,
   labelStopped
 } from '../translatedLabels';
 import initialize, { interceptPerformance } from './initialize';
@@ -44,6 +53,16 @@ const getRows = (table: HTMLElement): Array<Array<string | null>> =>
 
 const getMap = (): Promise<HTMLElement> =>
   screen.findByRole('region', { name: labelDataFlow });
+
+const getPanel = (name: string): Promise<HTMLElement> =>
+  screen.findByRole('complementary', { name });
+
+const getLinks = (
+  container: HTMLElement
+): Array<[string | null, string | null]> =>
+  within(within(container).getByRole('navigation', { name: labelSeeAlso }))
+    .getAllByRole('link')
+    .map((link) => [link.textContent, link.getAttribute('href')]);
 
 describe('Administration > Platform Status > Poller Performance: ', () => {
   it('sums the platform up', async () => {
@@ -142,38 +161,149 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
     ]);
   });
 
-  it('shows the detail of the poller picked on the map, and goes back', async () => {
+  it('shows the graphs of the poller picked on the map beside it, and closes them', async () => {
+    initialize();
+    const engine = within(await getMap()).getByRole('button', {
+      name: 'Show the performance of Paris (poller-module)'
+    });
+
+    await userEvent.click(engine);
+
+    const panel = await getPanel('Paris');
+    expect(panel).toHaveFocus();
+    expect(window.location.search).toBe('?poller=2');
+    expect(
+      await within(panel).findByRole('region', { name: labelHostCheckLatency })
+    ).toBeVisible();
+    // the main ones only
+    expect(
+      within(panel).queryByRole('region', { name: labelCommandBuffer })
+    ).toBeNull();
+    // nothing it does not show is loaded
+    expect(getRequestCalls('getBroker')).toHaveLength(0);
+    // the map stays there, on this poller
+    expect(engine).toHaveAttribute('aria-current', 'true');
+    expect(engine.getBoundingClientRect().right).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().left
+    );
+
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => expect(panel).not.toBeInTheDocument());
+    expect(window.location.search).toBe('');
+    expect(engine).toHaveFocus();
+  });
+
+  it('shows the brokers of the poller whose broker is picked, and goes to the pollers it exchanges with', async () => {
     initialize();
 
     await userEvent.click(
       within(await getMap()).getByRole('button', {
-        name: 'Show the performance of Paris (poller-module)'
+        name: 'Show the performance of Central (central-broker-master)'
       })
     );
 
-    expect(await screen.findByRole('heading', { name: 'Paris' })).toBeVisible();
-    expect(window.location.search).toBe('?poller=2');
+    const panel = await getPanel('Central');
+    expect(window.location.search).toBe('?poller=1&tab=brokers');
+    const exchanges = within(panel).getByRole('region', {
+      name: labelExchanges
+    });
+    // those with a problem first
+    expect(getRows(within(exchanges).getByRole('table'))).toEqual([
+      [labelReceivesFrom, 'Mobile', 'Disconnected', '0', '1,200'],
+      [labelReceivesFrom, 'Paris', 'Connected', '12.25', '0']
+    ]);
+
+    await userEvent.click(
+      within(exchanges).getByRole('button', { name: 'Paris' })
+    );
+
+    const paris = await getPanel('Paris');
+    expect(window.location.search).toBe('?poller=2&tab=brokers');
     expect(
-      await screen.findByRole('region', { name: labelHostCheckLatency })
+      await within(paris).findByRole('region', { name: 'poller-module' })
+    ).toBeVisible();
+    expect(getRequestCalls('getEngine')).toHaveLength(0);
+
+    await userEvent.click(
+      within(paris).getByRole('tab', { name: labelEngineActivity })
+    );
+
+    expect(
+      await within(paris).findByRole('region', { name: labelHostCheckLatency })
+    ).toBeVisible();
+  });
+
+  it('opens the full view of the poller, with all its graphs and brokers, and goes back', async () => {
+    initialize({ query: '?poller=2' });
+    await getPanel('Paris');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: labelOpenFullView })
+    );
+
+    expect(window.location.search).toBe('?poller=2&view=full');
+    expect(await screen.findByRole('heading', { name: 'Paris' })).toBeVisible();
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(
+      await screen.findByRole('region', { name: labelCommandBuffer })
     ).toBeVisible();
     expect(
       await screen.findByRole('region', { name: 'poller-module' })
     ).toBeVisible();
     // its part of the map only
+    const map = await getMap();
     expect(
-      getRows(within(await getMap()).getByRole('table')).map(
-        ([source, target]) => [source, target]
-      )
+      getRows(within(map).getByRole('table')).map(([source, target]) => [
+        source,
+        target
+      ])
     ).toEqual([['poller-module', 'central-broker-master']]);
+
+    await userEvent.click(
+      within(map).getByRole('button', {
+        name: 'Show the performance of Central (central-broker-master)'
+      })
+    );
+    expect(window.location.search).toBe('?poller=1&view=full');
 
     await userEvent.click(
       screen.getByRole('button', { name: labelAllPollers })
     );
-
     expect(
       await screen.findByRole('region', { name: labelPollers })
     ).toBeVisible();
     expect(window.location.search).toBe('');
+  });
+
+  it('leads to the same poller on the other pages', async () => {
+    initialize({ query: '?poller=2' });
+
+    expect(getLinks(await getPanel('Paris'))).toEqual([
+      ['Engine Statistics', `${routeMap.engineStatistics}?poller=2`],
+      ['Broker Statistics', `${routeMap.brokerStatistics}?poller=2`],
+      [labelResourcesStatus, expect.stringContaining(routeMap.resources)],
+      [labelPollerConfiguration, '/main.php?p=60901&o=w&server_id=2']
+    ]);
+    const resources = screen.getByRole('link', { name: labelResourcesStatus });
+    const { searchParams } = new URL((resources as HTMLAnchorElement).href);
+    expect(
+      JSON.parse(searchParams.get('filter') ?? '').criterias
+    ).toContainEqual({
+      name: 'monitoring_servers',
+      value: [{ id: 2, name: 'Paris' }]
+    });
+  });
+
+  it('leads to no page the user has no access to', async () => {
+    initialize({
+      allowedPages: [routeMap.pollerPerformance, routeMap.engineStatistics],
+      query: '?poller=2'
+    });
+
+    expect(getLinks(await getPanel('Paris')).map(([name]) => name)).toEqual([
+      'Engine Statistics'
+    ]);
   });
 
   it('opens the detail of the poller of the URL, over the period picked', async () => {
@@ -197,7 +327,7 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
   });
 
   it('refreshes all that it shows', async () => {
-    initialize({ query: '?poller=2' });
+    initialize({ query: '?poller=2&view=full' });
     await screen.findByRole('region', { name: labelHostCheckLatency });
     const refresh = screen.getByRole('button', { name: labelRefresh });
     await waitFor(() => expect(refresh).toBeEnabled());

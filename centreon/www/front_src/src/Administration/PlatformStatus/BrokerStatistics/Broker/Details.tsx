@@ -57,7 +57,7 @@ const Details = ({ connection, endpoint }: Props): ReactElement => {
   };
 
   return (
-    <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+    <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 @xl:grid-cols-2 @4xl:grid-cols-4">
       {connection.status && (
         <Detail label={t(labelStatus)}>{connection.status}</Detail>
       )}

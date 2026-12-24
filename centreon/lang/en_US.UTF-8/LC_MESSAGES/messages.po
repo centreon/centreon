@@ -20771,3 +20771,27 @@ msgstr "Source"
 #: centreon/www/install/front_translate.php
 msgid "The statistics of this broker are turned off in its configuration."
 msgstr "The statistics of this broker are turned off in its configuration."
+
+#: centreon/www/install/front_translate.php
+msgid "Direction"
+msgstr "Direction"
+
+#: centreon/www/install/front_translate.php
+msgid "Exchanges with the other pollers"
+msgstr "Exchanges with the other pollers"
+
+#: centreon/www/install/front_translate.php
+msgid "Open the full view"
+msgstr "Open the full view"
+
+#: centreon/www/install/front_translate.php
+msgid "Receives from"
+msgstr "Receives from"
+
+#: centreon/www/install/front_translate.php
+msgid "See also"
+msgstr "See also"
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to"
+msgstr "Sends to"

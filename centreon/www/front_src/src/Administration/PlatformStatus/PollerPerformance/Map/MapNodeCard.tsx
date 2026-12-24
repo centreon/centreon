@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 
 import { unescaped } from '../../unescaped';
 import PollerStateChip from '../components/PollerStateChip';
+import type { PanelTab } from '../hooks/usePollerOfUrl';
 import type { MapNode, NodeKind, PollerActivity } from '../models';
 import {
   labelDatabase,
@@ -34,11 +35,12 @@ import { nodeSize } from './layout';
 
 interface Props {
   isDimmed: boolean;
+  isSelected: boolean;
   node: MapNode;
   // of an engine or a broker
   poller?: PollerActivity;
   position: Point;
-  selectPoller?: (id: number) => void;
+  selectPoller?: (id: number, tab: PanelTab) => void;
   setIsHighlighted: (isHighlighted: boolean) => void;
 }
 
@@ -66,6 +68,7 @@ const destinations: Partial<Record<NodeKind, string>> = {
 
 const MapNodeCard = ({
   isDimmed,
+  isSelected,
   node,
   poller,
   position,
@@ -92,7 +95,7 @@ const MapNodeCard = ({
     : poller
       ? 'border-l-primary-main'
       : 'border-l-divider';
-  const className = `absolute flex items-center gap-2 rounded-lg border border-solid border-divider border-l-4 ${border} bg-background-paper px-3 text-left text-text-primary transition-opacity ${isDimmed ? 'opacity-30' : ''}`;
+  const className = `absolute flex items-center gap-2 rounded-lg border border-solid border-divider border-l-4 ${border} bg-background-paper px-3 text-left text-text-primary transition-opacity ${isDimmed ? 'opacity-30' : ''} ${isSelected ? 'ring-2 ring-primary-main' : ''}`;
   const style = { ...nodeSize, left: position.x, top: position.y };
 
   const content = (
@@ -133,13 +136,16 @@ const MapNodeCard = ({
     poller && selectPoller ? (
       <button
         {...highlight}
+        aria-current={isSelected || undefined}
         aria-describedby={descriptionId}
         aria-label={t(labelShowPoller, {
           ...unescaped,
           name: `${poller.name} (${name})`
         })}
         className={`${className} cursor-pointer font-[inherit] hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary-main`}
-        onClick={() => selectPoller(poller.id)}
+        onClick={() =>
+          selectPoller(poller.id, kind === 'broker' ? 'brokers' : 'engine')
+        }
         style={style}
         type="button"
       >
