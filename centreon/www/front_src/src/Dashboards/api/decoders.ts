@@ -17,6 +17,7 @@ import {
   DashboardRole,
   DashboardsContact,
   DashboardsContactGroup,
+  License,
   NamedEntity,
   PublicDashboard,
   Shares,
@@ -275,4 +276,11 @@ export const dashboardAccessRightsContactGroupListDecoder = buildListingDecoder(
 export const playlistsByDashboardDecoder = JsonDecoder.array<NamedEntity>(
   JsonDecoder.object(namedEntityDecoder, 'playlist'),
   'playlists by dashboard'
+);
+
+export const licenseDecoder = JsonDecoder.object<License>(
+  {
+    success: JsonDecoder.boolean
+  },
+  'License'
 );
