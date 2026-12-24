@@ -21,18 +21,24 @@ const DuplicateConfirmationDialog = ({
   const { t } = useTranslation();
   const { closeDialog, isDialogOpen } = useDuplicate();
 
-  const { isSubmitting, isValid, dirty, submitForm } =
+  const { isSubmitting, isValid, dirty, resetForm, submitForm } =
     useFormikContext<FormikValues>();
 
   const disabled = !isNotificationLoaded || !isValid || !dirty || isSubmitting;
 
+  const discard = (): void => {
+    closeDialog();
+    resetForm();
+  };
+
   return (
     <ConfirmDialog
+      cancelDisabled={isSubmitting}
       confirmDisabled={disabled}
       labelCancel={t(labelDiscard)}
       labelConfirm={t(labelDuplicate)}
       labelTitle={t(labelPleaseEnterNameForDuplicatedNotification)}
-      onCancel={closeDialog}
+      onCancel={discard}
       onConfirm={submitForm}
       open={isDialogOpen}
       submitting={isSubmitting}

@@ -16,7 +16,9 @@ import { getNotificationResponse } from '../../../Panel/specs/testUtils';
 import {
   labelDiscard,
   labelDuplicate,
-  labelNotificationName
+  labelFailedToDuplicateNotification,
+  labelNotificationName,
+  labelRequired
 } from '../../../translatedLabels';
 import { DuplicationForm } from '..';
 
@@ -186,6 +188,84 @@ describe('Duplicate a notification rule', () => {
 
     await waitForRequest('@rule1');
     expect(getConfirmButton()).toBeDisabled();
+  });
+
+  it('asks for a new name once the previous one is discarded', async () => {
+    mockRule({ id: 1 });
+    mockRule({ id: 2 });
+
+    await openDialog(0);
+    await closeDialog();
+    await userEvent.click(
+      screen.getAllByRole('button', { name: labelDuplicate })[1]
+    );
+
+    expect(await screen.findByLabelText(labelNotificationName)).toHaveValue('');
+    expect(screen.queryByText(labelRequired)).toBeNull();
+  });
+
+  it('asks for a new name once a duplication failed', async () => {
+    mockRule({ id: 1 });
+    mockRule({ id: 2 });
+    interceptAPIRequest({
+      alias: 'duplicate',
+      method: Method.POST,
+      path: notificationEndpoint({}),
+      response: { message: 'Not duplicated' },
+      statusCode: 500
+    });
+
+    await openDialog(0);
+    await waitForConfirmToBeEnabled();
+    await userEvent.click(getConfirmButton());
+    await screen.findByText('Not duplicated');
+    await waitFor(() => {
+      expect(screen.queryByLabelText(labelNotificationName)).toBeNull();
+    });
+    await userEvent.click(
+      screen.getAllByRole('button', { name: labelDuplicate })[1]
+    );
+
+    expect(await screen.findByLabelText(labelNotificationName)).toHaveValue('');
+  });
+
+  it('cannot be discarded while the rule is duplicated', async () => {
+    mockRule({ id: 1 });
+    interceptAPIRequest({
+      alias: 'duplicate',
+      delay: 1500,
+      method: Method.POST,
+      path: notificationEndpoint({}),
+      response: {}
+    });
+
+    await openDialog(0);
+    await waitForConfirmToBeEnabled();
+    await userEvent.click(getConfirmButton());
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: labelDiscard })).toBeDisabled();
+    });
+  });
+
+  it('closes, and tells it failed, for a rule without any message', async () => {
+    interceptAPIRequest({
+      alias: 'rule1',
+      method: Method.GET,
+      path: notificationEndpoint({ id: 1 }),
+      response: { ...getNotificationResponse({}), id: 1, messages: [] }
+    });
+
+    await openDialog(0);
+    await waitForConfirmToBeEnabled();
+    await userEvent.click(getConfirmButton());
+
+    expect(
+      await screen.findByText(labelFailedToDuplicateNotification)
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByLabelText(labelNotificationName)).toBeNull();
+    });
   });
 
   it('can be confirmed at once from the panel, with its values', async () => {
