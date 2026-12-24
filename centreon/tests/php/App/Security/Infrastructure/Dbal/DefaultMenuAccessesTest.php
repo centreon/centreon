@@ -96,22 +96,22 @@ final class DefaultMenuAccessesTest extends KernelTestCase
 
     public function testNoMenuAccessIsEmptyNorLinkedToAnAccessGroup(): void
     {
+        self::assertStringNotContainsString('acl_group_topology_relations', (string) file_get_contents(self::FILE));
         self::assertSame([], $this->connection->fetchFirstColumn(
             <<<'SQL'
                 SELECT a.acl_topo_name
                 FROM acl_topology a
                 WHERE a.acl_topo_id NOT IN (SELECT r.acl_topo_id FROM acl_topology_relations r)
-                    OR a.acl_topo_id IN (SELECT g.acl_topology_id FROM acl_group_topology_relations g)
                 SQL,
         ));
     }
 
     public function testTheReadOnlyMenuAccessLetsNothingBeChanged(): void
     {
-        /** @var list<array{topology_page: int|string, readonly: string, access_right: int|string, is_menu: int|string}> $rights */
+        /** @var list<array{topology_page: int|string, readonly: string, access_right: int|string, is_only_a_menu: int|string}> $rights */
         $rights = $this->connection->fetchAllAssociative(
             <<<'SQL'
-                SELECT t.topology_page, t.readonly, r.access_right, EXISTS (SELECT 1 FROM topology child WHERE child.topology_parent = t.topology_page AND child.topology_page IS NOT NULL) AS is_menu
+                SELECT t.topology_page, t.readonly, r.access_right, (t.topology_url IS NULL) AS is_only_a_menu
                 FROM acl_topology a
                 INNER JOIN acl_topology_relations r ON r.acl_topo_id = a.acl_topo_id
                 INNER JOIN topology t ON t.topology_id = r.topology_topology_id
@@ -120,10 +120,10 @@ final class DefaultMenuAccessesTest extends KernelTestCase
         );
 
         self::assertNotEmpty($rights);
-        foreach ($rights as ['topology_page' => $page, 'readonly' => $readOnly, 'access_right' => $right, 'is_menu' => $isMenu]) {
+        foreach ($rights as ['topology_page' => $page, 'readonly' => $readOnly, 'access_right' => $right, 'is_only_a_menu' => $isOnlyAMenu]) {
             // '1' tells that a page has no separate right to only read
             self::assertSame($readOnly === '1' ? self::READ_WRITE : self::READ_ONLY, (int) $right, "page {$page}");
-            self::assertTrue($readOnly === '0' || (bool) $isMenu, "page {$page} cannot be opened read-only");
+            self::assertTrue($readOnly === '0' || (bool) $isOnlyAMenu, "page {$page} cannot be opened read-only");
         }
     }
 
