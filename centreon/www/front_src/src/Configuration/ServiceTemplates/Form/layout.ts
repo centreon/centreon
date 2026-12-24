@@ -1,6 +1,10 @@
 import type { TFunction } from 'i18next';
 
-import { stackedColumns, twoColumnsFromWide } from '../../ResourceForm/grid';
+import {
+  stackedColumns,
+  twoColumnsFromNarrow,
+  twoColumnsFromWide
+} from '../../ResourceForm/grid';
 import {
   getPlacedBlockIds as getLayoutBlockIds,
   type LayoutNode,
@@ -48,7 +52,27 @@ export const layout: Array<LayoutSection> = [
   },
   {
     label: labelRelations,
-    nodes: []
+    nodes: [
+      {
+        // The linked host templates and traps on the left, the
+        // classification of the template on the right, as on a service.
+        className: twoColumnsFromNarrow,
+        columnSeparator: true,
+        columns: [
+          {
+            className: stackedColumns,
+            columns: ['linkedHostTemplates', 'snmpTraps'],
+            name: 'relations-links'
+          },
+          {
+            className: stackedColumns,
+            columns: ['categories', 'severity', 'graphTemplate'],
+            name: 'relations-classification'
+          }
+        ],
+        name: 'relations-layout'
+      }
+    ]
   },
   {
     label: labelMonitoringEngineSchedulingOptions,
