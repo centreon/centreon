@@ -46,6 +46,12 @@ abstract class AbstractVaultRepository
     public const ACC_VAULT_PATH = 'configuration/additionalConnectorConfigurations';
     protected const DEFAULT_SCHEME = 'https';
 
+    /** Seconds without anything received, in place of PHP's default_socket_timeout (60) */
+    protected const REQUEST_TIMEOUT = 10.0;
+
+    /** Seconds without anything received from any of the requests sent together */
+    protected const MULTIPLEXED_TIMEOUT = 60.0;
+
     /** @var string[] */
     protected array $availablePaths = [
         self::HOST_VAULT_PATH,
@@ -69,6 +75,7 @@ abstract class AbstractVaultRepository
         protected ReadVaultConfigurationRepositoryInterface $configurationRepository,
         protected AmpHttpClient $httpClient,
     ) {
+        $this->httpClient = $httpClient->withOptions(['timeout' => static::REQUEST_TIMEOUT]);
         $this->vaultConfiguration = $configurationRepository->find();
     }
 
@@ -241,6 +248,8 @@ abstract class AbstractVaultRepository
         $clientToken = $this->getAuthenticationToken();
         $options = [
             'headers' => ['X-Vault-Token' => $clientToken],
+            // Longer than one request: the export of the configuration, which reads its secrets here, would go on without them
+            'timeout' => static::MULTIPLEXED_TIMEOUT,
         ];
         if ($method === 'POST') {
             $options['json'] = ['data' => $data];
