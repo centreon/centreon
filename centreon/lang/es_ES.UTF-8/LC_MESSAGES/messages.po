@@ -11172,7 +11172,7 @@ msgstr "Última conexión hecha"
 
 #: centreon/www/install/front_translate.php
 msgid "Last day"
-msgstr ""
+msgstr "Último día"
 
 msgid "Last event at"
 msgstr "Último evento en"
@@ -25764,3 +25764,7 @@ msgstr "{{value}} s"
 
 msgid "These statistics are old."
 msgstr "Estas estadísticas son antiguas."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was measured over this period."
+msgstr "No se ha medido nada en este período."

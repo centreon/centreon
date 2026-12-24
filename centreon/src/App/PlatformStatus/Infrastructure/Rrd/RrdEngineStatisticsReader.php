@@ -32,6 +32,8 @@ use App\PlatformStatus\Domain\Model\EngineStatistics\EngineStatistics;
 use App\PlatformStatus\Domain\Model\EngineStatistics\StatisticsPeriod;
 use App\PlatformStatus\Domain\Service\EngineStatisticsReaderInterface;
 use App\Shared\Domain\Collection;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -49,6 +51,7 @@ final readonly class RrdEngineStatisticsReader implements EngineStatisticsReader
 
     public function __construct(
         private RrdSettings $settings,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -63,7 +66,16 @@ final readonly class RrdEngineStatisticsReader implements EngineStatisticsReader
             return new EngineStatistics([], new Collection([], EngineChart::class));
         }
 
-        $rows = $this->export($directory, $charts, $period);
+        try {
+            $rows = $this->export($directory, $charts, $period);
+        } catch (ProcessFailedException $exception) {
+            // a file that cannot be read must not hide the others
+            $charts = $this->readableAmong($charts, $directory, $period);
+            if ($charts === []) {
+                throw $exception;
+            }
+            $rows = $this->export($directory, $charts, $period);
+        }
 
         $engineCharts = [];
         // the first column is the time
@@ -84,6 +96,29 @@ final readonly class RrdEngineStatisticsReader implements EngineStatisticsReader
             array_map(static fn (array $row): \DateTimeImmutable => new \DateTimeImmutable('@' . (int) $row[0]), $rows),
             new Collection($engineCharts, EngineChart::class),
         );
+    }
+
+    /**
+     * @param non-empty-list<EngineChartEnum> $charts
+     *
+     * @return list<EngineChartEnum>
+     */
+    private function readableAmong(array $charts, string $directory, StatisticsPeriod $period): array
+    {
+        return array_values(array_filter($charts, function (EngineChartEnum $chart) use ($directory, $period): bool {
+            try {
+                $this->export($directory, [$chart], $period);
+            } catch (ProcessFailedException $exception) {
+                $this->logger->error('Unable to read a file of engine statistics', [
+                    'file' => "{$directory}/{$this->fileOf($chart)}",
+                    'error' => $exception->getProcess()->getErrorOutput(),
+                ]);
+
+                return false;
+            }
+
+            return true;
+        }));
     }
 
     /**

@@ -27,10 +27,16 @@ use Webmozart\Assert\Assert;
 
 final readonly class StatisticsPeriod
 {
+    /** Nothing was measured before, nor longer than that: reading it would only cost memory. */
+    private const EARLIEST_START = '2000-01-01T00:00:00Z';
+    private const MAXIMUM_DURATION = '5 years';
+
     public function __construct(
         public \DateTimeImmutable $start,
         public \DateTimeImmutable $end,
     ) {
-        Assert::lessThan($start, $end, 'A period must end after it starts');
+        Assert::lessThan($start, $end, 'The period must end after it starts.');
+        Assert::greaterThanEq($start, new \DateTimeImmutable(self::EARLIEST_START), 'The period must start after the year 2000.');
+        Assert::lessThanEq($end, $start->modify('+' . self::MAXIMUM_DURATION), 'The period must not last more than ' . self::MAXIMUM_DURATION . '.');
     }
 }

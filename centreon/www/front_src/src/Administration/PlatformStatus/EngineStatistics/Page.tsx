@@ -1,13 +1,11 @@
-import { type Interval, TimePeriods } from '@centreon/ui';
-
-import { type ReactElement, useCallback, useState } from 'react';
+import type { ReactElement } from 'react';
 
 import StatusPage from '../components/StatusPage';
 import { useSelectedPoller } from '../hooks/useSelectedPoller';
 import { engineStatisticsPollersEndpoint } from './api/endpoints';
 import { useEngineStatistics } from './hooks/useEngineStatistics';
-import { usePeriod } from './hooks/usePeriod';
-import { extraPeriods } from './periods';
+import PeriodPicker from './Period/PeriodPicker';
+import { usePeriod } from './Period/usePeriod';
 import Statistics from './Statistics';
 import {
   labelEngineStatistics,
@@ -16,12 +14,9 @@ import {
 
 const Page = (): ReactElement => {
   const selection = useSelectedPoller(engineStatisticsPollersEndpoint);
-  const { moveToNow, period, select } = usePeriod();
-  const [zoomed, setZoomed] = useState<Interval>();
+  const { moveToNow, period, zoom, ...picker } = usePeriod();
   const statistics = useEngineStatistics({ period, pollerId: selection.id });
   const { data, isFetching, refetch } = statistics;
-
-  const zoom = useCallback((interval: Interval) => setZoomed(interval), []);
 
   const refresh = (): void => {
     // the new period loads by itself
@@ -35,13 +30,7 @@ const Page = (): ReactElement => {
       description={labelPageDescription}
       isFetching={isFetching}
       loadedPoller={data ? { id: data.pollerId, name: data.pollerName } : null}
-      period={
-        <TimePeriods
-          adjustTimePeriodData={zoomed}
-          extraTimePeriods={extraPeriods}
-          getParameters={select}
-        />
-      }
+      period={<PeriodPicker {...picker} />}
       pollersEndpoint={engineStatisticsPollersEndpoint}
       refresh={refresh}
       selection={selection}

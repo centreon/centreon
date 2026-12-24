@@ -116,6 +116,10 @@ final class EngineStatisticsApiTest extends ApiTestCase
 
         yield 'an end that is the start' => [['start' => '2026-10-05T10:00:00Z', 'end' => '2026-10-05T12:00:00+02:00'], 400];
 
+        yield 'a start before anything was measured' => [['start' => '1970-01-01T00:00:00Z', 'end' => '1970-01-02T00:00:00Z'], 400];
+
+        yield 'more than five years' => [['start' => '2020-10-05T10:00:00Z', 'end' => '2025-10-05T10:00:01Z'], 400];
+
         yield 'an end before the start' => [['start' => '2026-10-05T10:00:00Z', 'end' => '2026-10-04T10:00:00Z'], 400];
     }
 

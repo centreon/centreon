@@ -7799,7 +7799,7 @@ paths:
                 $ref: '#/components/schemas/Error'
           links: {}
       summary: 'Get the statistics of the engine of a poller'
-      description: 'Its activity over a period, measured every five minutes and averaged over a longer time when the period is long.'
+      description: 'Its activity over a period, measured every five minutes and averaged over a longer time when the period is long. The period lasts five years at most.'
       parameters:
         -
           name: pollerId

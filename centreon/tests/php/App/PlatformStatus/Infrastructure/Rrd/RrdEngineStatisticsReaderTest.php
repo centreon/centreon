@@ -42,7 +42,7 @@ final class RrdEngineStatisticsReaderTest extends KernelTestCase
     private const START = 1791194400;
 
     /** What `rrdtool xport --json --showtime` gives, the indentation and the exponents included. */
-    private const EXPORT = <<<'JSON'
+    private const EXPORT = <<<'JSON_WRAP'
         { "about": "RRDtool graph JSON output",
           "meta": {
             "start": 1791194400,
@@ -55,7 +55,7 @@ final class RrdEngineStatisticsReaderTest extends KernelTestCase
             [ "1791194700",null, null, null, null, null, null ]
           ]
         }
-        JSON;
+        JSON_WRAP;
 
     private string $directory;
 
@@ -155,6 +155,18 @@ final class RrdEngineStatisticsReaderTest extends KernelTestCase
         self::assertSame([], $statistics->times);
         self::assertCount(0, $statistics->charts);
         self::assertFileDoesNotExist("{$this->directory}/arguments");
+    }
+
+    public function testAFileThatCannotBeReadDoesNotHideTheOthers(): void
+    {
+        $this->installRrdtool('case "$*" in *latency*) echo "ERROR: broken file" >&2; exit 1;; esac; echo \'{"data": [["1791194400", 40, 2, 1]]}\'');
+        $this->measure('nagios_hosts_states.rrd', 'nagios_active_host_latency.rrd');
+
+        $charts = iterator_to_array($this->read()->charts);
+
+        self::assertCount(1, $charts);
+        self::assertSame(EngineChartEnum::HostStatuses, $charts[0]->name);
+        self::assertSame([40.0], iterator_to_array($charts[0]->series)[0]->values);
     }
 
     public function testItFailsWhenRrdtoolDoes(): void

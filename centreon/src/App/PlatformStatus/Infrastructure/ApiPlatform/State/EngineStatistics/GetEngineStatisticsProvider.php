@@ -81,7 +81,7 @@ final readonly class GetEngineStatisticsProvider implements ProviderInterface
         try {
             return new StatisticsPeriod(new \DateTimeImmutable($start), new \DateTimeImmutable($end));
         } catch (\InvalidArgumentException $exception) {
-            throw new BadRequestHttpException('The "end" must be after the "start".', $exception);
+            throw new BadRequestHttpException($exception->getMessage(), $exception);
         }
     }
 }

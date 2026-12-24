@@ -11,12 +11,13 @@ import type { Period } from './models';
 import Summary from './Summary/Summary';
 import {
   labelNoMeasure,
+  labelNoMeasureOverPeriod,
   labelPollerNotFound,
   labelStatisticsLoadFailed
 } from './translatedLabels';
 
 interface Props extends ReturnType<typeof useEngineStatistics> {
-  period: Period | null;
+  period: Period;
   zoom: (interval: Interval) => void;
 }
 
@@ -41,12 +42,19 @@ const Statistics = ({
     return <LoadFailure message={labelStatisticsLoadFailed} retry={refetch} />;
   }
 
-  if (data === undefined || period === null) {
+  if (data === undefined) {
     return <LoadingSkeleton className="rounded-lg" height={400} />;
   }
 
   if (data.charts.length === 0) {
     return <Message message={t(labelNoMeasure)} />;
+  }
+
+  const hasMeasure = data.charts.some(({ metrics }) =>
+    metrics.some(({ values }) => values.some((value) => value !== null))
+  );
+  if (!hasMeasure) {
+    return <Message message={t(labelNoMeasureOverPeriod)} />;
   }
 
   return (

@@ -65,7 +65,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             openapi: new Model\Operation(
                 summary: 'Get the statistics of the engine of a poller',
-                description: 'Its activity over a period, measured every five minutes and averaged over a longer time when the period is long.',
+                description: 'Its activity over a period, measured every five minutes and averaged over a longer time when the period is long. The period lasts five years at most.',
             ),
             security: 'is_granted("' . EngineStatisticsPermissionEnum::CanRead->value . '")',
             securityMessage: 'You are not allowed to view the engine statistics',

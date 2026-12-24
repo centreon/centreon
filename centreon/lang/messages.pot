@@ -22171,3 +22171,11 @@ msgid "{{value}} s"
 
 msgid "These statistics are old."
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was measured over this period."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} s"
+msgstr ""

@@ -18,30 +18,23 @@ export const useEngineStatistics = ({
   period,
   pollerId
 }: {
-  period: Period | null;
+  period: Period;
   pollerId: number | null;
 }): EngineStatisticsState => {
-  const isReady = pollerId !== null && period !== null;
   const { data, error, isFetching, refetch } = useFetchQuery<EngineStatistics>({
     baseEndpoint: platformStatusBaseEndpoint,
     decoder: engineStatisticsDecoder,
     getEndpoint: () =>
-      isReady
-        ? getEngineStatisticsEndpoint({
-            end: period.end,
-            pollerId,
-            start: period.start
-          })
-        : '',
+      getEngineStatisticsEndpoint({ ...period, pollerId: pollerId ?? 0 }),
     getQueryKey: () => [
       'engine-statistics',
       pollerId,
-      period?.start,
-      period?.end
+      period.start,
+      period.end
     ],
     // the page tells by itself that a poller is not found
     httpCodesBypassErrorSnackbar: [404],
-    queryOptions: { enabled: isReady, suspense: false }
+    queryOptions: { enabled: pollerId !== null, suspense: false }
   });
 
   return {

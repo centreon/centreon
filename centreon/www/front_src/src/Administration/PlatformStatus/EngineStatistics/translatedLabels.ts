@@ -15,7 +15,10 @@ export const labelInUse = 'In use';
 export const labelLast15Minutes = 'Last 15 minutes';
 export const labelLast3Hours = 'Last 3 hours';
 export const labelLast5Minutes = 'Last 5 minutes';
+export const labelLast31Days = 'Last 31 days';
 export const labelLast6Months = 'Last 6 months';
+export const labelLast7Days = 'Last 7 days';
+export const labelLastDay = 'Last day';
 export const labelLastHour = 'Last hour';
 export const labelLastMinute = 'Last minute';
 export const labelLastYear = 'Last year';
@@ -24,9 +27,12 @@ export const labelMaxUsed = 'Max used';
 export const labelMin = 'Min';
 export const labelNoMeasure =
   'Nothing was measured for this poller yet. Its engine is measured every five minutes.';
+export const labelNoMeasureOverPeriod =
+  'Nothing was measured over this period.';
 export const labelOk = 'OK';
 export const labelPageDescription =
   'Speed and activity of the checks run by a poller';
+export const labelPeriod = 'Period';
 export const labelPollerNotFound =
   'This poller does not exist, is disabled, or is out of your access rights.';
 export const labelSecondsShort = '{{value}} s';

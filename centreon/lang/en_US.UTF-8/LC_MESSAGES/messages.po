@@ -20651,3 +20651,7 @@ msgstr "{{value}} s"
 
 msgid "These statistics are old."
 msgstr "These statistics are old."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was measured over this period."
+msgstr "Nothing was measured over this period."

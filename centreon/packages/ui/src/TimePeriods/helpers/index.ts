@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import { find, propEq } from 'ramda';
 
 import {
@@ -7,6 +8,8 @@ import {
   type TimePeriod,
   type TimePeriodById
 } from '../models';
+
+dayjs.extend(isSameOrAfter);
 
 export const defaultTimePeriod = lastDayPeriod;
 
