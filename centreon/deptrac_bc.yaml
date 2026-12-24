@@ -102,5 +102,6 @@ parameters:
             - CentreonLegacy\Core\Cache\CacheClearer
             - CentreonLegacy\ServiceProvider
             - CentreonModule\Infrastructure\Service\CentreonModuleService
+            - CentreonModule\Infrastructure\Service\UpdatesFailedException
             - CentreonModule\Infrastructure\Source\ModuleSource
             - CentreonModule\ServiceProvider

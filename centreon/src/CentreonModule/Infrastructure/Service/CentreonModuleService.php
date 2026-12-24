@@ -161,7 +161,7 @@ class CentreonModuleService
     /**
      * A failure does not stop the others: failures are reported once all were attempted.
      *
-     * @throws \RuntimeException when some could not be updated
+     * @throws UpdatesFailedException when some could not be updated
      *
      * @return list<Module> the updated modules or widgets
      */
@@ -185,7 +185,7 @@ class CentreonModuleService
                     \sprintf('The update of the "%s" %s failed', $outdated->getId(), $type),
                     $exception
                 );
-                $failures[] = \sprintf('%s: %s', $outdated->getId(), $exception->getMessage());
+                $failures[$outdated->getId()] = $exception->getMessage();
 
                 continue;
             }
@@ -196,7 +196,7 @@ class CentreonModuleService
         }
 
         if ($failures !== []) {
-            throw new \RuntimeException('Some updates failed. ' . implode(' ', $failures));
+            throw new UpdatesFailedException($failures);
         }
 
         return $updated;
