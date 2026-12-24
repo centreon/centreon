@@ -21,23 +21,24 @@ const DashboardsPage = (): ReactElement => {
 
   return (
     <PageLayout className="bg-background-paper">
-      <PageLayout.Header>
-        <div className="flex items-center justify-between border-divider border-b pb-2">
-          <div className="flex min-w-0 items-baseline gap-3">
+      <PageLayout.Header className="p-0!">
+        {/* The page title row of the Design System: 48px, then the divider. */}
+        <div className="box-border flex min-h-[49px] items-center justify-between border-divider border-b px-4 py-1.5">
+          <div className="flex min-w-0 items-center gap-4">
             <Typography
               aria-label="page header title"
-              className="whitespace-nowrap font-bold text-header-page-title text-xl"
+              className="whitespace-nowrap font-bold text-[24px] text-header-page-title leading-9"
               variant="h1"
             >
               {t(labelDashboards)}
             </Typography>
             <Divider
-              className="h-4 self-center border-header-page-border"
+              className="h-5 self-center border-header-page-description"
               orientation="vertical"
             />
             <Typography
               aria-label="page header description"
-              className="text-header-page-description text-sm"
+              className="text-header-page-description text-xs"
               variant="body2"
             >
               {t(labelDashboardsDescription)}
@@ -46,7 +47,7 @@ const DashboardsPage = (): ReactElement => {
           <DashboardNavbar />
         </div>
       </PageLayout.Header>
-      <PageLayout.Body>
+      <PageLayout.Body className="px-4!">
         <DashboardPageLayout />
       </PageLayout.Body>
       <DashboardConfigModal />
