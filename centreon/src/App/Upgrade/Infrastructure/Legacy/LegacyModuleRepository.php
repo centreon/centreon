@@ -61,7 +61,7 @@ final readonly class LegacyModuleRepository implements ModuleRepository
         $cacheClearer = $this->legacyContainer[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER];
 
         try {
-            // UpdateCommandHandler clears them once, at the end.
+            // UpdatePlatformCommandHandler clears them once, at the end.
             $cacheClearer->suspended(static fn (): array => $moduleService->updateAll(ModuleSource::TYPE));
         } catch (UpdatesFailedException $exception) {
             $failures = [];

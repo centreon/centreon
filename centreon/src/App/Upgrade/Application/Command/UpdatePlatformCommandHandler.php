@@ -43,7 +43,7 @@ use App\Upgrade\Domain\Repository\UpdateScriptFinder;
 use App\Upgrade\Domain\Repository\WidgetRepository;
 
 #[AsCommandHandler]
-final readonly class UpdateCommandHandler
+final readonly class UpdatePlatformCommandHandler
 {
     public function __construct(
         private UpdateRepository $updateRepository,
@@ -68,7 +68,7 @@ final readonly class UpdateCommandHandler
      *
      * @return Collection<ModuleUpdateFailure> the modules left outdated, to retry from the Extension Manager: the update itself succeeded
      */
-    public function __invoke(UpdateCommand $command): Collection
+    public function __invoke(UpdatePlatformCommand $command): Collection
     {
         $startedAt = microtime(true);
         $currentVersion = null;
