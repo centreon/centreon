@@ -165,6 +165,9 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: BrokerStatistics
+    description: "Resource 'BrokerStatistics' operations."
 security:
   -
     Token: []
@@ -7691,6 +7694,60 @@ paths:
           name: id
           in: path
           description: 'ServiceGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  '/api/administration/broker_statistics/{pollerId}':
+    get:
+      operationId: api_administrationbroker_statistics_pollerId_get
+      tags:
+        - BrokerStatistics
+      responses:
+        '200':
+          description: 'BrokerStatistics resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/BrokerStatistics.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrokerStatistics'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get the statistics of the brokers of a poller'
+      description: 'Those of the server that answers are live. Those of another poller are brought back every five minutes, when `is_collection_enabled` is true.'
+      parameters:
+        -
+          name: pollerId
+          in: path
+          description: 'BrokerStatistics identifier'
           required: true
           deprecated: false
           schema:
@@ -17882,3 +17939,311 @@ components:
           type:
             - integer
             - 'null'
+    BrokerConnectionOutput:
+      type: object
+      properties:
+        name:
+          type: string
+        state:
+          type: string
+          enum:
+            - connected
+            - connecting
+            - listening
+            - disconnected
+            - blocked
+            - sleeping
+            - unknown
+        status:
+          description: 'What it was doing, in the words of the broker'
+          type: string
+        events_per_second:
+          type: number
+        queued_events:
+          type: integer
+        unacknowledged_events:
+          description: 'Events sent or received, whose reception is not confirmed yet'
+          type: integer
+        last_event_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        last_connection_attempt_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        last_connection_success_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        queue_file:
+          description: 'Where the events that cannot be sent wait, null when none does'
+          type:
+            - string
+            - 'null'
+        memory_file:
+          type:
+            - string
+            - 'null'
+        read_filters:
+          description: 'The types of events it receives, or `all`'
+          type: array
+          items:
+            type: string
+        write_filters:
+          description: 'The types of events it sends, or `all`'
+          type: array
+          items:
+            type: string
+    BrokerConnectionOutput.jsonld:
+      type: object
+      properties:
+        name:
+          type: string
+        state:
+          type: string
+          enum:
+            - connected
+            - connecting
+            - listening
+            - disconnected
+            - blocked
+            - sleeping
+            - unknown
+        status:
+          description: 'What it was doing, in the words of the broker'
+          type: string
+        events_per_second:
+          type: number
+        queued_events:
+          type: integer
+        unacknowledged_events:
+          description: 'Events sent or received, whose reception is not confirmed yet'
+          type: integer
+        last_event_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        last_connection_attempt_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        last_connection_success_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        queue_file:
+          description: 'Where the events that cannot be sent wait, null when none does'
+          type:
+            - string
+            - 'null'
+        memory_file:
+          type:
+            - string
+            - 'null'
+        read_filters:
+          description: 'The types of events it receives, or `all`'
+          type: array
+          items:
+            type: string
+        write_filters:
+          description: 'The types of events it sends, or `all`'
+          type: array
+          items:
+            type: string
+    BrokerEndpointOutput:
+      type: object
+      properties:
+        direction:
+          description: 'Null when the endpoint is not in the configuration of the broker'
+          type:
+            - string
+            - 'null'
+          enum:
+            - input
+            - output
+            - null
+        connection:
+          $ref: '#/components/schemas/BrokerConnectionOutput'
+        is_one_peer_retention:
+          description: 'Null for an endpoint that does not listen'
+          type:
+            - boolean
+            - 'null'
+        failover:
+          description: 'What takes over when the connection fails'
+          anyOf:
+            -
+              $ref: '#/components/schemas/BrokerConnectionOutput'
+            -
+              type: 'null'
+        clients:
+          description: 'A connection for each peer that joined an endpoint that listens'
+          type: array
+          items:
+            $ref: '#/components/schemas/BrokerConnectionOutput'
+        peers:
+          description: 'The addresses of these peers. The broker does not tell which connection each one uses'
+          type: array
+          items:
+            type: string
+    BrokerEndpointOutput.jsonld:
+      type: object
+      properties:
+        direction:
+          description: 'Null when the endpoint is not in the configuration of the broker'
+          type:
+            - string
+            - 'null'
+          enum:
+            - input
+            - output
+            - null
+        connection:
+          $ref: '#/components/schemas/BrokerConnectionOutput.jsonld'
+        is_one_peer_retention:
+          description: 'Null for an endpoint that does not listen'
+          type:
+            - boolean
+            - 'null'
+        failover:
+          description: 'What takes over when the connection fails'
+          anyOf:
+            -
+              $ref: '#/components/schemas/BrokerConnectionOutput.jsonld'
+            -
+              type: 'null'
+        clients:
+          description: 'A connection for each peer that joined an endpoint that listens'
+          type: array
+          items:
+            $ref: '#/components/schemas/BrokerConnectionOutput.jsonld'
+        peers:
+          description: 'The addresses of these peers. The broker does not tell which connection each one uses'
+          type: array
+          items:
+            type: string
+    BrokerModuleOutput:
+      type: object
+      properties:
+        name:
+          type: string
+        is_loaded:
+          type: boolean
+    BrokerModuleOutput.jsonld:
+      type: object
+      properties:
+        name:
+          type: string
+        is_loaded:
+          type: boolean
+    BrokerOutput:
+      type: object
+      properties:
+        name:
+          type: string
+        failure:
+          description: 'Null when the statistics are there. `not_published`: the broker of this server does not answer. `not_collected`: nothing was brought back from the poller. `unreadable`: the content is not valid, or out of reach'
+          type:
+            - string
+            - 'null'
+          enum:
+            - not_published
+            - not_collected
+            - unreadable
+            - null
+        version:
+          type:
+            - string
+            - 'null'
+        measured_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        endpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrokerEndpointOutput'
+        modules:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrokerModuleOutput'
+    BrokerOutput.jsonld:
+      type: object
+      properties:
+        name:
+          type: string
+        failure:
+          description: 'Null when the statistics are there. `not_published`: the broker of this server does not answer. `not_collected`: nothing was brought back from the poller. `unreadable`: the content is not valid, or out of reach'
+          type:
+            - string
+            - 'null'
+          enum:
+            - not_published
+            - not_collected
+            - unreadable
+            - null
+        version:
+          type:
+            - string
+            - 'null'
+        measured_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        endpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrokerEndpointOutput.jsonld'
+        modules:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrokerModuleOutput.jsonld'
+    BrokerStatistics:
+      type: object
+      properties:
+        poller_id:
+          type: integer
+        poller_name:
+          type: string
+        is_local:
+          description: 'Whether these are the brokers of the server that answers'
+          type: boolean
+        is_collection_enabled:
+          description: 'Whether the platform brings the statistics of the other pollers back'
+          type: boolean
+        brokers:
+          description: 'The brokers set to publish their statistics'
+          type: array
+          items:
+            $ref: '#/components/schemas/BrokerOutput'
+    BrokerStatistics.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            poller_id:
+              type: integer
+            poller_name:
+              type: string
+            is_local:
+              description: 'Whether these are the brokers of the server that answers'
+              type: boolean
+            is_collection_enabled:
+              description: 'Whether the platform brings the statistics of the other pollers back'
+              type: boolean
+            brokers:
+              description: 'The brokers set to publish their statistics'
+              type: array
+              items:
+                $ref: '#/components/schemas/BrokerOutput.jsonld'

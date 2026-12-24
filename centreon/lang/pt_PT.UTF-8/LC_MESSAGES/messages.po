@@ -14036,7 +14036,7 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/contact/listContact.php
 #: centreon/www/install/front_translate.php
 msgid "Refresh"
-msgstr ""
+msgstr "Atualizar"
 
 #: centreon/www/include/Administration/parameters/general/form.php
 msgid "Refresh Interval for monitoring"
@@ -24038,3 +24038,139 @@ msgstr ""
 #: unknown
 msgid "Service template updated"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "All event types"
+msgstr "Todos os tipos de eventos"
+
+#: centreon/www/install/front_translate.php
+msgid "Blocked"
+msgstr "Bloqueado"
+
+#: centreon/www/install/front_translate.php
+msgid "Brokers that answer"
+msgstr "Brokers que respondem"
+
+#: centreon/www/install/front_translate.php
+msgid "Connected"
+msgstr "Ligado"
+
+#: centreon/www/install/front_translate.php
+msgid "Connecting"
+msgstr "A ligar"
+
+#: centreon/www/install/front_translate.php
+msgid "Connection"
+msgstr "Ligação"
+
+#: centreon/www/install/front_translate.php
+msgid "Connections that are not established"
+msgstr "Ligações não estabelecidas"
+
+#: centreon/www/install/front_translate.php
+msgid "Disconnected"
+msgstr "Desligado"
+
+#: centreon/www/install/front_translate.php
+msgid "Events in queue"
+msgstr "Eventos em fila"
+
+#: centreon/www/install/front_translate.php
+msgid "Events per second"
+msgstr "Eventos por segundo"
+
+#: centreon/www/install/front_translate.php
+msgid "Health and activity of the brokers of a poller"
+msgstr "Estado e atividade dos brokers de um poller"
+
+#: centreon/www/install/front_translate.php
+msgid "Hide the details of {{name}}"
+msgstr "Ocultar os detalhes de {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Last event"
+msgstr "Último evento"
+
+#: centreon/www/install/front_translate.php
+msgid "Listening"
+msgstr "À escuta"
+
+#: centreon/www/install/front_translate.php
+msgid "No broker of this poller is set to publish its statistics."
+msgstr "Nenhum broker deste poller está configurado para publicar as suas estatísticas."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was received from this poller yet. Its statistics are brought back every five minutes."
+msgstr "Ainda não foi recebido nada deste poller. As suas estatísticas são recuperadas a cada cinco minutos."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was received from this poller."
+msgstr "Não foi recebido nada deste poller."
+
+#: centreon/www/install/front_translate.php
+msgid "Read filters"
+msgstr "Filtros de leitura"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the details of {{name}}"
+msgstr "Mostrar os detalhes de {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Sleeping"
+msgstr "Em repouso"
+
+#: centreon/www/install/front_translate.php
+msgid "The pollers could not be loaded."
+msgstr "Não foi possível carregar os pollers."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the brokers could not be loaded."
+msgstr "Não foi possível carregar as estatísticas dos brokers."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the pollers are not updated: their collection is disabled in Administration > Parameters > Gorgone."
+msgstr "As estatísticas dos pollers não são atualizadas: a recolha está desativada em Administração > Parâmetros > Gorgone."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of this broker cannot be read."
+msgstr "As estatísticas deste broker não podem ser lidas."
+
+#: centreon/www/install/front_translate.php
+msgid "This broker does not publish its statistics. Check that it is running."
+msgstr "Este broker não publica as suas estatísticas. Verifique se está em execução."
+
+#: centreon/www/install/front_translate.php
+msgid "This broker has no connection."
+msgstr "Este broker não tem nenhuma ligação."
+
+#: centreon/www/install/front_translate.php
+msgid "This poller does not exist, is disabled, or is out of your access rights."
+msgstr "Este poller não existe, está desativado ou está fora dos seus direitos de acesso."
+
+#: centreon/www/install/front_translate.php
+msgid "Unacknowledged events"
+msgstr "Eventos sem confirmação de receção"
+
+#: centreon/www/install/front_translate.php
+msgid "Updated on {{date}}"
+msgstr "Atualizado em {{date}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Version {{version}}"
+msgstr "Versão {{version}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Write filters"
+msgstr "Filtros de escrita"
+
+#: centreon/www/install/front_translate.php
+msgid "You have access to no active poller."
+msgstr "Não tem acesso a nenhum poller ativo."
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} out of {{total}}"
+msgstr "{{value}} de {{total}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{name}} (not loaded)"
+msgstr "{{name}} (não carregado)"

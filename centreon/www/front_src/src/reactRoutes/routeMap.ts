@@ -6,6 +6,7 @@ const routeMap = {
   authentication: '/administration/authentication',
   authenticationDenied: '/authentication-denied',
   authTokens: '/administration/authentication-token',
+  brokerStatistics: '/administration/platform-status/broker-statistics',
   cloudNotificationConfiguration: '/configuration/notifications',
   commands: '/configuration/commands',
   dashboard: '/home/dashboards/library/:dashboardId',

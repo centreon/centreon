@@ -108,6 +108,74 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
     }
 };
 
+/**
+ * Serves a menu entry with its React page: sets its URL, clears its URL options and flags it React. It keeps its
+ * topology_show, as a platform may hide the entry on purpose, and its topology_page, so the menu access rights granted
+ * on it still apply. Idempotent: it only sets the row to what it must be.
+ */
+$switchPageToReact = function (int $page, string $url, string $label) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to switch the {$label} menu to its React page";
+    LoggerUpgrade::create()->info($version, "Switching the {$label} menu to its React page");
+
+    $switchedCount = $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('topology')
+            ->set('topology_url', ':url')
+            ->set('topology_url_opt', 'NULL')
+            ->set('is_react', ':isReact')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([
+            QueryParameter::string('url', $url),
+            QueryParameter::string('isReact', '1'),
+            QueryParameter::int('page', $page),
+        ])
+    );
+
+    if ($switchedCount > 0) {
+        LoggerUpgrade::create()->info($version, "Switched the {$label} menu to its React page");
+
+        return;
+    }
+
+    // Nothing changed: the menu is already switched, or its row is missing.
+    $isMenuPresent = $pearDB->fetchOne(
+        $pearDB->createQueryBuilder()
+            ->select('1')
+            ->from('topology')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('page', $page)])
+    ) !== false;
+
+    if ($isMenuPresent) {
+        LoggerUpgrade::create()->info($version, "The {$label} menu is already served by its React page");
+    } else {
+        LoggerUpgrade::create()->warning(
+            $version,
+            "The {$label} menu entry is missing: the {$label} page will not be reachable"
+        );
+    }
+};
+
+/**
+ * Leaves a menu entry without a page of its own: it then opens the first page below it.
+ */
+$clearMenuUrl = function (int $page, string $label) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to clear the URL of the {$label} menu";
+    LoggerUpgrade::create()->info($version, "Clearing the URL of the {$label} menu");
+
+    $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('topology')
+            ->set('topology_url', 'NULL')
+            ->set('topology_url_opt', 'NULL')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('page', $page)])
+    );
+};
+
 $cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to normalize the SNMP versions of hosts and host templates';
     LoggerUpgrade::create()->info($version, 'Normalizing the case and spaces of host and host template SNMP versions');
@@ -299,6 +367,8 @@ try {
     $normalizeGeoCoords('servicegroup', 'sg_id');
     $normalizeGeoCoords('meta_service', 'meta_id');
     $cleanHostSnmpVersions();
+    $switchPageToReact(50501, '/administration/platform-status/broker-statistics', 'Administration > Platform Status > Broker Statistics');
+    $clearMenuUrl(505, 'Administration > Platform Status');
     $decodeContactPagerAndAddressHtmlEntities();
 
     $errorMessage = 'Unable to commit the configuration database transaction';

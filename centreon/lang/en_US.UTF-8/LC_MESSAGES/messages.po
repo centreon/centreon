@@ -20492,3 +20492,143 @@ msgstr ""
 #: unknown
 msgid "Service template updated"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "All event types"
+msgstr "All event types"
+
+#: centreon/www/install/front_translate.php
+msgid "Blocked"
+msgstr "Blocked"
+
+#: centreon/www/install/front_translate.php
+msgid "Brokers that answer"
+msgstr "Brokers that answer"
+
+#: centreon/www/install/front_translate.php
+msgid "Connected"
+msgstr "Connected"
+
+#: centreon/www/install/front_translate.php
+msgid "Connecting"
+msgstr "Connecting"
+
+#: centreon/www/install/front_translate.php
+msgid "Connection"
+msgstr "Connection"
+
+#: centreon/www/install/front_translate.php
+msgid "Connections that are not established"
+msgstr "Connections that are not established"
+
+#: centreon/www/install/front_translate.php
+msgid "Disconnected"
+msgstr "Disconnected"
+
+#: centreon/www/install/front_translate.php
+msgid "Events in queue"
+msgstr "Events in queue"
+
+#: centreon/www/install/front_translate.php
+msgid "Events per second"
+msgstr "Events per second"
+
+#: centreon/www/install/front_translate.php
+msgid "Failover"
+msgstr "Failover"
+
+#: centreon/www/install/front_translate.php
+msgid "Health and activity of the brokers of a poller"
+msgstr "Health and activity of the brokers of a poller"
+
+#: centreon/www/install/front_translate.php
+msgid "Hide the details of {{name}}"
+msgstr "Hide the details of {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Last event"
+msgstr "Last event"
+
+#: centreon/www/install/front_translate.php
+msgid "Listening"
+msgstr "Listening"
+
+#: centreon/www/install/front_translate.php
+msgid "No broker of this poller is set to publish its statistics."
+msgstr "No broker of this poller is set to publish its statistics."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was received from this poller yet. Its statistics are brought back every five minutes."
+msgstr "Nothing was received from this poller yet. Its statistics are brought back every five minutes."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was received from this poller."
+msgstr "Nothing was received from this poller."
+
+#: centreon/www/install/front_translate.php
+msgid "Read filters"
+msgstr "Read filters"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the details of {{name}}"
+msgstr "Show the details of {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Sleeping"
+msgstr "Sleeping"
+
+#: centreon/www/install/front_translate.php
+msgid "The pollers could not be loaded."
+msgstr "The pollers could not be loaded."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the brokers could not be loaded."
+msgstr "The statistics of the brokers could not be loaded."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the pollers are not updated: their collection is disabled in Administration > Parameters > Gorgone."
+msgstr "The statistics of the pollers are not updated: their collection is disabled in Administration > Parameters > Gorgone."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of this broker cannot be read."
+msgstr "The statistics of this broker cannot be read."
+
+#: centreon/www/install/front_translate.php
+msgid "This broker does not publish its statistics. Check that it is running."
+msgstr "This broker does not publish its statistics. Check that it is running."
+
+#: centreon/www/install/front_translate.php
+msgid "This broker has no connection."
+msgstr "This broker has no connection."
+
+#: centreon/www/install/front_translate.php
+msgid "This poller does not exist, is disabled, or is out of your access rights."
+msgstr "This poller does not exist, is disabled, or is out of your access rights."
+
+#: centreon/www/install/front_translate.php
+msgid "Unacknowledged events"
+msgstr "Unacknowledged events"
+
+#: centreon/www/install/front_translate.php
+msgid "Updated on {{date}}"
+msgstr "Updated on {{date}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Version {{version}}"
+msgstr "Version {{version}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Write filters"
+msgstr "Write filters"
+
+#: centreon/www/install/front_translate.php
+msgid "You have access to no active poller."
+msgstr "You have access to no active poller."
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} out of {{total}}"
+msgstr "{{value}} out of {{total}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{name}} (not loaded)"
+msgstr "{{name}} (not loaded)"

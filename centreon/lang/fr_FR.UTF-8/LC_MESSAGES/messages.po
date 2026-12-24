@@ -9788,7 +9788,7 @@ msgstr "Dernier contrôle avec un statut OK"
 
 #: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Last connection attempt"
-msgstr "Dernier essai de connxion"
+msgstr "Dernier essai de connexion"
 
 #: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Last connection success"
@@ -13411,7 +13411,7 @@ msgstr "PullWSS"
 
 #: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Queue file"
-msgstr "File d'évènements"
+msgstr "Fichier de file d'attente"
 
 #: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Queued events"
@@ -24828,3 +24828,139 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: centreon/www/install/front_translate.php
+msgid "All event types"
+msgstr "Tous les types d'évènements"
+
+#: centreon/www/install/front_translate.php
+msgid "Blocked"
+msgstr "Bloqué"
+
+#: centreon/www/install/front_translate.php
+msgid "Brokers that answer"
+msgstr "Brokers qui répondent"
+
+#: centreon/www/install/front_translate.php
+msgid "Connected"
+msgstr "Connecté"
+
+#: centreon/www/install/front_translate.php
+msgid "Connecting"
+msgstr "En cours de connexion"
+
+#: centreon/www/install/front_translate.php
+msgid "Connection"
+msgstr "Connexion"
+
+#: centreon/www/install/front_translate.php
+msgid "Connections that are not established"
+msgstr "Connexions non établies"
+
+#: centreon/www/install/front_translate.php
+msgid "Disconnected"
+msgstr "Déconnecté"
+
+#: centreon/www/install/front_translate.php
+msgid "Events in queue"
+msgstr "Évènements en attente"
+
+#: centreon/www/install/front_translate.php
+msgid "Events per second"
+msgstr "Évènements par seconde"
+
+#: centreon/www/install/front_translate.php
+msgid "Health and activity of the brokers of a poller"
+msgstr "Santé et activité des brokers d'un collecteur"
+
+#: centreon/www/install/front_translate.php
+msgid "Hide the details of {{name}}"
+msgstr "Masquer les détails de {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Last event"
+msgstr "Dernier évènement"
+
+#: centreon/www/install/front_translate.php
+msgid "Listening"
+msgstr "En écoute"
+
+#: centreon/www/install/front_translate.php
+msgid "No broker of this poller is set to publish its statistics."
+msgstr "Aucun broker de ce collecteur n'est configuré pour publier ses statistiques."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was received from this poller yet. Its statistics are brought back every five minutes."
+msgstr "Rien n'a encore été reçu de ce collecteur. Ses statistiques sont rapatriées toutes les cinq minutes."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was received from this poller."
+msgstr "Rien n'a été reçu de ce collecteur."
+
+#: centreon/www/install/front_translate.php
+msgid "Read filters"
+msgstr "Filtres de lecture"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the details of {{name}}"
+msgstr "Afficher les détails de {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Sleeping"
+msgstr "En veille"
+
+#: centreon/www/install/front_translate.php
+msgid "The pollers could not be loaded."
+msgstr "Les collecteurs n'ont pas pu être chargés."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the brokers could not be loaded."
+msgstr "Les statistiques des brokers n'ont pas pu être chargées."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the pollers are not updated: their collection is disabled in Administration > Parameters > Gorgone."
+msgstr "Les statistiques des collecteurs ne sont pas mises à jour : leur collecte est désactivée dans Administration > Paramètres > Gorgone."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of this broker cannot be read."
+msgstr "Les statistiques de ce broker sont illisibles."
+
+#: centreon/www/install/front_translate.php
+msgid "This broker does not publish its statistics. Check that it is running."
+msgstr "Ce broker ne publie pas ses statistiques. Vérifiez qu'il est démarré."
+
+#: centreon/www/install/front_translate.php
+msgid "This broker has no connection."
+msgstr "Ce broker n'a aucune connexion."
+
+#: centreon/www/install/front_translate.php
+msgid "This poller does not exist, is disabled, or is out of your access rights."
+msgstr "Ce collecteur n'existe pas, est désactivé, ou ne fait pas partie de vos droits d'accès."
+
+#: centreon/www/install/front_translate.php
+msgid "Unacknowledged events"
+msgstr "Évènements sans accusé de réception"
+
+#: centreon/www/install/front_translate.php
+msgid "Updated on {{date}}"
+msgstr "Mis à jour le {{date}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Version {{version}}"
+msgstr "Version {{version}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Write filters"
+msgstr "Filtres d'écriture"
+
+#: centreon/www/install/front_translate.php
+msgid "You have access to no active poller."
+msgstr "Vous n'avez accès à aucun collecteur actif."
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} out of {{total}}"
+msgstr "{{value}} sur {{total}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{name}} (not loaded)"
+msgstr "{{name}} (non chargé)"

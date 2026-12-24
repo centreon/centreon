@@ -1,0 +1,194 @@
+<?php
+
+/*
+ * Copyright 2005 - 2025 Centreon (https://www.centreon.com/)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * For more information : contact@centreon.com
+ *
+ */
+
+declare(strict_types=1);
+
+namespace Tests\App\PlatformStatus\Infrastructure\Upgrade;
+
+use Adaptation\Database\Connection\Adapter\Dbal\DbalConnectionAdapter;
+use Adaptation\Database\Connection\Model\ConnectionConfig;
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+
+/**
+ * The upgrade serves Administration > Platform Status > Broker Statistics with its React page, as a fresh install does.
+ */
+final class BrokerStatisticsMenuUpgradeTest extends KernelTestCase
+{
+    private const UPGRADE_SCRIPT = __DIR__ . '/../../../../../../www/install/php/Update-next.php';
+    private const FRESH_INSTALL_SCRIPT = __DIR__ . '/../../../../../../www/install/insertTopology.sql';
+    private const ROUTE_MAP = __DIR__ . '/../../../../../../www/front_src/src/reactRoutes/routeMap.ts';
+    private const LEGACY_URL = './include/Administration/brokerPerformance/brokerPerformance.php';
+    private const URL = '/administration/platform-status/broker-statistics';
+    private const LABEL = 'Administration > Platform Status > Broker Statistics';
+    private const PARENT_LABEL = 'Administration > Platform Status';
+    private const PAGE = 50501;
+    private const PARENT_PAGE = 505;
+
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $this->connection = $connection;
+    }
+
+    public function testTheUpgradeGivesTheMenuTheRowsOfAFreshInstallAndASecondRunChangesNothing(): void
+    {
+        foreach ([self::PAGE, self::PARENT_PAGE] as $page) {
+            $this->connection->update('topology', ['topology_url' => self::LEGACY_URL, 'is_react' => '0', 'topology_show' => '0'], ['topology_page' => $page]);
+        }
+        $before = $this->menu(self::PAGE);
+        $parentBefore = $this->menu(self::PARENT_PAGE);
+
+        for ($run = 0; $run < 2; $run++) {
+            $this->declaredClosure('switchPageToReact')(self::PAGE, self::URL, self::LABEL);
+            $this->declaredClosure('clearMenuUrl')(self::PARENT_PAGE, self::PARENT_LABEL);
+
+            // the same rows, so the menu access rights still apply, hidden as the platform chose
+            self::assertSame([...$before, 'topology_url' => self::URL, 'is_react' => '1'], $this->menu(self::PAGE));
+            self::assertSame([...$parentBefore, 'topology_url' => null], $this->menu(self::PARENT_PAGE));
+        }
+
+        $installed = $this->freshInstallRow(self::PAGE);
+        self::assertSame(['Broker Statistics', self::URL, '1', '1'], [$installed['topology_name'], $installed['topology_url'], $installed['is_react'], $installed['topology_show']]);
+        self::assertNull($this->freshInstallRow(self::PARENT_PAGE)['topology_url']);
+    }
+
+    public function testTheUpgradeCallsBothSteps(): void
+    {
+        $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
+
+        self::assertMatchesRegularExpression('/^    ' . preg_quote("\$switchPageToReact(50501, '" . self::URL . "', '" . self::LABEL . "');", '/') . '$/m', $script);
+        self::assertMatchesRegularExpression('/^    ' . preg_quote("\$clearMenuUrl(505, '" . self::PARENT_LABEL . "');", '/') . '$/m', $script);
+    }
+
+    public function testTheMenuLeadsToTheRouteOfThePage(): void
+    {
+        self::assertStringContainsString("brokerStatistics: '" . self::URL . "'", (string) file_get_contents(self::ROUTE_MAP));
+        self::assertFileDoesNotExist(\dirname(self::UPGRADE_SCRIPT) . '/../../' . self::LEGACY_URL);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function menu(int $page): array
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT topology_id, topology_name, topology_parent, topology_url, topology_url_opt, is_react, topology_show, readonly FROM topology WHERE topology_page = ?',
+            [$page],
+        );
+        self::assertIsArray($row);
+
+        return $row;
+    }
+
+    /**
+     * The topology row the fresh install inserts for the page, its unquoted values by column; NULL as null.
+     *
+     * @return array<string, ?string>
+     */
+    private function freshInstallRow(int $page): array
+    {
+        $script = file_get_contents(self::FRESH_INSTALL_SCRIPT);
+        self::assertIsString($script);
+        preg_match_all('/^INSERT INTO `topology` \(([^)]+)\) VALUES \((.+)\);$/m', $script, $inserts, \PREG_SET_ORDER);
+        foreach ($inserts as [, $columns, $values]) {
+            $row = array_combine(
+                array_map(static fn (string $column): string => trim($column, ' `'), explode(',', $columns)),
+                array_map(
+                    static fn (?string $value): ?string => $value === null || mb_strtoupper(trim($value)) === 'NULL' ? null : trim($value),
+                    str_getcsv($values, ',', "'", ''),
+                ),
+            );
+            if (($row['topology_page'] ?? null) === (string) $page) {
+                return $row;
+            }
+        }
+
+        self::fail("the fresh install inserts no topology page {$page}");
+    }
+
+    /**
+     * A closure the upgrade script declares, over the test's configuration database. Running the whole script would
+     * also commit the test's transaction and run its other steps.
+     */
+    private function declaredClosure(string $name): \Closure
+    {
+        $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
+        $tokens = \PhpToken::tokenize($script);
+        $source = null;
+        $depth = 0;
+        foreach ($tokens as $index => $token) {
+            if ($source === null) {
+                if ($token->is(\T_VARIABLE) && $token->text === '$' . $name && $this->nextMeaningful($tokens, $index)?->text === '=') {
+                    $source = '';
+                }
+
+                continue;
+            }
+
+            $source .= $token->text;
+            if ($token->text === '{' || $token->is([\T_CURLY_OPEN, \T_DOLLAR_OPEN_CURLY_BRACES])) {
+                $depth++;
+            } elseif ($token->text === '}' && --$depth === 0) {
+                break;
+            }
+        }
+        self::assertNotNull($source, "the upgrade script no longer declares \${$name}");
+
+        $params = $this->connection->getParams();
+        $pearDB = DbalConnectionAdapter::createFromDbalConnection(
+            $this->connection,
+            new ConnectionConfig(
+                host: (string) ($params['host'] ?? ''),
+                user: (string) ($params['user'] ?? ''),
+                password: (string) ($params['password'] ?? ''),
+                databaseNameConfiguration: (string) ($params['dbname'] ?? ''),
+                databaseNameRealTime: '',
+            ),
+        );
+
+        // the source runs as written, with the imports of the script and the variables it captures from it
+        preg_match_all('/^use [^;]+;$/m', $script, $imports);
+        $declare = eval(implode("\n", $imports[0]) . "\nreturn static fn (\$pearDB, \$errorMessage, \$version): \\Closure => " . ltrim($source, " \t\n=") . ';');
+        self::assertInstanceOf(\Closure::class, $declare);
+        $closure = $declare($pearDB, '', 'test');
+        self::assertInstanceOf(\Closure::class, $closure);
+
+        return $closure;
+    }
+
+    /**
+     * @param list<\PhpToken> $tokens
+     */
+    private function nextMeaningful(array $tokens, int $index): ?\PhpToken
+    {
+        for ($next = $index + 1; isset($tokens[$next]); $next++) {
+            if (! $tokens[$next]->isIgnorable()) {
+                return $tokens[$next];
+            }
+        }
+
+        return null;
+    }
+}

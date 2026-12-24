@@ -36,6 +36,7 @@ api_platform:
         paths:
             - '%kernel.project_dir%/src/App/ActivityLogging/Infrastructure/ApiPlatform/Resource/'
             - '%kernel.project_dir%/src/App/MonitoringConfiguration/Infrastructure/ApiPlatform/Resource/'
+            - '%kernel.project_dir%/src/App/PlatformStatus/Infrastructure/ApiPlatform/Resource/'
             - '%kernel.project_dir%/src/App/Upgrade/Infrastructure/ApiPlatform/Resource/'
 
     swagger:
