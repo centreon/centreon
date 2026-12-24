@@ -176,6 +176,14 @@ final class WidgetSourceTest extends TestCase
         self::assertSame(['engine-status'], $this->journal);
     }
 
+    public function testAConfigurationPathThatIsADirectoryIsUnreadable(): void
+    {
+        (new Filesystem())->mkdir($this->centreonPath . 'www/widgets/folder-widget/configs.xml');
+
+        self::assertSame('unreadable www/widgets/folder-widget/configs.xml: not a file', $this->source->getDetail('folder-widget')?->getConfigurationError());
+        self::assertContains('folder-widget', array_map(static fn (Module $widget): string => $widget->getId(), $this->source->getList()));
+    }
+
     public function testAFileThatCannotBeReadIsReportedWithoutItsAbsolutePath(): void
     {
         if (posix_geteuid() === 0) {

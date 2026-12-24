@@ -89,7 +89,6 @@ class WidgetSource extends SourceAbstract
     public function getList(?string $search = null, ?bool $installed = null, ?bool $updated = null): array
     {
         $files = ($this->finder::create())
-            ->files()
             ->name(static::CONFIG_FILE)
             ->depth('== 1')
             ->sortByName()
@@ -125,7 +124,6 @@ class WidgetSource extends SourceAbstract
         }
 
         $files = ($this->finder::create())
-            ->files()
             ->name(static::CONFIG_FILE)
             ->depth('== 0')
             ->sortByName()
@@ -218,6 +216,9 @@ class WidgetSource extends SourceAbstract
     private function loadConfiguration(string $configFile): \SimpleXMLElement
     {
         $widget = basename(dirname($configFile));
+        if (! is_file($configFile)) {
+            throw UnreadableWidgetConfigurationException::create($widget, 'not a file');
+        }
         if (! is_readable($configFile)) {
             throw UnreadableWidgetConfigurationException::create($widget, 'permission denied');
         }
