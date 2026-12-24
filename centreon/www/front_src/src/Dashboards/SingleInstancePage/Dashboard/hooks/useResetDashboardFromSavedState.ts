@@ -8,6 +8,7 @@ import { Dashboard, resource } from '../../../api/models';
 import { dashboardAtom } from '../atoms';
 import { Panel } from '../models';
 import { formatPanel, getPanels, routerParams } from './useDashboardDetails';
+import useDashboardPropertiesDraft from './useDashboardPropertiesDraft';
 
 const useResetDashboardFromSavedState = (): (() => Array<Panel>) => {
   const { dashboardId } = routerParams.useParams();
@@ -15,6 +16,7 @@ const useResetDashboardFromSavedState = (): (() => Array<Panel>) => {
 
   const federatedWidgets = useAtomValue(federatedWidgetsAtom);
   const setDashboard = useSetAtom(dashboardAtom);
+  const { clearDraft } = useDashboardPropertiesDraft();
 
   return useCallback((): Array<Panel> => {
     const dashboard = queryClient.getQueryData<Dashboard>([
@@ -27,9 +29,10 @@ const useResetDashboardFromSavedState = (): (() => Array<Panel>) => {
     );
 
     setDashboard({ layout });
+    clearDraft();
 
     return layout;
-  }, [federatedWidgets, dashboardId]);
+  }, [federatedWidgets, dashboardId, clearDraft]);
 };
 
 export default useResetDashboardFromSavedState;

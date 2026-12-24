@@ -36,6 +36,16 @@ export interface Thumbnail {
   directory: string;
 }
 
+export interface DashboardProperties {
+  description: string;
+  name: string;
+}
+
+export interface DashboardPropertiesDraft {
+  dashboardId?: string;
+  properties: Partial<DashboardProperties>;
+}
+
 export interface Dashboard {
   layout: Array<Panel>;
   thumbnail?: Thumbnail | null;

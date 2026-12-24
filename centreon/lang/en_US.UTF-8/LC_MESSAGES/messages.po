@@ -13620,6 +13620,12 @@ msgstr "Reduce"
 msgid "Refresh"
 msgstr "Refresh"
 
+msgid "Enter fullscreen"
+msgstr ""
+
+msgid "Exit fullscreen"
+msgstr ""
+
 #: centreon/www/include/Administration/parameters/general/form.php
 msgid "Refresh Interval for monitoring"
 msgstr "Refresh Interval for monitoring"

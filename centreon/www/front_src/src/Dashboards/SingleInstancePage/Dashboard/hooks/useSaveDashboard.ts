@@ -16,6 +16,7 @@ import { dashboardAtom, switchPanelsEditionModeDerivedAtom } from '../atoms';
 import { Panel, PanelDetailsToAPI } from '../models';
 import { labelYourDashboardHasBeenSaved } from '../translatedLabels';
 import { routerParams } from './useDashboardDetails';
+import useDashboardPropertiesDraft from './useDashboardPropertiesDraft';
 
 const formatPanelsToAPI = (layout: Array<Panel>): Array<PanelDetailsToAPI> =>
   layout.map(
@@ -108,6 +109,8 @@ const useSaveDashboard = (): UseSaveDashboardState => {
     switchPanelsEditionModeDerivedAtom
   );
 
+  const { clearDraft, draft, isValid } = useDashboardPropertiesDraft();
+
   const { showSuccessMessage } = useSnackbar();
 
   const { mutateAsync } = useMutationQuery({
@@ -116,9 +119,17 @@ const useSaveDashboard = (): UseSaveDashboardState => {
   });
 
   const saveDashboard = (): void => {
+    if (!isValid) {
+      return;
+    }
+
     const formData = new FormData();
 
     dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
+
+    Object.entries(draft).forEach(([property, value]) => {
+      formData.append(property, value.trim());
+    });
 
     const node = document.querySelector('.react-grid-layout') as HTMLElement;
 
@@ -135,12 +146,18 @@ const useSaveDashboard = (): UseSaveDashboardState => {
       .finally(() => {
         mutateAsync({
           payload: formData
-        }).then(() => {
-          showSuccessMessage(t(labelYourDashboardHasBeenSaved));
+        }).then(async (response) => {
+          // The error message is already shown by the mutation.
+          if (!response?.isError) {
+            showSuccessMessage(t(labelYourDashboardHasBeenSaved));
+          }
           switchPanelsEditionMode(false);
-          queryClient.invalidateQueries({
+          queryClient.invalidateQueries({ queryKey: [resource.dashboards] });
+          await queryClient.invalidateQueries({
             queryKey: [resource.dashboard, dashboardId]
           });
+          // Once the saved values are back, for the header not to flicker.
+          clearDraft();
         });
       });
   };

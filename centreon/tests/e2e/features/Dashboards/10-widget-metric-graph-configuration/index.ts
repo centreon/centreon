@@ -387,10 +387,7 @@ When(
   () => {
     cy.getByTestId({ testId: 'refresh' }).should('be.visible');
     cy.getByTestId({ testId: 'refresh' }).click();
-    cy.getByLabel({
-      label: 'Edit dashboard',
-      tag: 'button'
-    }).click();
+    cy.getByTestId({ testId: 'edit_dashboard' }).click();
     cy.wait('@performanceData');
     cy.getByTestId({ testId: 'More actions' }).click();
     cy.getByTestId({ testId: 'Duplicate' }).click();

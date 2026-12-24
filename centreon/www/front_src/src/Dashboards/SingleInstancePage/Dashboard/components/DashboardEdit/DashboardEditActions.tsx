@@ -1,5 +1,3 @@
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-
 import { Button } from '@centreon/ui/components';
 import { federatedWidgetsAtom } from '@centreon/ui-context';
 
@@ -14,6 +12,7 @@ import { DashboardPanel } from '../../../../api/models';
 import { isEditingAtom, switchPanelsEditionModeDerivedAtom } from '../../atoms';
 import { formatPanel, routerParams } from '../../hooks/useDashboardDetails';
 import useDashboardDirty from '../../hooks/useDashboardDirty';
+import useDashboardPropertiesDraft from '../../hooks/useDashboardPropertiesDraft';
 import useResetDashboardFromSavedState from '../../hooks/useResetDashboardFromSavedState';
 import useSaveDashboard from '../../hooks/useSaveDashboard';
 import {
@@ -21,6 +20,7 @@ import {
   labelEditDashboard,
   labelSave
 } from '../../translatedLabels';
+import { EditIcon } from '../HeaderIcons';
 import { useDashboardEditActionsStyles } from './DashboardEditActions.styles';
 
 interface DashboardEditActionsProps {
@@ -45,6 +45,7 @@ const DashboardEditActions = ({
   );
 
   const { saveDashboard } = useSaveDashboard();
+  const { isValid } = useDashboardPropertiesDraft();
 
   const dirty = useDashboardDirty(
     (panels || []).map((panel) =>
@@ -98,11 +99,10 @@ const DashboardEditActions = ({
         aria-label={t(labelEditDashboard) as string}
         data-testid="edit_dashboard"
         disabled={!!isFetchingDashboard}
-        icon={<EditOutlinedIcon />}
+        icon={<EditIcon />}
         iconVariant="start"
         onClick={startEditing}
-        size="small"
-        variant="ghost"
+        variant="primary"
       >
         {t(labelEditDashboard)}
       </Button>
@@ -115,17 +115,15 @@ const DashboardEditActions = ({
         aria-label={t(labelCancel) as string}
         data-testid="cancel_dashboard"
         onClick={cancel}
-        size="small"
-        variant="ghost"
+        variant="secondary"
       >
         {t(labelCancel)}
       </Button>
       <Button
         aria-label={t(labelSave) as string}
         data-testid="save_dashboard"
-        disabled={!dirty}
+        disabled={!dirty || !isValid}
         onClick={saveAndProceed}
-        size="small"
         variant="primary"
       >
         {t(labelSave)}

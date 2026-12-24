@@ -114,7 +114,7 @@ Then('the newly created dashboard has the required only dashboard data', () => {
     .its('response.body.name')
     .should('eq', dashboards.requiredOnly.name);
 
-  cy.getByLabel({ label: 'page header title' }).should(
+  cy.getByTestId({ testId: 'dashboard-name-edit' }).should(
     'contain.text',
     dashboards.requiredOnly.name
   );
@@ -145,11 +145,11 @@ Then(
       .its('response.body.description')
       .should('eq', dashboards.default.description);
 
-    cy.getByLabel({ label: 'page header title' }).should(
+    cy.getByTestId({ testId: 'dashboard-name-edit' }).should(
       'contain.text',
       dashboards.default.name
     );
-    cy.getByLabel({ label: 'page header description' }).should(
+    cy.getByTestId({ testId: 'dashboard-description-edit' }).should(
       'contain.text',
       dashboards.default.description
     );

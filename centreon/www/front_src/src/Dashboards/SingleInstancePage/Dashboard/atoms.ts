@@ -26,6 +26,7 @@ import {
 } from './AddEditWidget/atoms';
 import {
   Dashboard,
+  DashboardPropertiesDraft,
   Panel,
   PanelConfiguration,
   QuitWithoutSavedDashboard,
@@ -39,6 +40,9 @@ export const dashboardAtom = atom<Dashboard>({
 });
 
 export const isEditingAtom = atom(false);
+
+export const dashboardPropertiesDraftAtom =
+  atom<DashboardPropertiesDraft | null>(null);
 
 export const widgetToDeleteAtom = atom<Partial<SelectEntry> | null>(null);
 export const isRedirectionBlockedAtom = atom(false);
