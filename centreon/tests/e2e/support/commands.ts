@@ -20,6 +20,7 @@ import '../features/Commands/commands';
 import '../features/Resources-status/commands';
 import '../features/Additional-connectors/commands';
 import '../features/Macros/commands';
+import '../features/Engine-monitoring/commands';
 
 import type { ActionClapi } from '../commons';
 
