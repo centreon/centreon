@@ -100,6 +100,19 @@ final class FileBrokerStatisticsReaderTest extends TestCase
         self::assertSame(0, $writer->wait());
     }
 
+    public function testItDoesNotWaitForeverForABrokerThatFreezesWhileItWrites(): void
+    {
+        $broker = $this->broker();
+        $writer = new Process(['sh', '-c', '{ printf %s "{"; sleep 8; } > "$1"', 'sh', $this->pipeOf($broker)]);
+        $writer->start();
+        $start = microtime(true);
+
+        $this->assertFails(StatisticsFailureEnum::Unreadable, $broker, secondsBetweenChunks: 1);
+
+        self::assertLessThan(5, microtime(true) - $start);
+        $writer->stop(0);
+    }
+
     public function testItLeavesThePipeToTheOneAlreadyReadingIt(): void
     {
         $broker = $this->broker();
@@ -162,10 +175,10 @@ final class FileBrokerStatisticsReaderTest extends TestCase
         $this->assertFails(StatisticsFailureEnum::NotCollected, $this->broker(name: '../secret', isLocal: false));
     }
 
-    private function assertFails(StatisticsFailureEnum $failure, MonitoredBroker $broker): void
+    private function assertFails(StatisticsFailureEnum $failure, MonitoredBroker $broker, int $secondsBetweenChunks = 10): void
     {
         try {
-            $this->reader()->read($broker);
+            $this->reader($secondsBetweenChunks)->read($broker);
         } catch (BrokerStatisticsUnavailableException $exception) {
             self::assertSame($failure, $exception->failure);
 
@@ -188,10 +201,10 @@ final class FileBrokerStatisticsReaderTest extends TestCase
         return $pipe;
     }
 
-    private function reader(): FileBrokerStatisticsReader
+    private function reader(int $secondsBetweenChunks = 10): FileBrokerStatisticsReader
     {
         return new FileBrokerStatisticsReader(
-            new PipeReader($this->lockFactory),
+            new PipeReader($this->lockFactory, $secondsBetweenChunks),
             new BrokerStatisticsDecoder(),
             "{$this->directory}/lib/centreon/",
             "{$this->directory}/cache",

@@ -24190,3 +24190,6 @@ msgstr "Total disponível"
 #: centreon/www/install/front_translate.php
 msgid "{{value}} s"
 msgstr "{{value}} s"
+
+msgid "These statistics are old."
+msgstr "Estas estatísticas são antigas."

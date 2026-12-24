@@ -8,6 +8,7 @@ export const labelBrokerCollectionDisabled =
   'Nothing was received from this poller.';
 export const labelBrokerStatistics = 'Broker Statistics';
 export const labelBrokersRunning = 'Brokers that answer';
+export const labelBrokerNotRenewed = 'These statistics are old.';
 export const labelBrokerOutdated =
   'These statistics are old: this broker is stopped, or its poller cannot be reached.';
 export const labelBrokerUnreadable =

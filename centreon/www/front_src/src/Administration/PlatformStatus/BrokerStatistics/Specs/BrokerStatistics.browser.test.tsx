@@ -14,6 +14,7 @@ import {
   labelBrokerCollectionDisabled,
   labelBrokerNotCollected,
   labelBrokerNotPublished,
+  labelBrokerNotRenewed,
   labelBrokerOutdated,
   labelBrokersRunning,
   labelBrokerUnreadable,
@@ -190,7 +191,7 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
   });
 
   it('does not show a poller under the name of another while it loads', async () => {
-    initialize({ pollerDelay: 1000 });
+    initialize({ pollerDelay: 500 });
     await getBroker('central-broker-master');
 
     await userEvent.click(screen.getByLabelText(labelPoller));
@@ -267,6 +268,21 @@ describe('Administration > Platform Status > Broker Statistics: ', () => {
     expect(await getRow('central-broker-master-sql')).toBeVisible();
     expect(await getFigure(labelBrokersRunning)).toBe('0 out of 1');
     expect(await getFigure(labelConnectionsDown)).toBe('0 out of 0');
+  });
+
+  it('does not blame a poller for old statistics nothing renews', async () => {
+    initialize({
+      central: {
+        ...centralStatistics,
+        brokers: [{ ...masterBroker, is_outdated: true }],
+        is_collection_enabled: false,
+        is_local: false
+      }
+    });
+
+    expect(await screen.findByText(labelBrokerNotRenewed)).toBeVisible();
+    expect(screen.queryByText(labelBrokerOutdated)).toBeNull();
+    expect(screen.getByText(labelCollectionDisabled)).toBeVisible();
   });
 
   it('tells what it cannot read', async () => {
