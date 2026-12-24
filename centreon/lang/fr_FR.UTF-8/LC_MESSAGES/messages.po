@@ -18758,6 +18758,9 @@ msgstr "Bienvenue sur la page Commandes"
 msgid "Welcome to the Dashboards interface!"
 msgstr "Bienvenue dans l'interface des tableaux de bord !"
 
+msgid "Visualize and monitor your infrastructure through customizable dashboards"
+msgstr "Visualisez et supervisez votre infrastructure grâce à des tableaux de bord personnalisables"
+
 #: centreon/www/install/front_translate.php
 msgid "Welcome to the Host templates interface!"
 msgstr "Bienvenue dans l'interface des modèles d'hôtes !"

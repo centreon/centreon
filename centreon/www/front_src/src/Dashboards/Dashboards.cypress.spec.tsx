@@ -53,9 +53,9 @@ import {
   labelDescription,
   labelDuplicate,
   labelDuplicateDashboard,
+  labelFavoriteFilter,
   labelName,
   labelSave,
-  labelSaveYourDashboardForThumbnail,
   labelSharesSaved,
   labelShareWithContacts,
   labelUpdate,
@@ -237,17 +237,20 @@ const initializeAndMount = ({
   const navigate = cy.stub();
   cy.stub(routerHooks, 'useNavigate').returns(navigate);
 
+  // The library fills the height of the page, as in the app.
   cy.mount({
     Component: (
-      <SnackbarProvider>
-        <TestQueryProvider>
-          <BrowserRouter>
-            <Provider store={store}>
-              <DashboardsPage />
-            </Provider>
-          </BrowserRouter>
-        </TestQueryProvider>
-      </SnackbarProvider>
+      <div style={{ height: '90vh' }}>
+        <SnackbarProvider>
+          <TestQueryProvider>
+            <BrowserRouter>
+              <Provider store={store}>
+                <DashboardsPage />
+              </Provider>
+            </BrowserRouter>
+          </TestQueryProvider>
+        </SnackbarProvider>
+      </div>
     )
   });
 
@@ -400,12 +403,12 @@ describe('Dashboards', () => {
 
       cy.findByTestId(labelListView).should(
         'have.attr',
-        'data-selected',
+        'aria-pressed',
         'true'
       );
       cy.findByTestId(labelCardsView).should(
         'have.attr',
-        'data-selected',
+        'aria-pressed',
         'false'
       );
 
@@ -423,7 +426,7 @@ describe('Dashboards', () => {
 
       cy.findByTestId(labelCardsView).should(
         'have.attr',
-        'data-selected',
+        'aria-pressed',
         'true'
       );
 
@@ -436,9 +439,16 @@ describe('Dashboards', () => {
         'be.visible'
       );
 
-      cy.findAllByTestId('thumbnail-fallback').first().trigger('mouseover');
-
-      cy.contains(labelSaveYourDashboardForThumbnail).should('be.visible');
+      // Neither dashboard is saved yet: each one shows its own illustration.
+      cy.findByTestId('thumbnail-My Dashboard-my description')
+        .invoke('attr', 'src')
+        .then((firstImage) => {
+          expect(firstImage).to.match(/^data:image\/svg\+xml/);
+          cy.findByTestId('thumbnail-My Dashboard 2-undefined')
+            .invoke('attr', 'src')
+            .should('match', /^data:image\/svg\+xml/)
+            .and('not.equal', firstImage);
+        });
 
       cy.makeSnapshot();
     });
@@ -958,16 +968,26 @@ describe('Dashboards', () => {
       });
     });
 
-    it('displays the favorites dashboard when the checkbox filter is selected.', () => {
+    it('displays the favorites dashboard when the favorite filter is toggled on', () => {
       initializeAndMount({});
       cy.waitForRequest('@getDashboards');
 
-      cy.get('[type="checkbox"]').check();
+      cy.findByLabelText(labelFavoriteFilter).click();
       cy.waitForRequest('@getFavoritesList');
+      cy.findByLabelText(labelFavoriteFilter).should(
+        'have.attr',
+        'aria-pressed',
+        'true'
+      );
       cy.makeSnapshot();
 
-      cy.get('[type="checkbox"]').uncheck();
+      cy.findByLabelText(labelFavoriteFilter).click();
       cy.waitForRequest('@getDashboards');
+      cy.findByLabelText(labelFavoriteFilter).should(
+        'have.attr',
+        'aria-pressed',
+        'false'
+      );
     });
   });
 });
