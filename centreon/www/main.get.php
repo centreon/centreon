@@ -173,7 +173,7 @@ if (
             // The page opened, with its own rights
             $opened = $ret2 === false ? $ret : $ret2;
             $acl_page = $centreon->user->access->page($opened['topology_page'], true);
-            // Otherwise left as asked: some pages of the third level find their own from $ret2
+            // Else keep the requested $p: some third-level pages set it from $ret2
             if ($ret2 === false || $ret2['topology_url_opt']) {
                 $p = $opened['topology_page'];
             }
@@ -250,9 +250,12 @@ if (
     } elseif (isset($o) && $acl_page == CentreonACL::ACL_ACCESS_READ_ONLY) {
         if ($o == 'c') {
             $o = 'w';
-        } elseif ($o == 'a') {
-            $url = './include/core/errors/alt_error.php';
+        } elseif ($o == 'cs') {
+            $o = 'ws';
         }
+    }
+    if ($acl_page == CentreonACL::ACL_ACCESS_READ_ONLY && is_change_requested($o, $_POST + $_FILES)) {
+        $url = './include/core/errors/alt_error.php';
     }
 } else {
     $url = './include/core/errors/alt_error.php';

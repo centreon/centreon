@@ -25,7 +25,7 @@ require_once './class/centreonDB.class.php';
 $pearDBO = new CentreonDB('centstorage');
 
 $metric = [];
-if (($o == 'cs') && $msr_id) {
+if (($o == 'cs' || $o == 'ws') && $msr_id) {
     // Set base value
     $DBRESULT = $pearDB->prepare('SELECT * FROM meta_service_relation WHERE msr_id = :msr_id');
     $DBRESULT->bindValue(':msr_id', $msr_id, PDO::PARAM_INT);
@@ -99,6 +99,8 @@ if ($o == 'as') {
     $form->addElement('header', 'title', _('Add a Meta Service indicator'));
 } elseif ($o == 'cs') {
     $form->addElement('header', 'title', _('Modify a Meta Service indicator'));
+} elseif ($o == 'ws') {
+    $form->addElement('header', 'title', _('View a Meta Service'));
 }
 
 // Indicator basic information
@@ -139,9 +141,11 @@ function checkMetric()
 $form->registerRule('checkMetric', 'callback', 'checkMetric');
 $form->addRule('metric_sel', _('Compulsory Field'), 'checkMetric');
 
-// Just watch
-
-if ($o == 'cs') {
+if ($o == 'ws') {
+    // Just watch
+    $form->setDefaults($metric);
+    $form->freeze();
+} elseif ($o == 'cs') {
     $subC = $form->addElement('submit', 'submitC', _('Save'), ['class' => 'btc bt_success']);
     $res = $form->addElement('reset', 'reset', _('Reset'), ['class' => 'btc bt_default']);
     $form->setDefaults($metric);

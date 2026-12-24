@@ -1641,6 +1641,32 @@ function is_enabled_feature_flag(?string $feature): bool
         || in_array($feature, get_enabled_feature_flags(), true);
 }
 
+/**
+ * Tells whether a legacy page is asked to change something: an action of a list, or a form being saved.
+ *
+ * @param string|null $action the "o" parameter of the page
+ * @param array<mixed> $post the submitted values and files: some pages read their action from there
+ */
+function is_change_requested(?string $action, array $post): bool
+{
+    $changes = [
+        'a', 'c', 'mc', 'd', 'm', // add, modify, massive change, delete, duplicate
+        's', 'ms', 'e', 'u', 'mu', // enable, disable
+        'as', 'cs', 'ss', 'us', 'ds', // metrics of a meta service, comments and downtimes
+        'ah', 'dh', // comments of a host
+        'dp', 'dv', 'mvH', // services of a host or a host group
+        'li', 'sync', 'un', 'mun', // contacts: LDAP import and synchronization, unblock
+    ];
+
+    foreach ([$action, $post['o'] ?? null, $post['o1'] ?? null, $post['o2'] ?? null] as $requested) {
+        if (in_array($requested, $changes, true)) {
+            return true;
+        }
+    }
+
+    return array_intersect_key($post, array_flip(['submitA', 'submitC', 'submitM', 'submitMC'])) !== [];
+}
+
 function get_child($id_page, $lcaTStr)
 {
     global $pearDB;
