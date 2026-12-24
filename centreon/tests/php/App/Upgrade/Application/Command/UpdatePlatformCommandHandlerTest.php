@@ -23,8 +23,8 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Application\Command;
 
-use App\Upgrade\Application\Command\UpdateCommand;
-use App\Upgrade\Application\Command\UpdateCommandHandler;
+use App\Upgrade\Application\Command\UpdatePlatformCommand;
+use App\Upgrade\Application\Command\UpdatePlatformCommandHandler;
 use App\Upgrade\Application\Service\MigrationApplier;
 use App\Upgrade\Application\Service\TargetVersionRecorder;
 use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
@@ -45,7 +45,7 @@ use Tests\App\Upgrade\Infrastructure\Double\FakeUpdateScriptFinder;
 use Tests\App\Upgrade\Infrastructure\Double\FakeUpgradeLogger;
 use Tests\App\Upgrade\Infrastructure\Double\FakeWidgetRepository;
 
-final class UpdateCommandHandlerTest extends TestCase
+final class UpdatePlatformCommandHandlerTest extends TestCase
 {
     private const string TARGET_VERSION = '26.11.0';
 
@@ -67,7 +67,7 @@ final class UpdateCommandHandlerTest extends TestCase
 
     private FakeMigrationRunner $migrationRunner;
 
-    private UpdateCommandHandler $handler;
+    private UpdatePlatformCommandHandler $handler;
 
     private FakeUpgradeLogger $logger;
 
@@ -91,7 +91,7 @@ final class UpdateCommandHandlerTest extends TestCase
     {
         $this->scriptFinder->availableUpdates = [];
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         self::assertSame([self::TARGET_VERSION], $this->updateRepository->updatesRun);
         self::assertTrue($this->updateRepository->postUpdateCalled);
@@ -102,7 +102,7 @@ final class UpdateCommandHandlerTest extends TestCase
     {
         $this->scriptFinder->availableUpdates = ['24.10.1', '24.10.2'];
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         self::assertSame(['24.10.1', '24.10.2', self::TARGET_VERSION], $this->updateRepository->updatesRun);
         self::assertTrue($this->updateRepository->postUpdateCalled);
@@ -114,7 +114,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->locker->lockAvailable = false;
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the lock failure to propagate');
         } catch (MigrationSetBusyException $exception) {
             self::assertSame('An update is already in progress', $exception->getMessage());
@@ -134,7 +134,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->updateRepository->currentVersion = null;
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the unreadable version to propagate');
         } catch (\RuntimeException $exception) {
             self::assertMatchesRegularExpression('/current platform version/', $exception->getMessage());
@@ -156,7 +156,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessageMatches('/current platform version/');
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
     }
 
     public function testDbmsValidationFailurePropagates(): void
@@ -166,7 +166,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessageMatches('/MariaDB/');
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
     }
 
     public function testLockIsReleasedEvenWhenUpdateFails(): void
@@ -181,7 +181,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $handler = $this->createHandler($failingRepository);
 
         try {
-            $handler(new UpdateCommand());
+            $handler(new UpdatePlatformCommand());
             self::fail('Expected the update failure to propagate as a RuntimeException');
         } catch (\RuntimeException $exception) {
             self::assertSame('SQL error during update', $exception->getMessage());
@@ -201,7 +201,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->cacheClearer->failure = new \RuntimeException('cache clear failed');
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the cache clear failure to propagate');
         } catch (ClosingStepsFailedException $exception) {
             self::assertSame('The closing steps of the update failed. cache_clear: cache clear failed.', $exception->getMessage());
@@ -214,7 +214,7 @@ final class UpdateCommandHandlerTest extends TestCase
     {
         $this->scriptFinder->availableUpdates = [];
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         // The handler must back up the install directory before removing it.
         self::assertSame(['backup', 'remove'], $this->updateRepository->calls);
@@ -222,7 +222,7 @@ final class UpdateCommandHandlerTest extends TestCase
 
     public function testRunsEveryPostUpgradeStepOnSuccess(): void
     {
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         self::assertSame(1, $this->moduleRepository->updates);
         self::assertSame(1, $this->widgetRepository->updates);
@@ -238,7 +238,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->dbmsValidator->failure = new \RuntimeException('MariaDB version 10.5 required');
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the validation failure to propagate');
         } catch (\RuntimeException $exception) {
             self::assertSame('MariaDB version 10.5 required', $exception->getMessage());
@@ -262,7 +262,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->cacheClearer->failure = new \RuntimeException('cache clear failed');
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the cache clear failure to propagate');
         } catch (ClosingStepsFailedException $exception) {
             self::assertSame('The closing steps of the update failed. cache_clear: cache clear failed.', $exception->getMessage());
@@ -290,7 +290,7 @@ final class UpdateCommandHandlerTest extends TestCase
     {
         $this->scriptFinder->availableUpdates = ['26.09.1'];
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         $steps = array_column(array_filter($this->logger->calls, static fn (array $call): bool => $call['method'] === 'step'), 'stepName');
         self::assertSame([
@@ -315,7 +315,7 @@ final class UpdateCommandHandlerTest extends TestCase
         // A legacy script above the platform version, such as a hotfix shipped before the version bump.
         $this->scriptFinder->availableUpdates = ['26.12.0'];
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         self::assertSame(['26.12.0'], $this->updateRepository->updatesRun);
         self::assertSame('26.12.0', $this->callFor('start')['toVersion']);
@@ -325,7 +325,7 @@ final class UpdateCommandHandlerTest extends TestCase
     {
         $this->scriptFinder->availableUpdates = ['24.10.1'];
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         $start = $this->callFor('start');
         self::assertSame('24.10.0', $start['fromVersion']);
@@ -338,7 +338,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->scriptFinder->availableUpdates = ['24.10.1'];
         $this->scriptFinder->nextUpdatePending = true;
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         self::assertSame('24.10.1', $this->callFor('start')['toVersion']);
         self::assertSame(['24.10.1'], $this->updateRepository->updatesRun, 'The platform version is not recorded');
@@ -349,7 +349,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->scriptFinder->availableUpdates = ['24.10.1'];
         $this->updateRepository->installDirectoryPresent = false;
 
-        ($this->handler)(new UpdateCommand());
+        ($this->handler)(new UpdatePlatformCommand());
 
         self::assertSame('24.10.1', $this->callFor('start')['toVersion']);
         self::assertSame(['24.10.1'], $this->updateRepository->updatesRun, 'The platform version is not recorded');
@@ -363,7 +363,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->migrationRunner->failingSets = [WebMigrationSetEnum::Realtime->value];
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the migration failure to propagate');
         } catch (MigrationFailedException $exception) {
             self::assertStringContainsString('Migration of "realtime" failed', $exception->getMessage());
@@ -383,7 +383,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->migrationRunner->failingSets = [WebMigrationSetEnum::Configuration->value];
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the interrupted migrations to propagate');
         } catch (MigrationInterruptedException) {
         }
@@ -407,7 +407,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->moduleRepository->updateFailure = new \RuntimeException('Some updates failed. bam: upgrade.sql failed');
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the module failure to be reported');
         } catch (ClosingStepsFailedException $exception) {
             self::assertSame('The closing steps of the update failed. modules_update: Some updates failed. bam: upgrade.sql failed.', $exception->getMessage());
@@ -428,7 +428,7 @@ final class UpdateCommandHandlerTest extends TestCase
         $this->cacheClearer->failure = new \RuntimeException('cache:clear failed');
 
         try {
-            ($this->handler)(new UpdateCommand());
+            ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the closing step failures to be reported');
         } catch (ClosingStepsFailedException $exception) {
             self::assertSame('The closing steps of the update failed. modules_update: Some updates failed. bam: upgrade.sql failed; widgets_update: engine-status failed; cache_clear: cache:clear failed.', $exception->getMessage());
@@ -462,11 +462,11 @@ final class UpdateCommandHandlerTest extends TestCase
         self::fail(sprintf('%s was never called', $method));
     }
 
-    private function createHandler(FakeUpdateRepository $updateRepository): UpdateCommandHandler
+    private function createHandler(FakeUpdateRepository $updateRepository): UpdatePlatformCommandHandler
     {
         $targetVersionRecorder = new TargetVersionRecorder($updateRepository, $this->scriptFinder, self::TARGET_VERSION, $this->logger);
 
-        return new UpdateCommandHandler(
+        return new UpdatePlatformCommandHandler(
             $updateRepository,
             $this->scriptFinder,
             $this->locker,

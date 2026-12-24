@@ -40,7 +40,7 @@ use App\Upgrade\Domain\Repository\UpdateScriptFinder;
 use App\Upgrade\Domain\Repository\WidgetRepository;
 
 #[AsCommandHandler]
-final readonly class UpdateCommandHandler
+final readonly class UpdatePlatformCommandHandler
 {
     public function __construct(
         private UpdateRepository $updateRepository,
@@ -63,7 +63,7 @@ final readonly class UpdateCommandHandler
      * @throws ClosingStepsFailedException when closing steps failed, after all of them ran
      * @throws \Throwable any failure thrown by validation, the repositories or the migrations (re-thrown after the lock is released and the failure is logged)
      */
-    public function __invoke(UpdateCommand $command): void
+    public function __invoke(UpdatePlatformCommand $command): void
     {
         $startedAt = microtime(true);
         $currentVersion = null;

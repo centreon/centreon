@@ -25,7 +25,7 @@ namespace Tests\App\Upgrade\Infrastructure\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Post;
 use App\Shared\Application\Command\CommandBus;
-use App\Upgrade\Application\Command\UpdateCommand;
+use App\Upgrade\Application\Command\UpdatePlatformCommand;
 use App\Upgrade\Infrastructure\ApiPlatform\Resource\UpdateResource;
 use App\Upgrade\Infrastructure\ApiPlatform\State\UpdateProcessor;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -43,12 +43,12 @@ final class UpdateProcessorTest extends TestCase
         $this->processor = new UpdateProcessor($this->commandBus);
     }
 
-    public function testProcessDispatchesUpdateCommand(): void
+    public function testProcessDispatchesUpdatePlatformCommand(): void
     {
         $this->commandBus
             ->expects(self::once())
             ->method('execute')
-            ->with(self::isInstanceOf(UpdateCommand::class));
+            ->with(self::isInstanceOf(UpdatePlatformCommand::class));
 
         $this->processor->process(new UpdateResource(), new Post());
     }

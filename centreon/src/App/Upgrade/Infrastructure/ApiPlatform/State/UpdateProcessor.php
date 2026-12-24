@@ -26,7 +26,7 @@ namespace App\Upgrade\Infrastructure\ApiPlatform\State;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Shared\Application\Command\CommandBus;
-use App\Upgrade\Application\Command\UpdateCommand;
+use App\Upgrade\Application\Command\UpdatePlatformCommand;
 use App\Upgrade\Infrastructure\ApiPlatform\Resource\UpdateResource;
 
 /**
@@ -41,6 +41,6 @@ final readonly class UpdateProcessor implements ProcessorInterface
 
     public function process($data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
-        $this->commandBus->execute(new UpdateCommand());
+        $this->commandBus->execute(new UpdatePlatformCommand());
     }
 }

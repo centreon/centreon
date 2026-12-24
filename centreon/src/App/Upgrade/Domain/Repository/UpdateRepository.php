@@ -25,7 +25,7 @@ namespace App\Upgrade\Domain\Repository;
 
 /**
  * Individual upgrade operations. Sequencing and per-step logging are owned by the caller
- * (UpdateCommandHandler), which brackets each operation; this repository only runs them.
+ * (UpdatePlatformCommandHandler), which brackets each operation; this repository only runs them.
  */
 interface UpdateRepository
 {
