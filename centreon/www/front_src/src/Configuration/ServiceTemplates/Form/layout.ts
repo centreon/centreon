@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 
 import {
+  schedulingColumns,
   stackedColumns,
   twoColumnsFromNarrow,
   twoColumnsFromWide
@@ -15,9 +16,11 @@ import {
 import {
   labelAdvanced,
   labelGeneralInformation,
+  labelMonitoringEngine,
   labelMonitoringEngineSchedulingOptions,
   labelNotifications,
   labelRelations,
+  labelSchedulingOptions,
   labelServiceMonitoringProperties
 } from '../translatedLabels';
 import { type BlockId, type Blocks, serviceTemplateResource } from './sections';
@@ -76,7 +79,25 @@ export const layout: Array<LayoutSection> = [
   },
   {
     label: labelMonitoringEngineSchedulingOptions,
-    nodes: []
+    nodes: [
+      {
+        // Note, note URL, icon and alt icon | action URL: as a service's,
+        // without the geographic coordinates.
+        className: twoColumnsFromNarrow,
+        columns: ['notesAndIcons', 'actionUrl'],
+        name: 'monitoring-engine',
+        title: labelMonitoringEngine
+      },
+      {
+        // The check numbers, then the Yes / No / Default buttons, which a
+        // cloud platform leaves out.
+        className: schedulingColumns,
+        columnSeparator: true,
+        columns: ['checkPeriodAndIntervals', 'activeAndPassiveChecks'],
+        name: 'scheduling-options',
+        title: labelSchedulingOptions
+      }
+    ]
   },
   {
     label: labelNotifications,
