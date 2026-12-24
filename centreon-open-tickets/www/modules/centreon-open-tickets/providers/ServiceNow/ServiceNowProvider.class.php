@@ -331,9 +331,6 @@ class ServiceNowProvider extends AbstractProvider
             $this->save_config['simple'][$name] = trim($this->submitted_config[$name] ?? '');
         }
 
-        // Lists are kept in session for hours, forget them so that the new parameters are used
-        unset($_SESSION['ot_cache_' . $this->rule_id]);
-
         $this->save_config['clones']['mappingTicket'] = $this->getCloneSubmitted(
             'mappingTicket',
             ['Arg', 'Value']
@@ -374,11 +371,15 @@ class ServiceNowProvider extends AbstractProvider
         ), 'sort' => (isset($entry['Sort']) && $entry['Sort'] == 1 ? 1 : 0)];
         $groups_order[] = $entry['Id'];
 
+        // The key depends on the query, so that every session gets the new list when the rule is changed
+        $listParams = array_map([$this, 'getListParams'], array_keys(self::DEFAULT_LIST_PARAMS));
+        $cacheKey = $entry['Id'] . '_' . md5(serialize([$method, $entry['Filter'], $listParams]));
+
         try {
-            $listValues = $this->getCache($entry['Id']);
+            $listValues = $this->getCache($cacheKey);
             if (is_null($listValues)) {
                 $listValues = $this->callServiceNow($method, ['Filter' => $entry['Filter']]);
-                $this->setCache($entry['Id'], $listValues, 8 * 3600);
+                $this->setCache($cacheKey, $listValues, 8 * 3600);
             }
         } catch (Exception $e) {
             $groups[$entry['Id']]['code'] = -1;
