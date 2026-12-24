@@ -103,3 +103,30 @@ it('can create an array of notifiable resources from an array of records', funct
         }
     }
 })->with('$records');
+
+it('keeps the host events of a host without services and gives it no service', function (): void {
+    $records = [
+        [
+            'notification_id' => 1,
+            'host_id' => 16,
+            'host_name' => 'myHost',
+            'host_alias' => 'myAlias',
+            'host_events' => 2,
+            'service_id' => null,
+            'service_name' => null,
+            'service_alias' => null,
+            'service_events' => 0,
+            // the rule includes services, which is what makes the factory read the service columns
+            'included_service_events' => 4,
+        ],
+    ];
+
+    $resources = iterator_to_array(DbNotifiableResourceFactory::createFromRecords($records), false);
+
+    expect($resources)->toHaveCount(1);
+    $hosts = $resources[0]->getHosts();
+    expect($hosts)->toHaveCount(1)
+        ->and($hosts[0]->getId())->toBe(16)
+        ->and($hosts[0]->getEvents())->toBe([HostEvent::Down])
+        ->and($hosts[0]->getServices())->toBe([]);
+});
