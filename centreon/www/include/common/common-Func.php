@@ -1670,12 +1670,14 @@ function get_child($id_page, $lcaTStr)
     $statement = $pearDB->prepare($rq);
     $statement->bindValue(':id_page', (int) $id_page, PDO::PARAM_INT);
     $statement->execute();
-    $redirect = $statement->fetch(PDO::FETCH_ASSOC);
-    if (! is_enabled_feature_flag($redirect['topology_feature_flag'] ?? null)) {
-        return false;
+    // The first page that is not turned off on this platform
+    while ($redirect = $statement->fetch(PDO::FETCH_ASSOC)) {
+        if (is_enabled_feature_flag($redirect['topology_feature_flag'] ?? null)) {
+            return $redirect;
+        }
     }
 
-    return $redirect;
+    return false;
 }
 
 /**
