@@ -463,7 +463,8 @@ class ServiceNowProvider extends AbstractProvider
             $data['ticket_arguments'] = $ticket_arguments;
             $resultInfo = $this->callServiceNow('createTicket', $data);
         } catch (Exception $e) {
-            $result['ticket_error_message'] = 'Error during create ServiceNow ticket: ' . $e->getMessage();
+            $result['ticket_error_message'] = 'Error during create ServiceNow ticket: '
+    . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
 
             return $result;
         }
