@@ -274,6 +274,50 @@ function getUpgradeTargetVersion(string $lastLegacyVersion): string
 }
 
 /**
+ * @throws RuntimeException with the reason the update to $version failed, once logged by the console
+ *
+ * @return string the next update, empty after the last one
+ */
+function runPlatformUpdateTo(string $version): string
+{
+    return runUpgradeConsole(['centreon:upgrade:update-to', $version]);
+}
+
+/**
+ * @throws RuntimeException with the reason the install directory could not be backed up or removed
+ */
+function finishPlatformUpdate(): void
+{
+    runUpgradeConsole(['centreon:upgrade:finish']);
+}
+
+/**
+ * @param list<string> $arguments
+ *
+ * @throws RuntimeException with the reason reported by the console
+ */
+function runUpgradeConsole(array $arguments): string
+{
+    // A wide terminal keeps the rendered exception message on a single line.
+    $process = PhpConsole::process(['bin/console.new', ...$arguments, '--no-interaction'], ['COLUMNS' => '1000']);
+    $process->setTimeout(null);
+    $process->run();
+
+    if (! $process->isSuccessful()) {
+        $reason = MigrationLauncher::extractFailureReason($process->getErrorOutput() . $process->getOutput());
+
+        throw new RuntimeException($reason !== '' ? $reason : sprintf(
+            'Exit code %s (%s): check "%s"',
+            $process->getExitCode(),
+            $process->getExitCodeText(),
+            LoggerUpgrade::logFile()
+        ));
+    }
+
+    return trim($process->getOutput());
+}
+
+/**
  * Exit upgrade process
  *
  * @param int $result | 0 = ok, 1 = nok

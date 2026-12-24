@@ -335,21 +335,6 @@ services:
         class: Core\Platform\Infrastructure\Repository\DbReadVersionRepository
         public: true
 
-    Core\Platform\Application\Repository\ReadUpdateRepositoryInterface:
-        class: Core\Platform\Infrastructure\Repository\FsReadUpdateRepository
-        arguments:
-            $installDir: '%centreon_install_path%'
-        public: true
-
-    Core\Platform\Application\Repository\UpdateLockerRepositoryInterface:
-        class: Core\Platform\Infrastructure\Repository\SymfonyUpdateLockerRepository
-        public: true
-
-    Core\Platform\Application\Repository\WriteUpdateRepositoryInterface:
-        class: Core\Platform\Infrastructure\Repository\DbWriteUpdateRepository
-        arguments: ['%centreon_var_lib%', '%centreon_install_path%']
-        public: true
-
 
 
     # Monitoring resources

@@ -29,6 +29,7 @@ use App\Upgrade\Application\CacheClearerInterface;
 use App\Upgrade\Application\DbmsVersionValidatorInterface;
 use App\Upgrade\Application\EngineContextWriterInterface;
 use App\Upgrade\Application\Service\MigrationApplier;
+use App\Upgrade\Application\Service\PlatformUpdateSteps;
 use App\Upgrade\Application\Service\TargetVersionRecorder;
 use App\Upgrade\Application\UpdateLockerInterface;
 use App\Upgrade\Application\UpgradeLoggerInterface;
@@ -57,6 +58,7 @@ final readonly class UpdatePlatformCommandHandler
         private UpgradeLoggerInterface $logger,
         private MigrationApplier $migrationApplier,
         private TargetVersionRecorder $targetVersionRecorder,
+        private PlatformUpdateSteps $steps,
     ) {
     }
 
@@ -95,21 +97,13 @@ final readonly class UpdatePlatformCommandHandler
                 $this->logger->start($currentVersion, $targetVersion);
                 $startEmitted = true;
 
-                // The handler owns step sequencing and logging; the repository only runs each operation.
                 foreach ($availableUpdates as $version) {
-                    $this->runStep($version, 'monitoring_sql', fn () => $this->updateRepository->runMonitoringSql($version));
-                    $this->runStep($version, 'php_script', fn () => $this->updateRepository->runScript($version));
-                    $this->runStep($version, 'configuration_sql', fn () => $this->updateRepository->runConfigurationSql($version));
-                    $this->runStep($version, 'php_post_script', fn () => $this->updateRepository->runPostScript($version));
-                    $this->runStep($version, 'update_version_information', fn () => $this->updateRepository->updateVersionInformation($version));
+                    $this->steps->updateTo($version);
                 }
 
                 $this->migrationApplier->applyWebSets();
 
-                if ($this->updateRepository->installDirectoryExists()) {
-                    $this->runStep($currentVersion, 'backup_install_directory', fn () => $this->updateRepository->backupInstallDirectory($currentVersion));
-                    $this->runStep($currentVersion, 'remove_install_directory', fn () => $this->updateRepository->removeInstallDirectory());
-                }
+                $this->steps->removeInstallDirectory($currentVersion);
 
                 // Every closing step runs: the modules upgraded before a failure still need the cache clear.
                 $failures = [];
@@ -120,7 +114,7 @@ final readonly class UpdatePlatformCommandHandler
                     'cache_clear' => fn () => $this->cacheClearer->clear(),
                 ] as $step => $action) {
                     try {
-                        $this->runStep($currentVersion, $step, $action);
+                        $this->steps->run($currentVersion, $step, $action);
                     } catch (\Throwable $exception) {
                         $failures[$step] = $exception;
                     }
@@ -153,20 +147,5 @@ final readonly class UpdatePlatformCommandHandler
 
             throw $exception;
         }
-    }
-
-    private function runStep(string $version, string $step, callable $action): void
-    {
-        $this->logger->step($version, $step, "Starting step '{$step}'");
-        $startedAt = microtime(true);
-        try {
-            $action();
-        } catch (\Throwable $exception) {
-            $this->logger->stepFailure($version, $step, $exception->getMessage(), $exception);
-
-            throw $exception;
-        }
-        $durationMs = (int) ((microtime(true) - $startedAt) * 1000);
-        $this->logger->stepCompleted($version, $step, $durationMs, "Step '{$step}' completed in {$durationMs}ms");
     }
 }

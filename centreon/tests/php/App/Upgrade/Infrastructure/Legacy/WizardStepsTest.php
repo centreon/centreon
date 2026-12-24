@@ -26,13 +26,12 @@ namespace Tests\App\Upgrade\Infrastructure\Legacy;
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
-use App\Kernel;
+use App\Upgrade\Infrastructure\Lock\SymfonyUpdateLocker;
 use Centreon\LegacyContainer;
 use CentreonLegacy\Core\Cache\PendingCacheClearRepository;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\ServiceProvider;
-use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Pimple\Container;
 use Symfony\Component\Filesystem\Filesystem;
@@ -245,6 +244,16 @@ final class WizardStepsTest extends TestCase
         self::assertArrayNotHasKey('busy', $clearCache);
     }
 
+    public function testTheUpgradeWizardRefusesAVersionThatIsNotTheNextUpdate(): void
+    {
+        $response = $this->runStep('www/install/step_upgrade/process/process_step4.php', ['current' => '0.0.0', 'next' => '0.0.0']);
+
+        self::assertSame('1', $response['result']);
+        self::assertIsString($response['msg']);
+        self::assertStringStartsWith('0.0.0 is not the next update of ', $response['msg']);
+        self::assertSame($this->platformVersion, $this->db()->fetchOne("SELECT `value` FROM `informations` WHERE `key` = 'version'"));
+    }
+
     public function testTheUpgradeWizardRejectsAnUnknownAction(): void
     {
         self::assertSame(1, $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'drop'])['result']);
@@ -313,13 +322,14 @@ final class WizardStepsTest extends TestCase
 
     public function testTheUpgradeWizardWaitsForARunningUpdate(): void
     {
-        // Held by the application itself, whatever its lock store.
+        // Held through the store the wizard shares with the new kernel.
         $release = new InputStream();
         $holder = new Process(
             [(new PhpExecutableFinder())->find(false) ?: 'php', '-r', sprintf(
-                "require_once 'www/install/steps/functions.php'; echo %s::createForWeb()->getContainer()->get(%s::class)->lock() ? 'locked' : 'busy'; fgets(STDIN);",
-                Kernel::class,
-                UpdateLockerRepositoryInterface::class,
+                "require_once 'www/install/steps/functions.php'; \$lock = %s::getInstance()[%s::CENTREON_LEGACY_LOCK_FACTORY]->createLock(%s); echo \$lock->acquire() ? 'locked' : 'busy'; fgets(STDIN);",
+                LegacyContainer::class,
+                LegacyServiceProvider::class,
+                var_export(SymfonyUpdateLocker::LOCK_NAME, true),
             )],
             dirname(__DIR__, 6),
             null,
