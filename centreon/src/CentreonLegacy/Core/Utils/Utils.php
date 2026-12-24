@@ -185,6 +185,10 @@ class Utils
 
     public function xmlIntoArray($path)
     {
+        if (! is_file($path)) {
+            throw new UnreadableXmlFileException('not a file');
+        }
+
         $useInternalErrors = libxml_use_internal_errors(true);
         libxml_clear_errors();
         try {

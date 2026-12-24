@@ -304,6 +304,26 @@ class InformationTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(['my-widget'], array_keys($information->getAvailableList()));
     }
 
+    public function testGetListKeepsAnInstalledWidgetWhoseConfigurationCannotBeReadInstalled(): void
+    {
+        $this->db->addResultSet('SELECT * FROM widget_models ', [
+            ['widget_model_id' => 7, 'title' => 'Broken', 'version' => '1.0.0', 'is_internal' => 1, 'directory' => 'broken-widget'],
+        ]);
+        $this->container->registerProvider(new ConfigurationDBProvider($this->db));
+        $this->givenWidgets(['broken-widget' => new UnreadableXmlFileException("expected '>'"), 'my-widget' => $this->configuration]);
+        $information = new Information(new Container($this->container), $this->utils);
+
+        $list = $information->getList();
+
+        $this->assertTrue($list['broken-widget']['is_installed']);
+        $this->assertFalse($list['broken-widget']['upgradeable']);
+        $this->assertFalse($list['broken-widget']['source_available']);
+        $this->assertSame('1.0.0', $list['broken-widget']['installed_version']);
+        $this->assertSame(['my-widget'], array_keys($information->getInstallableList()));
+        $this->assertSame([], $information->getUpgradeableList());
+        $this->assertTrue($information->hasWidgetsForInstallation());
+    }
+
     /**
      * @param array<string, array<string, mixed>|string|UnreadableXmlFileException> $configurations what xmlIntoArray returns or throws per widget
      */

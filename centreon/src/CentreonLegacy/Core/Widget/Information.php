@@ -289,10 +289,13 @@ class Information
             if (! isset($widgets[$name])) {
                 $widgets[$name] = $properties;
                 $widgets[$name]['source_available'] = false;
+                $widgets[$name]['is_installed'] = true;
+                $widgets[$name]['upgradeable'] = false;
+                $widgets[$name]['installed_version'] = $properties['version'];
             }
         }
 
-        $this->hasWidgetsForInstallation = count($availableWidgets) > count($installedWidgets);
+        $this->hasWidgetsForInstallation = array_diff_key($availableWidgets, $installedWidgets) !== [];
         $this->cachedWidgetsList = $widgets;
 
         return $widgets;

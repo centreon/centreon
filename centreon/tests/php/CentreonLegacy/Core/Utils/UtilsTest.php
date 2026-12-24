@@ -151,6 +151,31 @@ class UtilsTest extends TestCase
         $this->assertSame([], libxml_get_errors());
     }
 
+    public function testXmlIntoArrayOfADirectoryGivesTheReasonWithoutWarning(): void
+    {
+        $directory = sys_get_temp_dir() . '/' . uniqid('configs', true);
+        mkdir($directory);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        $reason = null;
+        try {
+            $this->service->xmlIntoArray($directory);
+        } catch (UnreadableXmlFileException $exception) {
+            $reason = $exception->getMessage();
+        } finally {
+            restore_error_handler();
+            rmdir($directory);
+        }
+
+        $this->assertSame('not a file', $reason);
+        $this->assertSame([], $warnings);
+    }
+
     /**
      * @return iterable<string, array{bool}>
      */
