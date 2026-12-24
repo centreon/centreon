@@ -41,11 +41,11 @@ $register_providers['EasyVistaRest'] = 14;
   to register a custom provider, create the file:
   /usr/share/centreon/www/modules/centreon-open-tickets/providers/custom_register.conf.php
 
-  write the following structure inside it (use a value above 100 for your provider):
+  write the following structure inside it (use a value above 1000 for your provider):
   <?php
-  $register_providers=['MyCompanyCustomProvider'] = 1000;
+  $register_providers['MyCompanyCustomProvider'] = 1000;
 */
-$customRegisterFile = $centreon_path . 'www/modules/centreon-open-tickets/providers/custom_register.conf.php';
+$customRegisterFile =  __DIR__ . '/custom_register.conf.php';
 if (file_exists($customRegisterFile)) {
   include $customRegisterFile;
 }
