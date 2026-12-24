@@ -344,6 +344,27 @@ final class FlagPollerChangedEventHandlerTest extends TestCase
         self::assertSame([], $pollerRepository->flaggedResources);
     }
 
+    public function testItFlagsThePollersAServiceGroupLeftOrJoinedOnUpdateEachOnce(): void
+    {
+        $pollerRepository = new FakePollerRepository();
+        $handler = new FlagPollerChangedEventHandler($pollerRepository);
+
+        $handler(ServiceGroupEvents::updated(previousPollerIds: [2, 5], pollerIds: [5, 7]));
+
+        self::assertSame([2, 5, 7], $pollerRepository->flaggedPollerIds);
+    }
+
+    public function testItFlagsThePollersOfAnEnabledOrDisabledServiceGroup(): void
+    {
+        $pollerRepository = new FakePollerRepository();
+        $handler = new FlagPollerChangedEventHandler($pollerRepository);
+
+        $handler(ServiceGroupEvents::enabled(pollerIds: [3]));
+        $handler(ServiceGroupEvents::disabled(pollerIds: [4, 6]));
+
+        self::assertSame([3, 4, 6], $pollerRepository->flaggedPollerIds);
+    }
+
     private function createService(bool $hostActivated): Service
     {
         return new Service(

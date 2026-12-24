@@ -30,8 +30,21 @@ final class ServiceTemplatePairNotFoundException extends AggregateNotFoundExcept
     /**
      * @param list<array{hostTemplateId: int, serviceTemplateId: int}> $pairs
      */
-    public function __construct(array $pairs)
+    public function __construct(
+        array $pairs,
+        string $criterion = 'serviceTemplates',
+        string $message = 'One or more service templates are not linked to their host template.',
+    ) {
+        parent::__construct([$criterion => $pairs], $message);
+    }
+
+    /**
+     * Pairs asked to leave a service group that does not hold them.
+     *
+     * @param list<array{hostTemplateId: int, serviceTemplateId: int}> $pairs
+     */
+    public static function notInServiceGroup(array $pairs, string $criterion): self
     {
-        parent::__construct(['serviceTemplates' => $pairs], 'One or more service templates are not linked to their host template.');
+        return new self($pairs, $criterion, 'One or more service templates are not in the service group.');
     }
 }

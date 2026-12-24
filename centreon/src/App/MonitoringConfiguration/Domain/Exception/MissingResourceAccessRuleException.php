@@ -27,8 +27,8 @@ use App\Shared\Domain\Exception\AggregateConflictException;
 
 final class MissingResourceAccessRuleException extends AggregateConflictException
 {
-    public function __construct()
+    public function __construct(string $criterion = 'resourceAccessRuleIds')
     {
-        parent::__construct(['resourceAccessRuleIds' => []], 'A service group needs at least one resource access rule on a Cloud platform.');
+        parent::__construct([$criterion => []], 'A service group needs at least one resource access rule on a Cloud platform.');
     }
 }
