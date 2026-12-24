@@ -25,8 +25,8 @@ namespace CentreonModule\Infrastructure\Source;
 
 final class UnreadableWidgetConfigurationException extends \RuntimeException
 {
-    public static function create(string $configFile, string $reason): self
+    public static function create(string $widget, string $reason): self
     {
-        return new self(sprintf('unreadable %s (%s): %s', WidgetSource::CONFIG_FILE, $configFile, $reason));
+        return new self(sprintf('unreadable %s%s/%s: %s', WidgetSource::PATH, $widget, WidgetSource::CONFIG_FILE, $reason));
     }
 }

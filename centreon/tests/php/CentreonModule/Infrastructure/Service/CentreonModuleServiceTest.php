@@ -193,13 +193,13 @@ class CentreonModuleServiceTest extends TestCase
     public function testUpdateInternalWidgetsReportsAWidgetWithAnUnreadableConfigurationFileWithoutUpdatingIt(): void
     {
         $unreadable = $this->module('grid-map', updated: true);
-        $unreadable->setConfigurationError('unreadable configs.xml (/usr/share/centreon/www/widgets/grid-map/configs.xml): expected \'>\'');
+        $unreadable->setConfigurationError('unreadable www/widgets/grid-map/configs.xml: expected \'>\'');
         $source = $this->createMock(WidgetSource::class);
         $source->method('getList')->willReturn([$unreadable, $this->module('single-metric', updated: true, internal: true)]);
         $source->expects($this->once())->method('update')->with('single-metric')->willReturn($this->module('single-metric', updated: true, internal: true));
 
         $this->assertSame(
-            ['grid-map: unreadable configs.xml (/usr/share/centreon/www/widgets/grid-map/configs.xml): expected \'>\''],
+            ['unreadable www/widgets/grid-map/configs.xml: expected \'>\''],
             $this->service($source, WidgetSource::TYPE)->updateInternalWidgets(),
         );
     }

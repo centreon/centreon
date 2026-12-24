@@ -51,6 +51,27 @@ class WidgetSource extends SourceAbstract
         parent::__construct($services);
     }
 
+    public function install(string $id): ?Module
+    {
+        $this->assertReadable($id);
+
+        return parent::install($id);
+    }
+
+    public function update(string $id): ?Module
+    {
+        $this->assertReadable($id);
+
+        return parent::update($id);
+    }
+
+    public function remove(string $id): void
+    {
+        $this->assertReadable($id);
+
+        parent::remove($id);
+    }
+
     public function initInfo(): void
     {
         $this->info = $this->db
@@ -196,7 +217,13 @@ class WidgetSource extends SourceAbstract
      */
     private function loadConfiguration(string $configFile): \SimpleXMLElement
     {
+        $widget = basename(dirname($configFile));
+        if (! is_readable($configFile)) {
+            throw UnreadableWidgetConfigurationException::create($widget, 'permission denied');
+        }
+
         $useInternalErrors = libxml_use_internal_errors(true);
+        libxml_clear_errors();
         try {
             $xml = simplexml_load_file($configFile);
             $error = libxml_get_errors()[0] ?? null;
@@ -206,18 +233,15 @@ class WidgetSource extends SourceAbstract
         }
 
         if ($xml === false) {
-            throw UnreadableWidgetConfigurationException::create($configFile, $error !== null ? trim($error->message) : 'cannot be loaded');
+            throw UnreadableWidgetConfigurationException::create($widget, $error !== null ? trim($error->message) : 'cannot be loaded');
         }
         if (! isset($xml->title)) {
-            throw UnreadableWidgetConfigurationException::create($configFile, 'no title');
+            throw UnreadableWidgetConfigurationException::create($widget, 'no title');
         }
 
         return $xml;
     }
 
-    /**
-     * Listed with its error rather than failing the whole listing.
-     */
     private function createEntityOrReportUnreadable(string $configFile): Module
     {
         try {
@@ -225,12 +249,11 @@ class WidgetSource extends SourceAbstract
         } catch (UnreadableWidgetConfigurationException $exception) {
             Logger::create(LogChannelEnum::WEB)->error('A widget configuration file cannot be read', ['exception' => $exception]);
 
-            $id = basename(dirname($configFile));
             $entity = new Module();
-            $entity->setId($id);
+            $entity->setId(basename(dirname($configFile)));
             $entity->setPath(dirname($configFile));
             $entity->setType(static::TYPE);
-            $entity->setName(sprintf('%s: %s', $id, $exception->getMessage()));
+            $entity->setName($exception->getMessage());
             $entity->setDescription($exception->getMessage());
             $entity->setAuthor('');
             $entity->setKeywords('');
@@ -239,6 +262,17 @@ class WidgetSource extends SourceAbstract
             $entity->setUpdated($this->loadInstalledVersion($entity));
 
             return $entity;
+        }
+    }
+
+    /**
+     * @throws UnreadableWidgetConfigurationException
+     */
+    private function assertReadable(string $id): void
+    {
+        $error = $this->getDetail($id)?->getConfigurationError();
+        if ($error !== null) {
+            throw new UnreadableWidgetConfigurationException($error);
         }
     }
 

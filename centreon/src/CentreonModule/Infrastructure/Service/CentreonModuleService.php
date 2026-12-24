@@ -205,7 +205,7 @@ class CentreonModuleService
     /**
      * Every installed internal widget, outdated or not: a failure does not stop the others.
      *
-     * @return list<string> the failures, as "<widget>: <reason>"
+     * @return list<string> the failures, as "<widget>: <reason>" or the error of an unreadable configs.xml
      */
     public function updateInternalWidgets(): array
     {
@@ -214,10 +214,10 @@ class CentreonModuleService
         foreach ($widgets as $widget) {
             $configurationError = $widget->getConfigurationError();
             if ($configurationError !== null) {
-                $failures[] = sprintf('%s: %s', $widget->getId(), $configurationError);
+                $failures[] = $configurationError;
                 LoggerUpgrade::create()->error(
                     InstalledVersions::getRootPackage()['pretty_version'],
-                    sprintf('The update of the "%s" widget failed: %s', $widget->getId(), $configurationError)
+                    sprintf('The "%s" widget cannot be read: %s', $widget->getId(), $configurationError)
                 );
 
                 continue;
