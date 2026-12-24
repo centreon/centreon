@@ -47,20 +47,19 @@ describe('Dashboard header actions', () => {
     ).toBe(true);
   });
 
-  it('are visible and framed out of fullscreen', async () => {
+  it('are visible, round and without a frame out of fullscreen', async () => {
     initializeActions({ isEditing: false, isFullscreen: false });
 
     await expectOpacity('1');
 
     const button = screen.getByRole('button', { name: labelAction });
-    const { borderRadius, borderTopStyle, borderTopWidth } =
-      getComputedStyle(button);
+    const { height, width } = button.getBoundingClientRect();
 
-    expect([borderRadius, borderTopStyle, borderTopWidth]).toEqual([
-      '4px',
-      'solid',
-      '1px'
-    ]);
+    expect([width, height]).toEqual([32, 32]);
+    expect(getComputedStyle(button).borderTopWidth).toBe('0px');
+    expect(
+      Number.parseFloat(getComputedStyle(button).borderRadius)
+    ).toBeGreaterThanOrEqual(16);
   });
 
   // Revealed on hover too: synthetic events do not set the :hover state.

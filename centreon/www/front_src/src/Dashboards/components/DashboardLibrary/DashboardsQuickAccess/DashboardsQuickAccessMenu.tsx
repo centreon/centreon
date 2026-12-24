@@ -4,7 +4,7 @@ import { PageLayout } from '@centreon/ui/components';
 
 import { useSetAtom } from 'jotai';
 import { equals } from 'ramda';
-import { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 
 import routeMap from '../../../../reactRoutes/routeMap';
@@ -21,11 +21,13 @@ import { useDashboardsQuickAccess } from './useDashboardsQuickAccess';
 
 type DashboardsQuickAccessMenuProps = {
   buttonClassName?: string;
+  buttonIcon?: ReactNode;
   dashboard?: Dashboard;
 };
 
 const DashboardsQuickAccessMenu = ({
   buttonClassName,
+  buttonIcon,
   dashboard
 }: DashboardsQuickAccessMenuProps): ReactElement => {
   const { dashboards, isLoading, loadMoreRef } = useDashboardsQuickAccess();
@@ -57,6 +59,7 @@ const DashboardsQuickAccessMenu = ({
   return (
     <PageLayout.QuickAccess
       buttonClassName={buttonClassName}
+      buttonIcon={buttonIcon}
       create={createDashboard}
       elements={dashboards}
       goBack={navigateToDashboardLibrary}

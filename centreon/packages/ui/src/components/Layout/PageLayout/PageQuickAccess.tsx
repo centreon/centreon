@@ -2,6 +2,7 @@ import AddIcon from '@mui/icons-material/Add';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { CircularProgress } from '@mui/material';
 
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Menu } from '../..';
@@ -14,6 +15,7 @@ interface NamedEntity {
 
 type Props = {
   buttonClassName?: string;
+  buttonIcon?: ReactNode;
   create?: () => void;
   elements: Array<NamedEntity>;
   goBack: () => void;
@@ -31,6 +33,7 @@ type Props = {
 
 export const PageQuickAccess = ({
   buttonClassName,
+  buttonIcon,
   elements,
   isActive,
   isDisabled,
@@ -45,7 +48,9 @@ export const PageQuickAccess = ({
 
   return (
     <Menu>
-      <Menu.Button className={buttonClassName} data-testid="quickaccess" />
+      <Menu.Button className={buttonClassName} data-testid="quickaccess">
+        {buttonIcon}
+      </Menu.Button>
       <Menu.Items className="[&_.MuiMenu-paper]:mt-1">
         <div
           className="max-h-[50vh] overflow-y-auto"

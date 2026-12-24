@@ -14,16 +14,16 @@ interface Props {
 }
 
 const nameColorClassName = 'text-header-page-title';
-const nameTextClassName = 'font-bold text-xl';
+const nameTextClassName = 'font-bold text-[24px] leading-9';
 const descriptionColorClassName = 'text-header-page-description';
-const descriptionTextClassName = 'text-sm';
+const descriptionTextClassName = 'text-xs';
 const descriptionWidthClassName = 'max-w-105';
 // Shortened before the name when the header lacks room.
 const descriptionShrinkClassName = 'shrink-[1000]';
 
 const TitleSeparator = (): JSX.Element => (
   <Divider
-    className="h-4 self-center border-header-page-border"
+    className="h-5 self-center border-header-page-description"
     orientation="vertical"
   />
 );
@@ -52,7 +52,7 @@ const DashboardTitle = ({
 
   if (isEditable && name) {
     return (
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-4">
         <EditableText
           colorClassName={nameColorClassName}
           dataTestId="dashboard-name"
@@ -79,7 +79,7 @@ const DashboardTitle = ({
   }
 
   return (
-    <div className="flex min-w-0 items-baseline gap-3">
+    <div className="flex min-w-0 items-center gap-4">
       <Typography
         aria-label="page header title"
         className={`truncate ${nameTextClassName} ${nameColorClassName}`}

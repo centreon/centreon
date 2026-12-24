@@ -101,7 +101,7 @@ const EditableText = ({
   return (
     <ButtonBase
       aria-label={value ? `${label}: ${value}` : label}
-      className={`group -ml-2 h-8 min-w-0 cursor-text justify-start gap-1 rounded-sm px-2 hover:bg-action-hover focus-visible:bg-action-hover ${containerClassName}`}
+      className={`group -ml-2 h-9 min-w-0 cursor-text justify-start gap-1 rounded-sm px-2 hover:bg-action-hover focus-visible:bg-action-hover ${containerClassName}`}
       data-testid={`${dataTestId}-edit`}
       onClick={open}
       ref={focusButton}

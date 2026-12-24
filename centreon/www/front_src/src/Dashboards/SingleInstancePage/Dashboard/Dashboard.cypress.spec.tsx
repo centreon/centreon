@@ -876,7 +876,7 @@ describe('Dashboard', () => {
       cy.get('.react-grid-item')
         .eq(3)
         .should('have.css', 'transform', 'matrix(1, 0, 0, 1, 12, 240)');
-      cy.get('.react-grid-item').eq(3).should('have.css', 'width', '598px');
+      cy.get('.react-grid-item').eq(3).should('have.css', 'width', '606px');
 
       cy.get('.react-grid-item').eq(3).should('have.css', 'height', '444px');
       cy.findAllByLabelText(labelSave).eq(0).click();

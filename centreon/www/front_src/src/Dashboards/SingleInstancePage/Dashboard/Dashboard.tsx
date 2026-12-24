@@ -1,12 +1,9 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
 import {
-  FullscreenExit as FullscreenExitIcon,
-  Fullscreen as FullscreenIcon,
   SettingsOutlined as SettingsIcon,
   Share as ShareIcon
 } from '@mui/icons-material';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import { Divider } from '@mui/material';
 
 import { PageLayout, Tooltip } from '@centreon/ui/components';
@@ -32,7 +29,13 @@ import DashboardSaveBlockerModal from './components/DashboardSaveBlockerModal';
 import DashboardTitle from './components/DashboardTitle';
 import DeleteWidgetModal from './components/DeleteWidgetModal';
 import HeaderActions from './components/HeaderActions';
-import HeaderButton, { headerFrameClassName } from './components/HeaderButton';
+import HeaderButton, { headerButtonClassName } from './components/HeaderButton';
+import {
+  FullscreenExitIcon,
+  FullscreenIcon,
+  MenuIcon,
+  RefreshIcon
+} from './components/HeaderIcons';
 import { useCanEditProperties } from './hooks/useCanEditDashboard';
 import useDashboardDetails, { routerParams } from './hooks/useDashboardDetails';
 import { useFullscreen } from './hooks/useFullscreen';
@@ -43,9 +46,13 @@ import {
   labelSettings
 } from './translatedLabels';
 
-// Framed like the other header buttons, whose height it takes.
+// Without a frame and as high as the other header buttons.
 const quickAccessButtonClassName =
-  'min-h-8 min-w-0 rounded-sm border border-solid border-divider px-1 py-0 data-[is-active]:text-primary-main data-[is-active=false]:bg-background-paper data-[is-active=false]:hover:bg-action-hover';
+  'min-h-8 min-w-0 rounded-sm px-2 py-0 data-[is-active]:text-text-primary data-[is-active=false]:hover:bg-action-hover';
+
+// The favorite button, clickable on all of its container, grey when off.
+const favoriteClassName =
+  '[&_button]:size-8 [&_button:not(.MuiIconButton-colorSuccess):not(:disabled)]:text-text-secondary';
 
 const Dashboard = (): ReactElement => {
   const { t } = useTranslation();
@@ -111,13 +118,15 @@ const Dashboard = (): ReactElement => {
 
   return (
     <PageLayout>
-      <PageLayout.Header>
-        <div className="flex items-center justify-between gap-3 border-divider border-b pb-2">
+      <PageLayout.Header className="p-0!">
+        {/* The page title row of the Design System: 48px, then the divider. */}
+        <div className="box-border flex min-h-[49px] items-center justify-between gap-3 border-divider border-b px-4 py-1.5">
           {/* No width of its own: a long name must not widen the page. */}
           <div className="flex w-0 flex-1 items-center gap-3">
             <nav className="shrink-0">
               <DashboardsQuickAccessMenu
                 buttonClassName={quickAccessButtonClassName}
+                buttonIcon={<MenuIcon className="text-base" />}
                 dashboard={dashboard}
               />
             </nav>
@@ -141,7 +150,7 @@ const Dashboard = (): ReactElement => {
             )}
             {!isEditing && (
               <span
-                className={`inline-flex size-8 items-center justify-center ${headerFrameClassName}`}
+                className={`inline-flex items-center justify-center ${headerButtonClassName} ${favoriteClassName}`}
               >
                 <FavoriteAction
                   dashboardId={dashboard?.id as number}
@@ -188,7 +197,7 @@ const Dashboard = (): ReactElement => {
               </HeaderButton>
             )}
             {canEdit && (
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 <AddWidgetButton />
                 {isEditing && (
                   <Divider
@@ -204,7 +213,7 @@ const Dashboard = (): ReactElement => {
           </HeaderActions>
         </div>
       </PageLayout.Header>
-      <PageLayout.Body>
+      <PageLayout.Body className="px-4!">
         <Layout />
       </PageLayout.Body>
       <DashboardConfigModal showRefreshIntervalFields />

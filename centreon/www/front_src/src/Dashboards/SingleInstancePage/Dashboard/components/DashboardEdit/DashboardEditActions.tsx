@@ -1,5 +1,3 @@
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-
 import { Button } from '@centreon/ui/components';
 import { federatedWidgetsAtom } from '@centreon/ui-context';
 
@@ -22,6 +20,7 @@ import {
   labelEditDashboard,
   labelSave
 } from '../../translatedLabels';
+import { EditIcon } from '../HeaderIcons';
 import { useDashboardEditActionsStyles } from './DashboardEditActions.styles';
 
 interface DashboardEditActionsProps {
@@ -100,10 +99,9 @@ const DashboardEditActions = ({
         aria-label={t(labelEditDashboard) as string}
         data-testid="edit_dashboard"
         disabled={!!isFetchingDashboard}
-        icon={<EditOutlinedIcon />}
+        icon={<EditIcon />}
         iconVariant="start"
         onClick={startEditing}
-        size="small"
         variant="primary"
       >
         {t(labelEditDashboard)}
@@ -117,7 +115,6 @@ const DashboardEditActions = ({
         aria-label={t(labelCancel) as string}
         data-testid="cancel_dashboard"
         onClick={cancel}
-        size="small"
         variant="secondary"
       >
         {t(labelCancel)}
@@ -127,7 +124,6 @@ const DashboardEditActions = ({
         data-testid="save_dashboard"
         disabled={!dirty || !isValid}
         onClick={saveAndProceed}
-        size="small"
         variant="primary"
       >
         {t(labelSave)}
