@@ -30,17 +30,15 @@ use PHPUnit\Framework\TestCase;
 final class UpgradeTargetVersionTest extends TestCase
 {
     /**
-     * @return iterable<string, array{string, string, bool, string}>
+     * @return iterable<string, array{string, string, string}>
      */
     public static function provideVersions(): iterable
     {
-        yield 'the platform version, ahead of the legacy scripts' => ['26.11.0', '26.09.1', false, '26.11.0'];
+        yield 'the platform version, ahead of the legacy scripts' => ['26.11.0', '26.09.1', '26.11.0'];
 
-        yield 'a legacy hotfix ahead of the platform version' => ['26.11.0', '26.11.1', false, '26.11.1'];
+        yield 'a legacy hotfix ahead of the platform version' => ['26.11.0', '26.11.1', '26.11.1'];
 
-        yield 'the same version' => ['26.11.0', '26.11.0', false, '26.11.0'];
-
-        yield 'the legacy version while Update-next.php is pending' => ['26.11.0', '26.09.1', true, '26.09.1'];
+        yield 'the same version' => ['26.11.0', '26.11.0', '26.11.0'];
     }
 
     public function testTheLegacyScriptsReachTheirLastPendingVersion(): void
@@ -54,8 +52,8 @@ final class UpgradeTargetVersionTest extends TestCase
     }
 
     #[DataProvider('provideVersions')]
-    public function testResolvesTheVersionReachedByTheUpgrade(string $platformVersion, string $legacyVersion, bool $nextUpdatePending, string $expected): void
+    public function testResolvesTheVersionReachedByTheUpgrade(string $platformVersion, string $legacyVersion, string $expected): void
     {
-        self::assertSame($expected, UpgradeTargetVersion::resolve($platformVersion, $legacyVersion, $nextUpdatePending));
+        self::assertSame($expected, UpgradeTargetVersion::resolve($platformVersion, $legacyVersion));
     }
 }

@@ -661,74 +661,6 @@ const insertResources = (): Cypress.Chainable => {
   return cy.wrap(Promise.all(files.map(insertFixture)));
 };
 
-const prepareUpdateFileForUpgrade = (): Cypress.Chainable => {
-  return cy.getWebVersion().then(({ major_version, minor_version }) => {
-    let targetUpdateFile = `/usr/share/centreon/www/install/php/Update-${major_version}.${minor_version}.php`;
-
-    // Check if the version-specific file already exists
-    return cy
-      .execInContainer({
-        command: `ls ${targetUpdateFile} || echo "File not found"`,
-        name: 'web'
-      })
-      .then((fileCheckResult) => {
-        let targetMinor = minor_version;
-        // If version-specific file already exists, increment minor version for testing purposes (to make sure Update-next.php content is tested)
-        if (!fileCheckResult.output.includes('File not found')) {
-          cy.log(
-            `Version-specific update file already exists in container: ${targetUpdateFile}`
-          );
-          cy.log('Incrementing minor version to test Update-next.php content');
-
-          targetMinor = (Number.parseInt(minor_version, 10) + 1).toString();
-          targetUpdateFile = `/usr/share/centreon/www/install/php/Update-${major_version}.${targetMinor}.php`;
-        }
-        Cypress.expose('upgrade_target_minor_version', targetMinor);
-
-        // If version-specific file does not exist => copy content from Update-next.php
-        return cy
-          .execOnHost(`ls ../../www/install/php/Update-next.php || echo ""`)
-          .then((result) => {
-            const updateNextFile = result.stdout.trim();
-            if (!updateNextFile) {
-              cy.log('Update-next.php file not found');
-              return cy.wrap(null);
-            }
-
-            // Copy the Update-next.php content to container with proper name
-            return cy
-              .copyToContainer({
-                destination: targetUpdateFile,
-                source: updateNextFile,
-                type: CopyToContainerContentType.File
-              })
-              .then(() => {
-                // Check if file was copied successfully
-                return cy
-                  .execInContainer({
-                    command: `ls -la ${targetUpdateFile} || echo "File not found after copy"`,
-                    name: 'web'
-                  })
-                  .then((lsResult) => {
-                    if (lsResult.output.includes('File not found')) {
-                      cy.log(
-                        'WARNING: Copy operation did not create the target file'
-                      );
-                      return cy.wrap(null);
-                    }
-
-                    // Change version in the file
-                    return cy.execInContainer({
-                      command: `sed -i "s/version = '';/version = '${major_version}.${targetMinor}';/g" ${targetUpdateFile}`,
-                      name: 'web'
-                    });
-                  });
-              });
-          });
-      });
-  });
-};
-
 When('administrator updates packages to current version', () => {
   updatePlatformPackages();
 });
@@ -748,58 +680,54 @@ When('a module is outdated', () => {
 });
 
 When('administrator runs the update procedure', () => {
-  prepareUpdateFileForUpgrade().then(() => {
-    cy.visit('/');
+  cy.visit('/');
 
-    cy.wait('@getStep1', { timeout: 60000 }).then(() => {
-      cy.get('.btc.bt_info').should('be.visible').click();
-    });
-
-    cy.wait('@getStep2').then(() => {
-      cy.get('span[style]').each((span) => {
-        cy.wrap(span).should('have.text', 'Loaded');
-      });
-      cy.get('.btc.bt_info').should('be.visible').click();
-    });
-
-    cy.wait('@getStep3');
-    cy.contains('Release notes');
-    // check correct updated version
-    const installedVersion = Cypress.expose('installed_version');
-    cy.log(`installed_version : ${installedVersion}`);
-
-    if (['testing', 'stable'].includes(Cypress.expose('STABILITY'))) {
-      cy.getWebVersion().then(({ major_version, minor_version }) => {
-        const targetMinorVersion =
-          Cypress.expose('upgrade_target_minor_version') || minor_version;
-        cy.contains(
-          `upgraded from version ${installedVersion} to ${major_version}.${targetMinorVersion}`
-        ).should('be.visible');
-      });
-    }
-
-    // button is disabled during 3s in order to read documentation
-    cy.get('#next', { timeout: 15000 }).should('be.enabled').click();
-
-    cy.wait('@generatingCache')
-      .get('span[style]', { timeout: 15000 })
-      .each((span) => {
-        cy.wrap(span).should('have.text', 'OK');
-      });
-    cy.get('.btc.bt_info', { timeout: 15000 }).should('be.visible').click();
-
-    cy.wait('@getStep5');
-    cy.contains('Congratulations');
-
-    // disable statistics if checkbox is available (only on upgrade to new major version)
-    cy.get('body').then((body) => {
-      if (body.find('#send_statistics').length) {
-        cy.get('#send_statistics').uncheck({ force: true });
-      }
-    });
-
-    cy.get('.btc.bt_success').should('be.visible').click();
+  cy.wait('@getStep1', { timeout: 60000 }).then(() => {
+    cy.get('.btc.bt_info').should('be.visible').click();
   });
+
+  cy.wait('@getStep2').then(() => {
+    cy.get('span[style]').each((span) => {
+      cy.wrap(span).should('have.text', 'Loaded');
+    });
+    cy.get('.btc.bt_info').should('be.visible').click();
+  });
+
+  cy.wait('@getStep3');
+  cy.contains('Release notes');
+  // check correct updated version
+  const installedVersion = Cypress.expose('installed_version');
+  cy.log(`installed_version : ${installedVersion}`);
+
+  if (['testing', 'stable'].includes(Cypress.expose('STABILITY'))) {
+    cy.getWebVersion().then(({ major_version, minor_version }) => {
+      cy.contains(
+        `upgraded from version ${installedVersion} to ${major_version}.${minor_version}`
+      ).should('be.visible');
+    });
+  }
+
+  // button is disabled during 3s in order to read documentation
+  cy.get('#next', { timeout: 15000 }).should('be.enabled').click();
+
+  cy.wait('@generatingCache')
+    .get('span[style]', { timeout: 15000 })
+    .each((span) => {
+      cy.wrap(span).should('have.text', 'OK');
+    });
+  cy.get('.btc.bt_info', { timeout: 15000 }).should('be.visible').click();
+
+  cy.wait('@getStep5');
+  cy.contains('Congratulations');
+
+  // disable statistics if checkbox is available (only on upgrade to new major version)
+  cy.get('body').then((body) => {
+    if (body.find('#send_statistics').length) {
+      cy.get('#send_statistics').uncheck({ force: true });
+    }
+  });
+
+  cy.get('.btc.bt_success').should('be.visible').click();
 });
 
 Then(
@@ -832,11 +760,7 @@ Then(
     cy.visit('/');
     if (['testing', 'stable'].includes(Cypress.expose('STABILITY'))) {
       cy.getWebVersion().then(({ major_version, minor_version }) => {
-        const targetMinorVersion =
-          Cypress.expose('upgrade_target_minor_version') || minor_version;
-        cy.contains(`${major_version}.${targetMinorVersion}`).should(
-          'be.visible'
-        );
+        cy.contains(`${major_version}.${minor_version}`).should('be.visible');
       });
     }
     cy.loginByTypeOfUser({

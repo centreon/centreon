@@ -86,14 +86,6 @@ final class GetUpgradeTargetVersionQueryHandlerTest extends TestCase
         self::assertSame('26.12.1', ($this->handler)(new GetUpgradeTargetVersionQuery()));
     }
 
-    public function testKeepsTheVersionOfTheLastLegacyScriptOnADevelopmentBuild(): void
-    {
-        $this->updateScriptFinder->availableUpdates = ['26.04.0', '26.10.0'];
-        $this->updateScriptFinder->nextUpdatePending = true;
-
-        self::assertSame('26.10.0', ($this->handler)(new GetUpgradeTargetVersionQuery()));
-    }
-
     public function testKeepsTheCurrentVersionWithoutTheInstallDirectory(): void
     {
         $this->updateRepository->installDirectoryPresent = false;
