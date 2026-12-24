@@ -23,11 +23,15 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Infrastructure\Legacy;
 
+use App\Shared\Domain\Collection;
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
 use App\Upgrade\Domain\Model\MigrationSet;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Domain\Repository\ModuleRepository;
 use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
+use CentreonModule\Infrastructure\Service\UpdatesFailedException;
 use CentreonModule\Infrastructure\Source\ModuleSource;
 use CentreonModule\ServiceProvider;
 use Doctrine\DBAL\Connection;
@@ -56,8 +60,17 @@ final readonly class LegacyModuleRepository implements ModuleRepository
         /** @var CacheClearer $cacheClearer */
         $cacheClearer = $this->legacyContainer[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER];
 
-        // UpdateCommandHandler clears them once, at the end.
-        $cacheClearer->suspended(static fn (): array => $moduleService->updateAll(ModuleSource::TYPE));
+        try {
+            // UpdateCommandHandler clears them once, at the end.
+            $cacheClearer->suspended(static fn (): array => $moduleService->updateAll(ModuleSource::TYPE));
+        } catch (UpdatesFailedException $exception) {
+            $failures = [];
+            foreach ($exception->failures as $module => $reason) {
+                $failures[] = new ModuleUpdateFailure((string) $module, $reason);
+            }
+
+            throw new ModuleUpdatesFailedException(new Collection($failures, ModuleUpdateFailure::class), $exception);
+        }
     }
 
     /**

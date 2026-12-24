@@ -26,11 +26,16 @@ namespace App\Upgrade\Infrastructure\ApiPlatform\State;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Shared\Application\Command\CommandBus;
+use App\Shared\Domain\Collection;
 use App\Upgrade\Application\Command\UpdateCommand;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Infrastructure\ApiPlatform\Resource\UpdateResource;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
- * @implements ProcessorInterface<UpdateResource, void>
+ * Answers 204 when everything is updated: a Response returned by a processor is sent as it is.
+ *
+ * @implements ProcessorInterface<UpdateResource, UpdateResource|Response>
  */
 final readonly class UpdateProcessor implements ProcessorInterface
 {
@@ -39,8 +44,17 @@ final readonly class UpdateProcessor implements ProcessorInterface
     ) {
     }
 
-    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): void
+    public function process($data, Operation $operation, array $uriVariables = [], array $context = []): UpdateResource|Response
     {
-        $this->commandBus->execute(new UpdateCommand());
+        /** @var Collection<ModuleUpdateFailure> $failures */
+        $failures = $this->commandBus->execute(new UpdateCommand());
+        if ($failures->count() === 0) {
+            return new Response(status: Response::HTTP_NO_CONTENT);
+        }
+
+        return new UpdateResource(array_map(
+            static fn (ModuleUpdateFailure $failure): array => ['module' => $failure->module, 'reason' => $failure->reason],
+            array_values($failures->toArray()),
+        ));
     }
 }
