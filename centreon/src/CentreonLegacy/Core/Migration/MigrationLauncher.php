@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace CentreonLegacy\Core\Migration;
 
 use Adaptation\Log\LoggerUpgrade;
+use App\Upgrade\Infrastructure\Console\MigrateConsoleCommand;
 use CentreonLegacy\Core\Process\PhpConsole;
 use Composer\InstalledVersions;
 use Symfony\Component\Process\Exception\ProcessFailedException;
@@ -49,7 +50,11 @@ class MigrationLauncher
         );
 
         // A wide terminal keeps the rendered exception message on a single line.
-        $process = PhpConsole::process($command, ['COLUMNS' => '1000']);
+        $env = ['COLUMNS' => '1000'];
+        if ($module !== null) {
+            $env[MigrateConsoleCommand::UPDATE_LOCK_HELD_ENV] = '1';
+        }
+        $process = PhpConsole::process($command, $env);
         $process->run();
 
         if (! $process->isSuccessful()) {
