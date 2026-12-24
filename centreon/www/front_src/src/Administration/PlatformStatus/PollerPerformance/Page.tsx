@@ -21,6 +21,7 @@ import Detail from './Detail/Detail';
 import { type PanelTab, usePollerOfUrl } from './hooks/usePollerOfUrl';
 import { usePollerPerformance } from './hooks/usePollerPerformance';
 import Overview from './Overview/Overview';
+import GroupPanel from './Panel/GroupPanel';
 import PollerPanel from './Panel/PollerPanel';
 import { usePanelWidth } from './Panel/usePanelWidth';
 import {
@@ -35,7 +36,9 @@ const Page = (): ReactElement => {
     close,
     isFullView,
     openFullView,
+    openGroup,
     openPanel,
+    parentId,
     pollerId,
     selectTab,
     tab
@@ -52,7 +55,10 @@ const Page = (): ReactElement => {
   const broker = useBrokerStatistics(isBrokerShown ? pollerId : null);
   const { isBeside, ref, resize, width } = usePanelWidth();
   const isPanelOpen =
-    pollerId !== null && !isFullView && !!data && data.pollers.length > 0;
+    (pollerId !== null || parentId !== null) &&
+    !isFullView &&
+    !!data &&
+    data.pollers.length > 0;
 
   // the page may have been open for long
   const pickPoller = (id: number, newTab?: PanelTab): void => {
@@ -90,6 +96,7 @@ const Page = (): ReactElement => {
           broker={broker}
           close={close}
           engine={engine}
+          openGroup={openGroup}
           performance={data}
           periodState={periodState}
           pollerId={pollerId}
@@ -109,6 +116,7 @@ const Page = (): ReactElement => {
           </Alert>
         )}
         <Overview
+          openGroup={openGroup}
           performance={data}
           selectedPollerId={pollerId}
           selectPoller={pickPoller}
@@ -159,7 +167,17 @@ const Page = (): ReactElement => {
           </div>
         </PageLayout.Body>
       </PageLayout>
-      {isPanelOpen && (
+      {isPanelOpen && parentId !== null && (
+        <GroupPanel
+          close={close}
+          parentId={parentId}
+          performance={data}
+          resize={resize}
+          selectPoller={pickPoller}
+          width={width}
+        />
+      )}
+      {isPanelOpen && pollerId !== null && (
         <PollerPanel
           broker={broker}
           close={close}

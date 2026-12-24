@@ -30,6 +30,7 @@ interface Props {
   broker: ReturnType<typeof useBrokerStatistics>;
   close: () => void;
   engine: ReturnType<typeof useEngineStatistics>;
+  openGroup: (parentId: number) => void;
   performance: PollerPerformance;
   periodState: ReturnType<typeof usePeriod>;
   pollerId: number;
@@ -42,6 +43,7 @@ const Detail = ({
   broker,
   close,
   engine,
+  openGroup,
   performance,
   periodState,
   pollerId,
@@ -85,6 +87,8 @@ const Detail = ({
           <SeeAlso current="performance" poller={poller} />
           <BrokerMap
             {...dataFlow}
+            detailedPollerId={pollerId}
+            openGroup={openGroup}
             pollers={performance.pollers}
             selectPoller={selectPoller}
           />

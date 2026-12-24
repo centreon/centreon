@@ -1,0 +1,244 @@
+import { groupBy } from 'ramda';
+
+import { getHealth, hasProblem } from '../health';
+import type {
+  DataFlow,
+  MapLink,
+  MapNode,
+  NodeKind,
+  PollerActivity
+} from '../models';
+
+export interface ShownNode extends Omit<MapNode, 'kind'> {
+  // of several pollers drawn as one
+  group?: {
+    // the poller they send to, null when it is not known
+    parentId: number | null;
+    parentName?: string;
+    problems: number;
+    total: number;
+  };
+  // `pollers`: a group; `remote`: a poller that others send to
+  kind: NodeKind | 'pollers' | 'remote';
+}
+
+export interface ShownDataFlow {
+  links: Array<MapLink>;
+  nodes: Array<ShownNode>;
+}
+
+interface Props extends DataFlow {
+  // whose brokers show one by one
+  detailedPollerIds: Array<number>;
+  pollers: Array<PollerActivity>;
+  selectedPollerId: number | null;
+}
+
+// up to there, everything shows
+const maxDetailedPollers = 10;
+// the pollers that send to the same place, before they are grouped
+const maxSiblings = 5;
+// those with a problem that stay out of the groups
+const maxProblems = 8;
+
+const severities = ['down', 'waiting', 'unknown', 'established'];
+
+// Several links as one, in the state most of them are in, the worst when even.
+const mergeLinks = (
+  links: Array<MapLink>,
+  source: string,
+  target: string
+): MapLink => {
+  const byHealth = groupBy(getHealth, links);
+  const [{ state }] = severities
+    .flatMap((health) => {
+      const same = byHealth[health as keyof typeof byHealth];
+
+      return same ? [same] : [];
+    })
+    .reduce((most, same) => (same.length > most.length ? same : most));
+  const sum = (values: Array<number | null>): number | null => {
+    const known = values.filter((value) => value !== null);
+
+    return known.length === 0
+      ? null
+      : known.reduce((total, value) => total + value, 0);
+  };
+
+  return {
+    eventsPerSecond: sum(links.map(({ eventsPerSecond }) => eventsPerSecond)),
+    isEncrypted: links.every(({ isEncrypted }) => isEncrypted),
+    name: links[0].name,
+    queuedEvents: sum(links.map(({ queuedEvents }) => queuedEvents)),
+    source,
+    state,
+    target
+  };
+};
+
+// Draws the links again between what the nodes became, without those inside.
+const moveLinks = (
+  links: Array<MapLink>,
+  getNewId: (id: string) => string
+): Array<MapLink> => {
+  const pairs = new Map<string, Array<MapLink>>();
+  for (const link of links) {
+    const source = getNewId(link.source);
+    const target = getNewId(link.target);
+    if (source !== target) {
+      const key = JSON.stringify([source, target]);
+      pairs.set(key, [...(pairs.get(key) ?? []), link]);
+    }
+  }
+
+  return [...pairs.values()].flatMap((pair) => {
+    const source = getNewId(pair[0].source);
+    const target = getNewId(pair[0].target);
+
+    // untouched: two links between the same brokers stay two
+    return source === pair[0].source && target === pair[0].target
+      ? pair
+      : [mergeLinks(pair, source, target)];
+  });
+};
+
+// A map that stays readable with hundreds of pollers: a card for each poller
+// but the central, then a card for those that send to the same place. Those
+// with a problem and the selected one stay out of the groups.
+export const simplify = ({
+  detailedPollerIds,
+  links,
+  nodes,
+  pollers,
+  selectedPollerId
+}: Props): ShownDataFlow => {
+  const drawnPollerIds = new Set(
+    nodes.flatMap(({ pollerId }) => (pollerId === null ? [] : [pollerId]))
+  );
+  if (drawnPollerIds.size <= maxDetailedPollers) {
+    return { links, nodes };
+  }
+
+  const pollersById = new Map(pollers.map((poller) => [poller.id, poller]));
+  const isReduced = (pollerId: number | null): pollerId is number =>
+    pollerId !== null &&
+    pollersById.has(pollerId) &&
+    !detailedPollerIds.includes(pollerId);
+  const toCardId = (pollerId: number): string => `poller-${pollerId}`;
+
+  const newIds = new Map<string, string>();
+  for (const { id, pollerId } of nodes) {
+    newIds.set(id, isReduced(pollerId) ? toCardId(pollerId) : id);
+  }
+  // the database or the graphs of a single poller go in its card
+  const neighbours = new Map<string, Set<string>>();
+  for (const { source, target } of links) {
+    neighbours.set(
+      target,
+      (neighbours.get(target) ?? new Set()).add(newIds.get(source) ?? source)
+    );
+    neighbours.set(
+      source,
+      (neighbours.get(source) ?? new Set()).add(newIds.get(target) ?? target)
+    );
+  }
+  for (const { id, pollerId } of nodes) {
+    const [only, ...others] = neighbours.get(id) ?? [];
+    if (
+      pollerId === null &&
+      others.length === 0 &&
+      only?.startsWith('poller-')
+    ) {
+      newIds.set(id, only);
+    }
+  }
+  const getCardId = (id: string): string => newIds.get(id) ?? id;
+  const cardLinks = moveLinks(links, getCardId);
+
+  const nodesByPoller = groupBy(
+    ({ pollerId }) => String(pollerId),
+    nodes.filter(({ pollerId }) => isReduced(pollerId))
+  );
+  const receivers = new Set(cardLinks.map(({ target }) => target));
+  const cards = Object.values(nodesByPoller).flatMap(
+    (own): Array<ShownNode> => {
+      const pollerId = own?.[0].pollerId ?? null;
+      const poller = pollerId === null ? undefined : pollersById.get(pollerId);
+      if (!own || !poller) {
+        return [];
+      }
+      const id = toCardId(poller.id);
+
+      return [
+        {
+          failure: own.find(({ failure }) => failure !== null)?.failure ?? null,
+          id,
+          isOutdated: own.some(({ isOutdated }) => isOutdated),
+          kind: receivers.has(id) ? 'remote' : 'engine',
+          name: own.length === 1 ? own[0].name : poller.name,
+          pollerId: poller.id
+        }
+      ];
+    }
+  );
+
+  const targets = groupBy(({ source }) => source, cardLinks);
+  const siblings = groupBy(
+    ({ id }) => targets[id]?.[0].target ?? '',
+    cards.filter(
+      ({ id, kind, pollerId }) =>
+        kind === 'engine' &&
+        pollerId !== selectedPollerId &&
+        (targets[id]?.length ?? 0) <= 1
+    )
+  );
+  const owners = new Map(
+    [...nodes, ...cards].map(({ id, pollerId }) => [id, pollerId])
+  );
+  const problemIds = new Set(
+    pollers
+      .filter((poller) => hasProblem({ links, nodes }, poller))
+      .map(({ id }) => toCardId(id))
+  );
+
+  const groupIds = new Map<string, string>();
+  const groups: Array<ShownNode> = [];
+  let shownProblems = 0;
+  for (const [target, members = []] of Object.entries(siblings)) {
+    const problems = members.filter(({ id }) => problemIds.has(id));
+    const alone = problems.slice(0, maxProblems - shownProblems);
+    const grouped = members.filter((member) => !alone.includes(member));
+    if (members.length > maxSiblings && grouped.length > 1) {
+      shownProblems += alone.length;
+      const id = `pollers-${target}`;
+      for (const member of grouped) {
+        groupIds.set(member.id, id);
+      }
+      const parentId = owners.get(target) ?? null;
+      groups.push({
+        failure: null,
+        group: {
+          parentId,
+          parentName:
+            parentId === null ? undefined : pollersById.get(parentId)?.name,
+          problems: problems.length - alone.length,
+          total: grouped.length
+        },
+        id,
+        isOutdated: false,
+        kind: 'pollers',
+        name: '',
+        pollerId: null
+      });
+    }
+  }
+
+  return {
+    links: moveLinks(cardLinks, (id) => groupIds.get(id) ?? id),
+    nodes: [
+      ...nodes.filter(({ id }) => getCardId(id) === id),
+      ...cards.filter(({ id }) => !groupIds.has(id)),
+      ...groups
+    ]
+  };
+};

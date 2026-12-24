@@ -20795,3 +20795,39 @@ msgstr "See also"
 #: centreon/www/install/front_translate.php
 msgid "Sends to"
 msgstr "Sends to"
+
+#: centreon/www/install/front_translate.php
+msgid "No poller matches your search."
+msgstr "No poller matches your search."
+
+#: centreon/www/install/front_translate.php
+msgid "No problem"
+msgstr "No problem"
+
+#: centreon/www/install/front_translate.php
+msgid "Pollers that send to {{name}}"
+msgstr "Pollers that send to {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Search by poller or remote server"
+msgstr "Search by poller or remote server"
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to {{name}}"
+msgstr "Sends to {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the list: {{name}}"
+msgstr "Show the list: {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{start}}-{{end}} of {{total}}"
+msgstr "{{start}}-{{end}} of {{total}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{total}} pollers"
+msgstr "{{total}} pollers"
+
+#: centreon/www/install/front_translate.php
+msgid "{{total}} with a problem"
+msgstr "{{total}} with a problem"

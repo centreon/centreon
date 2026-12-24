@@ -8,6 +8,7 @@ import {
 } from '../../BrokerStatistics/translatedLabels';
 import KeyFigure from '../../components/KeyFigure';
 import { useFormat } from '../../hooks/useFormat';
+import { useRollingNumber } from '../../hooks/useRollingNumber';
 import { getLinkFigures } from '../health';
 import { useSeconds } from '../hooks/useSeconds';
 import type { PollerPerformance } from '../models';
@@ -30,6 +31,14 @@ const Summary = ({
   const latencies = pollers.flatMap(({ serviceCheckLatency }) =>
     serviceCheckLatency === null ? [] : [serviceCheckLatency]
   );
+  const rolling = {
+    latency: useRollingNumber(
+      latencies.length === 0 ? null : Math.max(...latencies)
+    ),
+    notEstablished: useRollingNumber(notEstablished) ?? 0,
+    queuedEvents: useRollingNumber(queuedEvents) ?? 0,
+    running: useRollingNumber(running) ?? 0
+  };
 
   return (
     <dl className="m-0 grid grid-cols-2 gap-4 @3xl:grid-cols-4">
@@ -38,7 +47,7 @@ const Summary = ({
         label={t(labelPollersRunning)}
         value={t(labelCountOutOfTotal, {
           total: pollers.length,
-          value: running
+          value: Math.round(rolling.running)
         })}
       />
       <KeyFigure
@@ -47,18 +56,19 @@ const Summary = ({
         value={
           known === 0
             ? '-'
-            : t(labelCountOutOfTotal, { total: known, value: notEstablished })
+            : t(labelCountOutOfTotal, {
+                total: known,
+                value: Math.round(rolling.notEstablished)
+              })
         }
       />
       <KeyFigure
         label={t(labelEventsInQueue)}
-        value={known === 0 ? '-' : toNumber(queuedEvents)}
+        value={known === 0 ? '-' : toNumber(Math.round(rolling.queuedEvents))}
       />
       <KeyFigure
         label={t(labelHighestServiceLatency)}
-        value={toSeconds(
-          latencies.length === 0 ? null : Math.max(...latencies)
-        )}
+        value={toSeconds(rolling.latency)}
       />
     </dl>
   );

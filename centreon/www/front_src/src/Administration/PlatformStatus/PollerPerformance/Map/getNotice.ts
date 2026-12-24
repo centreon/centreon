@@ -15,7 +15,10 @@ const failures: Record<NodeFailure, string> = {
 };
 
 // Why the statistics of a node do not tell the state of its links, null when they do.
-export const getNotice = ({ failure, isOutdated }: MapNode): string | null => {
+export const getNotice = ({
+  failure,
+  isOutdated
+}: Pick<MapNode, 'failure' | 'isOutdated'>): string | null => {
   if (failure !== null) {
     return failures[failure];
   }

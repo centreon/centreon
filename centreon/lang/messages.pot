@@ -22319,3 +22319,39 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "Sends to"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "No poller matches your search."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "No problem"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Pollers that send to {{name}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Search by poller or remote server"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to {{name}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Show the list: {{name}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{start}}-{{end}} of {{total}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{total}} pollers"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{total}} with a problem"
+msgstr ""

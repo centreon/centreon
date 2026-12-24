@@ -7,6 +7,7 @@ import PollersTable from './PollersTable';
 import Summary from './Summary';
 
 interface Props {
+  openGroup: (parentId: number) => void;
   performance: PollerPerformance;
   selectPoller: (id: number, tab?: PanelTab) => void;
   selectedPollerId: number | null;
@@ -14,6 +15,7 @@ interface Props {
 
 // The whole platform: its health, where the data goes, and each poller.
 const Overview = ({
+  openGroup,
   performance,
   selectPoller,
   selectedPollerId
@@ -23,6 +25,7 @@ const Overview = ({
     <BrokerMap
       links={performance.links}
       nodes={performance.nodes}
+      openGroup={openGroup}
       pollers={performance.pollers}
       selectedPollerId={selectedPollerId}
       selectPoller={selectPoller}

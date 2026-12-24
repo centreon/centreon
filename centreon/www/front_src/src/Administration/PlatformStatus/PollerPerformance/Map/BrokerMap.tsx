@@ -22,8 +22,13 @@ import LinksTable from './LinksTable';
 import { getLayout, nodeSize } from './layout';
 import MapLinkLine from './MapLinkLine';
 import MapNodeCard from './MapNodeCard';
+import { simplify } from './simplify';
 
 interface Props extends DataFlow {
+  // whose brokers show one by one, as those of the central
+  detailedPollerId?: number;
+  // shows the pollers drawn as one, by the poller they send to
+  openGroup: (parentId: number) => void;
   pollers: Array<PollerActivity>;
   // when a node leads to the detail of its poller
   selectPoller?: (id: number, tab: PanelTab) => void;
@@ -38,8 +43,10 @@ const arrowLength = 10;
 const padding = 24;
 
 const BrokerMap = ({
-  links,
-  nodes,
+  detailedPollerId,
+  links: allLinks,
+  nodes: allNodes,
+  openGroup,
   pollers,
   selectPoller,
   selectedPollerId = null
@@ -49,6 +56,19 @@ const BrokerMap = ({
   const isMotionReduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const { links, nodes } = useMemo(
+    () =>
+      simplify({
+        detailedPollerIds: pollers
+          .filter(({ id, isLocal }) => isLocal || id === detailedPollerId)
+          .map(({ id }) => id),
+        links: allLinks,
+        nodes: allNodes,
+        pollers,
+        selectedPollerId
+      }),
+    [allLinks, allNodes, detailedPollerId, pollers, selectedPollerId]
+  );
   const { height, positions, width } = useMemo(
     () => getLayout({ links, nodes }),
     [links, nodes]
@@ -200,6 +220,7 @@ const BrokerMap = ({
                   isSelected={selectedIds.includes(node.id)}
                   key={node.id}
                   node={node}
+                  openGroup={openGroup}
                   poller={pollers.find(({ id }) => id === node.pollerId)}
                   position={positions[node.id]}
                   selectPoller={
@@ -236,7 +257,7 @@ const BrokerMap = ({
                 ))}
             </div>
           </div>
-          <LinksTable links={links} nodes={nodes} />
+          <LinksTable links={allLinks} nodes={allNodes} />
         </>
       )}
     </section>

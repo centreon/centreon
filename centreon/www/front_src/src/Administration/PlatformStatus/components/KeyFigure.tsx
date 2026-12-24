@@ -17,7 +17,7 @@ const KeyFigure = ({
     className={`flex flex-col gap-1 rounded-lg border border-solid border-divider border-l-4 bg-background-paper p-4 ${isProblem ? 'border-l-error-main' : 'border-l-success-main'}`}
   >
     <dt className="text-sm text-text-secondary">{label}</dt>
-    <dd className="m-0 text-2xl font-medium">{value}</dd>
+    <dd className="m-0 text-2xl font-medium tabular-nums">{value}</dd>
   </div>
 );
 

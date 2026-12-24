@@ -1,7 +1,8 @@
 import { groupBy } from 'ramda';
 
-import type { DataFlow, MapLink, MapNode } from '../models';
+import type { MapLink } from '../models';
 import type { Point } from './curve';
+import type { ShownDataFlow, ShownNode } from './simplify';
 
 export const nodeSize = { height: 60, width: 220 };
 const gap = { x: 190, y: 20 };
@@ -14,7 +15,7 @@ export interface Layout {
 }
 
 // How many links the data goes through before it reaches each node, at most.
-const getColumns = ({ links, nodes }: DataFlow): Map<string, number> => {
+const getColumns = ({ links, nodes }: ShownDataFlow): Map<string, number> => {
   const sources = groupBy(({ target }) => target, links);
   const targets = groupBy(({ source }) => source, links);
   const columns = new Map<string, number>();
@@ -53,7 +54,7 @@ const getColumns = ({ links, nodes }: DataFlow): Map<string, number> => {
 
 // The mean row of what sends to a node: nodes in that order cross fewer links.
 const getMeanRow = (
-  { id }: MapNode,
+  { id }: ShownNode,
   links: Array<MapLink>,
   rows: Map<string, number>
 ): number => {
@@ -67,7 +68,7 @@ const getMeanRow = (
 };
 
 // A column for each step of the data, from left to right.
-export const getLayout = (dataFlow: DataFlow): Layout => {
+export const getLayout = (dataFlow: ShownDataFlow): Layout => {
   const { links, nodes } = dataFlow;
   const columnOf = getColumns(dataFlow);
   const columnCount = Math.max(0, ...columnOf.values()) + 1;

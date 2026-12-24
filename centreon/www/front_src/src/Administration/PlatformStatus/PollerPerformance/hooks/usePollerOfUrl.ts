@@ -10,8 +10,12 @@ interface PollerOfUrl {
   // the page on this poller alone, instead of the panel
   isFullView: boolean;
   openFullView: (id: number) => void;
+  // the pollers that send to this one, 0 when it is not known
+  openGroup: (parentId: number) => void;
   // in the panel, on the tab already open unless one is given
   openPanel: (id: number, tab?: PanelTab) => void;
+  // null when no group is open
+  parentId: number | null;
   // null when no poller is picked
   pollerId: number | null;
   selectTab: (tab: PanelTab) => void;
@@ -43,6 +47,7 @@ export const usePollerOfUrl = (): PollerOfUrl => {
   };
   const id = Number(parameters.get('poller'));
   const pollerId = Number.isInteger(id) && id > 0 ? id : null;
+  const sendsTo = parameters.get('sendsTo') ?? '';
   const tab =
     panelTabs.find((name) => name === parameters.get('tab')) ?? 'engine';
 
@@ -59,7 +64,10 @@ export const usePollerOfUrl = (): PollerOfUrl => {
     isFullView: pollerId !== null && parameters.get('view') === 'full',
     openFullView: (newId) =>
       setParameters({ poller: String(newId), view: 'full' }),
+    openGroup: (newParentId) => setParameters({ sendsTo: String(newParentId) }),
     openPanel: (newId, newTab = tab) => setParameters(toPanel(newId, newTab)),
+    parentId:
+      pollerId === null && /^\d+$/.test(sendsTo) ? Number(sendsTo) : null,
     pollerId,
     selectTab: (newTab) => {
       if (pollerId !== null) {
