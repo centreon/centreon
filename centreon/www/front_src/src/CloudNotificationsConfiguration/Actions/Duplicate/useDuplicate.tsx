@@ -2,19 +2,12 @@
 // TODO: re-enable type-check after fixing this file
 import { useQueryClient } from '@tanstack/react-query';
 import { useAtom, useSetAtom } from 'jotai';
-import { useTranslation } from 'react-i18next';
 
 import {
   duplicatedNotificationAtom,
-  isDuplicateDialogOpenAtom,
-  isPanelOpenAtom
+  isDuplicateDialogOpenAtom
 } from '../../atom';
 import { NotificationType } from '../../Panel/models';
-import {
-  labelFailedToDuplicateNotification,
-  labelNotificationDuplicated
-} from '../../translatedLabels';
-import useDuplicateRequest from '../api/useDuplicateRequest';
 
 interface UseDeleteState {
   closeDialog: () => void;
@@ -26,30 +19,16 @@ interface UseDeleteState {
     notification?: NotificationType | Record<string, unknown>;
   }) => void;
   isDialogOpen: boolean;
-  isNotificationLoaded: boolean;
   openDialog: () => void;
-  submit: (
-    values: unknown,
-    {
-      setSubmitting,
-      resetForm
-    }: {
-      resetForm: (nextState?: unknown) => void;
-      setSubmitting: (isSubmitting: boolean) => void;
-    }
-  ) => Promise<void>;
 }
 
 const useDuplicate = (): UseDeleteState => {
-  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useAtom(isDuplicateDialogOpenAtom);
-  const [notification, setNotification] = useAtom(duplicatedNotificationAtom);
-  const setIsPanelOpen = useSetAtom(isPanelOpenAtom);
+  const setNotification = useSetAtom(duplicatedNotificationAtom);
 
   const openDialog = (): void => setIsDialogOpen(true);
   const closeDialog = (): void => setIsDialogOpen(false);
-  const closePanel = (): void => setIsPanelOpen(false);
 
   const duplicateItem = ({
     id,
@@ -68,26 +47,11 @@ const useDuplicate = (): UseDeleteState => {
     setIsDialogOpen(true);
   };
 
-  const onSettled = (): void => {
-    closeDialog();
-    closePanel();
-  };
-
-  const { isNotificationLoaded, submit } = useDuplicateRequest({
-    labelFailed: t(labelFailedToDuplicateNotification),
-    labelSuccess: t(labelNotificationDuplicated),
-    notificationId: notification?.id,
-    onSettled,
-    payload: notification?.notification
-  });
-
   return {
     closeDialog,
     duplicateItem,
     isDialogOpen,
-    isNotificationLoaded,
-    openDialog,
-    submit
+    openDialog
   };
 };
 

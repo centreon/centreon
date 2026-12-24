@@ -11,9 +11,15 @@ import {
 import NotificationName from './NotificationName';
 import useDuplicate from './useDuplicate';
 
-const DuplicateConfirmationDialog = (): JSX.Element => {
+interface Props {
+  isNotificationLoaded: boolean;
+}
+
+const DuplicateConfirmationDialog = ({
+  isNotificationLoaded
+}: Props): JSX.Element => {
   const { t } = useTranslation();
-  const { closeDialog, isDialogOpen, isNotificationLoaded } = useDuplicate();
+  const { closeDialog, isDialogOpen } = useDuplicate();
 
   const { isSubmitting, isValid, dirty, submitForm } =
     useFormikContext<FormikValues>();

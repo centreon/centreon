@@ -71,7 +71,7 @@ const initialize = (): void => {
   render(
     <Provider store={createStore()}>
       <TestQueryProvider>
-        <SnackbarProvider>
+        <SnackbarProvider maxSnackbars={10}>
           <div>
             {renderRowActions(1)}
             {renderRowActions(2)}
@@ -176,9 +176,8 @@ describe('Duplicate a notification rule', () => {
 
     await openDialog(0);
 
-    expect(
-      (await screen.findAllByText('Rule unavailable')).length
-    ).toBeGreaterThan(0);
+    // Told once, whatever the number of rows
+    expect(await screen.findAllByText('Rule unavailable')).toHaveLength(1);
     expect(getConfirmButton()).toBeDisabled();
 
     await closeDialog();
