@@ -246,8 +246,9 @@ class ServiceNowProvider extends AbstractProvider
             . ($this->getFormValue('server_address') ?: self::DEFAULT_SERVER_ADDRESS) . '" />';
         $create_endpoint_html = '<input size="50" name="create_endpoint" type="text" value="'
             . ($this->getFormValue('create_endpoint') ?: self::DEFAULT_CREATE_ENDPOINT) . '" />';
+        $closeState = $this->getFormValue('close_state');
         $close_state_html = '<input size="50" name="close_state" type="text" value="'
-            . ($this->getFormValue('close_state') ?: '7') . '" />';
+            . ($closeState !== '' ? $closeState : '7') . '" />';
         $close_code_html = '<input size="50" name="close_code" type="text" value="'
             . $this->getFormValue('close_code') . '" />';
         $close_notes_html = '<input size="50" name="close_notes" type="text" value="'
@@ -928,8 +929,9 @@ class ServiceNowProvider extends AbstractProvider
     protected function closeTicketServiceNow($params, $accessToken): void
     {
         $sysId = preg_replace('/^.*_/', '', (string) $params['ticket_id']);
+        $closeState = $this->getFormValue('close_state', false);
         $data = [
-            'state' => $this->getFormValue('close_state', false) ?: '7',
+            'state' => $closeState !== '' ? $closeState : '7',
             'close_notes' => $this->getFormValue('close_notes', false) ?: 'Closed by Centreon',
         ];
         $closeCode = $this->getFormValue('close_code', false);
