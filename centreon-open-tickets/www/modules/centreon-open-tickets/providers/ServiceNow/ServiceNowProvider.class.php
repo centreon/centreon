@@ -22,6 +22,7 @@
 /**
  * @phpstan-type TokenInfo array{
  *     instance: string,
+ *     server_address: string,
  *     client_id: string,
  *     client_secret: string,
  *     username: string,
@@ -30,6 +31,8 @@
  *     proxy_port: string,
  *     proxy_username: string,
  *     proxy_password: string,
+ *     peer_verify: bool,
+ *     ca_cert_path: string,
  * }
  */
 class ServiceNowProvider extends AbstractProvider
@@ -50,11 +53,32 @@ class ServiceNowProvider extends AbstractProvider
     public const ARG_ASSIGNED_TO = 7;
     public const ARG_ASSIGNMENT_GROUP = 8;
     public const ARG_SEVERITY = 9;
+    public const ARG_DESCRIPTION = 11;
+    public const DEFAULT_SERVER_ADDRESS = 'service-now.com';
+    public const DEFAULT_CREATE_ENDPOINT = '/api/now/v1/table/incident';
+
+    /** Default url parameters of the requests getting the lists, they can be changed in the rule */
+    public const DEFAULT_LIST_PARAMS = [
+        'params_impact' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHtask^elementSTARTSWITHimpact^inactive=false',
+        'params_urgency' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHincident^elementSTARTSWITHurgency^inactive=false',
+        'params_severity' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHincident^elementSTARTSWITHseverity^inactive=false',
+        'params_category' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHincident^elementSTARTSWITHcategory^inactive=false',
+        'params_subcategory' => 'sysparm_fields=value,label,inactive'
+            . '&sysparm_query=nameSTARTSWITHincident^elementSTARTSWITHsubcategory^inactive=false',
+        'params_assignment_group' => 'sysparm_fields=sys_id,active,name&sysparm_query=active=true',
+        'params_assigned_to' => 'sysparm_fields=sys_id,active,name&sysparm_query=active=true',
+    ];
 
     protected $proxy_enabled = 1;
 
+    protected $close_advanced = 1;
+
     /** @var array<int, string> */
-    protected $internal_arg_name = [self::ARG_SHORT_DESCRIPTION => 'ShortDescription', self::ARG_COMMENTS => 'Comments', self::ARG_IMPACT => 'Impact', self::ARG_URGENCY => 'Urgency', self::ARG_CATEGORY => 'Category', self::ARG_SEVERITY => 'Severity', self::ARG_SUBCATEGORY => 'Subcategory', self::ARG_ASSIGNED_TO => 'AssignedTo', self::ARG_ASSIGNMENT_GROUP => 'AssignmentGroup'];
+    protected $internal_arg_name = [self::ARG_SHORT_DESCRIPTION => 'ShortDescription', self::ARG_COMMENTS => 'Comments', self::ARG_IMPACT => 'Impact', self::ARG_URGENCY => 'Urgency', self::ARG_CATEGORY => 'Category', self::ARG_SEVERITY => 'Severity', self::ARG_SUBCATEGORY => 'Subcategory', self::ARG_ASSIGNED_TO => 'AssignedTo', self::ARG_ASSIGNMENT_GROUP => 'AssignmentGroup', self::ARG_DESCRIPTION => 'Description'];
 
     /**
      * Validate the popup for submit a ticket
@@ -72,6 +96,8 @@ class ServiceNowProvider extends AbstractProvider
      * Test the service
      *
      * @param TokenInfo $info The post information from webservice
+     *
+     * @throws Exception if an argument is missing or if the authentication fails
      * @return bool
      */
     public static function test($info)
@@ -87,24 +113,57 @@ class ServiceNowProvider extends AbstractProvider
             throw new Exception('Missing arguments.');
         }
 
-        try {
-            $tokens = self::getAccessToken(
-                [
-                    'instance' => $info['instance'],
-                    'client_id' => $info['clientId'],
-                    'client_secret' => $info['clientSecret'],
-                    'username' => $info['username'],
-                    'password' => $info['password'],
-                    'proxy_address' => $info['proxyAddress'],
-                    'proxy_port' => $info['proxyPort'],
-                    'proxy_username' => $info['proxyUsername'],
-                    'proxy_password' => $info['proxyPassword'],
-                ]
-            );
+        // Errors are not caught here so that the user knows why the test failed
+        self::getAccessToken([
+            'instance' => $info['instance'],
+            'server_address' => $info['serverAddress'] ?? self::DEFAULT_SERVER_ADDRESS,
+            'client_id' => $info['clientId'],
+            'client_secret' => $info['clientSecret'],
+            'username' => $info['username'],
+            'password' => $info['password'],
+            'proxy_address' => $info['proxyAddress'],
+            'proxy_port' => $info['proxyPort'],
+            'proxy_username' => $info['proxyUsername'],
+            'proxy_password' => $info['proxyPassword'],
+            'peer_verify' => $info['peerVerify'] ?? true,
+            'ca_cert_path' => $info['caCertPath'] ?? '',
+        ]);
 
-            return true;
-        } catch (Exception $e) {
-            return false;
+        return true;
+    }
+
+    /**
+     * The ticket value is "number_sysid" (or only "sysid" for older tickets), the url needs the sysid
+     *
+     * @param int|string $ticket_id
+     * @param array<mixed> $data
+     * @return false|string
+     */
+    public function getUrl($ticket_id, $data)
+    {
+        return parent::getUrl(preg_replace('/^.*_/', '', (string) $ticket_id), $data);
+    }
+
+    /**
+     * Close the tickets in ServiceNow if the option is enabled
+     *
+     * @param array<mixed> $tickets
+     * @return void
+     */
+    public function closeTicket(&$tickets): void
+    {
+        if ($this->doCloseTicket()) {
+            foreach ($tickets as $k => $v) {
+                try {
+                    $this->callServiceNow('closeTicketServiceNow', ['ticket_id' => $k]);
+                    $tickets[$k]['status'] = 2;
+                } catch (Exception $e) {
+                    $tickets[$k]['status'] = -1;
+                    $tickets[$k]['msg_error'] = $e->getMessage();
+                }
+            }
+        } else {
+            parent::closeTicket($tickets);
         }
     }
 
@@ -113,6 +172,15 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function setDefaultValueExtra()
     {
+        $this->default_data['server_address'] = self::DEFAULT_SERVER_ADDRESS;
+        $this->default_data['create_endpoint'] = self::DEFAULT_CREATE_ENDPOINT;
+        $this->default_data['close_state'] = '7';
+        $this->default_data['close_code'] = '';
+        $this->default_data['close_notes'] = 'Closed by Centreon';
+        foreach (self::DEFAULT_LIST_PARAMS as $name => $listParams) {
+            $this->default_data[$name] = $listParams;
+        }
+
         $this->default_data['clones']['mappingTicket'] = [['Arg' => self::ARG_SHORT_DESCRIPTION, 'Value' => 'Issue {include file="file:$centreon_open_tickets_path/providers/'
             . 'Abstract/templates/display_title.ihtml"}'], ['Arg' => self::ARG_COMMENTS, 'Value' => '{$body}'], ['Arg' => self::ARG_ASSIGNED_TO, 'Value' => '{$select.servicenow_assigned_to.value}'], ['Arg' => self::ARG_ASSIGNMENT_GROUP, 'Value' => '{$select.servicenow_assignment_group.value}'], ['Arg' => self::ARG_IMPACT, 'Value' => '{$select.servicenow_impact.value}'], ['Arg' => self::ARG_URGENCY, 'Value' => '{$select.servicenow_urgency.value}'], ['Arg' => self::ARG_SEVERITY, 'Value' => '{$select.servicenow_severity.value}'], ['Arg' => self::ARG_CATEGORY, 'Value' => '{$select.servicenow_category.value}'], ['Arg' => self::ARG_SUBCATEGORY, 'Value' => '{$select.servicenow_subcategory.value}']];
     }
@@ -125,10 +193,16 @@ class ServiceNowProvider extends AbstractProvider
     {
         parent::setDefaultValueMain($body_html);
 
-        $this->default_data['url'] = 'https://{$instance_name}.service-now.com/'
+        $this->default_data['url'] = 'https://{$instance_name}.{$server_address}/'
             . 'nav_to.do?uri=incident.do?sys_id={$ticket_id}';
 
         $this->default_data['clones']['groupList'] = [['Id' => 'servicenow_category', 'Label' => _('Category'), 'Type' => self::SERVICENOW_LIST_CATEGORY, 'Filter' => '', 'Mandatory' => ''], ['Id' => 'servicenow_subcategory', 'Label' => _('Subcategory'), 'Type' => self::SERVICENOW_LIST_SUBCATEGORY, 'Filter' => '', 'Mandatory' => ''], ['Id' => 'servicenow_impact', 'Label' => _('Impact'), 'Type' => self::SERVICENOW_LIST_IMPACT, 'Filter' => '', 'Mandatory' => true], ['Id' => 'servicenow_urgency', 'Label' => _('Urgency'), 'Type' => self::SERVICENOW_LIST_URGENCY, 'Filter' => '', 'Mandatory' => true], ['Id' => 'servicenow_severity', 'Label' => _('Severity'), 'Type' => self::SERVICENOW_LIST_SEVERITY, 'Filter' => '', 'Mandatory' => ''], ['Id' => 'servicenow_assignment_group', 'Label' => _('Assignment group'), 'Type' => self::SERVICENOW_LIST_ASSIGNMENT_GROUP, 'Filter' => '', 'Mandatory' => ''], ['Id' => 'servicenow_assigned_to', 'Label' => _('Assigned to'), 'Type' => self::SERVICENOW_LIST_ASSIGNED_TO, 'Filter' => '', 'Mandatory' => '']];
+
+        $this->default_data['message_confirm'] = str_replace(
+            '{$ticket_id}',
+            '{$ticket_id|regex_replace:"/_.*/":""}',
+            $this->default_data['message_confirm']
+        );
     }
 
     /**
@@ -139,11 +213,13 @@ class ServiceNowProvider extends AbstractProvider
         $this->check_error_message = '';
         $this->check_error_message_append = '';
         $this->checkFormValue('instance_name', 'Please set a instance.');
+        $this->checkFormValue('server_address', 'Please set a server address. (usually service-now.com)');
         $this->checkFormValue('client_id', 'Please set a OAuth2 client id.');
         $this->checkFormValue('client_secret', 'Please set a OAuth2 client secret.');
         $this->checkFormValue('username', 'Please set a OAuth2 username.');
         $this->checkFormValue('password', 'Please set a OAuth2 password.');
         $this->checkFormInteger('proxy_port', "'Proxy port' must be a number");
+        $this->checkFormInteger('close_state', "'Close state' must be a number");
 
         $this->checkLists();
 
@@ -166,6 +242,17 @@ class ServiceNowProvider extends AbstractProvider
         // Form
         $instance_name_html = '<input size="50" name="instance_name" type="text" value="'
             . $this->getFormValue('instance_name') . '" />';
+        $server_address_html = '<input size="50" name="server_address" type="text" value="'
+            . ($this->getFormValue('server_address') ?: self::DEFAULT_SERVER_ADDRESS) . '" />';
+        $create_endpoint_html = '<input size="50" name="create_endpoint" type="text" value="'
+            . ($this->getFormValue('create_endpoint') ?: self::DEFAULT_CREATE_ENDPOINT) . '" />';
+        $closeState = $this->getFormValue('close_state');
+        $close_state_html = '<input size="50" name="close_state" type="text" value="'
+            . ($closeState !== '' ? $closeState : '7') . '" />';
+        $close_code_html = '<input size="50" name="close_code" type="text" value="'
+            . $this->getFormValue('close_code') . '" />';
+        $close_notes_html = '<input size="50" name="close_notes" type="text" value="'
+            . $this->getFormValue('close_notes') . '" />';
         $client_id_html = '<input size="50" name="client_id" type="text" value="'
             . $this->getFormValue('client_id') . '" />';
         $client_secret_html = '<input size="50" name="client_secret" type="password" value="'
@@ -176,11 +263,28 @@ class ServiceNowProvider extends AbstractProvider
             . $this->getFormValue('password') . '" autocomplete="off" />';
 
         $array_form = ['instance_name' => ['label' => _('Instance name')
-            . $this->required_field, 'html' => $instance_name_html], 'client_id' => ['label' => _('OAuth Client ID')
+            . $this->required_field, 'html' => $instance_name_html], 'server_address' => ['label' => _('Server address')
+            . $this->required_field, 'html' => $server_address_html], 'client_id' => ['label' => _('OAuth Client ID')
             . $this->required_field, 'html' => $client_id_html], 'client_secret' => ['label' => _('OAuth client secret')
             . $this->required_field, 'html' => $client_secret_html], 'username' => ['label' => _('OAuth username')
             . $this->required_field, 'html' => $username_html], 'password' => ['label' => _('OAuth password')
-            . $this->required_field, 'html' => $password_html], 'mappingticket' => ['label' => _('Mapping ticket arguments')]];
+            . $this->required_field, 'html' => $password_html], 'create_endpoint' => ['label' => _('Create endpoint'), 'html' => $create_endpoint_html], 'close_state' => ['label' => _('Close state'), 'html' => $close_state_html], 'close_code' => ['label' => _('Close code'), 'html' => $close_code_html], 'close_notes' => ['label' => _('Close notes'), 'html' => $close_notes_html], 'mappingticket' => ['label' => _('Mapping ticket arguments')]];
+
+        // Url parameters of the lists
+        $listParamsLabels = [
+            'params_impact' => _('Impact'),
+            'params_urgency' => _('Urgency'),
+            'params_severity' => _('Severity'),
+            'params_category' => _('Category'),
+            'params_subcategory' => _('Subcategory'),
+            'params_assignment_group' => _('Assignment group'),
+            'params_assigned_to' => _('Assigned to'),
+        ];
+        $array_form['list_params'] = [];
+        foreach ($listParamsLabels as $name => $label) {
+            $array_form['list_params'][] = ['label' => $label, 'html' => '<input size="120" name="' . $name
+                . '" type="text" value="' . htmlentities($this->getListParams($name), ENT_QUOTES) . '" />'];
+        }
 
         // mapping Ticket clone
         $mappingTicketValue_html = '<input id="mappingTicketValue_#index#" name="mappingTicketValue[#index#]" '
@@ -196,6 +300,7 @@ class ServiceNowProvider extends AbstractProvider
         . '<option value="' . self::ARG_SUBCATEGORY . '">' . _('Subcategory') . '</options>'
         . '<option value="' . self::ARG_ASSIGNED_TO . '">' . _('Assigned To') . '</options>'
         . '<option value="' . self::ARG_ASSIGNMENT_GROUP . '">' . _('Assignment Group') . '</options>'
+        . '<option value="' . self::ARG_DESCRIPTION . '">' . _('Description') . '</options>'
         . '</select>';
         $array_form['mappingTicket'] = [['label' => _('Argument'), 'html' => $mappingTicketArg_html], ['label' => _('Value'), 'html' => $mappingTicketValue_html]];
 
@@ -218,11 +323,30 @@ class ServiceNowProvider extends AbstractProvider
         $this->save_config['simple']['client_secret'] = $this->submitted_config['client_secret'];
         $this->save_config['simple']['username'] = $this->submitted_config['username'];
         $this->save_config['simple']['password'] = $this->submitted_config['password'];
+        $this->save_config['simple']['server_address'] = $this->submitted_config['server_address'];
+        $this->save_config['simple']['create_endpoint'] = $this->submitted_config['create_endpoint'];
+        $this->save_config['simple']['close_state'] = $this->submitted_config['close_state'];
+        $this->save_config['simple']['close_code'] = $this->submitted_config['close_code'];
+        $this->save_config['simple']['close_notes'] = $this->submitted_config['close_notes'];
+        foreach (array_keys(self::DEFAULT_LIST_PARAMS) as $name) {
+            $this->save_config['simple'][$name] = trim($this->submitted_config[$name] ?? '');
+        }
 
         $this->save_config['clones']['mappingTicket'] = $this->getCloneSubmitted(
             'mappingTicket',
             ['Arg', 'Value']
         );
+    }
+
+    /**
+     * Get the url parameters used to get a list, default ones are used if the rule has none
+     *
+     * @param string $name One of the DEFAULT_LIST_PARAMS keys
+     * @return string
+     */
+    protected function getListParams($name)
+    {
+        return $this->getFormValue($name, false) ?: self::DEFAULT_LIST_PARAMS[$name];
     }
 
     /**
@@ -248,11 +372,15 @@ class ServiceNowProvider extends AbstractProvider
         ), 'sort' => (isset($entry['Sort']) && $entry['Sort'] == 1 ? 1 : 0)];
         $groups_order[] = $entry['Id'];
 
+        // The key depends on the query, so that every session gets the new list when the rule is changed
+        $listParams = array_map([$this, 'getListParams'], array_keys(self::DEFAULT_LIST_PARAMS));
+        $cacheKey = $entry['Id'] . '_' . md5(serialize([$method, $entry['Filter'], $listParams]));
+
         try {
-            $listValues = $this->getCache($entry['Id']);
+            $listValues = $this->getCache($cacheKey);
             if (is_null($listValues)) {
                 $listValues = $this->callServiceNow($method, ['Filter' => $entry['Filter']]);
-                $this->setCache($entry['Id'], $listValues, 8 * 3600);
+                $this->setCache($cacheKey, $listValues, 8 * 3600);
             }
         } catch (Exception $e) {
             $groups[$entry['Id']]['code'] = -1;
@@ -336,13 +464,16 @@ class ServiceNowProvider extends AbstractProvider
             $data['ticket_arguments'] = $ticket_arguments;
             $resultInfo = $this->callServiceNow('createTicket', $data);
         } catch (Exception $e) {
-            $result['ticket_error_message'] = 'Error during create ServiceNow ticket';
+            $result['ticket_error_message'] = 'Error during create ServiceNow ticket: '
+    . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+
+            return $result;
         }
 
         $this->saveHistory(
             $db_storage,
             $result,
-            ['contact' => $contact, 'host_problems' => $host_problems, 'service_problems' => $service_problems, 'ticket_value' => $resultInfo['sysTicketId'] ?? null, 'subject' => $ticket_arguments[
+            ['contact' => $contact, 'host_problems' => $host_problems, 'service_problems' => $service_problems, 'ticket_value' => $resultInfo['ticketId'] . '_' . $resultInfo['sysTicketId'], 'subject' => $ticket_arguments[
                 $this->internal_arg_name[self::ARG_SHORT_DESCRIPTION]
             ], 'data_type' => self::DATA_TYPE_JSON, 'data' => json_encode($data)]
         );
@@ -358,7 +489,7 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected static function getAccessToken($info)
     {
-        $url = 'https://' . $info['instance'] . '.service-now.com/oauth_token.do';
+        $url = 'https://' . $info['instance'] . '.' . $info['server_address'] . '/oauth_token.do';
         $postfields = 'grant_type=password';
         $postfields .= '&client_id=' . urlencode($info['client_id']);
         $postfields .= '&client_secret=' . urlencode($info['client_secret']);
@@ -373,6 +504,7 @@ class ServiceNowProvider extends AbstractProvider
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
         self::setProxy($ch, $info);
+        self::setSslOptions($ch, $info);
 
         $returnJson = curl_exec($ch);
         if ($returnJson === false) {
@@ -380,7 +512,7 @@ class ServiceNowProvider extends AbstractProvider
         }
         $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         if ($status !== 200) {
-            throw new Exception(curl_error($ch));
+            throw new Exception('ServiceNow HTTP code ' . $status . ': ' . $returnJson);
         }
         curl_close($ch);
 
@@ -400,7 +532,8 @@ class ServiceNowProvider extends AbstractProvider
     protected function refreshToken($refreshToken)
     {
         $instance = $this->getFormValue('instance_name', false);
-        $url = 'https://' . $instance . '.service-now.com/oauth_token.do';
+        $serverAddress = $this->getFormValue('server_address', false) ?: self::DEFAULT_SERVER_ADDRESS;
+        $url = 'https://' . $instance . '.' . $serverAddress . '/oauth_token.do';
         $postfields = 'grant_type=refresh_token';
         $postfields .= '&client_id=' . urlencode(
             $this->getFormValue('client_id', false)
@@ -417,10 +550,9 @@ class ServiceNowProvider extends AbstractProvider
         curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/x-www-form-urlencoded']);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
-        self::setProxy(
-            $ch,
-            ['proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false)]
-        );
+        $connection = ['proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false), 'peer_verify' => ($this->rule_data['peer_verify'] ?? 'yes') === 'yes', 'ca_cert_path' => $this->rule_data['ca_cert_path'] ?? ''];
+        self::setProxy($ch, $connection);
+        self::setSslOptions($ch, $connection);
 
         $returnJson = curl_exec($ch);
         if ($returnJson === false) {
@@ -428,7 +560,7 @@ class ServiceNowProvider extends AbstractProvider
         }
         $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         if ($status !== 200) {
-            throw new Exception(curl_error($ch));
+            throw new Exception('ServiceNow HTTP code ' . $status . ': ' . $returnJson);
         }
         curl_close($ch);
 
@@ -448,7 +580,7 @@ class ServiceNowProvider extends AbstractProvider
         $refreshToken = $this->getCache('refreshToken');
         if (is_null($refreshToken)) {
             $tokens = self::getAccessToken(
-                ['instance' => $this->getFormValue('instance_name', false), 'client_id' => $this->getFormValue('client_id', false), 'client_secret' => $this->getFormValue('client_secret', false), 'username' => $this->getFormValue('username', false), 'password' => $this->getFormValue('password', false), 'proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false)]
+                ['instance' => $this->getFormValue('instance_name', false), 'server_address' => $this->getFormValue('server_address', false) ?: self::DEFAULT_SERVER_ADDRESS, 'client_id' => $this->getFormValue('client_id', false), 'client_secret' => $this->getFormValue('client_secret', false), 'username' => $this->getFormValue('username', false), 'password' => $this->getFormValue('password', false), 'proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false), 'peer_verify' => ($this->rule_data['peer_verify'] ?? 'yes') === 'yes', 'ca_cert_path' => $this->rule_data['ca_cert_path'] ?? '']
             );
             $accessToken = $tokens['accessToken'];
             $this->setCache('accessToken', $tokens['accessToken'], 1600);
@@ -474,7 +606,9 @@ class ServiceNowProvider extends AbstractProvider
     protected function runHttpRequest($uri, $accessToken, $method = 'GET', $data = null)
     {
         $instance = $this->getFormValue('instance_name', false);
-        $url = 'https://' . $instance . '.service-now.com' . $uri;
+        $serverAddress = $this->getFormValue('server_address', false) ?: self::DEFAULT_SERVER_ADDRESS;
+        // Parameters written in the rule are not url encoded
+        $url = 'https://' . $instance . '.' . $serverAddress . str_replace([' ', '^'], ['%20', '%5E'], $uri);
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt(
@@ -482,10 +616,9 @@ class ServiceNowProvider extends AbstractProvider
             CURLOPT_HTTPHEADER,
             ['Accept: application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $accessToken]
         );
-        self::setProxy(
-            $ch,
-            ['proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false)]
-        );
+        $connection = ['proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false), 'peer_verify' => ($this->rule_data['peer_verify'] ?? 'yes') === 'yes', 'ca_cert_path' => $this->rule_data['ca_cert_path'] ?? ''];
+        self::setProxy($ch, $connection);
+        self::setSslOptions($ch, $connection);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
         if ($method !== 'GET') {
@@ -495,17 +628,37 @@ class ServiceNowProvider extends AbstractProvider
             }
         }
 
+        if ($method === 'PATCH') {
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+        }
+
         $returnJson = curl_exec($ch);
         if ($returnJson === false) {
             throw new Exception(curl_error($ch));
         }
         $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if ($status < 200 && $status >= 300) {
-            throw new Exception(curl_error($ch));
+        if ($status < 200 || $status >= 300) {
+            throw new Exception('ServiceNow HTTP code ' . $status . ': ' . $returnJson);
         }
         curl_close($ch);
 
         return json_decode($returnJson, true);
+    }
+
+    /**
+     * Apply the "SSL Verify Peer" and "Certificate Authority Info" options of the rule
+     *
+     * @param CurlHandle $curl
+     * @param array<string, mixed> $info
+     * @return void
+     */
+    protected static function setSslOptions($curl, $info): void
+    {
+        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, (bool) $info['peer_verify']);
+        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, $info['peer_verify'] ? 2 : 0);
+        if ($info['peer_verify'] && $info['ca_cert_path'] != '') {
+            curl_setopt($curl, CURLOPT_CAINFO, $info['ca_cert_path']);
+        }
     }
 
     /**
@@ -517,12 +670,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListSysUser($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_user?sysparm_fields=sys_id,active,name';
+        $uri = '/api/now/table/sys_user?' . $this->getListParams('params_assigned_to');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['active'] === 'true') {
+            if (($entry['active'] ?? 'true') === 'true') {
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['sys_id']] = $entry['name'];
                 }
@@ -544,12 +697,12 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListSysUserGroup($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_user_group?sysparm_fields=sys_id,active,name';
+        $uri = '/api/now/table/sys_user_group?' . $this->getListParams('params_assignment_group');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['active'] === 'true') {
+            if (($entry['active'] ?? 'true') === 'true') {
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['sys_id']] = $entry['name'];
                 }
@@ -571,13 +724,13 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListImpact($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHtask%5EelementSTARTSWITHimpact';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_impact');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
+                $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
                 }
@@ -599,13 +752,13 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListUrgency($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHincident%5EelementSTARTSWITHurgency';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_urgency');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
+                $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
                 }
@@ -627,13 +780,13 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListSeverity($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHincident%5EelementSTARTSWITHseverity';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_severity');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
+                $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
                 }
@@ -655,13 +808,13 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListCategory($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHincident%5EelementSTARTSWITHcategory';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_category');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
+                $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
                 }
@@ -683,13 +836,13 @@ class ServiceNowProvider extends AbstractProvider
      */
     protected function getListSubcategory($params, $accessToken)
     {
-        $uri = '/api/now/table/sys_choice?sysparm_fields=value,label,inactive'
-            . '&sysparm_query=nameSTARTSWITHincident%5EelementSTARTSWITHsubcategory';
+        $uri = '/api/now/table/sys_choice?' . $this->getListParams('params_subcategory');
         $result = $this->runHttpRequest($uri, $accessToken);
 
         $selected = [];
         foreach ($result['result'] as $entry) {
-            if ($entry['inactive'] === 'false') {
+            if (($entry['inactive'] ?? 'false') === 'false') {
+                $entry['value'] ??= $entry['label'];
                 if (! isset($params['Filter']) || is_null($params['Filter']) || $params['Filter'] == '') {
                     $selected[$entry['value']] = $entry['label'];
                 }
@@ -704,16 +857,16 @@ class ServiceNowProvider extends AbstractProvider
 
     protected function createTicket($params, $accessToken)
     {
-        $uri = '/api/now/v1/table/incident';
-        $impacts = explode('_', $params['ticket_arguments'][$this->internal_arg_name[self::ARG_IMPACT]], 2);
-        $urgencies = explode('_', $params['ticket_arguments'][$this->internal_arg_name[self::ARG_URGENCY]], 2);
-        $severities = explode('_', $params['ticket_arguments'][$this->internal_arg_name[self::ARG_SEVERITY]], 2);
+        $uri = $this->getFormValue('create_endpoint', false) ?: self::DEFAULT_CREATE_ENDPOINT;
+        $impacts = explode('___', $params['ticket_arguments'][$this->internal_arg_name[self::ARG_IMPACT]], 2);
+        $urgencies = explode('___', $params['ticket_arguments'][$this->internal_arg_name[self::ARG_URGENCY]], 2);
+        $severities = explode('___', $params['ticket_arguments'][$this->internal_arg_name[self::ARG_SEVERITY]], 2);
         $data = ['impact' => $impacts[0], 'urgency' => $urgencies[0], 'severity' => $severities[0], 'short_description' => $params['ticket_arguments'][
             $this->internal_arg_name[self::ARG_SHORT_DESCRIPTION]
         ]];
         if (isset($params['ticket_arguments'][$this->internal_arg_name[self::ARG_CATEGORY]])) {
             $category = explode(
-                '_',
+                '___',
                 $params['ticket_arguments'][$this->internal_arg_name[self::ARG_CATEGORY]],
                 2
             );
@@ -721,7 +874,7 @@ class ServiceNowProvider extends AbstractProvider
         }
         if (isset($params['ticket_arguments'][$this->internal_arg_name[self::ARG_SUBCATEGORY]])) {
             $subcategory = explode(
-                '_',
+                '___',
                 $params['ticket_arguments'][$this->internal_arg_name[self::ARG_SUBCATEGORY]],
                 2
             );
@@ -729,7 +882,7 @@ class ServiceNowProvider extends AbstractProvider
         }
         if (isset($params['ticket_arguments'][$this->internal_arg_name[self::ARG_ASSIGNED_TO]])) {
             $assignedTo = explode(
-                '_',
+                '___',
                 $params['ticket_arguments'][$this->internal_arg_name[self::ARG_ASSIGNED_TO]],
                 2
             );
@@ -737,7 +890,7 @@ class ServiceNowProvider extends AbstractProvider
         }
         if (isset($params['ticket_arguments'][$this->internal_arg_name[self::ARG_ASSIGNMENT_GROUP]])) {
             $assignmentGroup = explode(
-                '_',
+                '___',
                 $params['ticket_arguments'][$this->internal_arg_name[self::ARG_ASSIGNMENT_GROUP]],
                 2
             );
@@ -746,8 +899,46 @@ class ServiceNowProvider extends AbstractProvider
         if (isset($params['ticket_arguments'][$this->internal_arg_name[self::ARG_COMMENTS]])) {
             $data['comments'] = $params['ticket_arguments'][$this->internal_arg_name[self::ARG_COMMENTS]];
         }
+        if (isset($params['ticket_arguments'][$this->internal_arg_name[self::ARG_DESCRIPTION]])) {
+            $data['description'] = $params['ticket_arguments'][$this->internal_arg_name[self::ARG_DESCRIPTION]];
+        }
+
+        // Custom fields: the id of the list is "opt_<ServiceNow field>"
+        // and the submitted value is "0___value___label", we keep "value"
+        foreach ($params as $id => $value) {
+            if (
+                preg_match('/^select_opt_(.+)$/', $id, $field)
+                && preg_match('/^[0-9]+___(.*?)(?:___.*)?$/', $value, $customFieldValue)
+            ) {
+                $data[$field[1]] = $customFieldValue[1];
+            }
+        }
+
         $result = $this->runHttpRequest($uri, $accessToken, 'POST', $data);
 
         return ['sysTicketId' => $result['result']['sys_id'], 'ticketId' => $result['result']['number']];
+    }
+
+    /**
+     * Close a ticket in ServiceNow
+     *
+     * @param array{ticket_id: int|string} $params
+     * @param string $accessToken The access token
+     * @return void
+     */
+    protected function closeTicketServiceNow($params, $accessToken): void
+    {
+        $sysId = preg_replace('/^.*_/', '', (string) $params['ticket_id']);
+        $closeState = $this->getFormValue('close_state', false);
+        $data = [
+            'state' => $closeState !== '' ? $closeState : '7',
+            'close_notes' => $this->getFormValue('close_notes', false) ?: 'Closed by Centreon',
+        ];
+        $closeCode = $this->getFormValue('close_code', false);
+        if ($closeCode != '') {
+            $data['close_code'] = $closeCode;
+        }
+
+        $this->runHttpRequest('/api/now/v1/table/incident/' . $sysId, $accessToken, 'PATCH', $data);
     }
 }
