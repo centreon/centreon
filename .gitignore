@@ -50,3 +50,9 @@ Thumbs.db
 Thumbs.db:encryptable
 ehthumbs.db
 ehthumbs_vista.db
+
+# qa-pr-verify skill: per-run generated artifacts, not source
+.claude/skills/qa-pr-verify/runs/*
+!.claude/skills/qa-pr-verify/runs/.gitkeep
+.playwright-mcp/
+playwright-mcp-output/
