@@ -23,8 +23,13 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Domain\Repository;
 
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
+
 interface ModuleRepository
 {
+    /**
+     * @throws ModuleUpdatesFailedException when some modules failed, after all of them were attempted
+     */
     public function updateAll(): void;
 
     public function isInstalled(string $module): bool;

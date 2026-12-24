@@ -128,8 +128,9 @@ class CentreonModuleServiceTest extends TestCase
         try {
             $this->service($source)->updateAll(ModuleSource::TYPE);
             $this->fail('The failure must be reported');
-        } catch (\RuntimeException $exception) {
+        } catch (UpdatesFailedException $exception) {
             $this->assertSame('Some updates failed. bam: upgrade.sql failed', $exception->getMessage());
+            $this->assertSame(['bam' => 'upgrade.sql failed'], $exception->failures);
         }
         $this->assertSame(['map'], $updatedModules, 'A failing module does not stop the others');
     }
@@ -155,8 +156,8 @@ class CentreonModuleServiceTest extends TestCase
         try {
             $this->service($source)->updateAll(ModuleSource::TYPE);
             $this->fail('The failure must be reported');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Some updates failed. map: conf.php unreadable', $exception->getMessage());
+        } catch (UpdatesFailedException $exception) {
+            $this->assertSame(['map' => 'conf.php unreadable'], $exception->failures);
         }
         $this->assertSame(['bam', 'mbi'], $updatedModules);
     }

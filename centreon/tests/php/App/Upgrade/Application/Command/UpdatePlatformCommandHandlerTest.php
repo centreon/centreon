@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Application\Command;
 
+use App\Shared\Domain\Collection;
 use App\Upgrade\Application\Command\UpdatePlatformCommand;
 use App\Upgrade\Application\Command\UpdatePlatformCommandHandler;
 use App\Upgrade\Application\Service\MigrationApplier;
@@ -31,7 +32,9 @@ use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
 use App\Upgrade\Domain\Exception\MigrationFailedException;
 use App\Upgrade\Domain\Exception\MigrationInterruptedException;
 use App\Upgrade\Domain\Exception\MigrationSetBusyException;
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
 use App\Upgrade\Domain\Model\MigrationSet;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Domain\Model\WebMigrationSetEnum;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Upgrade\Infrastructure\Double\FakeCacheClearer;
@@ -402,27 +405,62 @@ final class UpdatePlatformCommandHandlerTest extends TestCase
         self::assertSame(self::TARGET_VERSION, $failure['toVersion']);
     }
 
-    public function testAModuleFailureStillEndsTheUpgradeThenIsReported(): void
+    public function testFailedModuleUpdatesAreReturnedAndTheUpdateSucceeds(): void
     {
-        $this->moduleRepository->updateFailure = new \RuntimeException('Some updates failed. bam: upgrade.sql failed');
+        $failures = [new ModuleUpdateFailure('bam', 'upgrade.sql failed'), new ModuleUpdateFailure('map', 'conf.php unreadable')];
+        $this->moduleRepository->updateFailure = new ModuleUpdatesFailedException(new Collection($failures, ModuleUpdateFailure::class));
 
-        try {
-            ($this->handler)(new UpdatePlatformCommand());
-            self::fail('Expected the module failure to be reported');
-        } catch (ClosingStepsFailedException $exception) {
-            self::assertSame('The closing steps of the update failed. modules_update: Some updates failed. bam: upgrade.sql failed.', $exception->getMessage());
-        }
+        self::assertSame($failures, ($this->handler)(new UpdatePlatformCommand())->toArray());
 
         self::assertSame(1, $this->widgetRepository->updates);
         self::assertSame(1, $this->engineContextWriter->writes);
         self::assertSame(1, $this->cacheClearer->clears);
         self::assertTrue($this->locker->unlockCalled);
+        self::assertContains('stepFailure', $this->loggedMethods());
+        self::assertContains('success', $this->loggedMethods());
+        self::assertNotContains('failure', $this->loggedMethods());
+    }
+
+    public function testAnUpdateWithoutFailureReturnsNoFailedModule(): void
+    {
+        self::assertSame([], ($this->handler)(new UpdatePlatformCommand())->toArray());
+    }
+
+    public function testAModulesUpdateStepThatCannotRunFailsTheUpdate(): void
+    {
+        $this->moduleRepository->updateFailure = new \RuntimeException('Cannot list the modules');
+
+        try {
+            ($this->handler)(new UpdatePlatformCommand());
+            self::fail('Expected the modules_update failure to fail the update');
+        } catch (ClosingStepsFailedException $exception) {
+            self::assertSame('The closing steps of the update failed. modules_update: Cannot list the modules.', $exception->getMessage());
+        }
+
+        self::assertSame(1, $this->cacheClearer->clears);
+        self::assertTrue($this->locker->unlockCalled);
         self::assertContains('failure', $this->loggedMethods());
+    }
+
+    public function testFailedModuleUpdatesWithAnotherFailingClosingStepFailTheUpdate(): void
+    {
+        $this->moduleRepository->updateFailure = new ModuleUpdatesFailedException(new Collection([new ModuleUpdateFailure('bam', 'upgrade.sql failed')], ModuleUpdateFailure::class));
+        $this->cacheClearer->failure = new \RuntimeException('cache:clear failed');
+
+        try {
+            ($this->handler)(new UpdatePlatformCommand());
+            self::fail('Expected the cache_clear failure to fail the update');
+        } catch (ClosingStepsFailedException $exception) {
+            self::assertStringContainsString('cache_clear: cache:clear failed', $exception->getMessage());
+        }
+
+        self::assertContains('failure', $this->loggedMethods());
+        self::assertNotContains('success', $this->loggedMethods());
     }
 
     public function testEveryClosingStepFailureIsReported(): void
     {
-        $moduleFailure = new \RuntimeException('Some updates failed. bam: upgrade.sql failed');
+        $moduleFailure = new ModuleUpdatesFailedException(new Collection([new ModuleUpdateFailure('bam', 'upgrade.sql failed')], ModuleUpdateFailure::class));
         $this->moduleRepository->updateFailure = $moduleFailure;
         $this->widgetRepository->failure = new \RuntimeException('engine-status failed');
         $this->cacheClearer->failure = new \RuntimeException('cache:clear failed');
@@ -431,7 +469,7 @@ final class UpdatePlatformCommandHandlerTest extends TestCase
             ($this->handler)(new UpdatePlatformCommand());
             self::fail('Expected the closing step failures to be reported');
         } catch (ClosingStepsFailedException $exception) {
-            self::assertSame('The closing steps of the update failed. modules_update: Some updates failed. bam: upgrade.sql failed; widgets_update: engine-status failed; cache_clear: cache:clear failed.', $exception->getMessage());
+            self::assertSame('The closing steps of the update failed. modules_update: Some module updates failed. bam: upgrade.sql failed; widgets_update: engine-status failed; cache_clear: cache:clear failed.', $exception->getMessage());
             self::assertSame($moduleFailure, $exception->getPrevious());
         }
 

@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\Upgrade\Application\Command;
 
 use App\Shared\Application\Command\AsCommandHandler;
+use App\Shared\Domain\Collection;
 use App\Upgrade\Application\CacheClearerInterface;
 use App\Upgrade\Application\DbmsVersionValidatorInterface;
 use App\Upgrade\Application\EngineContextWriterInterface;
@@ -33,6 +34,8 @@ use App\Upgrade\Application\UpdateLockerInterface;
 use App\Upgrade\Application\UpgradeLoggerInterface;
 use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
 use App\Upgrade\Domain\Exception\MigrationSetBusyException;
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Domain\Model\UpgradeTargetVersion;
 use App\Upgrade\Domain\Repository\ModuleRepository;
 use App\Upgrade\Domain\Repository\UpdateRepository;
@@ -62,8 +65,10 @@ final readonly class UpdatePlatformCommandHandler
      * @throws MigrationSetBusyException when another update holds the lock
      * @throws ClosingStepsFailedException when closing steps failed, after all of them ran
      * @throws \Throwable any failure thrown by validation, the repositories or the migrations (re-thrown after the lock is released and the failure is logged)
+     *
+     * @return Collection<ModuleUpdateFailure> the modules left outdated, to retry from the Extension Manager: the update itself succeeded
      */
-    public function __invoke(UpdatePlatformCommand $command): void
+    public function __invoke(UpdatePlatformCommand $command): Collection
     {
         $startedAt = microtime(true);
         $currentVersion = null;
@@ -120,12 +125,18 @@ final readonly class UpdatePlatformCommandHandler
                         $failures[$step] = $exception;
                     }
                 }
-                if ($failures !== []) {
+                $moduleFailures = new Collection([], ModuleUpdateFailure::class);
+                if (array_keys($failures) === ['modules_update'] && $failures['modules_update'] instanceof ModuleUpdatesFailedException) {
+                    // As the wizard does: the platform is up to date, the modules are retried from the Extension Manager.
+                    $moduleFailures = $failures['modules_update']->failures;
+                } elseif ($failures !== []) {
                     throw new ClosingStepsFailedException($failures);
                 }
 
                 $durationMs = (int) ((microtime(true) - $startedAt) * 1000);
                 $this->logger->success($currentVersion, $targetVersion, $durationMs);
+
+                return $moduleFailures;
             } finally {
                 $this->updateLocker->unlock();
             }
