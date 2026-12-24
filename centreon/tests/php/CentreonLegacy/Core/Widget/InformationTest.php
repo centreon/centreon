@@ -265,4 +265,55 @@ class InformationTest extends \PHPUnit\Framework\TestCase
 
         $this->assertEquals($list, $expectedResult);
     }
+
+    public function testGetConfigurationOfAnUnreadableConfigurationFile(): void
+    {
+        $this->givenWidgets(['broken-widget' => '']);
+        $information = new Information(new Container($this->container), $this->utils);
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Configuration file of widget "broken-widget" cannot be read');
+
+        $information->getConfiguration('broken-widget');
+    }
+
+    public function testGetAvailableListKeepsTheOtherWidgetsWhenOneCannotBeRead(): void
+    {
+        $missingTitle = $this->configuration;
+        unset($missingTitle['title']);
+        $this->givenWidgets(['broken-widget' => '', 'my-widget' => $this->configuration, 'no-title' => $missingTitle]);
+        $information = new Information(new Container($this->container), $this->utils);
+
+        $this->assertSame(['my-widget'], array_keys($information->getAvailableList()));
+    }
+
+    /**
+     * @param array<string, array<string, mixed>|string> $configurations what xmlIntoArray returns per widget
+     */
+    private function givenWidgets(array $configurations): void
+    {
+        $finder = $this->getMockBuilder(\Symfony\Component\Finder\Finder::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['directories', 'depth', 'in', 'getIterator'])
+            ->getMock();
+        $finder->method('directories')->willReturn($finder);
+        $finder->method('depth')->willReturn($finder);
+        $finder->method('in')->willReturn($finder);
+        $finder->method('getIterator')->willReturn(new \ArrayIterator(
+            array_map(static fn (string $widget): \SplFileInfo => new \SplFileInfo($widget), array_keys($configurations))
+        ));
+        $this->container->registerProvider(new FinderProvider($finder));
+
+        $filesystem = $this->getMockBuilder(\Symfony\Component\Filesystem\Filesystem::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['exists'])
+            ->getMock();
+        $filesystem->method('exists')->willReturn(true);
+        $this->container->registerProvider(new FilesystemProvider($filesystem));
+
+        $this->utils->method('buildPath')->willReturnCallback(static fn (string $path): string => '/www' . $path);
+        $this->utils->method('xmlIntoArray')->willReturnCallback(
+            static fn (string $file): array|string => $configurations[basename(dirname($file))]
+        );
+    }
 }

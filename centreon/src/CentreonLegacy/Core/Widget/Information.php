@@ -21,6 +21,8 @@
 
 namespace CentreonLegacy\Core\Widget;
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
 use CentreonLegacy\Core\Utils\Utils;
 use CentreonLegacy\ServiceProvider;
 use Psr\Container\ContainerInterface;
@@ -71,12 +73,15 @@ class Information
         }
 
         $conf = $this->utils->xmlIntoArray($widgetPath . '/configs.xml');
+        if (! is_array($conf)) {
+            throw new \Exception('Configuration file of widget "' . $widgetDirectory . '" cannot be read');
+        }
 
         if (
-            $conf['title'] === null
-            || $conf['description'] === null
-            || $conf['url'] === null
-            || $conf['author'] === null
+            ! isset($conf['title'])
+            || ! isset($conf['description'])
+            || ! isset($conf['url'])
+            || ! isset($conf['author'])
         ) {
             throw new \Exception('Configuration file of widget "' . $widgetDirectory
                 . '" is invalid: missing at least one required attribute (title/description/url/author)');
@@ -221,8 +226,15 @@ class Information
                 continue;
             }
 
-            // we use lowercase to avoid problems if directory name have some letters in uppercase
-            $widgetsConf[strtolower($widgetDirectory)] = $this->getConfiguration($widgetDirectory);
+            try {
+                // we use lowercase to avoid problems if directory name have some letters in uppercase
+                $widgetsConf[strtolower($widgetDirectory)] = $this->getConfiguration($widgetDirectory);
+            } catch (\Exception $exception) {
+                Logger::create(LogChannelEnum::WEB)->error(
+                    'A widget configuration file cannot be read',
+                    ['widget' => $widgetDirectory, 'exception' => $exception]
+                );
+            }
         }
 
         return $widgetsConf;
