@@ -32,7 +32,7 @@ use App\Upgrade\Domain\Repository\ModuleRepository;
 use App\Upgrade\Domain\Service\MigrationSetLockerInterface;
 
 /**
- * Runs the migration or rollback of a set under its lock: its own for an installed module, the update one for the Centreon Web sets.
+ * Runs the migration or rollback of a set under the update lock, and for an installed module under its own lock too.
  */
 final readonly class MigrationSetGuard
 {
@@ -48,6 +48,7 @@ final readonly class MigrationSetGuard
      *
      * @param MigrationSet|null $set null for all the Centreon Web sets
      * @param callable(): T $callback
+     * @param bool $updateLockHeldByCaller for a module migrated by a module change, which already holds the update lock
      *
      * @throws ModuleNotInstalledException
      * @throws MigrationSetBusyException
@@ -56,25 +57,45 @@ final readonly class MigrationSetGuard
      *
      * @return T
      */
-    public function run(?MigrationSet $set, callable $callback): mixed
+    public function run(?MigrationSet $set, callable $callback, bool $updateLockHeldByCaller = false): mixed
     {
-        if ($set?->module !== null) {
-            if (! $this->moduleRepository->isInstalled($set->module)) {
-                throw new ModuleNotInstalledException($set->module);
-            }
-
-            if (! $this->migrationSetLocker->lock($set)) {
-                throw MigrationSetBusyException::setInProgress($set);
-            }
-
-            return $this->runLocked($callback, fn () => $this->migrationSetLocker->unlock($set));
+        if ($set?->module !== null && ! $this->moduleRepository->isInstalled($set->module)) {
+            throw new ModuleNotInstalledException($set->module);
         }
 
-        if (! $this->updateLocker->lock()) {
+        $takesUpdateLock = $set?->module === null || ! $updateLockHeldByCaller;
+        if ($takesUpdateLock && ! $this->updateLocker->lock()) {
             throw MigrationSetBusyException::updateInProgress();
         }
 
-        return $this->runLocked($callback, $this->updateLocker->unlock(...));
+        if ($set?->module === null) {
+            return $this->runLocked($callback, $this->updateLocker->unlock(...));
+        }
+
+        try {
+            if (! $this->migrationSetLocker->lock($set)) {
+                throw MigrationSetBusyException::setInProgress($set);
+            }
+        } catch (\Throwable $exception) {
+            if ($takesUpdateLock) {
+                try {
+                    $this->updateLocker->unlock();
+                } catch (\Throwable) {
+                }
+            }
+
+            throw $exception;
+        }
+
+        return $this->runLocked($callback, function () use ($set, $takesUpdateLock): void {
+            try {
+                $this->migrationSetLocker->unlock($set);
+            } finally {
+                if ($takesUpdateLock) {
+                    $this->updateLocker->unlock();
+                }
+            }
+        });
     }
 
     /**

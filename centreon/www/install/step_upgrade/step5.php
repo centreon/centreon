@@ -83,6 +83,8 @@ if ($stat === false) {
                 </form>';
 }
 
+$contents .= "<p id='post_update_error' style='color:red;'></p>";
+
 $template->assign('step', STEP_NUMBER);
 $template->assign('title', $title);
 $template->assign('content', $contents);
@@ -103,8 +105,29 @@ if ($moveable) {
                 type: 'POST',
                 url: './step_upgrade/process/process_step5.php',
                 data: jQuery('input[name="send_statistics"]').serialize(),
-                success: () => {
-                    javascript:self.location = "../index.html"
+                success: (response) => {
+                    let data = null;
+                    try {
+                        data = typeof response === 'string' ? JSON.parse(response) : response;
+                    } catch (e) {
+                        // The post-update answers nothing when it succeeds.
+                    }
+                    if (data !== null && data.result !== '0') {
+                        jQuery('#post_update_error').text(data.msg);
+
+                        return;
+                    }
+                    if (data !== null && data.warning) {
+                        // The upgrade is complete: only the way to the login page is left.
+                        jQuery('#post_update_error').removeAttr('style').addClass('warning-msg').text(data.msg);
+                        jQuery('#previous, #refresh').hide();
+                        jQuery('#finish').val('Log in').removeAttr('onclick').on('click', () => {
+                            self.location = "../index.html";
+                        });
+
+                        return;
+                    }
+                    self.location = "../index.html";
                 }
             })
         }
