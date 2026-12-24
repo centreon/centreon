@@ -31,11 +31,13 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * For the upgrade wizard: prints the next update, or an empty line after the last one.
+ * For the upgrade wizard: prints "next=" followed by the next update, empty after the last one.
  */
 #[AsCommand(name: 'centreon:upgrade:update-to', description: 'Run the legacy upgrade scripts of the next version', hidden: true)]
 final readonly class UpdatePlatformToVersionConsoleCommand
 {
+    public const string NEXT_PREFIX = 'next=';
+
     public function __construct(
         private CommandBus $commandBus,
     ) {
@@ -58,7 +60,7 @@ final readonly class UpdatePlatformToVersionConsoleCommand
             return Command::FAILURE;
         }
 
-        $io->writeln($next ?? '');
+        $io->writeln(self::NEXT_PREFIX . ($next ?? ''));
 
         return Command::SUCCESS;
     }

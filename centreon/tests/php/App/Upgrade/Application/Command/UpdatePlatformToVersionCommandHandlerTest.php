@@ -91,6 +91,29 @@ final class UpdatePlatformToVersionCommandHandlerTest extends TestCase
         self::assertNull(($this->handler)(new UpdatePlatformToVersionCommand('24.10.1')));
     }
 
+    public function testAVersionAlreadyReachedRunsNothingAndReturnsTheNextUpdate(): void
+    {
+        $this->updateRepository->currentVersion = '24.10.1';
+        $this->scriptFinder->availableUpdates = ['24.10.2'];
+
+        self::assertSame('24.10.2', ($this->handler)(new UpdatePlatformToVersionCommand('24.10.1')));
+        self::assertSame([], $this->updateRepository->updatesRun);
+        self::assertSame([['info', null]], $this->loggedSteps());
+        self::assertTrue($this->locker->unlockCalled);
+    }
+
+    public function testTheBusyLockIsLogged(): void
+    {
+        $this->locker->lockAvailable = false;
+
+        try {
+            ($this->handler)(new UpdatePlatformToVersionCommand('24.10.1'));
+        } catch (MigrationSetBusyException) {
+        }
+
+        self::assertSame([['error', null]], $this->loggedSteps());
+    }
+
     public function testRefusesAVersionThatIsNotTheNextUpdate(): void
     {
         try {

@@ -56,14 +56,14 @@ final readonly class UpdatePlatformToVersionCommandHandler
      */
     public function __invoke(UpdatePlatformToVersionCommand $command): ?string
     {
-        if (! $this->updateLocker->lock()) {
-            throw MigrationSetBusyException::updateInProgress();
-        }
-
         $startedAt = microtime(true);
         $currentVersion = null;
         $startEmitted = false;
         try {
+            if (! $this->updateLocker->lock()) {
+                throw MigrationSetBusyException::updateInProgress();
+            }
+
             try {
                 $currentVersion = $this->updateRepository->findCurrentVersion();
                 if ($currentVersion === null || trim($currentVersion) === '') {
@@ -71,6 +71,12 @@ final readonly class UpdatePlatformToVersionCommandHandler
                 }
 
                 $availableUpdates = $this->updateScriptFinder->findOrderedAvailableUpdates($currentVersion);
+                // A refresh after a lost response: the version ran, the wizard did not record it.
+                if ($command->version === $currentVersion) {
+                    $this->logger->info($currentVersion, 'Already applied: skipped');
+
+                    return $availableUpdates[0] ?? null;
+                }
                 if (($availableUpdates[0] ?? null) !== $command->version) {
                     throw new \InvalidArgumentException(sprintf(
                         '%s is not the next update of %s: %s',

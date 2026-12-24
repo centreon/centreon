@@ -44,7 +44,7 @@ final class PlatformUpdateConsoleCommandsTest extends TestCase
 
         self::assertSame(Command::SUCCESS, $tester->execute(['version' => '24.10.1']));
         self::assertEquals([new UpdatePlatformToVersionCommand('24.10.1')], $commandBus->executed);
-        self::assertSame("24.10.2\n", $tester->getDisplay());
+        self::assertSame("next=24.10.2\n", $tester->getDisplay());
     }
 
     public function testUpdateToPrintsAnEmptyLineAfterTheLastUpdate(): void
@@ -52,7 +52,7 @@ final class PlatformUpdateConsoleCommandsTest extends TestCase
         $tester = $this->tester(new CommandBusSpy(), 'centreon:upgrade:update-to');
 
         self::assertSame(Command::SUCCESS, $tester->execute(['version' => '24.10.1']));
-        self::assertSame("\n", $tester->getDisplay());
+        self::assertSame("next=\n", $tester->getDisplay());
     }
 
     public function testFinishRunsTheFinishCommand(): void

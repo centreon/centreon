@@ -254,6 +254,15 @@ final class WizardStepsTest extends TestCase
         self::assertSame($this->platformVersion, $this->db()->fetchOne("SELECT `value` FROM `informations` WHERE `key` = 'version'"));
     }
 
+    public function testTheUpgradeWizardNeverReadsTheVersionAsAConsoleOption(): void
+    {
+        $response = $this->runStep('www/install/step_upgrade/process/process_step4.php', ['current' => '0.0.0', 'next' => '--help']);
+
+        self::assertSame('1', $response['result']);
+        self::assertIsString($response['msg']);
+        self::assertStringStartsWith('--help is not the next update of ', $response['msg']);
+    }
+
     public function testTheUpgradeWizardRejectsAnUnknownAction(): void
     {
         self::assertSame(1, $this->runStep('www/install/step_upgrade/process/process_modules.php', ['action' => 'drop'])['result']);
