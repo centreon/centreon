@@ -296,7 +296,7 @@ jobs:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: 8.2
         env:
@@ -425,8 +425,10 @@ jobs:
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: ${{ env.base_directory }}/pnpm-lock.yaml
+
+      - uses: ./.github/actions/pnpm-cache
+        with:
+          dependencies_lock_file: ${{ env.base_directory }}/pnpm-lock.yaml
 
       - name: Install dependencies
         run: |
@@ -482,7 +484,7 @@ jobs:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: 8.2
           coverage: none
@@ -490,10 +492,8 @@ jobs:
           runner: ubuntu-26.04
 
       - name: Install dependencies
-        uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # v4.0.0
-        with:
-          working-directory: centreon
-          composer-options: "--optimize-autoloader"
+        run: composer install --optimize-autoloader --prefer-dist --no-interaction --no-progress
+        working-directory: centreon
 
       - name: Unit test
         run: XDEBUG_MODE=coverage composer run-script test:ci
@@ -516,7 +516,7 @@ jobs:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: 8.2
           coverage: none
@@ -926,19 +926,18 @@ jobs:
         env:
           REGISTRY: ${{ vars.DOCKER_INTERNAL_REGISTRY_URL }}
           IMAGE: ${{ env.project }}-${{ matrix.operating_system }}
-          SLIM_IMAGE: ${{ env.project }}-slim-${{ matrix.operating_system }}
           TAG: ${{ steps.image_tag.outputs.tag }}
           ADDITIONAL: ${{ steps.image_tag.outputs.additional_tag }}
           IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
         run: |
           if [[ "$IS_FORK" == "true" ]]; then
             # fork PRs cannot push: their image is only named for the local archive
-            TAGS="${SLIM_IMAGE}:${TAG}"
+            TAGS="${IMAGE}:${TAG}"
           else
-            GHCR_IMAGE="ghcr.io/centreon/${SLIM_IMAGE}-test"
-            TAGS="${REGISTRY}/${IMAGE}:${TAG},${REGISTRY}/${SLIM_IMAGE}:${TAG},${GHCR_IMAGE}:${TAG}"
+            GHCR_IMAGE="ghcr.io/centreon/${IMAGE}-test"
+            TAGS="${REGISTRY}/${IMAGE}:${TAG},${GHCR_IMAGE}:${TAG}"
             if [[ -n "$ADDITIONAL" ]]; then
-              TAGS="${TAGS},${REGISTRY}/${IMAGE}:${ADDITIONAL},${REGISTRY}/${SLIM_IMAGE}:${ADDITIONAL},${GHCR_IMAGE}:${ADDITIONAL}"
+              TAGS="${TAGS},${REGISTRY}/${IMAGE}:${ADDITIONAL},${GHCR_IMAGE}:${ADDITIONAL}"
             fi
           fi
           echo "tags=${TAGS}" >> $GITHUB_OUTPUT
@@ -961,7 +960,7 @@ jobs:
             "IS_CLOUD=${{ needs.get-environment.outputs.is_cloud }}"
           pull: true
           # one export: zstd layers pushed to both registries, or an archive for fork PRs (they cannot push)
-          outputs: ${{ github.event.pull_request.head.repo.fork == true && format('type=docker,dest=./docker-image/{0}-slim-{1}.tar', env.project, matrix.operating_system) || 'type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true' }}
+          outputs: ${{ github.event.pull_request.head.repo.fork == true && format('type=docker,dest=./docker-image/{0}-{1}.tar', env.project, matrix.operating_system) || 'type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=9,force-compression=true' }}
           # no attestation: each tag is a single-platform manifest, one ghcr version per tag
           provenance: false
           tags: ${{ steps.docker_tags.outputs.tags }}
@@ -975,7 +974,7 @@ jobs:
           ADDITIONAL_TAG: ${{ steps.image_tag.outputs.additional_tag }}
         run: |
           set -euo pipefail
-          DST="ghcr.io/centreon/$project-slim-$OPERATING_SYSTEM-test"
+          DST="ghcr.io/centreon/$project-$OPERATING_SYSTEM-test"
           for tag in "$IMAGE_TAG" $ADDITIONAL_TAG; do
             MEDIA_TYPE=$(docker buildx imagetools inspect --raw "$DST:$tag" | jq -r '.mediaType')
             echo "$DST:$tag: $MEDIA_TYPE"
@@ -987,12 +986,12 @@ jobs:
         shell: bash
 
       # fork PRs only: they cannot push to ghcr.io (run_id in the key: never a stale image)
-      - name: Store slim image in cache
+      - name: Store web image in cache
         if: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ./docker-image
-          key: docker-image-${{ env.project }}-slim-${{ matrix.operating_system }}-${{ steps.image_tag.outputs.tag }}-${{ github.run_id }}
+          key: docker-image-${{ env.project }}-${{ matrix.operating_system }}-${{ steps.image_tag.outputs.tag }}-${{ github.run_id }}
 
   xray-prepare-test-plan:
     name: xray-prepare-test-plan
@@ -1034,7 +1033,7 @@ jobs:
     uses: ./.github/workflows/bruno-api-test.yml
     with:
       collection_path: centreon/tests/api/web-api-workspace/collections
-      image_name: centreon-web-slim
+      image_name: centreon-web
       operating_system: ${{ matrix.operating_system }}
       database_image: bitnamilegacy/${{ matrix.database }}
       major_version: ${{ needs.get-environment.outputs.major_version }}
@@ -1046,7 +1045,7 @@ jobs:
       minor_version: ${{ needs.get-environment.outputs.minor_version }}
       database_name: ${{ matrix.database }}
       upload_artifacts: ${{ contains(needs.get-environment.outputs.labels, 'upload-artifacts') && 'true' || 'false' }}
-      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1099,7 +1098,7 @@ jobs:
       database_name: ${{ matrix.database }}
       is_cloud: ${{ needs.get-environment.outputs.is_cloud }}
       is_nightly: ${{ needs.get-environment.outputs.is_nightly }}
-      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-slim-{0}-test', matrix.operating_system) || '' }}
+      web_image_ghcr: ${{ github.event.pull_request.head.repo.fork != true && format('ghcr.io/centreon/centreon-web-{0}-test', matrix.operating_system) || '' }}
     secrets:
       registry_username: ${{ secrets.HARBOR_CENTREON_PULL_USERNAME }}
       registry_password: ${{ secrets.HARBOR_CENTREON_PULL_TOKEN }}
@@ -1336,9 +1335,12 @@ jobs:
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          mapfile -t cache_keys < <(gh cache list --ref "refs/heads/$REF_NAME" --json key -q '.[] | .key')
+          # The pnpm stores are kept: pull requests restore them and never save their own.
+          mapfile -t cache_keys < <(gh cache list --limit 1000 --ref "refs/heads/$REF_NAME" --json key -q '.[] | .key | select(startswith("pnpm-store-") | not)')
           echo $cache_keys
           while read row; do
+            # An empty list still gives one empty row.
+            [[ -n "$row" ]] || continue
             gh cache delete $row
             echo "Cache $row was deleted."
           done <<< "$cache_keys"
