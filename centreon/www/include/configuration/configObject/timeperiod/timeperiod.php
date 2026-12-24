@@ -56,7 +56,7 @@ switch ($o) {
     case 'c': // Modify a Timeperiod
         require_once $path . 'formTimeperiod.php';
         break;
-    case 's': // Show Timeperiod
+    case 'v': // Show Timeperiod
         require_once $path . 'renderTimeperiod.php';
         break;
     case 'm': // Duplicate n Timeperiods

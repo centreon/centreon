@@ -95,12 +95,15 @@ $is_admin = $centreon->user->admin;
  *     topology_name: string,
  *     topology_url: string|null,
  *     topology_url_substitute: string|null,
+ *     is_react: string,
+ *     topology_feature_flag: string|null,
  * }
  */
 $loadTopology = function (int $page): mixed {
     global $pearDB;
     $query = <<<'SQL'
-        SELECT topology_parent, topology_name, topology_id, topology_url, topology_page, topology_url_substitute
+        SELECT topology_parent, topology_name, topology_id, topology_url, topology_page, topology_url_substitute,
+            is_react, topology_feature_flag
         FROM topology
         WHERE topology_page = :page
         SQL;
@@ -117,6 +120,17 @@ $getTopologyUrl = function (mixed $data): ?string {
     }
 
     return $data['topology_url_substitute'] ?? $data['topology_url'];
+};
+
+$openReactPage = function (string $url): never {
+    // workaround to update react page without refreshing whole page
+    echo '<script>'
+        . 'window.top.history.pushState("", "", ".' . $url . '");'
+        . 'window.top.history.pushState("", "", ".' . $url . '");'
+        . 'window.top.history.go(-1);'
+        . '</script>';
+
+    exit();
 };
 
 $redirect = $loadTopology((int) $p);
@@ -149,17 +163,23 @@ if (
         if ($ret === false || ! $ret['topology_page']) {
             if (($url = $getTopologyUrl($redirect)) && file_exists($url)) {
                 reset_search_page($url);
+            } elseif ($url && $redirect['is_react'] === '1') {
+                $openReactPage($url);
             } else {
                 $url = './include/core/errors/alt_error.php';
             }
         } else {
             $ret2 = get_child($ret['topology_page'], $centreon->user->access->topologyStr);
+            // The page opened, with its own rights
+            $opened = $ret2 === false ? $ret : $ret2;
+            $acl_page = $centreon->user->access->page($opened['topology_page'], true);
+            // Else keep the requested $p: some third-level pages set it from $ret2
             if ($ret2 === false || $ret2['topology_url_opt']) {
-                if (! $o) {
-                    $tab = preg_split("/\=/", $ret2['topology_url_opt']);
-                    $o = $tab[1];
-                }
-                $p = $ret2['topology_page'];
+                $p = $opened['topology_page'];
+            }
+            if (! $o && $opened['topology_url_opt']) {
+                $tab = preg_split("/\=/", $opened['topology_url_opt']);
+                $o = $tab[1];
             }
             if (($url = $getTopologyUrl($ret2)) && file_exists($url)) {
                 reset_search_page($url);
@@ -167,17 +187,13 @@ if (
                     $tab = preg_split("/\=/", $ret2['topology_url_opt']);
                     $o = $tab[1];
                 }
-            } elseif ($url = $getTopologyUrl($ret)) {
-                if ($ret['is_react'] === '1') {
-                    // workaround to update react page without refreshing whole page
-                    echo '<script>'
-                        . 'window.top.history.pushState("", "", ".' . $url . '");'
-                        . 'window.top.history.pushState("", "", ".' . $url . '");'
-                        . 'window.top.history.go(-1);'
-                        . '</script>';
-
-                    exit();
-                }
+            } elseif (($url = $getTopologyUrl($ret)) && $ret['is_react'] === '1') {
+                $openReactPage($url);
+            } elseif (($url = $getTopologyUrl($ret2)) && $ret2['is_react'] === '1') {
+                $openReactPage($url);
+            } elseif (($url = $getTopologyUrl($ret)) && file_exists($url)) {
+                $p = $ret['topology_page'];
+                $acl_page = $centreon->user->access->page($p, true);
             } else {
                 $url = './include/core/errors/alt_error.php';
             }
@@ -188,6 +204,8 @@ if (
         if ($ret === false || ! $ret['topology_page']) {
             if (($url = $getTopologyUrl($redirect)) && file_exists($url)) {
                 reset_search_page($url);
+            } elseif ($url && $redirect['is_react'] === '1') {
+                $openReactPage($url);
             } else {
                 $url = './include/core/errors/alt_error.php';
             }
@@ -197,11 +215,15 @@ if (
                     $tab = preg_split("/\=/", $ret['topology_url_opt']);
                     $o = $tab[1];
                 }
-                $p = $ret['topology_page'];
             }
+            // The page opened, with its own rights
+            $p = $ret['topology_page'];
+            $acl_page = $centreon->user->access->page($p, true);
             $url = $getTopologyUrl($ret);
             if ($url && file_exists($url)) {
                 reset_search_page($url);
+            } elseif ($url && $ret['is_react'] === '1') {
+                $openReactPage($url);
             } else {
                 $url = './include/core/errors/alt_error.php';
             }
@@ -212,6 +234,8 @@ if (
         if ($ret === false || ! $ret['topology_page']) {
             if ($url && file_exists($url)) {
                 reset_search_page($url);
+            } elseif ($url && $redirect['is_react'] === '1') {
+                $openReactPage($url);
             } else {
                 $url = './include/core/errors/alt_error.php';
             }
@@ -221,12 +245,17 @@ if (
             $url = './include/core/errors/alt_error.php';
         }
     }
-    if (isset($o) && $acl_page == CentreonACL::ACL_ACCESS_READ_ONLY) {
+    if ($acl_page == CentreonACL::ACL_ACCESS_NONE) {
+        $url = './include/core/errors/alt_error.php';
+    } elseif (isset($o) && $acl_page == CentreonACL::ACL_ACCESS_READ_ONLY) {
         if ($o == 'c') {
             $o = 'w';
-        } elseif ($o == 'a') {
-            $url = './include/core/errors/alt_error.php';
+        } elseif ($o == 'cs') {
+            $o = 'ws';
         }
+    }
+    if ($acl_page == CentreonACL::ACL_ACCESS_READ_ONLY && is_change_requested($o, $_POST + $_FILES)) {
+        $url = './include/core/errors/alt_error.php';
     }
 } else {
     $url = './include/core/errors/alt_error.php';

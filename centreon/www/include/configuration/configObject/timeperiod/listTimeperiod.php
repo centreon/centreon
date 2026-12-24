@@ -80,7 +80,7 @@ for ($i = 0; $timeperiod = $dbResult->fetch(); $i++) {
         . 'event.returnValue = false; if(event.which > 31 && (event.which < 45 || event.which > 57)) return false;'
         . "\" maxlength=\"3\" size=\"3\" value='1' style=\"margin-bottom:0px;\" name='dupNbr["
         . $timeperiod['tp_id'] . "]' />";
-    $elemArr[$i] = ['MenuClass' => 'list_' . $style, 'RowMenu_select' => $selectedElements->toHtml(), 'RowMenu_name' => $timeperiod['tp_name'], 'RowMenu_link' => 'main.php?p=' . $p . '&o=c&tp_id=' . $timeperiod['tp_id'], 'RowMenu_desc' => $timeperiod['tp_alias'], 'RowMenu_options' => $moptions, 'resultingLink' => 'main.php?p=' . $p . '&o=s&tp_id=' . $timeperiod['tp_id']];
+    $elemArr[$i] = ['MenuClass' => 'list_' . $style, 'RowMenu_select' => $selectedElements->toHtml(), 'RowMenu_name' => $timeperiod['tp_name'], 'RowMenu_link' => 'main.php?p=' . $p . '&o=c&tp_id=' . $timeperiod['tp_id'], 'RowMenu_desc' => $timeperiod['tp_alias'], 'RowMenu_options' => $moptions, 'resultingLink' => 'main.php?p=' . $p . '&o=v&tp_id=' . $timeperiod['tp_id']];
     $style = $style != 'two' ? 'two' : 'one';
 }
 $tpl->assign('elemArr', $elemArr);

@@ -26,10 +26,10 @@
                 <p>
                     {if isset($form.submitC)}
                         {$form.submitC.html}
-                    {else}
+                    {elseif isset($form.submitA)}
                         {$form.submitA.html}
                     {/if}
-                    &nbsp;&nbsp;&nbsp;{$form.reset.html}</p>
+                    {if isset($form.reset)}&nbsp;&nbsp;&nbsp;{$form.reset.html}{/if}</p>
             </div>
             {$form.hidden}
     </form>
