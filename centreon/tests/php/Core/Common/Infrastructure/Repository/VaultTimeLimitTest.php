@@ -94,21 +94,45 @@ final class VaultTimeLimitTest extends TestCase
      */
     public static function provideRequests(): iterable
     {
-        yield 'read' => [
+        yield 'login' => [
             static fn (ReadVaultConfigurationRepositoryInterface $configuration): array => (new class ($configuration, new AmpHttpClient()) extends ReadVaultRepository {
                 protected const REQUEST_TIMEOUT = 0.5;
             })->findFromPath('secret::vault::root/data/path/uuid::key'),
         ];
 
-        yield 'write' => [
-            static function (ReadVaultConfigurationRepositoryInterface $configuration): void {
-                $repository = new class (new UUIDGenerator(), $configuration, new AmpHttpClient()) extends WriteVaultRepository {
-                    protected const REQUEST_TIMEOUT = 0.5;
-                };
-                $repository->setCustomPath(WriteVaultRepository::HOST_VAULT_PATH);
-                $repository->delete('uuid');
-            },
+        yield 'read' => [
+            static fn (ReadVaultConfigurationRepositoryInterface $configuration): array => (new class ($configuration, new AmpHttpClient()) extends ReadVaultRepository {
+                protected const REQUEST_TIMEOUT = 0.5;
+
+                public function getAuthenticationToken(): string
+                {
+                    return 'token';
+                }
+            })->findFromPath('secret::vault::root/data/path/uuid::key'),
         ];
+
+        yield 'write' => [
+            static fn (ReadVaultConfigurationRepositoryInterface $configuration): array => self::loggedInWriter($configuration)->upsert(inserts: ['key' => 'value']),
+        ];
+
+        yield 'delete' => [
+            static fn (ReadVaultConfigurationRepositoryInterface $configuration) => self::loggedInWriter($configuration)->delete('uuid'),
+        ];
+    }
+
+    private static function loggedInWriter(ReadVaultConfigurationRepositoryInterface $configuration): WriteVaultRepository
+    {
+        $repository = new class (new UUIDGenerator(), $configuration, new AmpHttpClient()) extends WriteVaultRepository {
+            protected const REQUEST_TIMEOUT = 0.5;
+
+            public function getAuthenticationToken(): string
+            {
+                return 'token';
+            }
+        };
+        $repository->setCustomPath(WriteVaultRepository::HOST_VAULT_PATH);
+
+        return $repository;
     }
 
     /**
