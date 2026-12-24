@@ -32,11 +32,11 @@ class PipeReader
 {
     /** The broker looks for a reader ten times a second, then gathers its statistics. */
     private const SECONDS_TO_START = 2;
-    private const SECONDS_BETWEEN_CHUNKS = 10;
     private const CHUNK_BYTES = 65536;
 
     public function __construct(
         private readonly LockFactory $lockFactory,
+        private readonly int $secondsBetweenChunks = 10,
     ) {
     }
 
@@ -63,8 +63,8 @@ class PipeReader
     }
 
     /**
-     * Once the broker started to write, the pipe is read to its end: closing it halfway makes the broker stop
-     * publishing its statistics until it restarts.
+     * Once the broker started to write, the pipe is read to its end, unless the broker freezes: closing it halfway
+     * makes the broker stop publishing its statistics until it restarts.
      */
     private function readPipe(string $path): ?string
     {
@@ -77,10 +77,9 @@ class PipeReader
         $content = '';
         $timeout = self::SECONDS_TO_START;
         while ($this->waitForData($pipe, $timeout)) {
-            // from now on, an empty read means the end of the content
-            stream_set_blocking($pipe, true);
-            $timeout = self::SECONDS_BETWEEN_CHUNKS;
+            $timeout = $this->secondsBetweenChunks;
             $chunk = fread($pipe, self::CHUNK_BYTES);
+            // there is something to read, or the content ends
             if ($chunk === false || $chunk === '') {
                 break;
             }

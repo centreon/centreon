@@ -10,6 +10,7 @@ import {
   labelBrokerCollectionDisabled,
   labelBrokerNotCollected,
   labelBrokerNotPublished,
+  labelBrokerNotRenewed,
   labelBrokerOutdated,
   labelBrokerUnreadable,
   labelNoConnection,
@@ -21,7 +22,8 @@ import Modules from './Modules';
 
 interface Props {
   broker: Broker;
-  isCollectionEnabled: boolean;
+  // whether something still renews the statistics
+  isRenewed: boolean;
 }
 
 const failures: Record<
@@ -33,10 +35,7 @@ const failures: Record<
   unreadable: { label: labelBrokerUnreadable, severity: 'warning' }
 };
 
-const BrokerSection = ({
-  broker,
-  isCollectionEnabled
-}: Props): ReactElement => {
+const BrokerSection = ({ broker, isRenewed }: Props): ReactElement => {
   const { t } = useTranslation();
   const { toDate } = useFormat();
   const { endpoints, failure, isOutdated, measuredAt, modules, name, version } =
@@ -45,8 +44,7 @@ const BrokerSection = ({
   const renderContent = (): ReactElement => {
     if (failure !== null) {
       const { label, severity } = failures[failure];
-      const isCollectionOff =
-        failure === 'not_collected' && !isCollectionEnabled;
+      const isCollectionOff = failure === 'not_collected' && !isRenewed;
 
       return (
         <Alert severity={severity} variant="outlined">
@@ -59,7 +57,7 @@ const BrokerSection = ({
       <>
         {isOutdated && (
           <Alert severity="warning" variant="outlined">
-            {t(labelBrokerOutdated)}
+            {t(isRenewed ? labelBrokerOutdated : labelBrokerNotRenewed)}
           </Alert>
         )}
         {endpoints.length > 0 ? (

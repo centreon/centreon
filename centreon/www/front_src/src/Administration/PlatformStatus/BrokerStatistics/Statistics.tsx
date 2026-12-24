@@ -41,6 +41,8 @@ const Statistics = ({
   }
 
   const { brokers, isCollectionEnabled, isLocal } = data;
+  // the brokers of this server do not depend on the collection
+  const isRenewed = isLocal || isCollectionEnabled;
 
   return (
     <>
@@ -49,7 +51,7 @@ const Statistics = ({
           {t(labelRefreshFailed)}
         </Alert>
       )}
-      {!isLocal && !isCollectionEnabled && (
+      {!isRenewed && (
         <Alert severity="info" variant="outlined">
           {t(labelCollectionDisabled)}
         </Alert>
@@ -62,7 +64,7 @@ const Statistics = ({
           {brokers.map((broker) => (
             <BrokerSection
               broker={broker}
-              isCollectionEnabled={isCollectionEnabled}
+              isRenewed={isRenewed}
               key={broker.name}
             />
           ))}

@@ -24293,3 +24293,7 @@ msgstr "Fluxo de entrada"
 #: centreon/www/install/front_translate.php
 msgid "Output flow"
 msgstr "Fluxo de saída"
+
+#: centreon/www/install/front_translate.php
+msgid "These statistics are old."
+msgstr "Estas estatísticas são antigas."
