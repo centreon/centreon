@@ -203,7 +203,7 @@ class CentreonModuleService
     }
 
     /**
-     * Every installed internal widget, outdated or not: a failure does not stop the others.
+     * Every installed internal widget, outdated or not, plus every unreadable one: a failure does not stop the others.
      *
      * @return list<string> the failures, as "<widget>: <reason>" or the error of an unreadable configs.xml
      */

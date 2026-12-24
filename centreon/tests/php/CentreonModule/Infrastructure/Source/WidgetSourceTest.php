@@ -98,7 +98,7 @@ final class WidgetSourceTest extends TestCase
         self::assertSame([], $this->source->getList(null, true, false));
     }
 
-    public function testAWidgetWithAnUnreadableConfigurationFileCanBeNotInstalled(): void
+    public function testAWidgetWithAnUnreadableConfigurationFileIsListedAsNotInstalled(): void
     {
         (new Filesystem())->dumpFile($this->centreonPath . 'www/widgets/new-widget/configs.xml', '');
 
@@ -137,6 +137,18 @@ final class WidgetSourceTest extends TestCase
         $this->source->getList();
 
         self::assertFalse(libxml_use_internal_errors());
+    }
+
+    public function testTheDetailIsTheOneOfTheRequestedWidget(): void
+    {
+        $this->source->getDetail('grid-map');
+
+        self::assertSame('engine-status', $this->source->getDetail('engine-status')?->getId());
+    }
+
+    public function testAWidgetWithAnUnreadableConfigurationFileIsNotInternal(): void
+    {
+        self::assertFalse($this->source->getDetail('grid-map')?->isInternal());
     }
 
     public function testTheDetailOfAReadableWidgetHasNoError(): void

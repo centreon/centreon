@@ -88,7 +88,7 @@ class WidgetSource extends SourceAbstract
      */
     public function getList(?string $search = null, ?bool $installed = null, ?bool $updated = null): array
     {
-        $files = $this->finder
+        $files = ($this->finder::create())
             ->files()
             ->name(static::CONFIG_FILE)
             ->depth('== 1')
@@ -124,7 +124,7 @@ class WidgetSource extends SourceAbstract
             return $result;
         }
 
-        $files = $this->finder
+        $files = ($this->finder::create())
             ->files()
             ->name(static::CONFIG_FILE)
             ->depth('== 0')

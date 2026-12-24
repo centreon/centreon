@@ -91,6 +91,10 @@ try {
     $moduleService = Centreon\LegacyContainer::getInstance()[ServiceProvider::CENTREON_MODULE];
     $widgets = $moduleService->getList(null, false, null, ['widget']);
     foreach ($widgets['widget'] as $widget) {
+        $configurationError = $widget->getConfigurationError();
+        if ($configurationError !== null) {
+            throw new Exception($configurationError);
+        }
         if ($widget->isInternal()) {
             $moduleService->install($widget->getId(), 'widget');
         }
