@@ -1,0 +1,35 @@
+export const labelAllPollers = 'All pollers';
+export const labelBrokerActivity = 'Broker activity';
+export const labelDatabase = 'Database';
+export const labelDataFlow = 'Data flow';
+export const labelDestination = 'Destination';
+export const labelDataFlowDescription =
+  'Where the monitoring data goes, from left to right, according to the configuration of the brokers';
+export const labelEncrypted = 'Encrypted';
+export const labelEngineActivity = 'Engine activity';
+export const labelEventsInQueueShort = '{{value}} in queue';
+export const labelEventsPerSecondShort = '{{value}} events/s';
+export const labelFile = 'File';
+export const labelGraphFiles = 'Graph files';
+export const labelHighestServiceLatency =
+  'Highest average service check latency';
+export const labelLastAlive = 'Last sign of life';
+export const labelNoLink = 'No broker of these pollers sends data anywhere.';
+export const labelNotEstablished = 'Not established';
+export const labelOtherDestination = 'Other destination';
+export const labelOtherServer = 'Other server';
+export const labelPageDescription =
+  'Health of the pollers, and where their data goes';
+export const labelPerformanceLoadFailed =
+  'The performance of the pollers could not be loaded.';
+export const labelPollerPerformance = 'Poller Performance';
+export const labelPollers = 'Pollers';
+export const labelPollersRunning = 'Running pollers';
+export const labelRunning = 'Running';
+export const labelScript = 'Script';
+export const labelShowPoller = 'Show the performance of {{name}}';
+export const labelSource = 'Source';
+export const labelStartedOn = 'Started on {{date}}';
+export const labelStopped = 'Stopped';
+export const labelStreamConnector = 'Stream connector';
+export const labelThisServer = 'This server';

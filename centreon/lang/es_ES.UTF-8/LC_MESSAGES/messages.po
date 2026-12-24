@@ -1320,7 +1320,7 @@ msgstr ""
 
 #: centreon/www/install/react_translation.php
 msgid "All pollers"
-msgstr ""
+msgstr "Todos los colectores"
 
 #: centreon/www/install/front_translate.php
 msgid "All pollers:"
@@ -4354,7 +4354,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Database"
-msgstr ""
+msgstr "Base de datos"
 
 #: centreon/www/install/smarty_translate.php
 msgid "Database Engine"
@@ -25772,3 +25772,111 @@ msgstr "No se ha medido nada en este período."
 #: centreon/www/install/front_translate.php
 msgid "The period must start after the year 2000 and last five years at most."
 msgstr "El período debe empezar después del año 2000 y durar cinco años como máximo."
+
+#: centreon/www/install/front_translate.php
+msgid "Broker activity"
+msgstr "Actividad de los brokers"
+
+#: centreon/www/install/front_translate.php
+msgid "Data flow"
+msgstr "Flujo de datos"
+
+#: centreon/www/install/front_translate.php
+msgid "Encrypted"
+msgstr "Cifrado"
+
+#: centreon/www/install/front_translate.php
+msgid "Engine activity"
+msgstr "Actividad del motor"
+
+#: centreon/www/install/front_translate.php
+msgid "Graph files"
+msgstr "Archivos de gráficos"
+
+#: centreon/www/install/front_translate.php
+msgid "Health of the pollers, and where their data goes"
+msgstr "Estado de los colectores y destino de sus datos"
+
+#: centreon/www/install/front_translate.php
+msgid "Highest average service check latency"
+msgstr "Latencia media más alta de los controles de servicios"
+
+#: centreon/www/install/front_translate.php
+msgid "Last sign of life"
+msgstr "Última señal de vida"
+
+#: centreon/www/install/front_translate.php
+msgid "No broker of these pollers sends data anywhere."
+msgstr "Ningún broker de estos colectores envía datos."
+
+#: centreon/www/install/front_translate.php
+msgid "Not established"
+msgstr "No establecida"
+
+#: centreon/www/install/front_translate.php
+msgid "Other destination"
+msgstr "Otro destino"
+
+#: centreon/www/install/front_translate.php
+msgid "Other server"
+msgstr "Otro servidor"
+
+#: centreon/www/install/front_translate.php
+msgid "Poller Performance"
+msgstr "Rendimiento de los colectores"
+
+#: centreon/www/install/front_translate.php
+msgid "Running"
+msgstr "En ejecución"
+
+#: centreon/www/install/front_translate.php
+msgid "Running pollers"
+msgstr "Colectores en ejecución"
+
+#: centreon/www/install/front_translate.php
+msgid "Script"
+msgstr "Script"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the performance of {{name}}"
+msgstr "Mostrar el rendimiento de {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Started on {{date}}"
+msgstr "Iniciado el {{date}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Stopped"
+msgstr "Detenido"
+
+#: centreon/www/install/front_translate.php
+msgid "Stream connector"
+msgstr "Stream connector"
+
+#: centreon/www/install/front_translate.php
+msgid "The performance of the pollers could not be loaded."
+msgstr "No se pudo cargar el rendimiento de los colectores."
+
+#: centreon/www/install/front_translate.php
+msgid "This server"
+msgstr "Este servidor"
+
+#: centreon/www/install/front_translate.php
+msgid "Where the monitoring data goes, from left to right, according to the configuration of the brokers"
+msgstr "Adónde van los datos de supervisión, de izquierda a derecha, según la configuración de los brokers"
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} events/s"
+msgstr "{{value}} eventos/s"
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} in queue"
+msgstr "{{value}} en cola"
+
+#: centreon/www/install/front_translate.php
+msgid "Destination"
+msgstr "Destino"
+
+#: centreon/www/install/front_translate.php
+msgid "Source"
+msgstr "Origen"

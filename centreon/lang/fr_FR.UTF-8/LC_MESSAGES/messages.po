@@ -24991,3 +24991,111 @@ msgstr "Rien n'a été mesuré sur cette période."
 #: centreon/www/install/front_translate.php
 msgid "The period must start after the year 2000 and last five years at most."
 msgstr "La période doit commencer après l'an 2000 et durer cinq ans au plus."
+
+#: centreon/www/install/front_translate.php
+msgid "Broker activity"
+msgstr "Activité des brokers"
+
+#: centreon/www/install/front_translate.php
+msgid "Data flow"
+msgstr "Flux des données"
+
+#: centreon/www/install/front_translate.php
+msgid "Encrypted"
+msgstr "Chiffré"
+
+#: centreon/www/install/front_translate.php
+msgid "Engine activity"
+msgstr "Activité du moteur"
+
+#: centreon/www/install/front_translate.php
+msgid "Graph files"
+msgstr "Fichiers de graphiques"
+
+#: centreon/www/install/front_translate.php
+msgid "Health of the pollers, and where their data goes"
+msgstr "Santé des collecteurs, et destination de leurs données"
+
+#: centreon/www/install/front_translate.php
+msgid "Highest average service check latency"
+msgstr "Plus haute latence moyenne des contrôles de services"
+
+#: centreon/www/install/front_translate.php
+msgid "Last sign of life"
+msgstr "Dernier signe de vie"
+
+#: centreon/www/install/front_translate.php
+msgid "No broker of these pollers sends data anywhere."
+msgstr "Aucun broker de ces collecteurs n'envoie de données."
+
+#: centreon/www/install/front_translate.php
+msgid "Not established"
+msgstr "Non établie"
+
+#: centreon/www/install/front_translate.php
+msgid "Other destination"
+msgstr "Autre destination"
+
+#: centreon/www/install/front_translate.php
+msgid "Other server"
+msgstr "Autre serveur"
+
+#: centreon/www/install/front_translate.php
+msgid "Poller Performance"
+msgstr "Performances des collecteurs"
+
+#: centreon/www/install/front_translate.php
+msgid "Running"
+msgstr "En fonctionnement"
+
+#: centreon/www/install/front_translate.php
+msgid "Running pollers"
+msgstr "Collecteurs en fonctionnement"
+
+#: centreon/www/install/front_translate.php
+msgid "Script"
+msgstr "Script"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the performance of {{name}}"
+msgstr "Afficher les performances de {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Started on {{date}}"
+msgstr "Démarré le {{date}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Stopped"
+msgstr "Arrêté"
+
+#: centreon/www/install/front_translate.php
+msgid "Stream connector"
+msgstr "Stream connector"
+
+#: centreon/www/install/front_translate.php
+msgid "The performance of the pollers could not be loaded."
+msgstr "Les performances des collecteurs n'ont pas pu être chargées."
+
+#: centreon/www/install/front_translate.php
+msgid "This server"
+msgstr "Ce serveur"
+
+#: centreon/www/install/front_translate.php
+msgid "Where the monitoring data goes, from left to right, according to the configuration of the brokers"
+msgstr "Où vont les données de supervision, de gauche à droite, d'après la configuration des brokers"
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} events/s"
+msgstr "{{value}} événements/s"
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} in queue"
+msgstr "{{value}} en file d'attente"
+
+#: centreon/www/install/front_translate.php
+msgid "Destination"
+msgstr "Destination"
+
+#: centreon/www/install/front_translate.php
+msgid "Source"
+msgstr "Source"

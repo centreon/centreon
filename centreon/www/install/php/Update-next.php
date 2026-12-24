@@ -159,6 +159,36 @@ $switchPageToReact = function (int $page, string $url, string $label) use ($pear
 };
 
 /**
+ * Adds the menu entry of the Poller Performance page, as a fresh install does. Idempotent.
+ */
+$addPollerPerformanceMenu = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to add the Poller Performance menu';
+    $isMenuPresent = $pearDB->fetchOne(
+        $pearDB->createQueryBuilder()
+            ->select('1')
+            ->from('topology')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::int('page', 50504)])
+    ) !== false;
+    if ($isMenuPresent) {
+        LoggerUpgrade::create()->info($version, 'The Poller Performance menu already exists');
+
+        return;
+    }
+
+    $pearDB->insert(
+        <<<'SQL'
+            INSERT INTO topology
+                (topology_name, topology_parent, topology_page, topology_order, topology_group, topology_url, topology_show, readonly, is_react)
+            VALUES
+                ('Poller Performance', 505, 50504, 10, 1, '/administration/platform-status/poller-performance', '1', '1', '1')
+            SQL
+    );
+    LoggerUpgrade::create()->info($version, 'Added the Poller Performance menu');
+};
+
+/**
  * Leaves a menu entry without a page of its own: it then opens the first page below it.
  */
 $clearMenuUrl = function (int $page, string $label) use ($pearDB, &$errorMessage, $version): void {
@@ -387,6 +417,7 @@ try {
     $cleanHostSnmpVersions();
     $switchPageToReact(50501, '/administration/platform-status/broker-statistics', 'Administration > Platform Status > Broker Statistics');
     $switchPageToReact(50502, '/administration/platform-status/engine-statistics', 'Administration > Platform Status > Engine Statistics');
+    $addPollerPerformanceMenu();
     $clearMenuUrl(505, 'Administration > Platform Status');
     $moveDefaultPage(505, 50501, 'Administration > Platform Status');
     $decodeContactPagerAndAddressHtmlEntities();

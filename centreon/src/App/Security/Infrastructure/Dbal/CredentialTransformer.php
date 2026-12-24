@@ -43,6 +43,7 @@ use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\TimePeriodPermissionEnum;
 use App\PlatformStatus\Domain\Security\BrokerStatisticsPermissionEnum;
 use App\PlatformStatus\Domain\Security\EngineStatisticsPermissionEnum;
+use App\PlatformStatus\Domain\Security\PollerPerformancePermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
@@ -57,6 +58,12 @@ use App\Shared\Infrastructure\TransformerInterface;
  */
 final readonly class CredentialTransformer implements TransformerInterface
 {
+    private const POLLER_PERFORMANCE_PERMISSIONS = [
+        PollerPerformancePermissionEnum::CanRead->value,
+        BrokerStatisticsPermissionEnum::CanRead->value,
+        EngineStatisticsPermissionEnum::CanRead->value,
+    ];
+
     /**
      * A legacy topology role maps to one new permission, or — when a single legacy role governs
      * several distinct new concepts — to a list of them.
@@ -103,6 +110,9 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_ADMINISTRATION_PLATFORM_STATUS_BROKER_STATISTICS_RW' => BrokerStatisticsPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_PLATFORM_STATUS_ENGINE_STATISTICS_R' => EngineStatisticsPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_PLATFORM_STATUS_ENGINE_STATISTICS_RW' => EngineStatisticsPermissionEnum::CanRead->value,
+        // the page shows the statistics of the brokers and of the engine too
+        'ROLE_ADMINISTRATION_PLATFORM_STATUS_POLLER_PERFORMANCE_R' => self::POLLER_PERFORMANCE_PERMISSIONS,
+        'ROLE_ADMINISTRATION_PLATFORM_STATUS_POLLER_PERFORMANCE_RW' => self::POLLER_PERFORMANCE_PERMISSIONS,
         'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];

@@ -28,6 +28,7 @@ use App\MonitoringConfiguration\Domain\Exception\PollerNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\PollerCriteria;
 use App\MonitoringConfiguration\Domain\Repository\PollerRepository;
 use App\Security\Infrastructure\Security\CredentialUser;
+use App\Shared\Domain\Collection;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
@@ -45,6 +46,14 @@ final readonly class VisiblePollers
     ) {
     }
 
+    /**
+     * @return Collection<Poller>
+     */
+    public function findAll(): Collection
+    {
+        return new Collection(iterator_to_array($this->repository->findAll($this->criteria())), Poller::class);
+    }
+
     public function criteria(): PollerCriteria
     {
         $user = $this->security->getUser();
@@ -60,7 +69,7 @@ final readonly class VisiblePollers
      */
     public function get(int $id): Poller
     {
-        foreach ($this->repository->findAll($this->criteria()) as $poller) {
+        foreach ($this->findAll() as $poller) {
             if ($poller->id()->value === $id) {
                 return $poller;
             }

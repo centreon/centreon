@@ -1,0 +1,196 @@
+import LockIcon from '@mui/icons-material/LockOutlined';
+import { Typography, useMediaQuery } from '@mui/material';
+
+import { type ReactElement, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import Message from '../../components/Message';
+import { useFormat } from '../../hooks/useFormat';
+import { unescaped } from '../../unescaped';
+import type { DataFlow, MapLink, PollerActivity } from '../models';
+import {
+  labelDataFlow,
+  labelDataFlowDescription,
+  labelEventsInQueueShort,
+  labelEventsPerSecondShort,
+  labelNoLink
+} from '../translatedLabels';
+import type { Point } from './curve';
+import Legend from './Legend';
+import LinksTable from './LinksTable';
+import { getLayout, nodeSize } from './layout';
+import MapLinkLine from './MapLinkLine';
+import MapNodeCard from './MapNodeCard';
+
+interface Props extends DataFlow {
+  pollers: Array<PollerActivity>;
+  // when a node leads to the detail of its poller
+  selectPoller?: (id: number) => void;
+}
+
+// the length of the arrow
+const arrowLength = 10;
+
+const BrokerMap = ({
+  links,
+  nodes,
+  pollers,
+  selectPoller
+}: Props): ReactElement => {
+  const { t } = useTranslation();
+  const { toNumber } = useFormat();
+  const isMotionReduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const { height, positions, width } = useMemo(
+    () => getLayout({ links, nodes }),
+    [links, nodes]
+  );
+
+  const isDimmed = ({ source, target }: MapLink): boolean =>
+    highlightedId !== null && ![source, target].includes(highlightedId);
+  const highlightedIds = links
+    .filter((link) => !isDimmed(link))
+    .flatMap(({ source, target }) => [source, target]);
+
+  const lines = links.map((link) => {
+    const parallel = links.filter(
+      ({ source, target }) => source === link.source && target === link.target
+    );
+    // side by side when two links join the same nodes
+    const shift = (parallel.indexOf(link) - (parallel.length - 1) / 2) * 22;
+    const source = positions[link.source];
+    const target = positions[link.target];
+    const from: Point = {
+      x: source.x + nodeSize.width,
+      y: source.y + nodeSize.height / 2 + shift
+    };
+    const to: Point = {
+      x: target.x - arrowLength,
+      y: target.y + nodeSize.height / 2 + shift
+    };
+
+    return {
+      from,
+      key: `${link.source}-${link.target}-${link.name}`,
+      link,
+      to
+    };
+  });
+
+  const renderFigures = ({
+    eventsPerSecond,
+    isEncrypted,
+    queuedEvents
+  }: MapLink): ReactElement => {
+    const hasQueue = queuedEvents !== null && queuedEvents > 0;
+
+    return (
+      <>
+        {isEncrypted && <LockIcon className="text-[0.75rem]" />}
+        {/* what waits tells more than a flow at zero */}
+        {eventsPerSecond !== null && (eventsPerSecond > 0 || !hasQueue) && (
+          <span>
+            {t(labelEventsPerSecondShort, {
+              ...unescaped,
+              value: toNumber(eventsPerSecond)
+            })}
+          </span>
+        )}
+        {hasQueue && (
+          <strong className="font-medium text-warning-dark">
+            {t(labelEventsInQueueShort, {
+              ...unescaped,
+              value: toNumber(queuedEvents)
+            })}
+          </strong>
+        )}
+      </>
+    );
+  };
+
+  return (
+    <section
+      aria-label={t(labelDataFlow)}
+      className="flex min-w-0 flex-col gap-4 rounded-lg border border-solid border-divider bg-background-paper p-4"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <Typography component="h2" variant="h6">
+            {t(labelDataFlow)}
+          </Typography>
+          <p className="m-0 text-sm text-text-secondary">
+            {t(labelDataFlowDescription)}
+          </p>
+        </div>
+        <Legend />
+      </div>
+      {links.length === 0 ? (
+        <Message message={t(labelNoLink)} />
+      ) : (
+        <>
+          <div className="max-h-[36rem] overflow-auto rounded-md bg-background-widget p-6">
+            <div className="relative mx-auto" style={{ height, width }}>
+              <svg
+                aria-hidden
+                className="absolute inset-0 overflow-visible"
+                height={height}
+                width={width}
+              >
+                {lines.map(({ from, key, link, to }) => (
+                  <MapLinkLine
+                    from={from}
+                    isDimmed={isDimmed(link)}
+                    isMoving={!isMotionReduced}
+                    key={key}
+                    link={link}
+                    to={to}
+                  />
+                ))}
+              </svg>
+              {nodes.map((node) => (
+                <MapNodeCard
+                  isDimmed={
+                    highlightedId !== null &&
+                    node.id !== highlightedId &&
+                    !highlightedIds.includes(node.id)
+                  }
+                  key={node.id}
+                  node={node}
+                  poller={pollers.find(({ id }) => id === node.pollerId)}
+                  position={positions[node.id]}
+                  selectPoller={selectPoller}
+                  setIsHighlighted={(isHighlighted) =>
+                    setHighlightedId(isHighlighted ? node.id : null)
+                  }
+                />
+              ))}
+              {lines
+                .filter(
+                  ({ link }) =>
+                    link.isEncrypted ||
+                    link.eventsPerSecond !== null ||
+                    link.queuedEvents !== null
+                )
+                .map(({ from, key, link, to }) => (
+                  <span
+                    aria-hidden
+                    className={`pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-sm bg-background-paper px-1.5 py-0.5 text-xs text-text-secondary tabular-nums transition-opacity ${isDimmed(link) ? 'opacity-15' : ''}`}
+                    key={key}
+                    style={{
+                      left: (from.x + to.x) / 2,
+                      top: (from.y + to.y) / 2
+                    }}
+                  >
+                    {renderFigures(link)}
+                  </span>
+                ))}
+            </div>
+          </div>
+          <LinksTable links={links} nodes={nodes} />
+        </>
+      )}
+    </section>
+  );
+};
+
+export default BrokerMap;

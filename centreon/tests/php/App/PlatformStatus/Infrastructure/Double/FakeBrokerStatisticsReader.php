@@ -37,8 +37,12 @@ use App\Shared\Domain\Collection;
 /**
  * Publishes one endpoint per input or output of the broker, or fails for a broker whose name says so.
  */
-final class FakeBrokerStatisticsReader implements BrokerStatisticsReaderInterface
+final readonly class FakeBrokerStatisticsReader implements BrokerStatisticsReaderInterface
 {
+    public function __construct(private string $measuredAt = '2026-10-05T10:00:00+00:00')
+    {
+    }
+
     public function read(MonitoredBroker $broker): BrokerStatistics
     {
         if (str_starts_with($broker->name, 'stopped')) {
@@ -60,7 +64,7 @@ final class FakeBrokerStatisticsReader implements BrokerStatisticsReaderInterfac
 
         return new BrokerStatistics(
             '26.10.1',
-            new \DateTimeImmutable('2026-10-05T10:00:00+00:00'),
+            new \DateTimeImmutable($this->measuredAt),
             new Collection($endpoints, BrokerEndpoint::class),
             new Collection([new BrokerModule('neb', true)], BrokerModule::class),
         );

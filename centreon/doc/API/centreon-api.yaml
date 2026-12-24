@@ -171,6 +171,9 @@ tags:
   -
     name: EngineStatistics
     description: "Resource 'EngineStatistics' operations."
+  -
+    name: PollerPerformance
+    description: "Resource 'PollerPerformance' operations."
 security:
   -
     Token: []
@@ -7833,6 +7836,50 @@ paths:
             format: date-time
           style: form
           explode: true
+  /api/administration/poller_performance:
+    get:
+      operationId: api_administrationpoller_performance_get
+      tags:
+        - PollerPerformance
+      responses:
+        '200':
+          description: 'PollerPerformance resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/PollerPerformance.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PollerPerformance'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get the activity of the pollers, and the map of their brokers'
+      description: 'The map tells where the monitoring data goes, from the configuration of the brokers, and the state of each link, from their statistics.'
+      parameters: []
 components:
   securitySchemes:
     Token:
@@ -18478,3 +18525,289 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/EngineChartOutput.jsonld'
+    MapLinkOutput:
+      type: object
+      properties:
+        source:
+          description: 'The node the data comes from'
+          type: string
+        target:
+          description: 'The node the data goes to'
+          type: string
+        name:
+          description: 'The input or the output that opens the connection'
+          type: string
+        state:
+          description: '`unknown` when the broker tells nothing of it'
+          type: string
+          enum:
+            - connected
+            - connecting
+            - listening
+            - disconnected
+            - blocked
+            - sleeping
+            - unknown
+        events_per_second:
+          type:
+            - number
+            - 'null'
+        queued_events:
+          type:
+            - integer
+            - 'null'
+        is_encrypted:
+          type: boolean
+    MapLinkOutput.jsonld:
+      type: object
+      properties:
+        source:
+          description: 'The node the data comes from'
+          type: string
+        target:
+          description: 'The node the data goes to'
+          type: string
+        name:
+          description: 'The input or the output that opens the connection'
+          type: string
+        state:
+          description: '`unknown` when the broker tells nothing of it'
+          type: string
+          enum:
+            - connected
+            - connecting
+            - listening
+            - disconnected
+            - blocked
+            - sleeping
+            - unknown
+        events_per_second:
+          type:
+            - number
+            - 'null'
+        queued_events:
+          type:
+            - integer
+            - 'null'
+        is_encrypted:
+          type: boolean
+    MapNodeOutput:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          description: '`engine`: the broker module of an engine. `server`: a server that is not a poller of the user'
+          type: string
+          enum:
+            - engine
+            - broker
+            - database
+            - graphs
+            - stream_connector
+            - script
+            - file
+            - server
+            - other
+        name:
+          type: string
+        poller_id:
+          description: 'The poller of an engine or a broker'
+          type:
+            - integer
+            - 'null'
+        failure:
+          description: 'Why the state of its links is not known, null when it is'
+          type:
+            - string
+            - 'null'
+          enum:
+            - not_published
+            - not_collected
+            - unreadable
+            - null
+        is_outdated:
+          description: 'Whether its statistics are too old to tell the state of its links'
+          type: boolean
+    MapNodeOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          description: '`engine`: the broker module of an engine. `server`: a server that is not a poller of the user'
+          type: string
+          enum:
+            - engine
+            - broker
+            - database
+            - graphs
+            - stream_connector
+            - script
+            - file
+            - server
+            - other
+        name:
+          type: string
+        poller_id:
+          description: 'The poller of an engine or a broker'
+          type:
+            - integer
+            - 'null'
+        failure:
+          description: 'Why the state of its links is not known, null when it is'
+          type:
+            - string
+            - 'null'
+          enum:
+            - not_published
+            - not_collected
+            - unreadable
+            - null
+        is_outdated:
+          description: 'Whether its statistics are too old to tell the state of its links'
+          type: boolean
+    PollerActivityOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_local:
+          description: 'Whether it runs on this server'
+          type: boolean
+        state:
+          description: 'State of its engine. `stopped`: or without a sign of life. `unknown`: it never connected'
+          type: string
+          enum:
+            - running
+            - stopped
+            - unknown
+        version:
+          type:
+            - string
+            - 'null'
+        started_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        last_alive_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        host_check_latency:
+          description: 'Average, in seconds: null when it is not measured'
+          type:
+            - number
+            - 'null'
+        service_check_latency:
+          description: 'Average, in seconds: null when it is not measured'
+          type:
+            - number
+            - 'null'
+        host_check_execution_time:
+          description: 'Average, in seconds: null when it is not measured'
+          type:
+            - number
+            - 'null'
+        service_check_execution_time:
+          description: 'Average, in seconds: null when it is not measured'
+          type:
+            - number
+            - 'null'
+    PollerActivityOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_local:
+          description: 'Whether it runs on this server'
+          type: boolean
+        state:
+          description: 'State of its engine. `stopped`: or without a sign of life. `unknown`: it never connected'
+          type: string
+          enum:
+            - running
+            - stopped
+            - unknown
+        version:
+          type:
+            - string
+            - 'null'
+        started_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        last_alive_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        host_check_latency:
+          description: 'Average, in seconds: null when it is not measured'
+          type:
+            - number
+            - 'null'
+        service_check_latency:
+          description: 'Average, in seconds: null when it is not measured'
+          type:
+            - number
+            - 'null'
+        host_check_execution_time:
+          description: 'Average, in seconds: null when it is not measured'
+          type:
+            - number
+            - 'null'
+        service_check_execution_time:
+          description: 'Average, in seconds: null when it is not measured'
+          type:
+            - number
+            - 'null'
+    PollerPerformance:
+      type: object
+      properties:
+        is_collection_enabled:
+          description: 'Whether the platform brings the statistics of the brokers of the other pollers back'
+          type: boolean
+        pollers:
+          description: 'The active pollers the user may see'
+          type: array
+          items:
+            $ref: '#/components/schemas/PollerActivityOutput'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MapNodeOutput'
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/MapLinkOutput'
+    PollerPerformance.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            is_collection_enabled:
+              description: 'Whether the platform brings the statistics of the brokers of the other pollers back'
+              type: boolean
+            pollers:
+              description: 'The active pollers the user may see'
+              type: array
+              items:
+                $ref: '#/components/schemas/PollerActivityOutput.jsonld'
+            nodes:
+              type: array
+              items:
+                $ref: '#/components/schemas/MapNodeOutput.jsonld'
+            links:
+              type: array
+              items:
+                $ref: '#/components/schemas/MapLinkOutput.jsonld'

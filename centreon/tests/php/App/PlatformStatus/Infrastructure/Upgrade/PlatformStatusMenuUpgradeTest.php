@@ -84,6 +84,24 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
         self::assertNull($this->freshInstallRow(self::PARENT_PAGE)['topology_url']);
     }
 
+    public function testTheUpgradeAddsThePollerPerformanceMenuOnce(): void
+    {
+        $this->connection->delete('topology', ['topology_page' => 50504]);
+
+        $this->declaredClosure('addPollerPerformanceMenu')();
+        $added = $this->menu(50504);
+        $this->connection->update('topology', ['topology_show' => '0'], ['topology_page' => 50504]);
+        $this->declaredClosure('addPollerPerformanceMenu')();
+
+        $installed = $this->freshInstallRow(50504);
+        foreach (['topology_name', 'topology_parent', 'topology_url', 'is_react', 'topology_show', 'readonly'] as $column) {
+            self::assertEquals($installed[$column], $added[$column], $column);
+        }
+        self::assertSame([...$added, 'topology_show' => '0'], $this->menu(50504));
+        self::assertEquals(1, $this->connection->fetchOne('SELECT COUNT(*) FROM topology WHERE topology_page = 50504'));
+        self::assertStringContainsString("pollerPerformance: '" . $installed['topology_url'] . "'", (string) file_get_contents(self::ROUTE_MAP));
+    }
+
     public function testAContactThatOpenedOnTheMenuWithoutUrlOpensOnThePage(): void
     {
         $insert = function (string $alias, ?int $page): int {
@@ -106,6 +124,7 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
         $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
 
         $calls = [
+            '$addPollerPerformanceMenu();',
             "\$clearMenuUrl(505, '" . self::PARENT_LABEL . "');",
             "\$moveDefaultPage(505, 50501, '" . self::PARENT_LABEL . "');",
         ];
