@@ -4,6 +4,7 @@ import { Box } from '@mui/material';
 import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { IconButton } from '../..';
 import { ColumnType, type RowRecord } from '../../Listing/models';
@@ -15,7 +16,8 @@ interface Entity {
   title: string;
 }
 
-const data: Array<Entity> = Array(5)
+// More items than the five grid columns, so that the grid wraps.
+const data: Array<Entity> = Array(7)
   .fill(0)
   .map((_, idx) => ({
     description: `Description ${idx}`,
@@ -34,11 +36,13 @@ const CardActions = (): JSX.Element => {
 interface InitializeDataTableGridProps {
   hasActions: boolean;
   hasCardAction: boolean;
+  onClick?: () => void;
 }
 
 const initializeDataTableGrid = ({
   hasActions,
-  hasCardAction
+  hasCardAction,
+  onClick
 }: InitializeDataTableGridProps): void => {
   // A 1200px-wide parent: the viewport width is fixed.
   render(
@@ -51,6 +55,7 @@ const initializeDataTableGrid = ({
             hasActions={hasActions}
             hasCardAction={hasCardAction}
             key={title}
+            onClick={onClick}
             title={title}
           />
         ))}
@@ -120,18 +125,18 @@ const expectCardsInOrder = (): void => {
     expect(within(card).getByText(data[index].description)).toBeVisible();
   });
 
-  // A grid: equal cards, several per row, the last ones wrapping onto a
-  // second row, in reading order.
+  // A grid: equal cards, five per row, the last ones wrapping onto a second
+  // row, in reading order.
   const boxes = cards.map((card) => card.getBoundingClientRect());
   const columns = boxes.filter(({ top }) => top === boxes[0].top).length;
 
-  expect(columns).toBeGreaterThan(1);
-  expect(columns).toBeLessThan(boxes.length);
+  expect(columns).toBe(5);
   boxes.forEach((box, index) => {
     const column = index % columns;
     const row = Math.floor(index / columns);
 
-    expect(box.width).toBe(boxes[0].width);
+    // Fractional columns: widths may differ below the pixel.
+    expect(box.width).toBeCloseTo(boxes[0].width, 0);
     expect(box.left).toBe(boxes[column].left);
     expect(box.top).toBe(boxes[row * columns].top);
     expect(box.top).toBeGreaterThanOrEqual(
@@ -167,7 +172,7 @@ describe('DataTable: Grid', () => {
       hasCardAction: false
     });
 
-    expect(await screen.findAllByLabelText('Delete')).toHaveLength(5);
+    expect(await screen.findAllByLabelText('Delete')).toHaveLength(data.length);
 
     expectCardsInOrder();
     getCards().forEach((card) => {
@@ -182,7 +187,7 @@ describe('DataTable: Grid', () => {
       hasCardAction: true
     });
 
-    expect(await screen.findAllByLabelText('view')).toHaveLength(5);
+    expect(await screen.findAllByLabelText('view')).toHaveLength(data.length);
 
     expectCardsInOrder();
     expect(screen.queryByLabelText('Delete')).not.toBeInTheDocument();
@@ -194,14 +199,63 @@ describe('DataTable: Grid', () => {
       hasCardAction: true
     });
 
-    expect(await screen.findAllByLabelText('view')).toHaveLength(5);
-    expect(screen.getAllByLabelText('Delete')).toHaveLength(5);
+    expect(await screen.findAllByLabelText('view')).toHaveLength(data.length);
+    expect(screen.getAllByLabelText('Delete')).toHaveLength(data.length);
 
     expectCardsInOrder();
     getCards().forEach((card) => {
       expect(within(card).getByLabelText('view')).toBeVisible();
       expect(within(card).getByLabelText('Delete')).toBeVisible();
     });
+  });
+});
+
+// What a real pointer hits at the center of the element.
+const clickAsPointer = async (element: HTMLElement): Promise<void> => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+
+  await userEvent.click(
+    document.elementFromPoint(left + width / 2, top + height / 2) as Element
+  );
+};
+
+describe('DataTable: Grid card action', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
+  it('opens the item when its title, description or thumbnail area is clicked', async () => {
+    const onClick = rs.fn();
+    initializeDataTableGrid({ hasActions: true, hasCardAction: true, onClick });
+
+    await clickAsPointer(await screen.findByText('Entity 0'));
+    await clickAsPointer(screen.getByText('Description 0'));
+
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the item once from its thumbnail button, with the keyboard too', async () => {
+    const onClick = rs.fn();
+    initializeDataTableGrid({ hasActions: true, hasCardAction: true, onClick });
+
+    const [view] = await screen.findAllByLabelText('view');
+    await userEvent.click(view);
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    view.focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not open the item when one of its actions is clicked', async () => {
+    const onClick = rs.fn();
+    initializeDataTableGrid({ hasActions: true, hasCardAction: true, onClick });
+
+    await clickAsPointer((await screen.findAllByLabelText('Delete'))[0]);
+
+    expect(onClick).not.toHaveBeenCalled();
   });
 });
 
