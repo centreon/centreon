@@ -278,12 +278,14 @@ describe('Single metric Widget', () => {
       });
 
       cy.contains('34%').should('have.css', 'color', 'rgb(136, 185, 34)');
-      cy.contains('Warning: 65% - 70%').should(
+      cy.contains('Warning 65% – 70%').should('be.visible');
+      cy.contains(/^65% – 70%$/).should(
         'have.css',
         'color',
         'rgb(253, 155, 39)'
       );
-      cy.contains('Critical: 85% - 90%').should(
+      cy.contains('Critical 85% – 90%').should('be.visible');
+      cy.contains(/^85% – 90%$/).should(
         'have.css',
         'color',
         'rgb(255, 74, 74)'
@@ -302,8 +304,8 @@ describe('Single metric Widget', () => {
       });
 
       cy.contains('34%').should('have.css', 'color', 'rgb(19, 29, 90)');
-      cy.contains('Warning: 70%').should('not.exist');
-      cy.contains('Critical: 90%').should('not.exist');
+      cy.contains('Warning 70%').should('not.exist');
+      cy.contains('Critical 90%').should('not.exist');
 
       cy.makeSnapshot();
     });
@@ -332,8 +334,8 @@ describe('Single metric Widget', () => {
       });
 
       cy.contains('34%').should('have.css', 'color', 'rgb(255, 74, 74)');
-      cy.contains('Warning: 10%').should('be.visible');
-      cy.contains('Critical: 20%').should('be.visible');
+      cy.contains('Warning 10%').should('be.visible');
+      cy.contains('Critical 20%').should('be.visible');
 
       cy.makeSnapshot();
     });
@@ -348,8 +350,8 @@ describe('Single metric Widget', () => {
       });
 
       cy.contains('34%').should('have.css', 'color', 'rgb(255, 74, 74)');
-      cy.contains('Warning: 10%').should('be.visible');
-      cy.contains('Critical: 20%').should('be.visible');
+      cy.contains('Warning 10%').should('be.visible');
+      cy.contains('Critical 20%').should('be.visible');
 
       cy.makeSnapshot();
     });
