@@ -24,9 +24,9 @@ namespace CentreonLegacy\Core\Widget;
 class Upgrader extends Installer
 {
     /**
-     * @throws \Exception
+     * @throws \Exception when the widget is not installed or its upgrade fails
      *
-     * @return bool
+     * @return true
      */
     public function upgrade()
     {
@@ -34,15 +34,10 @@ class Upgrader extends Installer
             throw new \Exception('Widget "' . $this->widgetName . '" is not installed.');
         }
 
-        try {
-            $id = $this->upgradeConfiguration();
-            $this->upgradePreferences($id);
-            $upgraded = true;
-        } catch (\Exception $e) {
-            $upgraded = false;
-        }
+        $id = $this->upgradeConfiguration();
+        $this->upgradePreferences($id);
 
-        return $upgraded;
+        return true;
     }
 
     /**
