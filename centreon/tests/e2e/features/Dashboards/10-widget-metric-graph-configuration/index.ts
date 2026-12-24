@@ -542,6 +542,17 @@ Then(
   }
 );
 
+// The metrics of a fresh platform hold no value yet: no point to draw.
+Given('metrics with recorded performance data', () => {
+  cy.intercept(
+    {
+      method: 'GET',
+      url: /\/api\/latest\/monitoring\/dashboard\/metrics\/performances\/data\?.*$/
+    },
+    { fixture: 'dashboards/creation/widgets/metricsGraphPerformanceData.json' }
+  ).as('performanceData');
+});
+
 Given(
   'a dashboard featuring a configured Metrics Graph widget with multiple metrics',
   () => {
@@ -570,7 +581,10 @@ When('the dashboard administrator activates the curve points settings', () => {
 });
 
 Then('the curve points should be displayed on the graph', () => {
-  cy.get('circle').should('have.length.greaterThan', 0);
+  cy.getByTestId({ testId: 'graph-interaction-zone' })
+    .closest('svg')
+    .find('circle')
+    .should('have.length.greaterThan', 0);
 });
 
 When('the dashboard administrator clicks on the custom button', () => {

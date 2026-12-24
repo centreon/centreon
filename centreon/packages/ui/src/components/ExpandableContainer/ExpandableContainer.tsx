@@ -1,4 +1,4 @@
-import { OpenInFull } from '@mui/icons-material';
+import { CloseFullscreen, OpenInFull } from '@mui/icons-material';
 
 import { useState } from 'react';
 
@@ -30,7 +30,7 @@ const ExpandableContainer = ({ children }: Props) => {
   };
 
   const expandedChildrenData = {
-    Icon: OpenInFull,
+    Icon: CloseFullscreen,
     isExpanded,
     key: currentMode,
     label: labelReduce,
