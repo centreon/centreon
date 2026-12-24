@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Servic
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
@@ -33,6 +34,8 @@ use ApiPlatform\OpenApi\Model;
 use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\CreateServiceGroupProcessor;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\DeleteServiceGroupProcessor;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\DuplicateServiceGroupProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\GetServiceGroupProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\ListServiceGroupsChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\ListServiceGroupsProvider;
@@ -174,6 +177,52 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\ServiceGroup\Pa
             ),
             security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to update service groups',
+        ),
+        new Delete(
+            uriTemplate: '/configuration/service_groups/{id}',
+            requirements: ['id' => '[1-9]\d*'],
+            read: false,
+            output: false,
+            processor: DeleteServiceGroupProcessor::class,
+            openapi: new Model\Operation(
+                summary: 'Delete a service group',
+                description: 'Also deletes every service dependency left without a parent service group.',
+                responses: [
+                    204 => new Model\Response('Service group deleted'),
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to delete service groups'),
+                    404 => new Model\Response('Service group not found'),
+                ],
+            ),
+            security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to delete service groups',
+        ),
+        new Post(
+            uriTemplate: '/configuration/service_groups/{id}/_duplicate',
+            requirements: ['id' => '[1-9]\d*'],
+            read: false,
+            deserialize: false,
+            validate: false,
+            input: false,
+            output: false,
+            status: 204,
+            processor: DuplicateServiceGroupProcessor::class,
+            openapi: new Model\Operation(
+                summary: 'Duplicate a service group',
+                description: 'Makes one copy, named after the source with the first free "_<n>" suffix, with its '
+                    . 'values, services, template pairs and ACL resources; on a Cloud platform, the rules of the '
+                    . 'source give access to the copy. The links of host group services are not copied.',
+                responses: [
+                    204 => new Model\Response('Service group duplicated'),
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to duplicate service groups'),
+                    404 => new Model\Response('Service group not found'),
+                    409 => new Model\Response('Every suffixed name is already used by a service group'),
+                    422 => new Model\Response('The generated name would exceed the maximum length'),
+                ],
+            ),
+            security: 'is_granted("' . ServiceGroupPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to duplicate service groups',
         ),
     ],
 )]

@@ -821,6 +821,16 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
             ->executeStatement();
     }
 
+    public function duplicateServiceGroupAccess(ServiceGroupId $sourceServiceGroupId, ServiceGroupId $newServiceGroupId): void
+    {
+        $this->connection->executeStatement(
+            'INSERT INTO acl_resources_sg_relations (acl_res_id, sg_id)
+                SELECT DISTINCT acl_res_id, :newServiceGroupId FROM acl_resources_sg_relations WHERE sg_id = :sourceServiceGroupId',
+            ['newServiceGroupId' => $newServiceGroupId->value, 'sourceServiceGroupId' => $sourceServiceGroupId->value],
+            ['newServiceGroupId' => ParameterType::INTEGER, 'sourceServiceGroupId' => ParameterType::INTEGER],
+        );
+    }
+
     /**
      * @param Collection<AccessGroupId> $accessGroupIds
      */
