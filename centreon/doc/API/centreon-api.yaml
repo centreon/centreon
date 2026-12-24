@@ -168,6 +168,9 @@ tags:
   -
     name: BrokerStatistics
     description: "Resource 'BrokerStatistics' operations."
+  -
+    name: EngineStatistics
+    description: "Resource 'EngineStatistics' operations."
 security:
   -
     Token: []
@@ -7754,6 +7757,82 @@ paths:
             type: string
           style: simple
           explode: false
+  '/api/administration/engine_statistics/{pollerId}':
+    get:
+      operationId: api_administrationengine_statistics_pollerId_get
+      tags:
+        - EngineStatistics
+      responses:
+        '200':
+          description: 'EngineStatistics resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/EngineStatistics.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngineStatistics'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get the statistics of the engine of a poller'
+      description: 'Its activity over a period, measured every five minutes and averaged over a longer time when the period is long.'
+      parameters:
+        -
+          name: pollerId
+          in: path
+          description: 'EngineStatistics identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+        -
+          name: start
+          in: query
+          description: 'Start of the period, in ISO 8601: 2026-10-05T10:00:00Z'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
+        -
+          name: end
+          in: query
+          description: 'End of the period, in ISO 8601: 2026-10-05T10:00:00Z'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+            format: date-time
+          style: form
+          explode: true
 components:
   securitySchemes:
     Token:
@@ -18259,3 +18338,143 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/BrokerOutput.jsonld'
+    EngineChartOutput:
+      type: object
+      properties:
+        name:
+          description: 'The latencies and the execution times are in seconds, the others are counts'
+          type: string
+          enum:
+            - host_check_latency
+            - service_check_latency
+            - host_check_execution_time
+            - service_check_execution_time
+            - hosts_checked
+            - services_checked
+            - host_statuses
+            - service_statuses
+            - command_buffer
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/EngineSeriesOutput'
+    EngineChartOutput.jsonld:
+      type: object
+      properties:
+        name:
+          description: 'The latencies and the execution times are in seconds, the others are counts'
+          type: string
+          enum:
+            - host_check_latency
+            - service_check_latency
+            - host_check_execution_time
+            - service_check_execution_time
+            - hosts_checked
+            - services_checked
+            - host_statuses
+            - service_statuses
+            - command_buffer
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/EngineSeriesOutput.jsonld'
+    EngineSeriesOutput:
+      type: object
+      properties:
+        name:
+          type: string
+          enum:
+            - min
+            - max
+            - average
+            - last_minute
+            - last_5_minutes
+            - last_15_minutes
+            - last_hour
+            - up
+            - down
+            - unreachable
+            - ok
+            - warning
+            - critical
+            - unknown
+            - in_use
+            - max_used
+            - total_available
+        values:
+          description: 'One for each time, null when nothing was measured'
+          type: array
+          items:
+            type:
+              - number
+              - 'null'
+    EngineSeriesOutput.jsonld:
+      type: object
+      properties:
+        name:
+          type: string
+          enum:
+            - min
+            - max
+            - average
+            - last_minute
+            - last_5_minutes
+            - last_15_minutes
+            - last_hour
+            - up
+            - down
+            - unreachable
+            - ok
+            - warning
+            - critical
+            - unknown
+            - in_use
+            - max_used
+            - total_available
+        values:
+          description: 'One for each time, null when nothing was measured'
+          type: array
+          items:
+            type:
+              - number
+              - 'null'
+    EngineStatistics:
+      type: object
+      properties:
+        poller_id:
+          type: integer
+        poller_name:
+          type: string
+        times:
+          description: 'When the values of the charts were measured'
+          type: array
+          items:
+            type: string
+            format: date-time
+        charts:
+          description: 'Only those there are measures for'
+          type: array
+          items:
+            $ref: '#/components/schemas/EngineChartOutput'
+    EngineStatistics.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            poller_id:
+              type: integer
+            poller_name:
+              type: string
+            times:
+              description: 'When the values of the charts were measured'
+              type: array
+              items:
+                type: string
+                format: date-time
+            charts:
+              description: 'Only those there are measures for'
+              type: array
+              items:
+                $ref: '#/components/schemas/EngineChartOutput.jsonld'

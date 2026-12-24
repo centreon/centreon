@@ -21,15 +21,14 @@
 
 declare(strict_types=1);
 
-namespace App\PlatformStatus\Infrastructure\ApiPlatform\State\BrokerStatistics;
+namespace App\PlatformStatus\Infrastructure\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
 use App\MonitoringConfiguration\Domain\Repository\PollerRepository;
-use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\BrokerStatisticsPollerOutput;
-use App\PlatformStatus\Infrastructure\ApiPlatform\State\VisiblePollersCriteria;
+use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\VisiblePollerOutput;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
@@ -40,30 +39,30 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * The active pollers the user may see.
  *
- * @implements ProviderInterface<BrokerStatisticsPollerOutput>
+ * @implements ProviderInterface<VisiblePollerOutput>
  */
-final readonly class ListBrokerStatisticsPollersProvider implements ProviderInterface
+final readonly class ListVisiblePollersProvider implements ProviderInterface
 {
     use FilterAwareProviderTrait;
 
     /**
-     * @param TransformerInterface<Poller, BrokerStatisticsPollerOutput> $transformer
+     * @param TransformerInterface<Poller, VisiblePollerOutput> $transformer
      */
     public function __construct(
-        #[Autowire(service: BrokerStatisticsPollerTransformer::class)]
+        #[Autowire(service: VisiblePollerTransformer::class)]
         private TransformerInterface $transformer,
         private PollerRepository $repository,
         private PaginationResolver $paginationResolver,
-        private VisiblePollersCriteria $visiblePollers,
+        private VisiblePollers $visiblePollers,
     ) {
     }
 
     /**
-     * @return iterable<BrokerStatisticsPollerOutput>
+     * @return iterable<VisiblePollerOutput>
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): iterable
     {
-        $criteria = $this->visiblePollers->create();
+        $criteria = $this->visiblePollers->criteria();
         if (($pagination = $this->paginationResolver->resolve($operation, $context)) instanceof Pagination) {
             $criteria = $criteria->withPagination($pagination);
         }

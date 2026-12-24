@@ -30,13 +30,13 @@ use App\PlatformStatus\Domain\Service\BrokerStatisticsReaderInterface;
 use App\PlatformStatus\Infrastructure\File\FileBrokerStatisticsReader;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\App\PlatformStatus\Infrastructure\ApiPlatform\GrantsBrokerStatisticsTopologyRole;
+use Tests\App\PlatformStatus\Infrastructure\ApiPlatform\GrantsPlatformStatusTopologyRole;
 use Tests\App\PlatformStatus\Infrastructure\Double\FakeBrokerStatisticsReader;
 use Tests\App\Shared\ApiTestCase;
 
 final class BrokerStatisticsApiTest extends ApiTestCase
 {
-    use GrantsBrokerStatisticsTopologyRole;
+    use GrantsPlatformStatusTopologyRole;
     private const ENDPOINT = '/api/administration/broker_statistics';
 
     private Connection $connection;
@@ -183,7 +183,7 @@ final class BrokerStatisticsApiTest extends ApiTestCase
     {
         $visible = $this->insertPoller('visible', isCentral: true);
         $hidden = $this->insertPoller('hidden');
-        $contactId = $this->loginAsBrokerStatisticsReader($this->connection, "reader-{$this->tag}");
+        $contactId = $this->loginWithAccessTo(50501, $this->connection, "reader-{$this->tag}");
         $this->restrictToPoller($contactId, $visible);
 
         $pollers = $this->request('GET', self::ENDPOINT . '/pollers')->toArray()['member'];

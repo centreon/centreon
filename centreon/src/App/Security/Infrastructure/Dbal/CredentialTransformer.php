@@ -42,6 +42,7 @@ use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\TimePeriodPermissionEnum;
 use App\PlatformStatus\Domain\Security\BrokerStatisticsPermissionEnum;
+use App\PlatformStatus\Domain\Security\EngineStatisticsPermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\CredentialIdentifier;
 use App\Security\Domain\Aggregate\Permission;
@@ -100,6 +101,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         'ROLE_CONFIGURATION_USERS_TIME_PERIODS_RW' => TimePeriodPermissionEnum::CanReadAndWrite->value,
         'ROLE_ADMINISTRATION_PLATFORM_STATUS_BROKER_STATISTICS_R' => BrokerStatisticsPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_PLATFORM_STATUS_BROKER_STATISTICS_RW' => BrokerStatisticsPermissionEnum::CanRead->value,
+        'ROLE_ADMINISTRATION_PLATFORM_STATUS_ENGINE_STATISTICS_R' => EngineStatisticsPermissionEnum::CanRead->value,
+        'ROLE_ADMINISTRATION_PLATFORM_STATUS_ENGINE_STATISTICS_RW' => EngineStatisticsPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];

@@ -386,6 +386,7 @@ try {
     $normalizeGeoCoords('meta_service', 'meta_id');
     $cleanHostSnmpVersions();
     $switchPageToReact(50501, '/administration/platform-status/broker-statistics', 'Administration > Platform Status > Broker Statistics');
+    $switchPageToReact(50502, '/administration/platform-status/engine-statistics', 'Administration > Platform Status > Engine Statistics');
     $clearMenuUrl(505, 'Administration > Platform Status');
     $moveDefaultPage(505, 50501, 'Administration > Platform Status');
     $decodeContactPagerAndAddressHtmlEntities();

@@ -30,6 +30,7 @@ use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum
 use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\PlatformStatus\Domain\Security\BrokerStatisticsPermissionEnum;
+use App\PlatformStatus\Domain\Security\EngineStatisticsPermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Infrastructure\Dbal\CredentialTransformer;
@@ -111,6 +112,24 @@ final class CredentialTransformerTest extends TestCase
         yield 'read' => ['ROLE_ADMINISTRATION_PLATFORM_STATUS_BROKER_STATISTICS_R'];
 
         yield 'read/write' => ['ROLE_ADMINISTRATION_PLATFORM_STATUS_BROKER_STATISTICS_RW'];
+    }
+
+    #[DataProvider('engineStatisticsTopologyProvider')]
+    public function testEngineStatisticsTopologyGrantsEngineStatisticsRead(string $topology): void
+    {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission(EngineStatisticsPermissionEnum::CanRead->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function engineStatisticsTopologyProvider(): iterable
+    {
+        yield 'read' => ['ROLE_ADMINISTRATION_PLATFORM_STATUS_ENGINE_STATISTICS_R'];
+
+        yield 'read/write' => ['ROLE_ADMINISTRATION_PLATFORM_STATUS_ENGINE_STATISTICS_RW'];
     }
 
     /**

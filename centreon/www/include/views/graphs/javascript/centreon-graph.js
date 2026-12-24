@@ -262,8 +262,7 @@
       var action = {
         status: 'statusByService',
         service: 'metricsDataByService',
-        metric: 'metricsDataByMetric',
-        poller : 'metricsDataByPoller'
+        metric: 'metricsDataByMetric'
       };
       var url = self.settings.url;
       url += '&action=' + action[this.type];

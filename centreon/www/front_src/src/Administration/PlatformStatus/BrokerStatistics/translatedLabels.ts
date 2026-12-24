@@ -48,7 +48,6 @@ export const labelQueueFile = 'Queue file';
 export const labelReadFilters = 'Read filters';
 export const labelRefreshFailed =
   'The statistics could not be refreshed: these are the last ones received.';
-export const labelRefresh = 'Refresh';
 export const labelShowDetails = 'Show the details of {{name}}';
 export const labelSleeping = 'Sleeping';
 export const labelState = 'State';

@@ -6,6 +6,7 @@ import {
   labelNoPoller,
   labelPoller,
   labelPollersLoadFailed,
+  labelRefresh,
   labelRetry
 } from '../../translatedLabels';
 import {
@@ -33,7 +34,6 @@ import {
   labelPollerNotFound,
   labelQueueFile,
   labelReadFilters,
-  labelRefresh,
   labelRefreshFailed,
   labelStatisticsLoadFailed,
   labelUnacknowledgedEvents,

@@ -26,7 +26,6 @@ use Adaptation\Database\Connection\ValueObject\QueryParameter;
 require_once _CENTREON_PATH_ . '/www/class/centreonDB.class.php';
 require_once _CENTREON_PATH_ . '/www/class/centreonGraphNg.class.php';
 require_once _CENTREON_PATH_ . '/www/class/centreonGraphService.class.php';
-require_once _CENTREON_PATH_ . '/www/class/centreonGraphPoller.class.php';
 require_once _CENTREON_PATH_ . '/www/class/centreonGraphStatus.class.php';
 require_once _CENTREON_PATH_ . '/www/include/common/sqlCommonFunction.php';
 require_once __DIR__ . '/webService.class.php';
@@ -340,72 +339,6 @@ class CentreonMetric extends CentreonWebService
         }
 
         return $result;
-    }
-
-    /**
-     * Get metrics Data by poller
-     *
-     * @throws RestBadRequestException
-     * @throws RestNotFoundException
-     * @throws RuntimeException
-     * @return array
-     */
-    public function getMetricsDataByPoller()
-    {
-        global $centreon;
-
-        $userId = $centreon->user->user_id;
-        $isAdmin = $centreon->user->admin;
-
-        // Get ACL if user is not admin
-        if (! $isAdmin) {
-            $acl = new CentreonACL($userId, $isAdmin);
-        }
-
-        // Validate options
-        if (
-            ! isset($this->arguments['ids'])
-            || ! isset($this->arguments['start'])
-            || ! is_numeric($this->arguments['start'])
-            || ! isset($this->arguments['end'])
-            || ! is_numeric($this->arguments['end'])
-        ) {
-            throw new RestBadRequestException('Bad parameters');
-        }
-
-        $explodedId = explode('-', $this->arguments['ids']);
-        $id = $explodedId[0];
-        $graphName = $explodedId[1];
-
-        $start = $this->arguments['start'];
-        $end = $this->arguments['end'];
-
-        // Get the numbers of points
-        $rows = 200;
-        if (isset($this->arguments['rows'])) {
-            if (! is_numeric($this->arguments['rows'])) {
-                throw new RestBadRequestException('Bad parameters');
-            }
-            $rows = $this->arguments['rows'];
-        }
-        if ($rows < 10) {
-            throw new RestBadRequestException('The rows must be greater as 10');
-        }
-
-        // Init graph object
-        try {
-            $graphPollerObject = new CentreonGraphPoller(
-                $this->pearDB,
-                $this->pearDBMonitoring
-            );
-            $graphPollerObject->setPoller($id, $graphName);
-        } catch (Exception $e) {
-            throw new RestNotFoundException('Graph not found');
-        }
-
-        $result = $graphPollerObject->getGraph($start, $end);
-
-        return [$result];
     }
 
     /**

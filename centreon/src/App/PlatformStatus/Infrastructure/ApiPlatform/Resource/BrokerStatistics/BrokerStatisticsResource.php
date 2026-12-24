@@ -29,8 +29,9 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\OpenApi\Model;
 use App\PlatformStatus\Domain\Security\BrokerStatisticsPermissionEnum;
+use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\VisiblePollerOutput;
 use App\PlatformStatus\Infrastructure\ApiPlatform\State\BrokerStatistics\GetBrokerStatisticsProvider;
-use App\PlatformStatus\Infrastructure\ApiPlatform\State\BrokerStatistics\ListBrokerStatisticsPollersProvider;
+use App\PlatformStatus\Infrastructure\ApiPlatform\State\ListVisiblePollersProvider;
 
 #[ApiResource(
     shortName: 'BrokerStatistics',
@@ -40,8 +41,8 @@ use App\PlatformStatus\Infrastructure\ApiPlatform\State\BrokerStatistics\ListBro
             openapi: false,
             security: 'is_granted("' . BrokerStatisticsPermissionEnum::CanRead->value . '")',
             securityMessage: 'You are not allowed to view the broker statistics',
-            output: BrokerStatisticsPollerOutput::class,
-            provider: ListBrokerStatisticsPollersProvider::class,
+            output: VisiblePollerOutput::class,
+            provider: ListVisiblePollersProvider::class,
         ),
         new Get(
             uriTemplate: '/administration/broker_statistics/{pollerId}',

@@ -23,7 +23,10 @@ declare(strict_types=1);
 
 namespace App\PlatformStatus\Infrastructure\ApiPlatform\State;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
+use App\MonitoringConfiguration\Domain\Exception\PollerNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\PollerCriteria;
+use App\MonitoringConfiguration\Domain\Repository\PollerRepository;
 use App\Security\Infrastructure\Security\CredentialUser;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -32,16 +35,17 @@ use Webmozart\Assert\Assert;
 /**
  * Which pollers the logged-in user may see the status of: the active ones their access rights give.
  */
-final readonly class VisiblePollersCriteria
+final readonly class VisiblePollers
 {
     public function __construct(
+        private PollerRepository $repository,
         private Security $security,
         #[Autowire(env: 'bool:default::IS_CLOUD_PLATFORM')]
         private bool $isCloudPlatform = false,
     ) {
     }
 
-    public function create(): PollerCriteria
+    public function criteria(): PollerCriteria
     {
         $user = $this->security->getUser();
         Assert::isInstanceOf($user, CredentialUser::class);
@@ -49,5 +53,19 @@ final readonly class VisiblePollersCriteria
         return PollerCriteria::forActor($user->credential->actingUser())
             ->withActiveOnly(true)
             ->withExcludeUnknownCentral($this->isCloudPlatform && ! $user->credential->hasUnrestrictedResourceAccess());
+    }
+
+    /**
+     * @throws PollerNotFoundException when the poller does not exist, is disabled, or is not one the user may see
+     */
+    public function get(int $id): Poller
+    {
+        foreach ($this->repository->findAll($this->criteria()) as $poller) {
+            if ($poller->id()->value === $id) {
+                return $poller;
+            }
+        }
+
+        throw new PollerNotFoundException(['poller_id' => $id], "Poller #{$id} not found");
     }
 }

@@ -21,17 +21,26 @@
 
 declare(strict_types=1);
 
-namespace App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics;
+namespace App\PlatformStatus\Domain\Model\EngineStatistics;
 
-use ApiPlatform\Metadata\ApiProperty;
+use App\Shared\Domain\Collection;
+use Webmozart\Assert\Assert;
 
-final readonly class BrokerStatisticsPollerOutput
+final readonly class EngineStatistics
 {
+    /**
+     * @param list<\DateTimeImmutable> $times
+     * @param Collection<EngineChart> $charts only those the engine has measures for
+     */
     public function __construct(
-        #[ApiProperty(identifier: true)]
-        public int $id,
-        public string $name,
-        public bool $isLocal,
+        public array $times,
+        public Collection $charts,
     ) {
+        Assert::allIsInstanceOf($times, \DateTimeImmutable::class);
+        foreach ($charts as $chart) {
+            foreach ($chart->series as $series) {
+                Assert::count($series->values, \count($times));
+            }
+        }
     }
 }

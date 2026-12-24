@@ -25,16 +25,14 @@ namespace App\PlatformStatus\Infrastructure\ApiPlatform\State\BrokerStatistics;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
 use App\MonitoringConfiguration\Domain\Exception\PollerNotFoundException;
-use App\MonitoringConfiguration\Domain\Repository\PollerRepository;
 use App\PlatformStatus\Domain\Exception\BrokerStatisticsUnavailableException;
 use App\PlatformStatus\Domain\Model\BrokerStatistics\MonitoredBroker;
 use App\PlatformStatus\Domain\Repository\MonitoredBrokerRepository;
 use App\PlatformStatus\Domain\Service\BrokerStatisticsReaderInterface;
 use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\BrokerOutput;
 use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\BrokerStatisticsResource;
-use App\PlatformStatus\Infrastructure\ApiPlatform\State\VisiblePollersCriteria;
+use App\PlatformStatus\Infrastructure\ApiPlatform\State\VisiblePollers;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
@@ -48,8 +46,7 @@ final readonly class GetBrokerStatisticsProvider implements ProviderInterface
      * @param TransformerInterface<PublishedBroker, BrokerOutput> $transformer
      */
     public function __construct(
-        private PollerRepository $pollerRepository,
-        private VisiblePollersCriteria $visiblePollers,
+        private VisiblePollers $visiblePollers,
         private MonitoredBrokerRepository $brokerRepository,
         private BrokerStatisticsReaderInterface $reader,
         #[Autowire(service: BrokerOutputTransformer::class)]
@@ -63,7 +60,7 @@ final readonly class GetBrokerStatisticsProvider implements ProviderInterface
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): BrokerStatisticsResource
     {
         Assert::integer($uriVariables['pollerId']);
-        $poller = $this->getVisiblePoller($uriVariables['pollerId']);
+        $poller = $this->visiblePollers->get($uriVariables['pollerId']);
 
         $brokers = [];
         foreach ($this->brokerRepository->findByPoller($poller->id(), $poller->isCentral) as $broker) {
@@ -86,16 +83,5 @@ final readonly class GetBrokerStatisticsProvider implements ProviderInterface
         } catch (BrokerStatisticsUnavailableException $exception) {
             return new PublishedBroker($broker->name, failure: $exception->failure);
         }
-    }
-
-    private function getVisiblePoller(int $id): Poller
-    {
-        foreach ($this->pollerRepository->findAll($this->visiblePollers->create()) as $poller) {
-            if ($poller->id()->value === $id) {
-                return $poller;
-            }
-        }
-
-        throw new PollerNotFoundException(['poller_id' => $id], "Poller #{$id} not found");
     }
 }

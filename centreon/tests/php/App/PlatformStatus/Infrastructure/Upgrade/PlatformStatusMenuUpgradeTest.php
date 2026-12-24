@@ -26,21 +26,20 @@ namespace Tests\App\PlatformStatus\Infrastructure\Upgrade;
 use Adaptation\Database\Connection\Adapter\Dbal\DbalConnectionAdapter;
 use Adaptation\Database\Connection\Model\ConnectionConfig;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * The upgrade serves Administration > Platform Status > Broker Statistics with its React page, as a fresh install does.
+ * The upgrade serves the pages of Administration > Platform Status with React, as a fresh install does.
  */
-final class BrokerStatisticsMenuUpgradeTest extends KernelTestCase
+final class PlatformStatusMenuUpgradeTest extends KernelTestCase
 {
     private const UPGRADE_SCRIPT = __DIR__ . '/../../../../../../www/install/php/Update-next.php';
     private const FRESH_INSTALL_SCRIPT = __DIR__ . '/../../../../../../www/install/insertTopology.sql';
     private const ROUTE_MAP = __DIR__ . '/../../../../../../www/front_src/src/reactRoutes/routeMap.ts';
     private const LEGACY_URL = './include/Administration/brokerPerformance/brokerPerformance.php';
-    private const URL = '/administration/platform-status/broker-statistics';
-    private const LABEL = 'Administration > Platform Status > Broker Statistics';
     private const PARENT_LABEL = 'Administration > Platform Status';
-    private const PAGE = 50501;
+    private const BROKER_PAGE = 50501;
     private const PARENT_PAGE = 505;
 
     private Connection $connection;
@@ -52,25 +51,36 @@ final class BrokerStatisticsMenuUpgradeTest extends KernelTestCase
         $this->connection = $connection;
     }
 
-    public function testTheUpgradeGivesTheMenuTheRowsOfAFreshInstallAndASecondRunChangesNothing(): void
+    /**
+     * @return iterable<string, array{int, string, string, string}>
+     */
+    public static function providePages(): iterable
     {
-        foreach ([self::PAGE, self::PARENT_PAGE] as $page) {
-            $this->connection->update('topology', ['topology_url' => self::LEGACY_URL, 'topology_url_opt' => '&o=x', 'is_react' => '0', 'topology_show' => '0'], ['topology_page' => $page]);
+        yield 'broker' => [50501, 'Broker Statistics', '/administration/platform-status/broker-statistics', 'brokerStatistics'];
+
+        yield 'engine' => [50502, 'Engine Statistics', '/administration/platform-status/engine-statistics', 'engineStatistics'];
+    }
+
+    #[DataProvider('providePages')]
+    public function testTheUpgradeGivesTheMenuTheRowsOfAFreshInstallAndASecondRunChangesNothing(int $page, string $name, string $url): void
+    {
+        foreach ([$page, self::PARENT_PAGE] as $legacyPage) {
+            $this->connection->update('topology', ['topology_url' => self::LEGACY_URL, 'topology_url_opt' => '&o=x', 'is_react' => '0', 'topology_show' => '0'], ['topology_page' => $legacyPage]);
         }
-        $before = $this->menu(self::PAGE);
+        $before = $this->menu($page);
         $parentBefore = $this->menu(self::PARENT_PAGE);
 
         for ($run = 0; $run < 2; $run++) {
-            $this->declaredClosure('switchPageToReact')(self::PAGE, self::URL, self::LABEL);
+            $this->declaredClosure('switchPageToReact')($page, $url, self::PARENT_LABEL . " > {$name}");
             $this->declaredClosure('clearMenuUrl')(self::PARENT_PAGE, self::PARENT_LABEL);
 
             // the same rows, so the menu access rights still apply, hidden as the platform chose
-            self::assertSame([...$before, 'topology_url' => self::URL, 'topology_url_opt' => null, 'is_react' => '1'], $this->menu(self::PAGE));
+            self::assertSame([...$before, 'topology_url' => $url, 'topology_url_opt' => null, 'is_react' => '1'], $this->menu($page));
             self::assertSame([...$parentBefore, 'topology_url' => null, 'topology_url_opt' => null], $this->menu(self::PARENT_PAGE));
         }
 
-        $installed = $this->freshInstallRow(self::PAGE);
-        self::assertSame(['Broker Statistics', self::URL, '1', '1'], [$installed['topology_name'], $installed['topology_url'], $installed['is_react'], $installed['topology_show']]);
+        $installed = $this->freshInstallRow($page);
+        self::assertSame([$name, $url, '1', '1'], [$installed['topology_name'], $installed['topology_url'], $installed['is_react'], $installed['topology_show']]);
         self::assertNull($this->freshInstallRow(self::PARENT_PAGE)['topology_url']);
     }
 
@@ -83,10 +93,10 @@ final class BrokerStatisticsMenuUpgradeTest extends KernelTestCase
         };
         $ids = [$insert('opens-on-parent', self::PARENT_PAGE), $insert('opens-elsewhere', 103), $insert('opens-anywhere', null)];
 
-        $this->declaredClosure('moveDefaultPage')(self::PARENT_PAGE, self::PAGE, self::PARENT_LABEL);
+        $this->declaredClosure('moveDefaultPage')(self::PARENT_PAGE, self::BROKER_PAGE, self::PARENT_LABEL);
 
         self::assertEquals(
-            [self::PAGE, 103, null],
+            [self::BROKER_PAGE, 103, null],
             array_map(fn (int $id): mixed => $this->connection->fetchOne('SELECT default_page FROM contact WHERE contact_id = ?', [$id]), $ids),
         );
     }
@@ -96,18 +106,21 @@ final class BrokerStatisticsMenuUpgradeTest extends KernelTestCase
         $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
 
         $calls = [
-            "\$switchPageToReact(50501, '" . self::URL . "', '" . self::LABEL . "');",
             "\$clearMenuUrl(505, '" . self::PARENT_LABEL . "');",
             "\$moveDefaultPage(505, 50501, '" . self::PARENT_LABEL . "');",
         ];
+        foreach (self::providePages() as [$page, $name, $url]) {
+            $calls[] = "\$switchPageToReact({$page}, '{$url}', '" . self::PARENT_LABEL . " > {$name}');";
+        }
         foreach ($calls as $call) {
             self::assertMatchesRegularExpression('/^\s+' . preg_quote($call, '/') . '$/m', $script);
         }
     }
 
-    public function testTheMenuLeadsToTheRouteOfThePage(): void
+    #[DataProvider('providePages')]
+    public function testTheMenuLeadsToTheRouteOfThePage(int $page, string $name, string $url, string $route): void
     {
-        self::assertStringContainsString("brokerStatistics: '" . self::URL . "'", (string) file_get_contents(self::ROUTE_MAP));
+        self::assertStringContainsString("{$route}: '{$url}'", (string) file_get_contents(self::ROUTE_MAP));
     }
 
     /**

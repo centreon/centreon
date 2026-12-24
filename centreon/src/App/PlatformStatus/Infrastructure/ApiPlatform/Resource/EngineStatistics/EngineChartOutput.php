@@ -21,19 +21,20 @@
 
 declare(strict_types=1);
 
-namespace App\PlatformStatus\Infrastructure\ApiPlatform\State\BrokerStatistics;
+namespace App\PlatformStatus\Infrastructure\ApiPlatform\Resource\EngineStatistics;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
-use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\BrokerStatisticsPollerOutput;
-use App\Shared\Infrastructure\TransformerInterface;
+use ApiPlatform\Metadata\ApiProperty;
+use App\PlatformStatus\Domain\Model\EngineStatistics\EngineChartEnum;
 
-/**
- * @implements TransformerInterface<Poller, BrokerStatisticsPollerOutput>
- */
-final readonly class BrokerStatisticsPollerTransformer implements TransformerInterface
+final readonly class EngineChartOutput
 {
-    public function transform(mixed $from): BrokerStatisticsPollerOutput
-    {
-        return new BrokerStatisticsPollerOutput($from->id()->value, $from->name->value, $from->isCentral);
+    /**
+     * @param list<EngineSeriesOutput> $metrics
+     */
+    public function __construct(
+        #[ApiProperty(description: 'The latencies and the execution times are in seconds, the others are counts')]
+        public EngineChartEnum $name,
+        public array $metrics,
+    ) {
     }
 }

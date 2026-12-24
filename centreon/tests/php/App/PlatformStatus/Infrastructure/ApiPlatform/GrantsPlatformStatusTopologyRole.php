@@ -26,33 +26,32 @@ namespace Tests\App\PlatformStatus\Infrastructure\ApiPlatform;
 use Doctrine\DBAL\Connection;
 
 /**
- * Logs in non-admin API users holding the "Administration > Platform Status > Broker Statistics" topology role, bridged to
- * BrokerStatisticsPermissionEnum by CredentialTransformer::LEGACY_PERMISSION_MAP. Used by the full-HTTP tests
- * of the broker statistics operations.
+ * Logs in non-admin API users holding the topology role of a page of "Administration > Platform Status", bridged to its
+ * permission by CredentialTransformer::LEGACY_PERMISSION_MAP. Used by the full-HTTP tests of these pages.
  *
  * Requires the using class to extend Tests\App\Shared\ApiTestCase (createApiUser(), login()).
  */
-trait GrantsBrokerStatisticsTopologyRole
+trait GrantsPlatformStatusTopologyRole
 {
     // CentreonACL read-only access right, see Centreon\Domain\Repository\TopologyRepository
     private const ACL_ACCESS_READ_ONLY = 2;
 
-    // topology pages whose hierarchy builds ROLE_ADMINISTRATION_PLATFORM_STATUS_BROKER_STATISTICS_R
-    private const BROKER_STATISTICS_TOPOLOGY_PAGES = [5, 505, 50501];
+    // the menus above the pages, whose hierarchy builds ROLE_ADMINISTRATION_PLATFORM_STATUS_..._R
+    private const PARENT_TOPOLOGY_PAGES = [5, 505];
 
-    private function loginAsBrokerStatisticsReader(Connection $connection, string $alias): int
+    private function loginWithAccessTo(int $topologyPage, Connection $connection, string $alias): int
     {
         $this->createApiUser($connection, $alias, admin: false);
         $contactId = $this->contactIdOf($connection, $alias);
 
-        $connection->insert('acl_groups', ['acl_group_name' => "broker-{$alias}", 'acl_group_alias' => "broker-{$alias}", 'acl_group_activate' => '1']);
+        $connection->insert('acl_groups', ['acl_group_name' => "status-{$alias}", 'acl_group_alias' => "status-{$alias}", 'acl_group_activate' => '1']);
         $aclGroupId = (int) $connection->lastInsertId();
         $connection->insert('acl_group_contacts_relations', ['acl_group_id' => $aclGroupId, 'contact_contact_id' => $contactId]);
-        $connection->insert('acl_topology', ['acl_topo_name' => "broker-{$alias}", 'acl_topo_alias' => "broker-{$alias}", 'acl_topo_activate' => '1']);
+        $connection->insert('acl_topology', ['acl_topo_name' => "status-{$alias}", 'acl_topo_alias' => "status-{$alias}", 'acl_topo_activate' => '1']);
 
         $aclTopologyId = (int) $connection->lastInsertId();
         $connection->insert('acl_group_topology_relations', ['acl_group_id' => $aclGroupId, 'acl_topology_id' => $aclTopologyId]);
-        foreach (self::BROKER_STATISTICS_TOPOLOGY_PAGES as $page) {
+        foreach ([...self::PARENT_TOPOLOGY_PAGES, $topologyPage] as $page) {
             $topologyId = $connection->fetchOne('SELECT topology_id FROM topology WHERE topology_page = :page', ['page' => $page]);
             \assert(is_numeric($topologyId));
             $connection->insert('acl_topology_relations', [

@@ -80,6 +80,12 @@ const reactRoutes = [
       () => import('../Administration/PlatformStatus/BrokerStatistics')
     ),
     path: routeMap.brokerStatistics
+  },
+  {
+    comp: lazy(
+      () => import('../Administration/PlatformStatus/EngineStatistics')
+    ),
+    path: routeMap.engineStatistics
   }
 ];
 

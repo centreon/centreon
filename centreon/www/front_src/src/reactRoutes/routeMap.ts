@@ -11,6 +11,7 @@ const routeMap = {
   commands: '/configuration/commands',
   dashboard: '/home/dashboards/library/:dashboardId',
   dashboards: '/home/dashboards/library',
+  engineStatistics: '/administration/platform-status/engine-statistics',
   extensionsManagerPage: '/administration/extensions/manager',
   hostGroups: '/configuration/hosts/groups',
   install: '/install/install.php',
