@@ -28,6 +28,7 @@ on:
       - ".github/scripts/centreon-trapd-docker-config-wiring-test.sh"
       - ".github/scripts/lib/centreon-trapd-common.sh"
       - ".github/scripts/test/ci.sh"
+      - ".github/scripts/test/config-generate-ci.sh"
       - ".version"
       - ".version.centreon-web"
       - "centreon/**"
@@ -44,6 +45,7 @@ on:
       - ".github/scripts/centreon-trapd-docker-config-wiring-test.sh"
       - ".github/scripts/lib/centreon-trapd-common.sh"
       - ".github/scripts/test/ci.sh"
+      - ".github/scripts/test/config-generate-ci.sh"
       - ".version"
       - ".version.centreon-web"
       - "centreon/**"
@@ -151,6 +153,7 @@ jobs:
         "!centreon/**/__mocks__/**"
       backend_test_paths: |
         ".github/scripts/test/ci.sh"
+        ".github/scripts/test/config-generate-ci.sh"
         "centreon/.php-cs-fixer*"
         "centreon/castor.php"
         "centreon/codingstyle.xml"
@@ -158,6 +161,7 @@ jobs:
         "centreon/phpunit*.xml"
         "centreon/rector.*"
         "centreon/tests/acl/**"
+        "centreon/tests/config-generate/**"
         "centreon/tests/php/**"
         "php-tools/**"
       frontend_test_paths: |
@@ -700,6 +704,13 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: .github/scripts/test/ci.sh
+
+      - name: Check configuration generation on dataset S
+        # After the ACL check: the dataset ids differ, and its poller holds none of the ACL dataset hosts.
+        # See centreon/tests/config-generate/README.md.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: .github/scripts/test/config-generate-ci.sh
 
       - name: Display application logs
         if: failure()

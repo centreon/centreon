@@ -442,9 +442,20 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
         /** @var array<array{child_id: int, parent_id: int, order: int}> $allParents */
         $allParents = $statement->fetchAll(\PDO::FETCH_ASSOC);
 
+        // Index relations by child ID once, so that walking the template tree of each host is a
+        // lookup instead of a scan of the whole list (O(N) instead of O(N²) on large platforms).
+        $parentsByChildId = [];
+        foreach ($allParents as $parent) {
+            $parentsByChildId[(int) $parent['child_id']][] = [
+                'parent_id' => (int) $parent['parent_id'],
+                'child_id' => (int) $parent['child_id'],
+                'order' => (int) $parent['order'],
+            ];
+        }
+
         $result = [];
         foreach ($hostIds as $hostId) {
-            $result[$hostId] = $this->filterParentsForHost($hostId, $allParents);
+            $result[$hostId] = $this->filterParentsForHost($hostId, $parentsByChildId);
         }
 
         return $result;
@@ -910,11 +921,11 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
      * Filter the global parent list to get only relations reachable from a specific host.
      *
      * @param int $hostId
-     * @param array<array{child_id: int|string, parent_id: int|string, order: int|string}> $allParents
+     * @param array<int, list<array{parent_id: int, child_id: int, order: int}>> $parentsByChildId Relations indexed by child ID
      *
      * @return array<array{parent_id: int, child_id: int, order: int}>
      */
-    private function filterParentsForHost(int $hostId, array $allParents): array
+    private function filterParentsForHost(int $hostId, array $parentsByChildId): array
     {
         $relevant = [];
         $idsToProcess = [$hostId];
@@ -927,15 +938,9 @@ class DbReadHostRepository extends AbstractRepositoryRDB implements ReadHostRepo
             }
             $processed[$currentId] = true;
 
-            foreach ($allParents as $parent) {
-                if ((int) $parent['child_id'] === $currentId) {
-                    $relevant[] = [
-                        'parent_id' => (int) $parent['parent_id'],
-                        'child_id' => (int) $parent['child_id'],
-                        'order' => (int) $parent['order'],
-                    ];
-                    $idsToProcess[] = (int) $parent['parent_id'];
-                }
+            foreach ($parentsByChildId[$currentId] ?? [] as $parent) {
+                $relevant[] = $parent;
+                $idsToProcess[] = $parent['parent_id'];
             }
         }
 
