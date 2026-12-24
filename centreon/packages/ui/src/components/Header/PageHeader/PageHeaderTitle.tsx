@@ -36,7 +36,10 @@ const PageHeaderTitle = ({
   const titleElement = (
     <MuiTypography
       aria-label="page header title"
-      className={clsx('m-0 font-bold leading-none', isInline && 'shrink-0')}
+      className={clsx(
+        'm-0 font-bold text-[24px] leading-9',
+        isInline && 'shrink-0'
+      )}
       component="h1"
       variant="h5"
     >
@@ -52,16 +55,16 @@ const PageHeaderTitle = ({
 
   if (isInline) {
     return (
-      <div className="flex min-w-0 items-baseline gap-4 self-start">
+      // Centred, not aligned on their baselines: the smaller subtitle would
+      // otherwise sit below the middle of the title.
+      <div className="flex min-w-0 items-center gap-4">
         {titleElement}
         {description && (
           <>
             <span
               aria-hidden
-              className="shrink-0 text-2xl font-light leading-none text-header-page-description"
-            >
-              |
-            </span>
+              className="h-5 w-px shrink-0 bg-header-page-description"
+            />
             <div className="min-w-0">{descriptionElement}</div>
           </>
         )}
@@ -71,7 +74,7 @@ const PageHeaderTitle = ({
   }
 
   return (
-    <div className="flex flex-col self-start [&>div]:grid">
+    <div className="flex flex-col [&>div]:grid">
       <span className="flex items-center gap-4">
         {titleElement}
         {actionsElement}

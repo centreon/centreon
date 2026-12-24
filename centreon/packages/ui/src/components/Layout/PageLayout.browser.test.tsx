@@ -87,20 +87,20 @@ describe('Page layout', () => {
     expect(screen.queryByText('Entity')).not.toBeInTheDocument();
   });
 
-  it('spaces the page header evenly above its 1px divider', async () => {
-    // As much space below the header content, down to the divider, as the
-    // layout header leaves above it.
+  it('spaces the page header as the title row of the Design System', async () => {
+    // 6px, a 36px title line, 6px, then the 1px divider.
     const header = document.querySelector('#header') as HTMLElement;
 
-    await within(header).findByRole('heading', { name: 'page header title' });
+    const title = await within(header).findByRole('heading', {
+      name: 'page header title'
+    });
 
     const pageHeader = header.querySelector('section') as HTMLElement;
     const pageHeaderStyle = getComputedStyle(pageHeader);
 
-    expect(pageHeaderStyle.paddingBottom).toBe(
-      getComputedStyle(header).paddingTop
-    );
-    expect(pageHeaderStyle.paddingBottom).toBe('8px');
+    expect(getComputedStyle(header).padding).toBe('0px');
+    expect(pageHeaderStyle.padding).toBe('6px 16px');
+    expect(title.getBoundingClientRect().height).toBe(36);
     expect(pageHeaderStyle.borderBottomStyle).toBe('solid');
     expect(pageHeaderStyle.borderBottomWidth).toBe('1px');
     // The light theme's `divider`, #E3E3E3.

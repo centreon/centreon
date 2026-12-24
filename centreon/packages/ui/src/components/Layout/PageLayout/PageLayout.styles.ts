@@ -29,7 +29,7 @@ export const useStyles = makeStyles()((theme) => ({
     display: 'grid',
     gridTemplateRows: 'auto',
     overflow: 'hidden',
-    padding: theme.spacing(0, 3, 1.5)
+    padding: theme.spacing(0, 2, 1.5)
   },
   pageLayoutHeader: {
     '[data-variant="fixed-header"] &': {
@@ -40,6 +40,6 @@ export const useStyles = makeStyles()((theme) => ({
       top: 0,
       zIndex: `calc(${theme.zIndex.mobileStepper} - 100)`
     },
-    padding: theme.spacing(1, 3, 0)
+    padding: 0
   }
 }));
