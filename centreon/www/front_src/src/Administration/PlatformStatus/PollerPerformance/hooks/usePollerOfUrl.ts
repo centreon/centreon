@@ -1,4 +1,5 @@
-import { useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 
 export const panelTabs = ['engine', 'brokers'] as const;
 
@@ -18,9 +19,28 @@ interface PollerOfUrl {
 }
 
 // The poller to show the detail of, and how. The browser goes back from one to
-// the other.
+// the other. Read from the window: the app gives its pages a location without
+// its query, so `useSearchParams` is always empty.
 export const usePollerOfUrl = (): PollerOfUrl => {
-  const [parameters, setParameters] = useSearchParams();
+  const navigate = useNavigate();
+  const [search, setSearch] = useState(window.location.search);
+
+  useEffect(() => {
+    const readSearch = (): void => setSearch(window.location.search);
+    window.addEventListener('popstate', readSearch);
+
+    return () => window.removeEventListener('popstate', readSearch);
+  }, []);
+
+  const parameters = new URLSearchParams(search);
+  const setParameters = (
+    newParameters: Record<string, string>,
+    options?: { replace: boolean }
+  ): void => {
+    const newSearch = new URLSearchParams(newParameters).toString();
+    navigate({ search: newSearch }, options);
+    setSearch(newSearch);
+  };
   const id = Number(parameters.get('poller'));
   const pollerId = Number.isInteger(id) && id > 0 ? id : null;
   const tab =

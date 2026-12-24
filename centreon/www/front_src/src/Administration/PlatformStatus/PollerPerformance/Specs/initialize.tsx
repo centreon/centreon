@@ -13,7 +13,7 @@ import type { RenderResult } from '@testing-library/react';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, Route, Routes } from 'react-router';
 
 import navigationAtom from '../../../../Navigation/navigationAtoms';
 import routeMap from '../../../../reactRoutes/routeMap';
@@ -118,7 +118,13 @@ const initialize = ({
         <QueryClientProvider client={queryClient}>
           <Provider store={store}>
             <div className="h-screen">
-              <PollerPerformance />
+              {/* as in the app, which gives its pages the path alone */}
+              <Routes location={routeMap.pollerPerformance}>
+                <Route
+                  element={<PollerPerformance />}
+                  path={routeMap.pollerPerformance}
+                />
+              </Routes>
             </div>
           </Provider>
         </QueryClientProvider>
