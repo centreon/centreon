@@ -59,10 +59,79 @@ export const emptyListingResponse = {
   totalItems: 0
 };
 
-export const getServiceGroupResponse = (id: number) => {
+// Group 1 carries every field and relation; the others are bare, as a group
+// made through CLAPI can be.
+export const getServiceGroupResponse = (
+  id: number,
+  { isCloudPlatform = false }: { isCloudPlatform?: boolean } = {}
+) => {
   const { activated, alias, name } = getListingResponse().member.find(
     (group) => group.id === id
   ) as { activated: boolean; alias: string; name: string };
 
-  return { activated, alias, id, name, service_templates: [], services: [] };
+  if (id !== 1) {
+    return { activated, alias, id, name, service_templates: [], services: [] };
+  }
+
+  return {
+    activated,
+    alias,
+    comment: 'Front web',
+    geo_coords: '48.85,2.35',
+    id,
+    name,
+    // Left out on-premise.
+    ...(isCloudPlatform && {
+      resource_access_rules: [{ id: 1, name: 'Web team' }]
+    }),
+    service_templates: [
+      {
+        host_template: { id: 3, name: 'generic-host' },
+        service_template: { id: 10, name: 'generic-active-service' }
+      }
+    ],
+    services: [
+      {
+        host: { id: 12, name: 'srv-web-01' },
+        id: 340,
+        name: 'srv-web-01 / HTTP'
+      }
+    ]
+  };
+};
+
+const hydraCollection = (member: Array<object>) => ({
+  '@context': '/centreon/api/contexts/Collection',
+  '@id': '/centreon/api/configuration/service_groups',
+  '@type': 'Collection',
+  member,
+  totalItems: member.length
+});
+
+export const servicesSelectorResponse = hydraCollection([
+  { host: { id: 12, name: 'srv-web-01' }, id: 340, name: 'srv-web-01 / HTTP' },
+  { host: { id: 13, name: 'srv-db-01' }, id: 341, name: 'srv-db-01 / MySQL' }
+]);
+
+// A pair has no id of its own.
+export const serviceTemplatesSelectorResponse = hydraCollection([
+  {
+    host_template: { id: 3, name: 'generic-host' },
+    name: 'generic-host / generic-active-service',
+    service_template: { id: 10, name: 'generic-active-service' }
+  },
+  {
+    host_template: { id: 4, name: 'linux-host' },
+    name: 'linux-host / linux-disk',
+    service_template: { id: 11, name: 'linux-disk' }
+  }
+]);
+
+// The Core API, in its own format.
+export const resourceAccessRulesResponse = {
+  meta: { limit: 10, page: 1, total: 2 },
+  result: [
+    { id: 1, name: 'Web team' },
+    { id: 2, name: 'DB team' }
+  ]
 };

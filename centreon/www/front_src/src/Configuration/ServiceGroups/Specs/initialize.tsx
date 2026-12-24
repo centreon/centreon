@@ -21,29 +21,51 @@ import ServiceGroups from '..';
 import {
   getDuplicateServiceGroupEndpoint,
   getServiceGroupEndpoint,
+  resourceAccessRulesEndpoint,
+  serviceGroupServicesEndpoint,
+  serviceGroupServiceTemplatesEndpoint,
   serviceGroupsListEndpoint
 } from '../api/endpoints';
 import {
   emptyListingResponse,
   getListingResponse,
-  getServiceGroupResponse
+  getServiceGroupResponse,
+  resourceAccessRulesResponse,
+  servicesSelectorResponse,
+  serviceTemplatesSelectorResponse
 } from './utils';
 
 export const serviceGroupIds = [1, 2, 3];
+
+interface WriteFailure {
+  message: string;
+  statusCode: number;
+}
 
 interface Props {
   // The groups whose delete the API refuses.
   deleteFails?: Array<number>;
   hasWriteAccess?: boolean;
+  isCloudPlatform?: boolean;
   isEmpty?: boolean;
   listingResponse?: object;
+  // How the API refuses the create and the update; both succeed when left out.
+  writeFailure?: WriteFailure;
+  // A deep link, such as `?mode=edit&id=1`.
+  searchParams?: string;
 }
+
+const refuse = ({ message, statusCode }: WriteFailure) =>
+  HttpResponse.json({ code: statusCode, message }, { status: statusCode });
 
 const initialize = ({
   deleteFails = [],
   hasWriteAccess = true,
+  isCloudPlatform = false,
   isEmpty = false,
-  listingResponse
+  listingResponse,
+  searchParams = '',
+  writeFailure
 }: Props = {}): RenderResult => {
   i18next.use(initReactI18next).init({
     lng: 'en',
@@ -51,7 +73,11 @@ const initialize = ({
   });
 
   // The form is URL-driven, and the page is not reloaded between tests.
-  window.history.pushState({}, '', window.location.pathname);
+  window.history.pushState(
+    {},
+    '',
+    `${window.location.pathname}${searchParams}`
+  );
 
   const store = createStore();
 
@@ -61,7 +87,7 @@ const initialize = ({
   } as UserPermissions);
   store.set(defaultLimitPerPageAtom, 10);
   store.set(platformFeaturesAtom, {
-    isCloudPlatform: false
+    isCloudPlatform
   } as PlatformFeatures);
 
   interceptAPIRequest({
@@ -78,13 +104,16 @@ const initialize = ({
       alias: `getServiceGroup${id}`,
       method: Method.GET,
       path: `**${getServiceGroupEndpoint({ id })}`,
-      response: getServiceGroupResponse(id)
+      response: getServiceGroupResponse(id, { isCloudPlatform })
     });
 
     interceptRequest(
       Method.PATCH,
       `**${getServiceGroupEndpoint({ id })}`,
-      () => new HttpResponse(null, { status: 204 }),
+      () =>
+        writeFailure
+          ? refuse(writeFailure)
+          : new HttpResponse(null, { status: 204 }),
       `patchServiceGroup${id}`
     );
 
@@ -107,6 +136,37 @@ const initialize = ({
       () => new HttpResponse(null, { status: 204 }),
       `duplicateServiceGroup${id}`
     );
+  });
+
+  interceptRequest(
+    Method.POST,
+    `**${serviceGroupsListEndpoint}`,
+    () =>
+      writeFailure
+        ? refuse(writeFailure)
+        : HttpResponse.json(getServiceGroupResponse(1), { status: 201 }),
+    'createServiceGroup'
+  );
+
+  interceptAPIRequest({
+    alias: 'getServicesSelector',
+    method: Method.GET,
+    path: `**${serviceGroupServicesEndpoint}?**`,
+    response: servicesSelectorResponse
+  });
+
+  interceptAPIRequest({
+    alias: 'getServiceTemplatesSelector',
+    method: Method.GET,
+    path: `**${serviceGroupServiceTemplatesEndpoint}?**`,
+    response: serviceTemplatesSelectorResponse
+  });
+
+  interceptAPIRequest({
+    alias: 'getResourceAccessRules',
+    method: Method.GET,
+    path: `**${resourceAccessRulesEndpoint}?**`,
+    response: resourceAccessRulesResponse
   });
 
   // A client of its own, so no cache leaks from one test to the next.

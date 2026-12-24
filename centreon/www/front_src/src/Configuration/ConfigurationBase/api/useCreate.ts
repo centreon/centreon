@@ -23,10 +23,11 @@ const useCreate = (): UseCreateProps => {
   const { mutateAsync } = useMutationQuery({
     baseEndpoint: writeBaseEndpoint,
     getEndpoint: () => endpoint,
-    // The form shows that refusal on its field.
-    httpCodesBypassErrorSnackbar: configuration?.api?.conflictField
-      ? [conflictStatus]
-      : [],
+    // The form reports those on its fields.
+    httpCodesBypassErrorSnackbar: [
+      ...(configuration?.api?.fieldErrorStatuses ?? []),
+      ...(configuration?.api?.conflictField ? [conflictStatus] : [])
+    ],
     method: Method.POST,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['listResources'] });

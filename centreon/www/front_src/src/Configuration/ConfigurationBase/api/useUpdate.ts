@@ -28,10 +28,11 @@ const useUpdate = (): UseUpdateProps => {
   const { mutateAsync } = useMutationQuery({
     baseEndpoint: writeBaseEndpoint,
     getEndpoint,
-    // The form shows that refusal on its field.
-    httpCodesBypassErrorSnackbar: configuration?.api?.conflictField
-      ? [conflictStatus]
-      : [],
+    // The form reports those on its fields.
+    httpCodesBypassErrorSnackbar: [
+      ...(configuration?.api?.fieldErrorStatuses ?? []),
+      ...(configuration?.api?.conflictField ? [conflictStatus] : [])
+    ],
     method: method || Method.PUT,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['listResources'] });

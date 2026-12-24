@@ -1496,6 +1496,10 @@ msgstr "Aplicar el periodo"
 msgid "Apply resource access rules to the host group"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Apply resource access rules to the service group"
+msgstr ""
+
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Archives"
 msgstr "Archivo"
@@ -11466,6 +11470,10 @@ msgstr ""
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Linked poller"
 msgstr "Coleccionista vinculado"
+
+#: centreon/www/install/front_translate.php
+msgid "Linked host services"
+msgstr ""
 
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 #: centreon/www/install/front_translate.php
