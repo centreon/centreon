@@ -341,20 +341,20 @@ describe('NavigationMenu', () => {
       await expectPopoverClosed(onPopoverOpenChange);
     });
 
-    it.each(['header', 'footer'])(
-      'closes the popover on a click in the menu %s',
-      async (slot) => {
-        const { onPopoverOpenChange } = renderMenu({
-          footer: <button type="button">footer</button>,
-          header: <button type="button">header</button>
-        });
+    it.each([
+      'header',
+      'footer'
+    ])('closes the popover on a click in the menu %s', async (slot) => {
+      const { onPopoverOpenChange } = renderMenu({
+        footer: <button type="button">footer</button>,
+        header: <button type="button">header</button>
+      });
 
-        await openConfigurationPopover();
-        await userEvent.click(screen.getByRole('button', { name: slot }));
+      await openConfigurationPopover();
+      await userEvent.click(screen.getByRole('button', { name: slot }));
 
-        await expectPopoverClosed(onPopoverOpenChange);
-      }
-    );
+      await expectPopoverClosed(onPopoverOpenChange);
+    });
 
     it('keeps the popover open on a click inside it', async () => {
       renderMenu();
@@ -367,17 +367,17 @@ describe('NavigationMenu', () => {
       ).toBeVisible();
     });
 
-    it.each(['blur', 'resize'])(
-      'closes the popover when the window fires %s',
-      async (eventName) => {
-        const { onPopoverOpenChange } = renderMenu();
+    it.each([
+      'blur',
+      'resize'
+    ])('closes the popover when the window fires %s', async (eventName) => {
+      const { onPopoverOpenChange } = renderMenu();
 
-        await openConfigurationPopover();
-        window.dispatchEvent(new Event(eventName));
+      await openConfigurationPopover();
+      window.dispatchEvent(new Event(eventName));
 
-        await expectPopoverClosed(onPopoverOpenChange);
-      }
-    );
+      await expectPopoverClosed(onPopoverOpenChange);
+    });
 
     it('closes the popover when the menu is expanded', async () => {
       const { onPopoverOpenChange, rerender } = renderMenu();
