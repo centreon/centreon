@@ -24,6 +24,7 @@ import { adaptNotification } from './adapters';
 import { addNotificationEndpoint } from './endpoints';
 
 interface UseDuplicateRequestState {
+  isNotificationLoaded: boolean;
   submit: (
     values: { name?: string } & Record<string, unknown>,
     {
@@ -53,11 +54,11 @@ const useDuplicateRequest = ({
 }: UseDuplicateRequestProps): UseDuplicateRequestState => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { showSuccessMessage } = useSnackbar();
+  const { showErrorMessage, showSuccessMessage } = useSnackbar();
 
   const htmlEmailBody = useAtomValue(htmlEmailBodyAtom);
 
-  const { data } = useFetchQuery({
+  const { data, error, isFetching } = useFetchQuery({
     decoder: notificationdecoder,
     getEndpoint: () => notificationEndpoint({ id: notificationId }),
     getQueryKey: () => ['duplicateNotification', notificationId],
@@ -67,13 +68,18 @@ const useDuplicateRequest = ({
     }
   });
 
+  // `data` keeps the previous rule, or the previous version of this one, while
+  // the rule loads or when it fails to.
+  const isNotificationLoaded =
+    !!panelPayload || (!isFetching && !error && data?.id === notificationId);
+
   const { mutateAsync } = useMutationQuery({
     defaultFailureMessage: labelFailed,
     getEndpoint: (): string => addNotificationEndpoint,
     method: Method.POST
   });
 
-  const submit = (
+  const submit = async (
     values: { name?: string } & Record<string, unknown>,
     {
       setSubmitting,
@@ -83,41 +89,43 @@ const useDuplicateRequest = ({
       setSubmitting: (isSubmitting: boolean) => void;
     }
   ): Promise<void> => {
-    const payload = panelPayload
-      ? adaptFormFields({
-          ...panelPayload,
-          messages: {
-            ...panelPayload.messages,
-            formattedMessage: htmlEmailBody
-          },
-          name: values?.name
-        } as unknown as Parameters<typeof adaptFormFields>[0])
-      : adaptNotification({
-          ...data,
-          name: values?.name
-        } as unknown as NotificationType);
+    try {
+      const payload = panelPayload
+        ? adaptFormFields({
+            ...panelPayload,
+            messages: {
+              ...panelPayload.messages,
+              formattedMessage: htmlEmailBody
+            },
+            name: values?.name
+          } as unknown as Parameters<typeof adaptFormFields>[0])
+        : adaptNotification({
+            ...data,
+            name: values?.name
+          } as unknown as NotificationType);
 
-    return mutateAsync({
-      payload
-    })
-      .then((response) => {
-        const { isError, message } = response as ResponseError;
+      const { isError, message } = (await mutateAsync({
+        payload
+      })) as ResponseError;
 
-        if (isError) {
-          return;
-        }
+      if (isError) {
+        return;
+      }
 
-        showSuccessMessage(message || t(labelSuccess));
-        queryClient.invalidateQueries({ queryKey: ['notifications'] });
-        resetForm();
-      })
-      .finally(() => {
-        onSettled();
-        setSubmitting(false);
-      });
+      showSuccessMessage(message || t(labelSuccess));
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    } catch {
+      // The rule could not be adapted: a failed request does not throw
+      showErrorMessage(labelFailed);
+    } finally {
+      onSettled();
+      resetForm();
+      setSubmitting(false);
+    }
   };
 
   return {
+    isNotificationLoaded,
     submit
   };
 };
