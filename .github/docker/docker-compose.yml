@@ -35,12 +35,11 @@ services:
     platform: linux/amd64
     env_file:
       - .env
-    image: "${MYSQL_IMAGE:-bitnamilegacy/mariadb:11.8}"
+    image: "${MYSQL_IMAGE:-mariadb:11.8}"
     ports: ["3306"]
-    environment:
-      # MariaDB only: mysql images read MYSQL_EXTRA_FLAGS from .env (8.4 has no --skip-ssl).
-      # ${…:-} keeps the .env perf flags, otherwise this value would override env_file:.
-      MARIADB_EXTRA_FLAGS: "${MARIADB_EXTRA_FLAGS:-} --skip-ssl"
+    configs:
+      - source: db_conf
+        target: /etc/mysql/conf.d/centreon.cnf
     healthcheck:
       # Setup-time servers only listen on loopback: probe the network addresses of the container.
       test:
@@ -198,13 +197,12 @@ services:
     platform: linux/amd64
     env_file:
       - .env
-    image: "${MYSQL_IMAGE:-bitnamilegacy/mariadb:11.8}"
+    image: "${MYSQL_IMAGE:-mariadb:11.8}"
     ports: ["3306"]
     profiles: ["remote-server"]
-    environment:
-      # See db service: same ${…:-} interpolation pattern so the .env perf flags
-      # are appended-to rather than overridden.
-      MARIADB_EXTRA_FLAGS: "${MARIADB_EXTRA_FLAGS:-} --skip-ssl"
+    configs:
+      - source: db_conf
+        target: /etc/mysql/conf.d/centreon.cnf
     deploy:
       resources:
         limits:
@@ -225,6 +223,17 @@ services:
       - source: sso_nginx_conf
         target: /etc/nginx/conf.d/default.conf
 configs:
+  db_conf:
+    content: |
+      [mysqld]
+      skip-name-resolve
+      innodb-flush-method=nosync
+      innodb-log-file-size=32M
+      secure-file-priv=""
+
+      # group ignored by mysql, which has no skip-ssl option since 8.4
+      [mariadb]
+      skip-ssl
   sso_nginx_conf:
     name: sso_nginx_conf
     content: |

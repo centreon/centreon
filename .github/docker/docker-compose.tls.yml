@@ -2,8 +2,7 @@
 # setting COMPOSE_FILE. See README.md "HTTP / HTTPS mode".
 #
 # Adds: certgen one-shot, the `certs` named volume, TLS for web/db/remote-server/db-remote.
-# Replaces (not merges): web.ports, remote-server.ports, web/remote-server healthcheck targets,
-# db/db-remote MARIADB_EXTRA_FLAGS + MYSQL_EXTRA_FLAGS.
+# Replaces (not merges): web.ports, remote-server.ports, web/remote-server healthcheck targets.
 #
 # Requires: docker compose >= 2.20 (for `!override` and `service_completed_successfully`),
 #           a centreon-web 26.07+ image (ships DatabaseTLSResolver). 04-tls.sh fails fast
@@ -55,27 +54,9 @@ services:
   db:
     volumes:
       - certs:/certs:ro
-    environment:
-      # bitnamilegacy/mariadb reads MARIADB_*, bitnamilegacy/mysql reads MYSQL_*.
-      # Set both so HTTPS mode applies the same TLS flags regardless of which
-      # MYSQL_IMAGE the user selects (matters for mysql 8.0 / 8.4 too).
-      #
-      # ${…:-} interpolates the perf-tuning string from .env and appends TLS
-      # flags. Without it, the inline value overrides env_file: and the perf
-      # flags are silently dropped.
-      #
-      # NOTE: --require-secure-transport=ON is deliberately NOT passed. The
-      # Centreon install wizard (legacy PHP path) connects via PDO before
-      # Symfony's Dotenv has populated $_ENV, so DatabaseTLSResolver reads no
-      # DATABASE_SSL_* keys and the connection falls back to plaintext.
-      # Enforcing secure transport server-side rejects those wizard
-      # connections with a misleading "Access denied (using password: YES)"
-      # on MariaDB 10.x, and the install fails before the schema is created.
-      # Mirrors centreon/centreon PR #10620's configure_db_tls() trade-off in
-      # unattended.sh. The smoke workflow asserts Ssl_accepts > 0 so a silent
-      # regression to all-plaintext still fails the smoke.
-      MARIADB_EXTRA_FLAGS: "${MARIADB_EXTRA_FLAGS:-} --ssl-cert=/certs/db/server.pem --ssl-key=/certs/db/server-key.pem"
-      MYSQL_EXTRA_FLAGS: "${MYSQL_EXTRA_FLAGS:-} --ssl-cert=/certs/db/server.pem --ssl-key=/certs/db/server-key.pem"
+    configs:
+      - source: db_tls_conf
+        target: /etc/mysql/conf.d/zz-tls.cnf
     depends_on:
       certgen:
         condition: service_completed_successfully
@@ -100,14 +81,32 @@ services:
   db-remote:
     volumes:
       - certs:/certs:ro
-    environment:
-      # See db service: same ${…:-} interpolation, same deliberate omission of
-      # --require-secure-transport=ON (install wizard plaintext path).
-      MARIADB_EXTRA_FLAGS: "${MARIADB_EXTRA_FLAGS:-} --ssl-cert=/certs/db/server.pem --ssl-key=/certs/db/server-key.pem"
-      MYSQL_EXTRA_FLAGS: "${MYSQL_EXTRA_FLAGS:-} --ssl-cert=/certs/db/server.pem --ssl-key=/certs/db/server-key.pem"
+    configs:
+      - source: db_tls_conf
+        target: /etc/mysql/conf.d/zz-tls.cnf
     depends_on:
       certgen:
         condition: service_completed_successfully
+
+configs:
+  db_tls_conf:
+    # NOTE: require-secure-transport is deliberately NOT set. The Centreon install
+    # wizard (legacy PHP path) connects via PDO before Symfony's Dotenv has populated
+    # $_ENV, so DatabaseTLSResolver reads no DATABASE_SSL_* keys and the connection
+    # falls back to plaintext. Enforcing secure transport server-side rejects those
+    # wizard connections with a misleading "Access denied (using password: YES)" on
+    # MariaDB 10.x, and the install fails before the schema is created. Mirrors
+    # centreon/centreon PR #10620's configure_db_tls() trade-off in unattended.sh.
+    # The smoke workflow asserts Ssl_accepts > 0 so a silent regression to
+    # all-plaintext still fails the smoke.
+    content: |
+      [mysqld]
+      ssl-cert=/certs/db/server.pem
+      ssl-key=/certs/db/server-key.pem
+
+      # overrides skip-ssl of the base file, read before this one
+      [mariadb]
+      ssl
 
 volumes:
   certs:

@@ -38,7 +38,7 @@ export default ({
     .replace(/[\n\r\s]+$/, '');
 
   const defaults: Record<string, unknown> = {
-    DATABASE_IMAGE: 'bitnamilegacy/mariadb:11.8',
+    DATABASE_IMAGE: 'mariadb:11.8',
     IS_CI: isCI,
     LDAP_IMAGE_VERSION: process.env.MAJOR || '26.05',
     OPENID_IMAGE_VERSION: process.env.MAJOR || '24.04',

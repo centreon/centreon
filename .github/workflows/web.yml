@@ -1360,7 +1360,7 @@ jobs:
       collection_path: centreon/tests/api/web-api-workspace/collections
       image_name: centreon-web
       operating_system: ${{ matrix.operating_system }}
-      database_image: bitnamilegacy/${{ matrix.database }}
+      database_image: ${{ matrix.database }}
       major_version: ${{ needs.get-environment.outputs.major_version }}
       stability: ${{ needs.get-environment.outputs.stability }}
       working_directory: centreon/tests/api/web-api-workspace
@@ -1444,7 +1444,7 @@ jobs:
       module_name: centreon
       jira_component_name: centreon-web
       image_name: centreon-web
-      database_image: bitnamilegacy/${{ matrix.database }}
+      database_image: ${{ matrix.database }}
       os: ${{ matrix.operating_system }}
       features_path: tests/e2e/features
       major_version: ${{ needs.get-environment.outputs.major_version }}
