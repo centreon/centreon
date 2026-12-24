@@ -16,6 +16,7 @@ export type {
 } from './common/models';
 export * from './common/timeSeries';
 export type { Metric } from './common/timeSeries/models';
+export { getColorFromDataAndTresholds } from './common/utils';
 export { Gauge } from './Gauge';
 export { HeatMap } from './HeatMap';
 export { PieChart } from './PieChart';
