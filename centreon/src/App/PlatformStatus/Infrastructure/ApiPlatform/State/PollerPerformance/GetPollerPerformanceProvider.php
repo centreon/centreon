@@ -32,6 +32,7 @@ use App\PlatformStatus\Domain\Model\BrokerStatistics\StatisticsFailureEnum;
 use App\PlatformStatus\Domain\Model\PollerPerformance\EngineActivity;
 use App\PlatformStatus\Domain\Model\PollerPerformance\MapLink;
 use App\PlatformStatus\Domain\Model\PollerPerformance\MapNode;
+use App\PlatformStatus\Domain\Model\PollerPerformance\MapNodeFailureEnum;
 use App\PlatformStatus\Domain\Repository\ConfiguredBrokerRepository;
 use App\PlatformStatus\Domain\Repository\EngineActivityRepository;
 use App\PlatformStatus\Domain\Repository\MonitoredBrokerRepository;
@@ -84,8 +85,14 @@ final readonly class GetPollerPerformanceProvider implements ProviderInterface
         $statistics = [];
         foreach ($brokers as $broker) {
             $publishedBroker = $published[$broker->pollerId->value][$broker->name] ?? null;
-            $failures[$broker->id] = $publishedBroker instanceof PublishedBroker ? $publishedBroker->failure : StatisticsFailureEnum::NotEnabled;
-            if (! $publishedBroker?->statistics instanceof BrokerStatistics) {
+            if (! $publishedBroker instanceof PublishedBroker) {
+                $failures[$broker->id] = MapNodeFailureEnum::NotEnabled;
+                continue;
+            }
+            if ($publishedBroker->failure instanceof StatisticsFailureEnum) {
+                $failures[$broker->id] = MapNodeFailureEnum::ofStatistics($publishedBroker->failure);
+            }
+            if (! $publishedBroker->statistics instanceof BrokerStatistics) {
                 continue;
             }
             $outdated[$broker->id] = $publishedBroker->statistics->isOutdated($this->clock->now());

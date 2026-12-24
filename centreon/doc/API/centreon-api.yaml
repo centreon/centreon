@@ -18286,7 +18286,6 @@ components:
             - string
             - 'null'
           enum:
-            - not_enabled
             - not_published
             - not_collected
             - unreadable
@@ -18322,7 +18321,6 @@ components:
             - string
             - 'null'
           enum:
-            - not_enabled
             - not_published
             - not_collected
             - unreadable
@@ -18624,10 +18622,10 @@ components:
             - string
             - 'null'
           enum:
-            - not_enabled
             - not_published
             - not_collected
             - unreadable
+            - not_enabled
             - null
         is_outdated:
           description: 'Whether its statistics are too old to tell the state of its links'
@@ -18663,10 +18661,10 @@ components:
             - string
             - 'null'
           enum:
-            - not_enabled
             - not_published
             - not_collected
             - unreadable
+            - not_enabled
             - null
         is_outdated:
           description: 'Whether its statistics are too old to tell the state of its links'

@@ -28,9 +28,6 @@ namespace App\PlatformStatus\Domain\Model\BrokerStatistics;
  */
 enum StatisticsFailureEnum: string
 {
-    /** Its configuration turns them off. */
-    case NotEnabled = 'not_enabled';
-
     /** The broker of this server does not answer: it is most likely stopped. */
     case NotPublished = 'not_published';
 
