@@ -25,6 +25,7 @@ namespace Tests\App\Security\Infrastructure\Dbal;
 
 use App\Security\Domain\Aggregate\Credential;
 use App\Security\Domain\Aggregate\Permission;
+use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Exception\CredentialNotFoundException;
 use App\Security\Infrastructure\Dbal\CredentialTransformer;
 use App\Security\Infrastructure\Dbal\DbalAccessGroupRepository;
@@ -67,6 +68,23 @@ final class DbalCredentialRepositoryTest extends KernelTestCase
     {
         $this->expectException(CredentialNotFoundException::class);
         $this->repository->getByUsername('invalid-user');
+    }
+
+    public function testGetByIdReturnsTheCredentialOfThatContact(): void
+    {
+        [$contactId, $username] = $this->createContact(admin: false, active: false);
+
+        $credential = $this->repository->getById(new UserId($contactId));
+
+        self::assertSame($contactId, $credential->userId->value);
+        self::assertSame($username, $credential->identifier->value);
+        self::assertFalse($credential->active);
+    }
+
+    public function testGetByIdThrowsExceptionIfNotFound(): void
+    {
+        $this->expectException(CredentialNotFoundException::class);
+        $this->repository->getById(new UserId(2_000_000_000));
     }
 
     public function testContactAdminIsSuperAdmin(): void
@@ -137,7 +155,7 @@ final class DbalCredentialRepositoryTest extends KernelTestCase
     /**
      * @return array{int, non-empty-string} contact id and alias
      */
-    private function createContact(bool $admin): array
+    private function createContact(bool $admin, bool $active = true): array
     {
         $alias = 'credential-' . bin2hex(random_bytes(8));
 
@@ -146,7 +164,7 @@ final class DbalCredentialRepositoryTest extends KernelTestCase
             'contact_alias' => $alias,
             'contact_admin' => $admin ? '1' : '0',
             'contact_register' => '1',
-            'contact_activate' => '1',
+            'contact_activate' => $active ? '1' : '0',
             'contact_email' => $alias . '@email.com',
         ]);
 

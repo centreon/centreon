@@ -1,0 +1,28 @@
+# Public playlist pages: the IT Edition module reads widget data from the providers tagged below, in this legacy container.
+# App\Monitoring and App\Security are loaded by the new kernel only, so just this provider's read path is registered here.
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: false
+        public: false
+
+    App\Monitoring\Infrastructure\Legacy\ClusterStatusWidgetDataProvider:
+        # public, so that the container keeps and checks it without the module that consumes the tag
+        public: true
+        tags: ['dashboard.playlist.widget.data.providers']
+
+    App\Monitoring\Domain\Repository\HostGroupHealthRepository: '@App\Monitoring\Infrastructure\Dbal\DbalHostGroupHealthRepository'
+    App\Monitoring\Infrastructure\Dbal\DbalHostGroupHealthRepository: ~
+    App\Monitoring\Infrastructure\Dbal\HostGroupHealthTransformer: ~
+    App\Monitoring\Infrastructure\Dbal\HostHealthTransformer: ~
+    App\Monitoring\Infrastructure\Dbal\ServiceProblemTransformer: ~
+    App\Monitoring\Infrastructure\ApiPlatform\State\HostGroupHealth\HostGroupHealthResourceTransformer: ~
+
+    App\Security\Domain\Service\AccessScopeResolver: ~
+    App\Security\Domain\Repository\ResourceAccessRepository: '@App\Security\Infrastructure\Dbal\DbalResourceAccessRepository'
+    App\Security\Infrastructure\Dbal\DbalResourceAccessRepository: ~
+    App\Security\Domain\Repository\AccessGroupRepository: '@App\Security\Infrastructure\Dbal\DbalAccessGroupRepository'
+    App\Security\Infrastructure\Dbal\DbalAccessGroupRepository: ~
+    App\Security\Domain\Repository\CredentialRepository: '@App\Security\Infrastructure\Dbal\DbalCredentialRepository'
+    App\Security\Infrastructure\Dbal\DbalCredentialRepository: ~
+    App\Security\Infrastructure\Dbal\CredentialTransformer: ~

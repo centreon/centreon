@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\Security\Infrastructure\Dbal;
 
 use App\ActivityLogging\Domain\Security\ActivityLogPermissionEnum;
+use App\Monitoring\Domain\Security\HostGroupHealthPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostSeverityPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ResourceAccessRulePermissionEnum;
@@ -204,6 +205,36 @@ final class CredentialTransformerTest extends TestCase
         $permission = new Permission(ResourceAccessRulePermissionEnum::CanReadAndWrite->value);
         self::assertTrue($granted->isPermissionGranted($permission));
         self::assertFalse($notGranted->isPermissionGranted($permission));
+    }
+
+    /**
+     * Every dashboard role, viewer, creator or administrator, reads the host group health the widgets display.
+     */
+    #[DataProvider('dashboardTopologyProvider')]
+    public function testDashboardTopologyGrantsHostGroupHealthRead(string $topology): void
+    {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false, topologyPermissions: [$topology]);
+
+        self::assertTrue($credential->isPermissionGranted(new Permission(HostGroupHealthPermissionEnum::CanRead->value)));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function dashboardTopologyProvider(): iterable
+    {
+        yield 'viewer' => ['ROLE_HOME_DASHBOARDS_VIEWER_RW'];
+
+        yield 'creator' => ['ROLE_HOME_DASHBOARDS_CREATOR_RW'];
+
+        yield 'administrator' => ['ROLE_HOME_DASHBOARDS_ADMINISTRATOR_RW'];
+    }
+
+    public function testNoTopologyGrantsNoHostGroupHealthRead(): void
+    {
+        $credential = $this->transform(contactAdmin: false, isCloudAdmin: false);
+
+        self::assertFalse($credential->isPermissionGranted(new Permission(HostGroupHealthPermissionEnum::CanRead->value)));
     }
 
     public function testIdentityIsMapped(): void

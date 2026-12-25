@@ -165,6 +165,9 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: 'Host Group Health'
+    description: "Resource 'Host Group Health' operations."
 security:
   -
     Token: []
@@ -7698,6 +7701,83 @@ paths:
             type: string
           style: simple
           explode: false
+  /api/monitoring/host_groups/health:
+    get:
+      operationId: api_monitoringhost_groupshealth_get_collection
+      tags:
+        - 'Host Group Health'
+      responses:
+        '400':
+          description: 'Missing or invalid host group ids, invalid host limit or invalid ignore_handled_problems'
+        '200':
+          description: 'HostGroupHealth collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'HostGroupHealth.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchemaNoPagination' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/HostGroupHealth.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HostGroupHealth'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Read the health of host groups'
+      description: 'Lists the requested host groups the user may see, ordered by name, each with the counts of its hosts by colour and its hosts the most severe first, and per host its colour, the counts of its services by status and its first services in problem. The colour of a host is critical when it is down or unreachable, otherwise the status of its worst service in problem (critical, warning, unknown), otherwise pending when the host is pending, otherwise ok. With "ignore_handled_problems", a problem acknowledged or in downtime, of the host or of a service, does not count in the colour. The most severe host comes first: by colour, a host down before a host whose services are critical, then by the share and the number of its services that count in the colour, then by name. Only the hosts and services the user may see are listed and counted. A requested host group the user may not see, or that does not exist, is left out; a host group without host has none. A host whose poller is stopped, or silent for 600 seconds or more, keeps its last colour; "is_poller_running" tells it apart.'
+      parameters:
+        -
+          name: 'host_group_id[]'
+          in: query
+          description: 'The host groups to read, at most 20'
+          required: true
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+            maxItems: 20
+          style: form
+          explode: true
+        -
+          name: ignore_handled_problems
+          in: query
+          description: 'Whether a problem acknowledged or in downtime is left out of the colours'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+            default: false
+          style: form
+          explode: true
+        -
+          name: host_limit
+          in: query
+          description: 'At most this many hosts listed per host group; "total_hosts" still counts them all'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 500
+          style: form
+          explode: true
 components:
   securitySchemes:
     Token:
@@ -17897,3 +17977,235 @@ components:
           type:
             - integer
             - 'null'
+    HostGroupHealth:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        total_hosts:
+          description: 'How many hosts of the group the user may see, listed or not'
+          type: integer
+        host_counts:
+          description: 'How many hosts of the group the user may see are of each colour, listed or not'
+          $ref: '#/components/schemas/HostCountsOutput_noid'
+        hosts:
+          description: 'The hosts of the group, the most severe first, up to the host limit'
+          type: array
+          items:
+            $ref: '#/components/schemas/HostHealthOutput_noid'
+        hosts_on_stopped_poller:
+          description: 'How many hosts of the group the user may see are on a poller that is not running, listed or not'
+          type: integer
+    HostGroupHealth.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            total_hosts:
+              description: 'How many hosts of the group the user may see, listed or not'
+              type: integer
+            host_counts:
+              description: 'How many hosts of the group the user may see are of each colour, listed or not'
+              $ref: '#/components/schemas/HostCountsOutput.jsonld_noid'
+            hosts:
+              description: 'The hosts of the group, the most severe first, up to the host limit'
+              type: array
+              items:
+                $ref: '#/components/schemas/HostHealthOutput.jsonld_noid'
+            hosts_on_stopped_poller:
+              description: 'How many hosts of the group the user may see are on a poller that is not running, listed or not'
+              type: integer
+    HostHealthOutput.jsonld_noid:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+            - up
+            - down
+            - unreachable
+            - pending
+        is_acknowledged:
+          type: boolean
+        is_in_downtime:
+          type: boolean
+        services:
+          $ref: '#/components/schemas/ServiceCountsOutput.jsonld_noid'
+        problems:
+          description: 'The first services in problem, the most severe first, at most 5; the service counts cover them all.'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceProblemOutput.jsonld_noid'
+        color:
+          description: 'The colour of the host, as the description of the operation defines it'
+          type: string
+          enum:
+            - critical
+            - warning
+            - unknown
+            - pending
+            - ok
+        is_host_down:
+          description: 'Whether the host itself is down or unreachable, and that problem counts in its colour'
+          type: boolean
+        affected_services:
+          description: 'How many services of the host count in its colour'
+          type: integer
+        is_poller_running:
+          description: 'Whether the poller of the host is running; when it is not, the statuses may be out of date'
+          type: boolean
+    HostHealthOutput_noid:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+            - up
+            - down
+            - unreachable
+            - pending
+        is_acknowledged:
+          type: boolean
+        is_in_downtime:
+          type: boolean
+        services:
+          $ref: '#/components/schemas/ServiceCountsOutput_noid'
+        problems:
+          description: 'The first services in problem, the most severe first, at most 5; the service counts cover them all.'
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceProblemOutput_noid'
+        color:
+          description: 'The colour of the host, as the description of the operation defines it'
+          type: string
+          enum:
+            - critical
+            - warning
+            - unknown
+            - pending
+            - ok
+        is_host_down:
+          description: 'Whether the host itself is down or unreachable, and that problem counts in its colour'
+          type: boolean
+        affected_services:
+          description: 'How many services of the host count in its colour'
+          type: integer
+        is_poller_running:
+          description: 'Whether the poller of the host is running; when it is not, the statuses may be out of date'
+          type: boolean
+    ProblemCountOutput.jsonld_noid:
+      type: object
+      properties:
+        unhandled:
+          type: integer
+        handled:
+          type: integer
+    ProblemCountOutput_noid:
+      type: object
+      properties:
+        unhandled:
+          type: integer
+        handled:
+          type: integer
+    ServiceCountsOutput.jsonld_noid:
+      type: object
+      properties:
+        total:
+          type: integer
+        ok:
+          type: integer
+        pending:
+          type: integer
+        warning:
+          $ref: '#/components/schemas/ProblemCountOutput.jsonld_noid'
+        critical:
+          $ref: '#/components/schemas/ProblemCountOutput.jsonld_noid'
+        unknown:
+          $ref: '#/components/schemas/ProblemCountOutput.jsonld_noid'
+    ServiceCountsOutput_noid:
+      type: object
+      properties:
+        total:
+          type: integer
+        ok:
+          type: integer
+        pending:
+          type: integer
+        warning:
+          $ref: '#/components/schemas/ProblemCountOutput_noid'
+        critical:
+          $ref: '#/components/schemas/ProblemCountOutput_noid'
+        unknown:
+          $ref: '#/components/schemas/ProblemCountOutput_noid'
+    ServiceProblemOutput.jsonld_noid:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+            - warning
+            - critical
+            - unknown
+        is_acknowledged:
+          type: boolean
+        is_in_downtime:
+          type: boolean
+    ServiceProblemOutput_noid:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+            - warning
+            - critical
+            - unknown
+        is_acknowledged:
+          type: boolean
+        is_in_downtime:
+          type: boolean
+    HostCountsOutput.jsonld_noid:
+      type: object
+      properties:
+        critical:
+          type: integer
+        warning:
+          type: integer
+        unknown:
+          type: integer
+        pending:
+          type: integer
+        ok:
+          type: integer
+    HostCountsOutput_noid:
+      type: object
+      properties:
+        critical:
+          type: integer
+        warning:
+          type: integer
+        unknown:
+          type: integer
+        pending:
+          type: integer
+        ok:
+          type: integer
