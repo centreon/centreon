@@ -80,24 +80,38 @@ const isPercentageOf =
     reading.usage !== undefined && named(pattern)(reading);
 
 const tests = {
+  altitude: named(/altitude/i),
   battery: isPercentageOf(/batter|charge/i),
   cash: isPercentageOf(/cash|cassette|banknote/i),
+  // Of a request or of a link: "ms" or "s", without a battery.
+  delay: ({ source, unit }) => /^m?s$/.test(unit) && !/batter/i.test(source),
+  energy: ({ unit }) => /^[kMG]?Wh$/i.test(unit),
+  floor: named(/floor|etage/i),
   frames: named(/\bfps\b|frames?/i),
   fuel: isPercentageOf(/fuel|batter|charge/i),
+  heart: ({ source, unit }) => unit === 'bpm' || /heart|pulse/i.test(source),
   humidity: named(/humid/i),
   level: isPercentageOf(/level|fill|volume|tank/i),
   load: isPercentageOf(/load/i),
-  power: ({ unit }) => /^k?(w|va)$/i.test(unit),
+  opening: isPercentageOf(/open|position|valve/i),
+  oxygen: isPercentageOf(/spo2|oxygen/i),
+  power: ({ unit }) => /^[km]?(w|va)$/i.test(unit),
   pressure: ({ source, unit }) =>
     /^(m?bar|k?pa|psi)$/i.test(unit) || /pressure/i.test(source),
+  rotation: ({ unit }) => /^(rpm|tr\/min)$/i.test(unit),
   runtime: (reading) =>
     isTime(reading) && named(/batter|runtime|remaining/i)(reading),
   sessions: named(/(sessions?|connections?)([._]|$)/i),
+  slots: isPercentageOf(/tape|slot|cartridge/i),
   speed: ({ source, unit }) =>
     /^(kn|kts?|km\/h|mph)$/i.test(unit) || /speed/i.test(source),
   supply: isPercentageOf(/toner|cartridge|supply|supplies|marker|\bink\b/i),
   temperature: ({ source, unit }) =>
-    /^°?[CF]$/.test(unit) || /temperature/i.test(source)
+    /^°?[CF]$/.test(unit) || /temperature/i.test(source),
+  trafficIn: isPercentageOf(/traffic[._]in(?![a-z])|download/i),
+  trafficOut: isPercentageOf(/traffic[._]out(?![a-z])|upload/i),
+  vibration: ({ source, unit }) => unit === 'mm/s' || /vibration/i.test(source),
+  wind: named(/wind/i)
 } satisfies Record<string, Test>;
 
 export type ReadingKind = keyof typeof tests;
@@ -125,19 +139,55 @@ export const getMainReadings = (
   ].slice(0, count);
 };
 
+// The readings of these kinds if they are measured, completed with the others.
+export const pickReadings = (
+  equipment: Equipment,
+  kinds: Array<ReadingKind>,
+  count: number
+): Array<Reading> => {
+  const wanted = kinds
+    .map((kind) => findReading(equipment, kind))
+    .filter((reading) => reading !== undefined);
+  const others = getMainReadings(equipment, Number.POSITIVE_INFINITY);
+
+  return [...new Set([...wanted, ...others])].slice(0, count);
+};
+
 // The figure that sums up each type, when it is monitored.
 const typicalKinds: Partial<Record<EquipmentType, ReadingKind>> = {
+  airConditioner: 'temperature',
   camera: 'frames',
   car: 'fuel',
+  conveyor: 'speed',
+  drone: 'battery',
+  elevator: 'floor',
+  energyMeter: 'power',
   environmentSensor: 'temperature',
   evCharger: 'power',
+  forklift: 'battery',
+  generator: 'fuel',
+  internetLink: 'delay',
   laptop: 'battery',
   loadBalancer: 'sessions',
+  motor: 'rotation',
+  oven: 'temperature',
+  patientMonitor: 'heart',
+  plane: 'altitude',
   pump: 'pressure',
+  refrigeratedDisplay: 'temperature',
   ship: 'speed',
+  smartphone: 'battery',
+  solarPanels: 'power',
+  streetLight: 'power',
   tank: 'level',
+  tapeLibrary: 'slots',
+  train: 'speed',
+  transformer: 'temperature',
   truck: 'temperature',
-  ups: 'battery'
+  ups: 'battery',
+  valve: 'opening',
+  website: 'delay',
+  windTurbine: 'power'
 };
 
 export const getTypicalText = (equipment: Equipment): string | undefined => {

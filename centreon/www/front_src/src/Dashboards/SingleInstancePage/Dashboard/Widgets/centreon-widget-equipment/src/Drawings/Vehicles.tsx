@@ -5,6 +5,7 @@ import { conditionColors, glass, hardware, paper } from './palette';
 import {
   type DrawingProps,
   isSilent,
+  Plate,
   ReadingRows,
   Scene,
   StateLight,
@@ -52,27 +53,7 @@ export const Car = ({ equipment }: DrawingProps): ReactElement => {
       <rect fill="#ff4a4a" height={8} rx={2} width={7} x={20} y={98} />
       <Wheel radius={17} x={64} y={126} />
       <Wheel radius={17} x={178} y={126} />
-      {reading && (
-        <g>
-          <rect
-            fill={hardware.recess}
-            height={24}
-            rx={4}
-            width={72}
-            x={85}
-            y={90}
-          />
-          <Text
-            anchor="middle"
-            isBold
-            maxWidth={66}
-            size={14}
-            text={reading.text}
-            x={121}
-            y={107}
-          />
-        </g>
-      )}
+      <Plate reading={reading} width={72} x={85} y={90} />
       <Signal equipment={equipment} x={120} y={38} />
     </Scene>
   );

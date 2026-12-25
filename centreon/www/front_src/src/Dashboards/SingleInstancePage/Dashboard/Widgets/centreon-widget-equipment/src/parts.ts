@@ -21,7 +21,7 @@ const diskService =
 // They tell how a disk works, not how full it is.
 const notDiskSpace = /\b(io|iops|latency|inodes?)\b/i;
 const memberService =
-  /^(backends?|members?|pools?|real-?servers?|virtual-?servers?)\b/i;
+  /^(backends?|members?|pools?|real-?servers?|virtual-?servers?|breakers?|circuits?|panels?|strings?)\b/i;
 const containerService = /^(docker|containers?|pods?|kubernetes|k8s)\b/i;
 
 // "eth0#interface.traffic.in.bitspersecond" and the older "traffic_in_eth0".
@@ -355,3 +355,12 @@ export const getParts = (services: Array<MonitoredService>): Parts => {
     vms: getVmCounts(services)
   };
 };
+
+// Too many to draw them all: the ones at fault are kept.
+export const keepWorst = (parts: Array<Part>, count: number): Array<Part> =>
+  parts.length <= count
+    ? parts
+    : [
+        ...parts.filter(({ condition }) => condition !== 'ok'),
+        ...parts.filter(({ condition }) => condition === 'ok')
+      ].slice(0, count);

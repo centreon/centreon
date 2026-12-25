@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { equipmentTypes } from '../equipmentTypes';
 import type { EquipmentType } from '../models';
 import {
   labelEquipmentError,
@@ -19,6 +20,7 @@ import {
   podHost,
   podWithContainersHost,
   routerHost,
+  secondWaveHosts,
   serverHost,
   switchHost,
   vcenterHost,
@@ -277,8 +279,8 @@ describe('Equipment widget', () => {
       'plc',
       'pump',
       'tank',
-      'environmentSensor',
       'evCharger',
+      'environmentSensor',
       'car',
       'truck',
       'ship',
@@ -395,4 +397,112 @@ describe('Equipment widget', () => {
 
     expect(await findEquipment('sw-core-01')).toHaveAccessibleName(/, Switch,/);
   });
+
+  it('recognizes and draws the equipment of the second wave', async () => {
+    const { container } = initialize({ hosts: secondWaveHosts });
+
+    await findEquipment('wan-lyon');
+
+    expect(
+      [...container.querySelectorAll<HTMLElement>('[data-type]')].map(
+        ({ dataset }) => dataset.type
+      )
+    ).toEqual([
+      'internetLink',
+      'website',
+      'tapeLibrary',
+      'smartphone',
+      'displayScreen',
+      'operatorPanel',
+      'robotArm',
+      'conveyor',
+      'motor',
+      'valve',
+      'oven',
+      'windTurbine',
+      'solarPanels',
+      'generator',
+      'transformer',
+      'electricalPanel',
+      'energyMeter',
+      'airConditioner',
+      'elevator',
+      'accessDoor',
+      'smokeDetector',
+      'streetLight',
+      'bus',
+      'forklift',
+      'train',
+      'plane',
+      'drone',
+      'trafficLight',
+      'refrigeratedDisplay',
+      'patientMonitor'
+    ]);
+    expect(
+      container.querySelectorAll('[data-testid="state-light"]')
+    ).toHaveLength(secondWaveHosts.length);
+    expect(await findEquipment('turbine-04')).toHaveAccessibleName(
+      'turbine-04, Wind turbine, OK, 1.8 MW'
+    );
+    expect(
+      within(await findEquipment('turbine-04')).getByText('11 m/s')
+    ).toBeVisible();
+    expect(
+      within(await findEquipment('monitor-icu-04')).getByText('91%')
+    ).toBeVisible();
+  });
+
+  it('shows which breaker, panel or tape the monitoring tells about', async () => {
+    initialize({ hosts: secondWaveHosts });
+
+    const breakers = getConditions(await findEquipment('tgbt-b2'), 'breaker');
+    const panels = getConditions(await findEquipment('solar-roof-02'), 'panel');
+
+    expect(breakers).toHaveLength(18);
+    expect(breakers.indexOf('critical')).toBe(9);
+    expect(panels).toHaveLength(12);
+    expect(panels.indexOf('critical')).toBe(6);
+    expect(
+      within(await findEquipment('tape-lib-01')).getAllByTestId('tape')
+    ).toHaveLength(27);
+  });
+
+  it('draws smoke only when the monitoring found some', async () => {
+    const [smokeDetector] = secondWaveHosts.filter(
+      ({ name }) => name === 'smoke-f2-08'
+    );
+    const { unmount } = initialize({ hosts: [smokeDetector] });
+
+    expect(
+      within(await findEquipment('smoke-f2-08')).getAllByTestId('smoke')
+    ).toHaveLength(3);
+    unmount();
+
+    initialize({
+      hosts: [{ ...smokeDetector, services: [{ name: 'Smoke' }] }]
+    });
+
+    expect(
+      within(await findEquipment('smoke-f2-08')).queryByTestId('smoke')
+    ).not.toBeInTheDocument();
+  });
+
+  it.each(equipmentTypes)(
+    'writes no value on a %s that measures none, up or down',
+    async (equipmentType) => {
+      const { unmount } = initialize({ equipmentType, hosts: [otherHost] });
+
+      expect(
+        within(await findEquipment('192.168.68.58')).queryByTestId('plate')
+      ).not.toBeInTheDocument();
+      unmount();
+
+      initialize({ equipmentType, hosts: [{ ...otherHost, severity: 1 }] });
+
+      expect(await findEquipment('192.168.68.58')).toHaveAccessibleName(
+        /Critical, Down$/
+      );
+    }
+  );
 });

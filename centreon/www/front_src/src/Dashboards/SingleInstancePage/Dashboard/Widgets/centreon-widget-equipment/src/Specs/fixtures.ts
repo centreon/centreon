@@ -454,6 +454,132 @@ export const firstWaveHosts: Array<HostFixture> = [
   }
 ].map((host, index) => ({ ...host, id: 101 + index }));
 
+const measure = (
+  name: string,
+  value: number,
+  unit: string,
+  severity = 5,
+  max?: number
+): ServiceFixture => ({
+  metrics: [metric(name, value, { max, unit })],
+  name: `${name[0].toUpperCase()}${name.slice(1)}`,
+  severity
+});
+
+const states = (
+  prefix: string,
+  count: number,
+  atFault: number
+): Array<ServiceFixture> =>
+  range(count, prefix).map((name, index) => ({
+    name,
+    severity: index + 1 === atFault ? 1 : 5
+  }));
+
+// In the order they are drawn in.
+export const secondWaveHosts: Array<HostFixture> = [
+  {
+    name: 'wan-lyon',
+    services: [
+      {
+        metrics: [metric('rta', 182, { unit: 'ms' })],
+        name: 'Ping',
+        severity: 2
+      },
+      {
+        metrics: [
+          metric('traffic.in.bitspersecond', 34e6, { max: 1e8, unit: 'b/s' }),
+          metric('traffic.out.bitspersecond', 88e6, { max: 1e8, unit: 'b/s' })
+        ],
+        name: 'Link'
+      }
+    ]
+  },
+  {
+    name: 'www-shop',
+    services: [
+      {
+        metrics: [
+          metric('http.response.time.milliseconds', 640, { unit: 'ms' })
+        ],
+        name: 'Http-Response',
+        severity: 2
+      },
+      measure('certificate', 41, 'd')
+    ]
+  },
+  { name: 'tape-lib-01', services: [measure('slots', 27, '', 5, 30)] },
+  {
+    name: 'smartphone-19',
+    services: [measure('battery', 76, '%'), measure('storage', 41, '%')]
+  },
+  { name: 'screen-hall', services: [measure('brightness', 80, '%')] },
+  {
+    name: 'hmi-line-02',
+    services: [measure('output', 96, '%'), measure('parts', 412, '/h')]
+  },
+  { name: 'robot-weld-03', services: [measure('cycles', 412, '/h')] },
+  { name: 'conveyor-01', services: [measure('speed', 0.8, 'm/s')] },
+  {
+    name: 'motor-fan-06',
+    services: [
+      measure('rotation', 1480, 'rpm'),
+      measure('vibration', 2.1, 'mm/s', 2)
+    ]
+  },
+  { name: 'valve-117', services: [measure('opening', 65, '%')] },
+  { name: 'furnace-02', services: [measure('temperature', 845, 'C')] },
+  {
+    name: 'turbine-04',
+    services: [measure('power', 1.8, 'MW'), measure('wind', 11, 'm/s')]
+  },
+  {
+    name: 'solar-roof-02',
+    services: [...states('Panel-', 12, 7), measure('power', 4.6, 'kW')]
+  },
+  {
+    name: 'genset-01',
+    services: [measure('fuel', 81, '%'), measure('rotation', 1500, 'rpm')]
+  },
+  {
+    name: 'transfo-hv-01',
+    services: [measure('temperature', 71, 'C', 2), measure('load', 64, '%')]
+  },
+  { name: 'tgbt-b2', services: states('Breaker-', 18, 10) },
+  {
+    name: 'meter-a',
+    services: [
+      measure('power', 5.2, 'kW', 5, 9),
+      measure('energy', 48213, 'kWh')
+    ]
+  },
+  { name: 'hvac-room-12', services: [measure('temperature', 24.5, 'C', 2)] },
+  { name: 'lift-east', services: [measure('floor', 3, '')] },
+  { name: 'door-lab-1', services: [{ name: 'Lock' }] },
+  { name: 'smoke-f2-08', services: [{ name: 'Smoke', severity: 1 }] },
+  { name: 'streetlight-31', services: [measure('power', 70, 'W')] },
+  { name: 'minibus-12', services: [measure('fuel', 58, '%')] },
+  { name: 'forklift-08', services: [measure('battery', 58, '%')] },
+  { name: 'train-7703', services: [measure('speed', 212, 'km/h')] },
+  {
+    name: 'aircraft-01',
+    services: [measure('altitude', 34000, 'ft'), measure('speed', 480, 'kn')]
+  },
+  {
+    name: 'drone-02',
+    services: [measure('battery', 47, '%'), measure('altitude', 82, 'm')]
+  },
+  {
+    name: 'trafficlight-14',
+    services: [{ name: 'Lamp', severity: 1 }, measure('traffic', 840, '/h')]
+  },
+  { name: 'fridge-store-5', services: [measure('temperature', 3.4, 'C')] },
+  {
+    name: 'monitor-icu-04',
+    services: [measure('heart', 72, 'bpm'), measure('spo2', 91, '%', 2)]
+  }
+].map((host, index) => ({ ...host, id: 201 + index }));
+
 const listing = (result: Array<unknown>, total = result.length) => ({
   meta: { limit: 1000, page: 1, search: {}, sort_by: {}, total },
   result

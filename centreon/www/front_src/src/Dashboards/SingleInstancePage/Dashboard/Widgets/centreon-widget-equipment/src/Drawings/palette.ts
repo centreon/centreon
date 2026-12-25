@@ -29,3 +29,5 @@ export const getLevelColor = (condition: Condition): string =>
 // Not dark, whatever the theme: a sheet, a case, a window.
 export const paper = '#ffffff';
 export const glass = '#9fd0ff';
+export const machine = '#f2c200';
+export const cardboard = '#c79a62';

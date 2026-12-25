@@ -254,3 +254,90 @@ export const Wheel = ({
 
 export const range = (count: number): Array<number> =>
   Array.from({ length: count }, (_, index) => index);
+
+interface PlateProps {
+  height?: number;
+  reading?: Reading;
+  size?: number;
+  width: number;
+  x: number;
+  y: number;
+}
+
+// A value alone, on a dark plate. No value, no plate.
+export const Plate = ({
+  height = 24,
+  reading,
+  size = 14,
+  width,
+  x,
+  y
+}: PlateProps): ReactElement | null =>
+  reading ? (
+    <g data-testid="plate">
+      <rect
+        fill={hardware.recess}
+        height={height}
+        rx={4}
+        width={width}
+        x={x}
+        y={y}
+      />
+      <Text
+        anchor="middle"
+        color={
+          reading.condition === 'ok'
+            ? hardware.text
+            : conditionColors[reading.condition]
+        }
+        isBold
+        maxWidth={width - 6}
+        size={size}
+        text={reading.text}
+        x={x + width / 2}
+        y={y + height / 2 + size * 0.35}
+      />
+    </g>
+  ) : null;
+
+interface ReadingsScreenProps extends DrawingProps {
+  height: number;
+  readings: Array<Reading>;
+  step?: number;
+  width: number;
+  x: number;
+  y: number;
+}
+
+// What is measured, line by line, or only the power light when nothing is.
+export const ReadingsScreen = ({
+  equipment,
+  height,
+  readings,
+  step = 28,
+  width,
+  x,
+  y
+}: ReadingsScreenProps): ReactElement => (
+  <g>
+    <rect
+      fill={hardware.recess}
+      height={height}
+      rx={4}
+      width={width}
+      x={x}
+      y={y}
+    />
+    {isSilent(equipment) || readings.length === 0 ? (
+      <Power equipment={equipment} x={x + width / 2} y={y + height / 2 + 2} />
+    ) : (
+      <ReadingRows
+        readings={readings}
+        step={step}
+        width={width - 16}
+        x={x + 8}
+        y={y + 7}
+      />
+    )}
+  </g>
+);

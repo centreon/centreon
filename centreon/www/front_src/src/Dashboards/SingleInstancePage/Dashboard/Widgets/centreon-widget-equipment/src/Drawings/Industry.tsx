@@ -13,6 +13,7 @@ import {
 import {
   type DrawingProps,
   isSilent,
+  Plate,
   range,
   Scene,
   StateLight,
@@ -159,27 +160,7 @@ export const Pump = ({ equipment }: DrawingProps): ReactElement => {
         />
       ))}
       <StateLight equipment={equipment} radius={5} x={104} y={100} />
-      {reading && (
-        <g>
-          <rect
-            fill={hardware.recess}
-            height={24}
-            rx={4}
-            width={84}
-            x={134}
-            y={40}
-          />
-          <Text
-            anchor="middle"
-            isBold
-            maxWidth={78}
-            size={14}
-            text={reading.text}
-            x={176}
-            y={57}
-          />
-        </g>
-      )}
+      <Plate reading={reading} width={84} x={134} y={40} />
     </Scene>
   );
 };

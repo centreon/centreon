@@ -8080,7 +8080,7 @@ msgstr "Zeit im HARD-Zustand"
 
 #: centreon/www/install/front_translate.php
 msgid "Health"
-msgstr ""
+msgstr "Gesundheit"
 
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Heartbeat Interval"
@@ -21836,10 +21836,6 @@ msgid "IP phone"
 msgstr "IP-Telefon"
 
 #: centreon/www/install/front_translate.php
-msgid "Industry, energy and buildings"
-msgstr "Industrie, Energie und Gebäude"
-
-#: centreon/www/install/front_translate.php
 msgid "Laptop"
 msgstr "Laptop"
 
@@ -21904,9 +21900,141 @@ msgid "UPS"
 msgstr "USV"
 
 #: centreon/www/install/front_translate.php
-msgid "Vehicles"
-msgstr "Fahrzeuge"
-
-#: centreon/www/install/front_translate.php
 msgid "Workplace"
 msgstr "Arbeitsplatz"
+
+#: centreon/www/install/front_translate.php
+msgid "Access door"
+msgstr "Zugangstür"
+
+#: centreon/www/install/front_translate.php
+msgid "Air conditioner"
+msgstr "Klimaanlage"
+
+#: centreon/www/install/front_translate.php
+msgid "Buildings"
+msgstr "Gebäude"
+
+#: centreon/www/install/front_translate.php
+msgid "Bus"
+msgstr "Bus"
+
+#: centreon/www/install/front_translate.php
+msgid "Conveyor"
+msgstr "Förderband"
+
+#: centreon/www/install/front_translate.php
+msgid "Display screen"
+msgstr "Anzeigebildschirm"
+
+#: centreon/www/install/front_translate.php
+msgid "Drone"
+msgstr "Drohne"
+
+#: centreon/www/install/front_translate.php
+msgid "Electrical panel"
+msgstr "Schaltschrank"
+
+#: centreon/www/install/front_translate.php
+msgid "Elevator"
+msgstr "Aufzug"
+
+#: centreon/www/install/front_translate.php
+msgid "Energy"
+msgstr "Energie"
+
+#: centreon/www/install/front_translate.php
+msgid "Energy meter"
+msgstr "Energiezähler"
+
+#: centreon/www/install/front_translate.php
+msgid "Forklift"
+msgstr "Gabelstapler"
+
+#: centreon/www/install/front_translate.php
+msgid "Generator"
+msgstr "Generator"
+
+#: centreon/www/install/front_translate.php
+msgid "Industrial oven"
+msgstr "Industrieofen"
+
+#: centreon/www/install/front_translate.php
+msgid "Industry"
+msgstr "Industrie"
+
+#: centreon/www/install/front_translate.php
+msgid "Internet link"
+msgstr "Internetanbindung"
+
+#: centreon/www/install/front_translate.php
+msgid "Motor"
+msgstr "Motor"
+
+#: centreon/www/install/front_translate.php
+msgid "Operator panel"
+msgstr "Bedienpanel"
+
+#: centreon/www/install/front_translate.php
+msgid "Patient monitor"
+msgstr "Patientenmonitor"
+
+#: centreon/www/install/front_translate.php
+msgid "Plane"
+msgstr "Flugzeug"
+
+#: centreon/www/install/front_translate.php
+msgid "Refrigerated display"
+msgstr "Kühlvitrine"
+
+#: centreon/www/install/front_translate.php
+msgid "Robot arm"
+msgstr "Roboterarm"
+
+#: centreon/www/install/front_translate.php
+msgid "Smartphone"
+msgstr "Smartphone"
+
+#: centreon/www/install/front_translate.php
+msgid "Smoke detector"
+msgstr "Rauchmelder"
+
+#: centreon/www/install/front_translate.php
+msgid "Solar panels"
+msgstr "Solarmodule"
+
+#: centreon/www/install/front_translate.php
+msgid "Street light"
+msgstr "Straßenlaterne"
+
+#: centreon/www/install/front_translate.php
+msgid "Tape library"
+msgstr "Bandbibliothek"
+
+#: centreon/www/install/front_translate.php
+msgid "Traffic light"
+msgstr "Ampel"
+
+#: centreon/www/install/front_translate.php
+msgid "Train"
+msgstr "Zug"
+
+#: centreon/www/install/front_translate.php
+msgid "Transformer"
+msgstr "Transformator"
+
+#: centreon/www/install/front_translate.php
+msgid "Transport"
+msgstr "Transport"
+
+#: centreon/www/install/front_translate.php
+msgid "Valve"
+msgstr "Ventil"
+
+#: centreon/www/install/front_translate.php
+msgid "Website"
+msgstr "Website"
+
+#: centreon/www/install/front_translate.php
+msgid "Wind turbine"
+msgstr "Windkraftanlage"

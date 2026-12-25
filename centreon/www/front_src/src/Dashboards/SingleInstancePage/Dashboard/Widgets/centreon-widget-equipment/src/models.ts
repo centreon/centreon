@@ -62,7 +62,7 @@ export interface Parts {
   containers: Array<Part>;
   cpu?: Part;
   disks: Array<Part>;
-  // The servers behind a load balancer.
+  // The servers of a load balancer, the breakers of an electrical panel...
   members: Array<Part>;
   memory?: Part;
   ports: Array<Part>;
