@@ -4,9 +4,9 @@ import {
   getWorstCondition,
   isProblem
 } from './condition';
+import { equipmentTypes, isEquipmentType } from './equipmentTypes';
 import type {
   Equipment,
-  EquipmentType,
   Host,
   MonitoredService,
   PanelOptions,
@@ -14,17 +14,20 @@ import type {
   ServiceMetrics
 } from './models';
 import { getParts } from './parts';
+import { getReadings } from './readings';
 import { recognizeType } from './recognize';
 
 interface BuildEquipmentProps {
   equipmentType: PanelOptions['equipmentType'];
+  hostTypes?: PanelOptions['hostTypes'];
   hosts: Array<Host>;
   serviceMetrics: Array<ServiceMetrics>;
   services: Array<Service>;
 }
 
 export const buildEquipment = ({
-  equipmentType = 'auto',
+  equipmentType,
+  hostTypes,
   hosts,
   serviceMetrics,
   services
@@ -45,6 +48,7 @@ export const buildEquipment = ({
 
   return hosts.map((host) => {
     const hostServices = servicesByHost.get(host.id) ?? [];
+    const recognizedType = recognizeType(host, hostServices);
 
     return {
       condition: getWorstCondition([
@@ -58,32 +62,19 @@ export const buildEquipment = ({
       problems: hostServices
         .filter(({ status }) => isProblem(status))
         .sort((a, b) => compareConditions(getCondition(a), getCondition(b))),
+      readings: getReadings(hostServices),
+      recognizedType,
       services: hostServices,
       type:
-        equipmentType === 'auto'
-          ? recognizeType(host, hostServices)
-          : equipmentType
+        [hostTypes?.[host.id], equipmentType].find(isEquipmentType) ??
+        recognizedType
     };
   });
 };
-
-const typeOrder: Array<EquipmentType> = [
-  'router',
-  'firewall',
-  'switch',
-  'server',
-  'vcenter',
-  'esx',
-  'pod',
-  'vm',
-  'accessPoint',
-  'antenna',
-  'other'
-];
 
 // By type, then by name as the API sorts them: the order does not depend on
 // the state, so that an equipment stays where it is.
 export const sortByType = (equipment: Array<Equipment>): Array<Equipment> =>
   [...equipment].sort(
-    (a, b) => typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type)
+    (a, b) => equipmentTypes.indexOf(a.type) - equipmentTypes.indexOf(b.type)
   );

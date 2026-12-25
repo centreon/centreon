@@ -5,6 +5,7 @@ export { default as WidgetCheckboxes } from './Checboxes/Chekboxes';
 export { default as WidgetColorSelector } from './Color/Color';
 export { default as WidgetDatePicker } from './DatePicker/DatePicker';
 export { default as WidgetDisplayType } from './DisplayType/DisplayType';
+export { default as WidgetEquipmentTypes } from './EquipmentTypes/EquipmentTypes';
 export { default as WidgetLocale } from './Locale/Locale';
 export { default as WidgetMetrics } from './Metrics/Metrics';
 export { default as WidgetRadio } from './Radio/Radio';

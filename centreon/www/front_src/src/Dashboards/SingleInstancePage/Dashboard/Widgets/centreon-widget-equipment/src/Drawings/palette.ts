@@ -25,3 +25,7 @@ export const conditionColors: Record<Condition, string> = {
 // A level is blue as long as nothing is wrong with it.
 export const getLevelColor = (condition: Condition): string =>
   condition === 'ok' ? hardware.usage : conditionColors[condition];
+
+// Not dark, whatever the theme: a sheet, a case, a window.
+export const paper = '#ffffff';
+export const glass = '#9fd0ff';

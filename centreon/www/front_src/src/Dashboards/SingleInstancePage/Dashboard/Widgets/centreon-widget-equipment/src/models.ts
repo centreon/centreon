@@ -1,22 +1,12 @@
 import type { CommonWidgetProps, DataWithoutMetrics } from '../../models';
+import type { EquipmentType } from './equipmentTypes';
 
 export type Severity = 'ok' | 'warning' | 'critical' | 'unknown' | 'pending';
 
 // Handled problems are told apart from the ones still to look at.
 export type Condition = Severity | 'acknowledged' | 'downtime';
 
-export type EquipmentType =
-  | 'switch'
-  | 'router'
-  | 'firewall'
-  | 'server'
-  | 'pod'
-  | 'vm'
-  | 'esx'
-  | 'vcenter'
-  | 'accessPoint'
-  | 'antenna'
-  | 'other';
+export type { EquipmentType } from './equipmentTypes';
 
 export interface Metric {
   criticalHighThreshold: number | null;
@@ -72,11 +62,27 @@ export interface Parts {
   containers: Array<Part>;
   cpu?: Part;
   disks: Array<Part>;
+  // The servers behind a load balancer.
+  members: Array<Part>;
   memory?: Part;
   ports: Array<Part>;
   sessions?: number;
   signal?: { unit: string; value: number };
   vms?: VmCounts;
+}
+
+// A value measured by a service, ready to be written.
+export interface Reading {
+  condition: Condition;
+  isMain: boolean;
+  label: string;
+  // The names of the service and of the metric, to find what it is about.
+  source: string;
+  text: string;
+  unit: string;
+  // 0 to 100, undefined when it is not a share of something
+  usage?: number;
+  value: number;
 }
 
 export interface Equipment {
@@ -85,12 +91,19 @@ export interface Equipment {
   parts: Parts;
   // The first problems to tell, the most severe first.
   problems: Array<MonitoredService>;
+  readings: Array<Reading>;
+  // What the type would be if nobody chose it.
+  recognizedType: EquipmentType;
   services: Array<MonitoredService>;
   type: EquipmentType;
 }
 
+// The type chosen for a host, by host id.
+export type HostTypes = Record<string, EquipmentType>;
+
 export interface PanelOptions {
   equipmentType?: EquipmentType | 'auto';
+  hostTypes?: HostTypes;
   refreshInterval: 'default' | 'custom' | 'manual';
   refreshIntervalCustom?: number;
 }

@@ -23,6 +23,7 @@ import {
 
 interface Props {
   equipmentType?: PanelOptions['equipmentType'];
+  hostTypes?: PanelOptions['hostTypes'];
   hosts?: Array<HostFixture>;
   isFromPreview?: boolean;
   isOnPublicPage?: boolean;
@@ -43,6 +44,7 @@ const hostGroups: Array<Resource> = [
 
 const initialize = ({
   equipmentType,
+  hostTypes,
   hosts = [],
   isFromPreview,
   isOnPublicPage = false,
@@ -110,7 +112,11 @@ const initialize = ({
               isFromPreview={isFromPreview}
               isInViewport
               panelData={{ resources }}
-              panelOptions={{ equipmentType, refreshInterval: 'manual' }}
+              panelOptions={{
+                equipmentType,
+                hostTypes,
+                refreshInterval: 'manual'
+              }}
               refreshCount={0}
               widgetPrefixQuery="equipment"
             />

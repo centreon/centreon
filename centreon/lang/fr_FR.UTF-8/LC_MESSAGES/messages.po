@@ -24948,3 +24948,119 @@ msgstr "{{count}} sessions"
 #: centreon/www/install/front_translate.php
 msgid "{{on}} VMs on, {{off}} off"
 msgstr "{{on}} VM allumées, {{off}} éteintes"
+
+#: centreon/www/install/front_translate.php
+msgid "ATM"
+msgstr "Distributeur de billets"
+
+#: centreon/www/install/front_translate.php
+msgid "Automatic ({{type}})"
+msgstr "Automatique ({{type}})"
+
+#: centreon/www/install/front_translate.php
+msgid "Camera"
+msgstr "Caméra"
+
+#: centreon/www/install/front_translate.php
+msgid "Car"
+msgstr "Voiture"
+
+#: centreon/www/install/front_translate.php
+msgid "Desktop PC"
+msgstr "PC fixe"
+
+#: centreon/www/install/front_translate.php
+msgid "Draw each host as"
+msgstr "Dessiner chaque hôte en tant que"
+
+#: centreon/www/install/front_translate.php
+msgid "Draw {{host}} as"
+msgstr "Dessiner {{host}} en tant que"
+
+#: centreon/www/install/front_translate.php
+msgid "EV charger"
+msgstr "Borne de recharge"
+
+#: centreon/www/install/front_translate.php
+msgid "Environment sensor"
+msgstr "Sonde d'environnement"
+
+#: centreon/www/install/front_translate.php
+msgid "IP phone"
+msgstr "Téléphone IP"
+
+#: centreon/www/install/front_translate.php
+msgid "Industry, energy and buildings"
+msgstr "Industrie, énergie et bâtiments"
+
+#: centreon/www/install/front_translate.php
+msgid "Laptop"
+msgstr "Ordinateur portable"
+
+#: centreon/www/install/front_translate.php
+msgid "Load balancer"
+msgstr "Répartiteur de charge"
+
+#: centreon/www/install/front_translate.php
+msgid "Network"
+msgstr "Réseau"
+
+#: centreon/www/install/front_translate.php
+msgid "PLC"
+msgstr "Automate"
+
+#: centreon/www/install/front_translate.php
+msgid "Payment terminal"
+msgstr "Terminal de paiement"
+
+#: centreon/www/install/front_translate.php
+msgid "Points of sale"
+msgstr "Points de vente"
+
+#: centreon/www/install/front_translate.php
+msgid "Printer"
+msgstr "Imprimante"
+
+#: centreon/www/install/front_translate.php
+msgid "Pump"
+msgstr "Pompe"
+
+#: centreon/www/install/front_translate.php
+msgid "Rack"
+msgstr "Baie"
+
+#: centreon/www/install/front_translate.php
+msgid "Select hosts first, to choose how each one is drawn"
+msgstr "Sélectionnez d'abord des hôtes pour choisir le dessin de chacun"
+
+#: centreon/www/install/front_translate.php
+msgid "Servers and cloud"
+msgstr "Serveurs et cloud"
+
+#: centreon/www/install/front_translate.php
+msgid "Ship"
+msgstr "Bateau"
+
+#: centreon/www/install/front_translate.php
+msgid "Storage"
+msgstr "Stockage"
+
+#: centreon/www/install/front_translate.php
+msgid "Tank"
+msgstr "Cuve"
+
+#: centreon/www/install/front_translate.php
+msgid "Truck"
+msgstr "Camion"
+
+#: centreon/www/install/front_translate.php
+msgid "UPS"
+msgstr "Onduleur"
+
+#: centreon/www/install/front_translate.php
+msgid "Vehicles"
+msgstr "Véhicules"
+
+#: centreon/www/install/front_translate.php
+msgid "Workplace"
+msgstr "Poste de travail"

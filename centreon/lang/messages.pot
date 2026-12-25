@@ -22134,3 +22134,119 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "{{on}} VMs on, {{off}} off"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "ATM"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Automatic ({{type}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Camera"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Car"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Desktop PC"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Draw each host as"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Draw {{host}} as"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "EV charger"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Environment sensor"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "IP phone"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Industry, energy and buildings"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Laptop"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Load balancer"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Network"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "PLC"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Payment terminal"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Points of sale"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Printer"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Pump"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Rack"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Select hosts first, to choose how each one is drawn"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Servers and cloud"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Ship"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Storage"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Tank"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Truck"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "UPS"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Vehicles"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Workplace"
+msgstr ""

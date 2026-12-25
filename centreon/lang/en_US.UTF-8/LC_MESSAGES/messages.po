@@ -20612,3 +20612,119 @@ msgstr "{{count}} sessions"
 #: centreon/www/install/front_translate.php
 msgid "{{on}} VMs on, {{off}} off"
 msgstr "{{on}} VMs on, {{off}} off"
+
+#: centreon/www/install/front_translate.php
+msgid "ATM"
+msgstr "ATM"
+
+#: centreon/www/install/front_translate.php
+msgid "Automatic ({{type}})"
+msgstr "Automatic ({{type}})"
+
+#: centreon/www/install/front_translate.php
+msgid "Camera"
+msgstr "Camera"
+
+#: centreon/www/install/front_translate.php
+msgid "Car"
+msgstr "Car"
+
+#: centreon/www/install/front_translate.php
+msgid "Desktop PC"
+msgstr "Desktop PC"
+
+#: centreon/www/install/front_translate.php
+msgid "Draw each host as"
+msgstr "Draw each host as"
+
+#: centreon/www/install/front_translate.php
+msgid "Draw {{host}} as"
+msgstr "Draw {{host}} as"
+
+#: centreon/www/install/front_translate.php
+msgid "EV charger"
+msgstr "EV charger"
+
+#: centreon/www/install/front_translate.php
+msgid "Environment sensor"
+msgstr "Environment sensor"
+
+#: centreon/www/install/front_translate.php
+msgid "IP phone"
+msgstr "IP phone"
+
+#: centreon/www/install/front_translate.php
+msgid "Industry, energy and buildings"
+msgstr "Industry, energy and buildings"
+
+#: centreon/www/install/front_translate.php
+msgid "Laptop"
+msgstr "Laptop"
+
+#: centreon/www/install/front_translate.php
+msgid "Load balancer"
+msgstr "Load balancer"
+
+#: centreon/www/install/front_translate.php
+msgid "Network"
+msgstr "Network"
+
+#: centreon/www/install/front_translate.php
+msgid "PLC"
+msgstr "PLC"
+
+#: centreon/www/install/front_translate.php
+msgid "Payment terminal"
+msgstr "Payment terminal"
+
+#: centreon/www/install/front_translate.php
+msgid "Points of sale"
+msgstr "Points of sale"
+
+#: centreon/www/install/front_translate.php
+msgid "Printer"
+msgstr "Printer"
+
+#: centreon/www/install/front_translate.php
+msgid "Pump"
+msgstr "Pump"
+
+#: centreon/www/install/front_translate.php
+msgid "Rack"
+msgstr "Rack"
+
+#: centreon/www/install/front_translate.php
+msgid "Select hosts first, to choose how each one is drawn"
+msgstr "Select hosts first, to choose how each one is drawn"
+
+#: centreon/www/install/front_translate.php
+msgid "Servers and cloud"
+msgstr "Servers and cloud"
+
+#: centreon/www/install/front_translate.php
+msgid "Ship"
+msgstr "Ship"
+
+#: centreon/www/install/front_translate.php
+msgid "Storage"
+msgstr "Storage"
+
+#: centreon/www/install/front_translate.php
+msgid "Tank"
+msgstr "Tank"
+
+#: centreon/www/install/front_translate.php
+msgid "Truck"
+msgstr "Truck"
+
+#: centreon/www/install/front_translate.php
+msgid "UPS"
+msgstr "UPS"
+
+#: centreon/www/install/front_translate.php
+msgid "Vehicles"
+msgstr "Vehicles"
+
+#: centreon/www/install/front_translate.php
+msgid "Workplace"
+msgstr "Workplace"

@@ -26,9 +26,9 @@ interface UseEquipmentProps {
   globalRefreshInterval: GlobalRefreshInterval;
   isEnabled: boolean;
   panelOptions: PanelOptions;
-  refreshCount: number;
+  refreshCount?: number;
   resources: Array<Resource>;
-  widgetPrefixQuery: string;
+  widgetPrefixQuery?: string;
 }
 
 interface UseEquipmentState {
@@ -99,7 +99,7 @@ export const useEquipment = ({
     useLongCache: true
   });
 
-  const { equipmentType } = panelOptions;
+  const { equipmentType, hostTypes } = panelOptions;
   // Not drawn before the metrics are read either: an equipment whose type is
   // recognized would otherwise show no port or disk, then change.
   const areServicesRead =
@@ -113,11 +113,19 @@ export const useEquipment = ({
         ? buildEquipment({
             equipmentType,
             hosts: hosts.data.result,
+            hostTypes,
             serviceMetrics: metrics.data?.result ?? [],
             services: services.data?.result ?? []
           })
         : undefined,
-    [areServicesRead, equipmentType, hosts.data, metrics.data, services.data]
+    [
+      areServicesRead,
+      equipmentType,
+      hostTypes,
+      hosts.data,
+      metrics.data,
+      services.data
+    ]
   );
 
   return {

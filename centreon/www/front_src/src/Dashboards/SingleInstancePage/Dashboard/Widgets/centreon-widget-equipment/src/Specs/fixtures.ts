@@ -276,6 +276,184 @@ export const allHosts: Array<HostFixture> = [
   vmHost(21, 'web-02')
 ];
 
+// One host of each type added after the first ones, with what it measures.
+export const firstWaveHosts: Array<HostFixture> = [
+  {
+    name: 'lb-web-01',
+    services: [
+      {
+        information: "CRITICAL: Member 'web-03' is down",
+        metrics: ['web-01', 'web-02', 'web-03', 'web-04'].map((name, index) =>
+          percent(`${name}#member.load.percentage`, [34, 31, 0, 35][index])
+        ),
+        name: 'Pool-Members',
+        severity: 1
+      },
+      { metrics: [metric('sessions.count', 2140)], name: 'Sessions' }
+    ]
+  },
+  {
+    name: 'sql-prod-01',
+    services: [
+      {
+        metrics: [metric('queries.slow', 37)],
+        name: 'Slow-Queries',
+        severity: 2
+      },
+      { metrics: [metric('connections', 142)], name: 'Connections' },
+      { metrics: [percent('used', 68)], name: 'Tablespace' }
+    ]
+  },
+  {
+    name: 'nas-par-01',
+    services: [1, 2, 3, 4, 5].map((disk) => ({
+      metrics: [percent('used', 70)],
+      name: `Disk-${disk}`,
+      severity: disk === 3 ? 1 : 5
+    }))
+  },
+  {
+    name: 'ups-par-01',
+    services: [
+      {
+        metrics: [
+          percent('battery.charge.remaining.percent', 62),
+          metric('battery.charge.remaining.minutes', 31)
+        ],
+        name: 'Battery-Status',
+        severity: 2
+      },
+      { metrics: [percent('line.load.percentage', 42)], name: 'Output-Lines' }
+    ]
+  },
+  {
+    name: 'rack-a3',
+    services: ['Pdu-A', 'Pdu-B', 'Door', 'Temperature', 'Fan-1', 'Fan-2'].map(
+      (name, index) => ({ name, severity: index === 3 ? 2 : 5 })
+    )
+  },
+  {
+    name: 'pc-design-04',
+    services: [
+      { metrics: [percent('cpu', 38)], name: 'Cpu' },
+      { metrics: [percent('used', 61)], name: 'Memory' }
+    ]
+  },
+  {
+    name: 'laptop-sales-12',
+    services: [
+      { metrics: [percent('cpu', 22)], name: 'Cpu' },
+      { metrics: [percent('battery', 14)], name: 'Battery', severity: 2 }
+    ]
+  },
+  {
+    name: 'printer-02',
+    services: [
+      {
+        information: "CRITICAL: Marker supply 'black' : 8%",
+        metrics: [
+          ['cyan', 70],
+          ['magenta', 55],
+          ['yellow', 40],
+          ['black', 8]
+        ].map(([name, value]) =>
+          percent(`${name}#marker.supply.usage`, value as number)
+        ),
+        name: 'Marker-Supply',
+        severity: 1
+      }
+    ]
+  },
+  {
+    name: 'phone-2041',
+    services: [{ metrics: [metric('rta', 4, { unit: 'ms' })], name: 'Ping' }]
+  },
+  {
+    name: 'cam-dock-01',
+    services: [
+      { metrics: [metric('fps', 25, { unit: 'fps' })], name: 'Stream' }
+    ]
+  },
+  {
+    name: 'plc-line-02',
+    services: range(20, 'Output-').map((name, index) => ({
+      name,
+      severity: index === 8 ? 1 : 5
+    }))
+  },
+  {
+    name: 'pump-03',
+    services: [
+      { metrics: [metric('pressure', 4.2, { unit: 'bar' })], name: 'Pressure' }
+    ]
+  },
+  {
+    name: 'tank-north',
+    services: [{ metrics: [percent('level', 23)], name: 'Level', severity: 2 }]
+  },
+  {
+    name: 'sensor-cold-01',
+    services: [
+      {
+        metrics: [metric('temperature', 7.8, { unit: 'C' })],
+        name: 'Temperature',
+        severity: 1
+      },
+      { metrics: [percent('humidity', 61)], name: 'Humidity' }
+    ]
+  },
+  {
+    name: 'charger-07',
+    services: [
+      { metrics: [metric('power', 22, { unit: 'kW' })], name: 'Power' },
+      { metrics: [percent('charge', 64)], name: 'Charge' }
+    ]
+  },
+  {
+    name: 'car-18',
+    services: [{ metrics: [percent('fuel', 62)], name: 'Fuel' }]
+  },
+  {
+    name: 'truck-07',
+    services: [
+      { metrics: [percent('fuel', 48)], name: 'Fuel' },
+      {
+        metrics: [metric('temperature', -14, { unit: 'C' })],
+        name: 'Cargo',
+        severity: 1
+      }
+    ]
+  },
+  {
+    name: 'ship-aurora',
+    services: [
+      { metrics: [metric('speed', 14.2, { unit: 'kn' })], name: 'Speed' },
+      { metrics: [percent('fuel', 71)], name: 'Fuel' }
+    ]
+  },
+  { name: 'pos-store-03', services: [{ name: 'Ping' }], severity: 1 },
+  {
+    name: 'atm-lyon-02',
+    services: [
+      {
+        information: "WARNING: Cassette '3' : 12%",
+        metrics: [80, 55, 12, 40].map((value, index) =>
+          percent(`${index + 1}#cassette.level`, value)
+        ),
+        name: 'Cassettes',
+        severity: 2
+      }
+    ]
+  },
+  {
+    name: 'machine-09',
+    services: [
+      { metrics: [percent('level', 72)], name: 'Fill' },
+      { metrics: [metric('speed', 1450, { unit: 'rpm' })], name: 'Motor' }
+    ]
+  }
+].map((host, index) => ({ ...host, id: 101 + index }));
+
 const listing = (result: Array<unknown>, total = result.length) => ({
   meta: { limit: 1000, page: 1, search: {}, sort_by: {}, total },
   result

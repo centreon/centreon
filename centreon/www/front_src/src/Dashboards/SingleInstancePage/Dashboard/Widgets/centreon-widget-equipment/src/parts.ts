@@ -1,4 +1,5 @@
 import {
+  compareConditions,
   getCondition,
   getMetricSeverity,
   getWorstCondition,
@@ -19,6 +20,8 @@ const diskService =
   /^(disks?|storages?|partitions?|filesystems?|datastore-usage)\b/i;
 // They tell how a disk works, not how full it is.
 const notDiskSpace = /\b(io|iops|latency|inodes?)\b/i;
+const memberService =
+  /^(backends?|members?|pools?|real-?servers?|virtual-?servers?)\b/i;
 const containerService = /^(docker|containers?|pods?|kubernetes|k8s)\b/i;
 
 // "eth0#interface.traffic.in.bitspersecond" and the older "traffic_in_eth0".
@@ -32,7 +35,11 @@ const getInstance = ({ name }: Metric): string | undefined => {
   )?.[1];
 };
 
-const getUsage = ({ currentValue, max, unit }: Metric): number | undefined => {
+export const getUsage = ({
+  currentValue,
+  max,
+  unit
+}: Metric): number | undefined => {
   if (currentValue === null) {
     return undefined;
   }
@@ -97,7 +104,12 @@ const getInstanceCondition = ({
     ...metrics.map(getMetricSeverity)
   ]) as Severity;
 
-  return getCondition({ ...service, status });
+  // A threshold may be crossed without the service being that severe.
+  return getCondition({
+    ...service,
+    status:
+      compareConditions(status, service.status) < 0 ? service.status : status
+  });
 };
 
 const groupByInstance = (
@@ -113,6 +125,27 @@ const groupByInstance = (
   }
 
   return groups;
+};
+
+// The state of one metric, and the element it is about if the service watches
+// several of them.
+export const describeMetric = (
+  metric: Metric,
+  service: MonitoredService
+): { condition: Condition; instance?: string } => {
+  const instances = groupByInstance(service.metrics);
+  const instance = getInstance(metric);
+
+  return instance && instances.size > 1
+    ? {
+        condition: getInstanceCondition({
+          instance,
+          metrics: instances.get(instance) ?? [],
+          service
+        }),
+        instance
+      }
+    : { condition: getCondition(service) };
 };
 
 const getMax = (values: Array<number | undefined>): number | undefined => {
@@ -283,6 +316,17 @@ export const getParts = (services: Array<MonitoredService>): Parts => {
             prefix: /^[a-z]+(?:-usage)?[-_ ]*/i,
             service,
             usageMetric: /us(ed|age)/i
+          })
+        )
+    ),
+    members: mergeParts(
+      services
+        .filter(({ name }) => memberService.test(name))
+        .flatMap((service) =>
+          getServiceParts({
+            prefix: /^[a-z]+(?:-?servers?)?(?:-status)?[-_ ]*/i,
+            service,
+            usageMetric: /./
           })
         )
     ),

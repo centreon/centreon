@@ -1,4 +1,5 @@
-import type { EquipmentType, Host, MonitoredService } from './models';
+import type { EquipmentType } from './equipmentTypes';
+import type { Host, MonitoredService } from './models';
 
 type Rule = [EquipmentType, RegExp];
 
@@ -24,7 +25,27 @@ const words: Array<[EquipmentType, Array<string>]> = [
   ['antenna', ['antenna', 'antenne', 'bts']],
   ['pod', ['pod', 'k8s', 'kube']],
   ['vm', ['vm']],
-  ['server', ['srv', 'server', 'serveur']]
+  ['server', ['srv', 'server', 'serveur']],
+  ['loadBalancer', ['lb', 'haproxy', 'bigip', 'loadbalancer']],
+  ['storage', ['nas', 'san', 'netapp', 'synology', 'qnap']],
+  ['ups', ['ups', 'onduleur']],
+  ['rack', ['rack']],
+  ['database', ['db', 'sql', 'mysql', 'mariadb', 'postgres', 'oracle']],
+  ['laptop', ['laptop', 'notebook', 'macbook']],
+  ['desktop', ['pc', 'desktop', 'workstation', 'imac']],
+  ['printer', ['prn', 'printer', 'imprimante']],
+  ['ipPhone', ['phone', 'ipphone', 'voip']],
+  ['camera', ['cam', 'camera', 'cctv']],
+  ['plc', ['plc', 'automate', 'simatic']],
+  ['pump', ['pump', 'pompe']],
+  ['tank', ['tank', 'cuve', 'silo']],
+  ['environmentSensor', ['sensor', 'sonde', 'capteur', 'thermometer']],
+  ['evCharger', ['evse', 'charger', 'wallbox']],
+  ['truck', ['truck', 'camion', 'lorry']],
+  ['car', ['car', 'vehicle', 'voiture']],
+  ['ship', ['ship', 'boat', 'vessel', 'bateau', 'navire']],
+  ['paymentTerminal', ['pos', 'tpe']],
+  ['atm', ['atm', 'dab']]
 ];
 
 // "sw-core-01" and "sw01" both give "sw"; "k8s" is kept whole.

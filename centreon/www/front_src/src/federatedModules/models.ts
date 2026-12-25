@@ -49,6 +49,7 @@ export enum FederatedWidgetOptionType {
   connectedAutocomplete = 'connected-autocomplete',
   datePicker = 'date-picker',
   displayType = 'displayType',
+  equipmentTypes = 'equipment-types',
   locale = 'locale',
   metrics = 'metrics',
   radio = 'radio',

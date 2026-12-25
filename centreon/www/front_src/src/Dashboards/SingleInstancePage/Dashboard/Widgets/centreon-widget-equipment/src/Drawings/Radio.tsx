@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 
 import type { Equipment } from '../models';
 import { conditionColors, hardware } from './palette';
+import { isSilent } from './Scene';
 
 interface Props {
   equipment: Equipment;
@@ -12,10 +13,6 @@ const waves: Array<[number, number]> = [
   [27, 0.7],
   [38, 0.4]
 ];
-
-// No waves from an equipment that is down.
-const isSilent = ({ host }: Equipment): boolean =>
-  host.status === 'critical' || host.status === 'unknown';
 
 export const AccessPoint = ({ equipment }: Props): ReactElement => {
   const color = conditionColors[equipment.condition];
@@ -95,39 +92,3 @@ export const Antenna = ({ equipment }: Props): ReactElement => {
     </svg>
   );
 };
-
-// A plain box: its type is not known.
-export const OtherEquipment = ({
-  equipment: { condition }
-}: Props): ReactElement => (
-  <svg aria-hidden className="block h-auto w-full" viewBox="0 0 120 84">
-    <rect
-      fill={hardware.body}
-      height={40}
-      rx={6}
-      stroke={hardware.edge}
-      width={88}
-      x={16}
-      y={22}
-    />
-    <circle
-      cx={32}
-      cy={42}
-      data-testid="state-light"
-      fill={conditionColors[condition]}
-      r={6}
-    />
-    <path
-      d="M50 36 H92 M50 48 H80"
-      stroke={hardware.outline}
-      strokeLinecap="round"
-      strokeWidth={4}
-    />
-    <path
-      d="M28 62 V67 M92 62 V67"
-      stroke={hardware.outline}
-      strokeLinecap="round"
-      strokeWidth={5}
-    />
-  </svg>
-);

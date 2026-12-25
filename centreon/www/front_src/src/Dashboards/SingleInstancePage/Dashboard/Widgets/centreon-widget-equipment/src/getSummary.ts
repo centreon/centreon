@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 
 import { isProblem } from './condition';
 import type { Equipment } from './models';
+import { getTypicalText } from './readings';
 import {
   labelClients,
   labelContainers,
@@ -15,9 +16,11 @@ import {
 
 // What to know first: the problem if there is one, a figure otherwise.
 export const getSummary = (
-  { host, parts, problems, type }: Equipment,
+  equipment: Equipment,
   t: TFunction
 ): string | undefined => {
+  const { host, parts, problems, type } = equipment;
+
   if (isProblem(host.status)) {
     return t(labelDown);
   }
@@ -51,7 +54,9 @@ export const getSummary = (
       return count(labelContainers, parts.containers.length);
     case 'esx':
       return parts.vms && t(labelVmsOnAndOff, { ...parts.vms });
-    default:
+    case 'vm':
       return undefined;
+    default:
+      return getTypicalText(equipment);
   }
 };

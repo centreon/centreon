@@ -3,14 +3,13 @@ import { Typography } from '@mui/material';
 import { isOnPublicPageAtom } from '@centreon/ui-context';
 
 import { useAtomValue } from 'jotai';
-import { partition } from 'ramda';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { NoResourcesFound } from '../../NoResourcesFound';
 import { sortByType } from './buildEquipment';
-import { isSmall } from './Drawings';
 import EquipmentCard from './EquipmentCard';
+import { getSize } from './equipmentTypes';
 import LoadingSkeleton from './LoadingSkeleton';
 import type { WidgetProps } from './models';
 import {
@@ -22,6 +21,21 @@ import {
   labelPartialData
 } from './translatedLabels';
 import { useEquipment } from './useEquipment';
+
+const groups = [
+  {
+    columns: 'grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]',
+    size: 'wide'
+  },
+  {
+    columns: 'grid-cols-[repeat(auto-fit,minmax(min(100%,176px),1fr))]',
+    size: 'medium'
+  },
+  {
+    columns: 'grid-cols-[repeat(auto-fit,minmax(min(100%,104px),1fr))]',
+    size: 'small'
+  }
+];
 
 const Equipment = ({
   globalRefreshInterval,
@@ -58,10 +72,7 @@ const Equipment = ({
     return <NoResourcesFound label={labelNoEquipment} />;
   }
 
-  const [small, wide] = partition(
-    ({ type }) => isSmall(type),
-    sortByType(equipment)
-  );
+  const sorted = sortByType(equipment);
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-auto">
@@ -70,16 +81,17 @@ const Equipment = ({
           {t(labelEquipmentStale)}
         </Typography>
       )}
-      {[wide, small]
-        .filter((items) => items.length > 0)
-        .map((items) => (
+      {groups
+        .map(({ columns, size }) => ({
+          columns,
+          items: sorted.filter(({ type }) => getSize(type) === size),
+          size
+        }))
+        .filter(({ items }) => items.length > 0)
+        .map(({ columns, items, size }) => (
           <ul
-            className={`m-0 grid list-none gap-x-3 gap-y-2 p-0 ${
-              items === small
-                ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,104px),1fr))]'
-                : 'grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]'
-            }`}
-            key={items[0].type}
+            className={`m-0 grid list-none gap-x-3 gap-y-2 p-0 ${columns}`}
+            key={size}
           >
             {items.map((item) => (
               <EquipmentCard

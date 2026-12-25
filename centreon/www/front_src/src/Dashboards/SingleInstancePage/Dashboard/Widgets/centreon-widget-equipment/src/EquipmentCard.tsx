@@ -7,17 +7,24 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { getResourcesUrl } from '../../utils';
-import { drawings, isSmall } from './Drawings';
+import { drawings } from './Drawings';
 import { conditionColors } from './Drawings/palette';
 import EquipmentDetails from './EquipmentDetails';
+import { getSize, getTypeLabel } from './equipmentTypes';
 import { getSummary } from './getSummary';
-import { conditionLabels, typeLabels } from './labels';
+import { conditionLabels } from './labels';
 import type { Equipment } from './models';
 
 interface Props {
   equipment: Equipment;
   hasLink: boolean;
 }
+
+const maxWidths = {
+  medium: 'max-w-64',
+  small: 'max-w-48',
+  wide: 'max-w-md'
+};
 
 const getHostUrl = ({ id, name }: { id: number; name: string }): string =>
   getResourcesUrl({
@@ -33,12 +40,13 @@ const EquipmentCard = ({ equipment, hasLink }: Props): ReactElement => {
   const { t } = useTranslation();
   const { condition, host, type } = equipment;
 
+  const size = getSize(type);
   const Drawing = drawings[type];
   const summary = getSummary(equipment, t);
   // The state in words, so that it never relies on the colour alone.
   const label = [
     host.name,
-    t(typeLabels[type]),
+    t(getTypeLabel(type)),
     t(conditionLabels[condition]),
     summary
   ]
@@ -59,7 +67,7 @@ const EquipmentCard = ({ equipment, hasLink }: Props): ReactElement => {
         <Typography className="min-w-0 truncate font-medium" variant="body2">
           {host.name}
         </Typography>
-        {!isSmall(type) && summary && (
+        {size === 'wide' && summary && (
           <Typography
             className="ml-auto min-w-0 truncate text-text-secondary"
             variant="caption"
@@ -68,7 +76,7 @@ const EquipmentCard = ({ equipment, hasLink }: Props): ReactElement => {
           </Typography>
         )}
       </span>
-      {isSmall(type) && summary && (
+      {size !== 'wide' && summary && (
         <Typography className="truncate text-text-secondary" variant="caption">
           {summary}
         </Typography>
@@ -78,7 +86,7 @@ const EquipmentCard = ({ equipment, hasLink }: Props): ReactElement => {
 
   return (
     <li
-      className={`min-w-0 ${isSmall(type) ? 'max-w-48' : 'max-w-md'}`}
+      className={`min-w-0 ${maxWidths[size]}`}
       data-condition={condition}
       data-type={type}
     >

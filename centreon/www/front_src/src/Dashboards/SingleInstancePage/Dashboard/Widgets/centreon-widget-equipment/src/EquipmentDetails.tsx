@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { compareConditions, getCondition } from './condition';
 import { conditionColors } from './Drawings/palette';
-import { conditionLabels, typeLabels } from './labels';
+import { getTypeLabel } from './equipmentTypes';
+import { conditionLabels } from './labels';
 import type { Equipment } from './models';
 import {
   labelMoreServices,
@@ -35,7 +36,7 @@ const EquipmentDetails = ({ equipment, hasLink }: Props): ReactElement => {
           {host.name}
         </Typography>
         <Typography className="text-text-secondary" variant="caption">
-          {t(typeLabels[type])}
+          {t(getTypeLabel(type))}
         </Typography>
       </header>
       {services.length > 0 && (
