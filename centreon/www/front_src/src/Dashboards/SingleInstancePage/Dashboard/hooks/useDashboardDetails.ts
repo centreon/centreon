@@ -3,7 +3,7 @@
 import { useDeepCompare, useFetchQuery } from '@centreon/ui';
 import { federatedWidgetsAtom } from '@centreon/ui-context';
 
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import { equals, propOr } from 'ramda';
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
@@ -23,6 +23,7 @@ import {
   dashboardAtom,
   dashboardRefreshIntervalAtom,
   hasEditPermissionAtom,
+  isEditingAtom,
   panelsLengthAtom
 } from '../atoms';
 import { Panel, PanelConfiguration } from '../models';
@@ -90,6 +91,7 @@ const useDashboardDetails = ({
   isOnPublicPage,
   playlistHash
 }: UseDashboardDetailsProps): UseDashboardDetailsState => {
+  const store = useStore();
   const federatedWidgets = useAtomValue(federatedWidgetsAtom);
   const setDashboard = useSetAtom(dashboardAtom);
   const setPanelsLength = useSetAtom(panelsLengthAtom);
@@ -118,9 +120,13 @@ const useDashboardDetails = ({
 
   useEffect(
     () => {
+      // Read from the store: the edit mode may have started since the render.
+      const staticPanel = !store.get(isEditingAtom);
+
       setDashboard({
-        layout:
-          panels.map((panel) => formatPanel({ federatedWidgets, panel })) || []
+        layout: panels.map((panel) =>
+          formatPanel({ federatedWidgets, panel, staticPanel })
+        )
       });
       setPanelsLength(panels.length);
     },

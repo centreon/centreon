@@ -3,7 +3,7 @@
 import { getColumnsFromScreenSize } from '@centreon/ui';
 
 import { useAtom, useAtomValue } from 'jotai';
-import { equals, isEmpty, map, propEq } from 'ramda';
+import { equals, isEmpty, pick, propEq } from 'ramda';
 import { useMemo } from 'react';
 import type { Layout } from 'react-grid-layout';
 
@@ -39,32 +39,24 @@ const DashboardPageLayout = (): JSX.Element => {
   const { canEdit } = useCanEditProperties();
 
   const changeLayout = (layout: Array<Layout>): void => {
-    const isOneColumnDisplay = equals(getColumnsFromScreenSize(), 1);
-    const isEmptyLayout =
-      equals(layout.length, 1) && equals(layout[0].i, addWidgetId);
-
-    if (
-      isOneColumnDisplay ||
-      isEmptyLayout ||
-      equals(dashboard.layout, layout)
-    ) {
+    if (equals(getColumnsFromScreenSize(), 1)) {
       return;
     }
 
-    const newLayout = map<Layout, Panel>((panel) => {
-      const currentWidget = dashboard.layout.find(propEq(panel.i, 'i'));
+    // Only the positions come from the grid. Its other properties may be late
+    // on the dashboard: taking them back would make both update endlessly.
+    setDashboard((current) => {
+      const newLayout = current.layout.map((panel) => {
+        const position = layout.find(propEq(panel.i, 'i'));
 
-      return {
-        ...panel,
-        data: currentWidget?.data,
-        name: currentWidget?.name,
-        options: currentWidget?.options,
-        panelConfiguration: currentWidget?.panelConfiguration
-      } as Panel;
-    }, layout);
+        return position
+          ? { ...panel, ...pick(['h', 'w', 'x', 'y'], position) }
+          : panel;
+      });
 
-    setDashboard({
-      layout: newLayout
+      return equals(current.layout, newLayout)
+        ? current
+        : { layout: newLayout };
     });
   };
 
