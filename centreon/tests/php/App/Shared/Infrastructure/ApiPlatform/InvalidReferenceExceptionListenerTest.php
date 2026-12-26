@@ -107,7 +107,6 @@ final class InvalidReferenceExceptionListenerTest extends TestCase
      */
     public function testANumericCriterionIsLeftAlone(): void
     {
-        // @phpstan-ignore argument.type (deliberately violating the array<string, mixed> contract)
         $exception = new class ([42 => 'whatever']) extends AggregateNotFoundException {};
 
         self::assertSame($exception, $this->dispatch($exception));

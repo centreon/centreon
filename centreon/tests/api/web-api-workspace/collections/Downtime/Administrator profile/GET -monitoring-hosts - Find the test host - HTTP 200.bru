@@ -1,0 +1,53 @@
+meta {
+  name: GET /monitoring/hosts - Find the test host - HTTP 200
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrlWeb}}/monitoring/hosts?search={"host.name":"{{Host1Name}}"}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  // The engine reports the new host asynchronously: poll until it shows up
+  const timeoutMs = parseInt(bru.getEnvVar("monitoringWaitMs")) || 60000;
+  const search = JSON.stringify({ "host.name": bru.getEnvVar("Host1Name") });
+  const url = bru.interpolate("{{baseUrlWeb}}/monitoring/hosts?search=") + encodeURIComponent(search);
+  const isReady = (body) => (body.result || []).length === 1;
+  const start = Date.now();
+  let body = res.getBody();
+  while (!isReady(body) && Date.now() - start < timeoutMs) {
+    await bru.sleep(2000);
+    try {
+      const response = await bru.sendRequest({
+        method: "GET",
+        url,
+        headers: { "X-AUTH-TOKEN": bru.interpolate("{{authToken}}") },
+        timeout: 10000
+      });
+      body = response.data;
+    } catch (error) {
+      throw new Error(`Polling ${url} failed after ${Date.now() - start} ms: ${error.message}`);
+    }
+  }
+  res.setBody(body);
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The test host is monitored", function () {
+    const body = res.getBody();
+    expect(body.result).to.be.an("array").that.has.lengthOf(1);
+    bru.setEnvVar("Host1Id", body.result[0].id);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

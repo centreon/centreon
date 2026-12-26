@@ -30,8 +30,75 @@ parameters:
 rules:
     - Tools\PhpStan\CustomRules\ArchitectureRules\EnumAreSuffixedRule
     - Tools\PhpStan\CustomRules\MiscRules\CommandHandlerCannotUseCommandBus
+    - Tools\PhpStan\CustomRules\RepositoryRules\RepositoryFetchNamingRule
 
 services:
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\InterfaceSuffixRule
+      arguments:
+          namespacePatterns:
+              - '#^App\\#'
+          noSuffixPatterns:
+              - '#^App\\[^\\]+\\Domain\\Repository\\\w+Repository(Interface)?$#'
+          exemptPatterns:
+              - '/(able|Criteria)$/'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\SetOfObjectsIsACollectionRule
+      arguments:
+          collectionClass: App\Shared\Domain\Collection
+          classPatterns:
+              - '#^App\\#'
+          exemptClassPatterns:
+              - '#\\Infrastructure\\ApiPlatform\\Resource\\#'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\TransformerNamedAfterOutputRule
+      arguments:
+          transformerInterface: App\Shared\Infrastructure\TransformerInterface
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\TransformerImplementsInterfaceRule
+      arguments:
+          transformerInterface: App\Shared\Infrastructure\TransformerInterface
+          namespacePrefix: 'App\'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\TransformerWithoutIoRule
+      arguments:
+          transformerInterface: App\Shared\Infrastructure\TransformerInterface
+          forbiddenTypes:
+              - Adaptation\Database\Connection\ConnectionInterface
+              - Doctrine\DBAL\Connection
+              - App\Shared\Application\Command\CommandBus
+              - App\Shared\Application\Query\QueryBus
+              - App\Shared\Domain\Event\EventBus
+              - Symfony\Component\Messenger\MessageBusInterface
+              - App\Shared\Domain\VaultInterface
+              - Symfony\Contracts\HttpClient\HttpClientInterface
+          forbiddenNamespaces:
+              - '\Domain\Repository\'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\PortsInServiceFoldersRule
+      arguments:
+          domainServicePattern: '#^App\\[^\\]+\\Domain\\Service\\#'
+          applicationServicePattern: '#^App\\[^\\]+\\Application\\Service\\#'
+          domainTypePattern: '#^App\\[^\\]+\\Domain\\#'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\CurrentTimeFromClockRule
+      arguments:
+          namespacePatterns:
+              - '#^App\\#'
+      tags: [phpstan.rules.rule]
+
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\LoggerOnlyInInfrastructureRule
+      arguments:
+          classPatterns:
+              - '#^App\\[^\\]+\\(Application|Domain)\\#'
+              - '#^App\\.+Repository$#'
+      tags: [phpstan.rules.rule]
+
     - class: Tools\PhpStan\CustomRules\ArchitectureRules\MarkedClassesAreFinalRule
       arguments:
           attributes:

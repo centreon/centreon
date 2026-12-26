@@ -161,7 +161,7 @@ class CentreonModuleService
     /**
      * A failure does not stop the others: failures are reported once all were attempted.
      *
-     * @throws \RuntimeException when some could not be updated
+     * @throws UpdatesFailedException when some could not be updated
      *
      * @return list<Module> the updated modules or widgets
      */
@@ -185,7 +185,7 @@ class CentreonModuleService
                     \sprintf('The update of the "%s" %s failed', $outdated->getId(), $type),
                     $exception
                 );
-                $failures[] = \sprintf('%s: %s', $outdated->getId(), $exception->getMessage());
+                $failures[$outdated->getId()] = $exception->getMessage();
 
                 continue;
             }
@@ -196,10 +196,71 @@ class CentreonModuleService
         }
 
         if ($failures !== []) {
-            throw new \RuntimeException('Some updates failed. ' . implode(' ', $failures));
+            throw new UpdatesFailedException($failures);
         }
 
         return $updated;
+    }
+
+    /**
+     * Every installed internal widget, outdated or not, plus every unreadable one: a failure does not stop the others.
+     *
+     * @return list<string> the failures, as "<widget>: <reason>" or the error of an unreadable configs.xml
+     */
+    public function updateInternalWidgets(): array
+    {
+        $failures = [];
+        $widgets = $this->getList(null, true, null, [Source\WidgetSource::TYPE])[Source\WidgetSource::TYPE] ?? [];
+        foreach ($widgets as $widget) {
+            $configurationError = $widget->getConfigurationError();
+            if ($configurationError !== null) {
+                $failures[] = $configurationError;
+                LoggerUpgrade::create()->error(
+                    InstalledVersions::getRootPackage()['pretty_version'],
+                    sprintf('The "%s" widget cannot be read: %s', $widget->getId(), $configurationError)
+                );
+
+                continue;
+            }
+            if (! $widget->isInternal()) {
+                continue;
+            }
+
+            try {
+                $this->update($widget->getId(), Source\WidgetSource::TYPE);
+            } catch (\Throwable $exception) {
+                LoggerUpgrade::create()->error(
+                    InstalledVersions::getRootPackage()['pretty_version'],
+                    sprintf('The update of the "%s" widget failed', $widget->getId()),
+                    $exception
+                );
+                $failures[] = sprintf('%s: %s', $widget->getId(), $exception->getMessage());
+            }
+        }
+
+        return $failures;
+    }
+
+    /**
+     * @param callable(callable(): void): void $run runs each installation, e.g. in a transaction
+     *
+     * @throws Source\UnreadableWidgetConfigurationException before installing any widget when one cannot be read
+     */
+    public function installInternalWidgets(callable $run): void
+    {
+        $widgets = $this->getList(null, false, null, [Source\WidgetSource::TYPE])[Source\WidgetSource::TYPE] ?? [];
+        foreach ($widgets as $widget) {
+            $configurationError = $widget->getConfigurationError();
+            if ($configurationError !== null) {
+                throw new Source\UnreadableWidgetConfigurationException($configurationError);
+            }
+        }
+
+        foreach ($widgets as $widget) {
+            if ($widget->isInternal()) {
+                $run(fn () => $this->install($widget->getId(), Source\WidgetSource::TYPE));
+            }
+        }
     }
 
     /**

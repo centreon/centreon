@@ -32,8 +32,7 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 /**
- * Reports any reference to a class of the configured namespaces, such as the legacy
- * global doubles of `tests/php/mock` in code that gets its dependencies injected.
+ * Reports class names of the configured namespaces, such as `Centreon\Test\Mock`.
  *
  * @implements Rule<FileNode>
  */

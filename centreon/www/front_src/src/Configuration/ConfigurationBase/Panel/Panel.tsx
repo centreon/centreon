@@ -53,17 +53,27 @@ const FormPanel = ({
   const theme = useTheme();
   const { classes, cx } = usePanelStyles();
 
-  const { labelHeader, submit, close, mode, id, initialValues, isLoading } =
-    useForm({
-      defaultValues: form.defaultValues,
-      hasWriteAccess,
-      massChangeForm: form.massChange
-    });
+  const {
+    labelHeader,
+    submit,
+    close,
+    mode,
+    id,
+    initialValues,
+    isLoading,
+    hasDetail
+  } = useForm({
+    defaultValues: form.defaultValues,
+    hasWriteAccess,
+    massChangeForm: form.massChange
+  });
 
   const displayedForm =
     equals(mode, 'massChange') && form.massChange ? form.massChange : form;
 
-  const loadedResource = equals(mode, 'edit')
+  // Only a detail that answered: the creation defaults it falls back on would
+  // tell the header what the record is not known to be, such as unlocked.
+  const loadedResource = hasDetail
     ? (initialValues as Record<string, unknown>)
     : undefined;
 

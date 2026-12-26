@@ -113,23 +113,20 @@ if (! $baseConfigurationInserted) {
          * @var CentreonModuleService
          */
         $moduleService = Centreon\LegacyContainer::getInstance()[ServiceProvider::CENTREON_MODULE];
-        $widgets = $moduleService->getList(null, false, null, ['widget']);
-        foreach ($widgets['widget'] as $widget) {
-            if ($widget->isInternal() && ! $widget->isInstalled()) {
-                // A widget left half installed would be taken as installed by Refresh.
-                $configurationDb->startTransaction();
-                try {
-                    $moduleService->install($widget->getId(), 'widget');
-                    $configurationDb->commitTransaction();
-                } catch (Throwable $exception) {
-                    if ($configurationDb->isTransactionActive()) {
-                        $configurationDb->rollBackTransaction();
-                    }
-
-                    throw $exception;
+        // A widget left half installed would be taken as installed by Refresh.
+        $moduleService->installInternalWidgets(function (callable $install) use ($configurationDb): void {
+            $configurationDb->startTransaction();
+            try {
+                $install();
+                $configurationDb->commitTransaction();
+            } catch (Throwable $exception) {
+                if ($configurationDb->isTransactionActive()) {
+                    $configurationDb->rollBackTransaction();
                 }
+
+                throw $exception;
             }
-        }
+        });
     } catch (Exception $e) {
         $return['msg'] = $e->getMessage();
         echo json_encode($return);

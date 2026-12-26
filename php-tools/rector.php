@@ -30,6 +30,7 @@ return $rectorConfig
         __DIR__ . '/php-cs-fixer',
         __DIR__ . '/phpstan',
         __DIR__ . '/rector',
+        __DIR__ . '/tests',
         // files
         __DIR__ . '/.php-cs-fixer.php',
         __DIR__ . '/rector.php',

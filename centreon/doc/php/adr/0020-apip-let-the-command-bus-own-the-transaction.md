@@ -25,7 +25,7 @@ A command handler **does not manage transactions**. It writes through its reposi
 
 An event handler delivered after the commit (`DeliveredAfterCommitInterface`) runs outside any transaction: when it must write to the database, it dispatches a command through `command.bus`, which owns that write's transaction, as `DeployHostServicesEventHandler` does.
 
-Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **only** when the managed transaction cannot cover its writes: they go through a connection or a system the transaction does not cover (`DuplicateHostServicesCommand` clones through legacy code; `UpdateCommand` runs upgrade scripts through `CentreonDB` and the `realtime` connection). The middleware then runs the handler without adding a transaction. The marker does **not** isolate the handler from a parent transaction: dispatched from a handler already inside one, its writes share it. Do **not** use the marker to make a write best-effort. Work that must run **after** the commit uses an event implementing `App\Shared\Domain\Event\DeliveredAfterCommitInterface`.
+Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **only** when the managed transaction cannot cover its writes: they go through a connection or a system the transaction does not cover (`DuplicateHostServicesCommand` clones through legacy code; `UpdatePlatformCommand` runs upgrade scripts through `CentreonDB` and the `realtime` connection). The middleware then runs the handler without adding a transaction. The marker does **not** isolate the handler from a parent transaction: dispatched from a handler already inside one, its writes share it. Do **not** use the marker to make a write best-effort. Work that must run **after** the commit uses an event implementing `App\Shared\Domain\Event\DeliveredAfterCommitInterface`.
 
 ## Consequences
 
@@ -47,3 +47,4 @@ Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **o
 
 - [logging-pipeline.md — Bus middleware](../guide/logging-pipeline.md#bus-middleware)
 - [vault.md — Vault writes in command handlers](../guide/vault.md)
+- [database.md — 4. Transactions](../guide/database.md#4-transactions)

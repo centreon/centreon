@@ -25,6 +25,7 @@ namespace Tests\App\Shared\Infrastructure\Logging;
 
 use Adaptation\Log\Adapter\MonologAdapter;
 use App\Shared\Infrastructure\Logging\ExceptionFormatterProcessor;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\FingersCrossedHandler;
 use Monolog\Handler\FormattableHandlerInterface;
@@ -39,10 +40,25 @@ use Symfony\Bridge\Monolog\Processor\RouteProcessor;
 use Symfony\Bridge\Monolog\Processor\TokenProcessor;
 use Symfony\Bridge\Monolog\Processor\WebProcessor;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Tests\App\Upgrade\Infrastructure\Logging\RestoresUpgradeRunId;
 
 #[Group('integration')]
 final class ChannelFilterIntegrationTest extends KernelTestCase
 {
+    use RestoresUpgradeRunId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->saveUpgradeRunId();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->restoreUpgradeRunId();
+        parent::tearDown();
+    }
+
     /**
      * Channels we want to land in prod.web.log — everything Symfony emits
      * by default that does not have a dedicated file. `app`
@@ -265,6 +281,27 @@ final class ChannelFilterIntegrationTest extends KernelTestCase
         $upgradeLogger->info('from the upgrade channel');
 
         self::assertSame(MonologAdapter::uidProcessor()->getUid(), $testHandler->getRecords()[0]->extra['uid'] ?? null);
+    }
+
+    public function testOnlyTheUpgradeChannelCarriesTheRunId(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+
+        $upgradeLogger = $container->get('monolog.logger.upgrade');
+        assert($upgradeLogger instanceof Logger);
+        $upgradeHandler = new TestHandler();
+        $upgradeLogger->pushHandler($upgradeHandler);
+        $appLogger = $container->get('monolog.logger');
+        assert($appLogger instanceof Logger);
+        $appHandler = new TestHandler();
+        $appLogger->pushHandler($appHandler);
+
+        $upgradeLogger->info('from the upgrade channel');
+        $appLogger->info('from the app channel');
+
+        self::assertSame(UpgradeRunIdProcessor::runId(), $upgradeHandler->getRecords()[0]->extra['run_id'] ?? null);
+        self::assertArrayNotHasKey('run_id', $appHandler->getRecords()[0]->extra);
     }
 
     public function testWebFingerCrossedExcludesHttp404And405(): void

@@ -135,7 +135,7 @@ class MailProvider extends AbstractProvider
             $insertStatement = $db_storage->prepare('INSERT INTO mod_open_tickets (`timestamp`, `user`) VALUES (:timestamp, :user)');
             $insertStatement->bindValue(':timestamp', $result['ticket_time'], PDO::PARAM_INT);
             // FIXME $contact['name'] => Offset 'name' does not exist on string => $contact is a string or an array ??
-            $insertStatement->bindValue(':user', $contact['name']); // @phpstan-ignore offsetAccess.notFound
+            $insertStatement->bindValue(':user', $contact['name']);
             $insertStatement->execute();
             $result['ticket_id'] = $db_storage->lastInsertId();
         } catch (Exception $e) {
