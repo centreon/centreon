@@ -308,12 +308,17 @@ function finishPlatformUpdate(): void
 function runUpgradeConsole(array $arguments): string
 {
     // A wide terminal keeps the rendered exception message on a single line.
-    $process = PhpConsole::process(['bin/console.new', '--no-interaction', ...$arguments], ['COLUMNS' => '1000']);
+    $environment = ['COLUMNS' => '1000'];
+    // Symfony Process strips it under FPM; update scripts read it.
+    if (isset($_SERVER['SERVER_ADDR'])) {
+        $environment['SERVER_ADDR'] = $_SERVER['SERVER_ADDR'];
+    }
+    $process = PhpConsole::process(['bin/console.new', '--no-interaction', ...$arguments], $environment);
     $process->setTimeout(null);
     $process->run();
 
     if (! $process->isSuccessful()) {
-        // The whole output: the console may have failed before logging anything.
+        // Log the console output: it may have failed before logging anything.
         LoggerUpgrade::create()->error(
             InstalledVersions::getRootPackage()['pretty_version'],
             sprintf('"%s" failed', $arguments[0]),
