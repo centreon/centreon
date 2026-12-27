@@ -56,6 +56,7 @@ export type BlockId =
   | 'freshness'
   | 'graphTemplate'
   | 'groups'
+  | 'linkedHostTemplates'
   | 'linkedServiceTemplates'
   | 'macros'
   | 'notesAndIcons'

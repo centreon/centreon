@@ -34,6 +34,14 @@ export const labelServiceTemplateBasicInformation =
 // Service monitoring properties
 
 // Relations
+export const labelLinkedHostTemplates = 'Linked host templates';
+// The Services msgids, so both forms read the same.
+export {
+  labelServiceCategories,
+  labelServiceGraphTemplate as labelGraphTemplate,
+  labelServiceSeverity,
+  labelServiceTraps
+} from '../Services/translatedLabels';
 
 // Monitoring engine / Scheduling options
 

@@ -24500,3 +24500,6 @@ msgstr "{{total}} coletores"
 #: centreon/www/install/front_translate.php
 msgid "{{total}} with a problem"
 msgstr "{{total}} com um problema"
+#: unknown
+msgid "Linked host templates"
+msgstr ""
