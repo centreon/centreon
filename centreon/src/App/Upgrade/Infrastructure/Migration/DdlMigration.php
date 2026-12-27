@@ -34,6 +34,8 @@ use Webmozart\Assert\Assert;
  */
 abstract class DdlMigration extends AbstractMigration
 {
+    use RealtimeDatabaseTrait;
+
     final public function isTransactional(): bool
     {
         return false;
