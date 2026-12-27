@@ -23,14 +23,13 @@ declare(strict_types=1);
 
 namespace App\PlatformStatus\Infrastructure\Dbal;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
 use App\PlatformStatus\Domain\Model\BrokerStatistics\BrokerDirectionEnum;
 use App\PlatformStatus\Domain\Model\BrokerStatistics\MonitoredBroker;
 use App\PlatformStatus\Domain\Repository\MonitoredBrokerRepository;
 use App\Shared\Domain\Collection;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class DbalMonitoredBrokerRepository implements MonitoredBrokerRepository
@@ -41,19 +40,28 @@ final readonly class DbalMonitoredBrokerRepository implements MonitoredBrokerRep
     ) {
     }
 
-    public function findByPoller(PollerId $pollerId, bool $isLocal): Collection
+    public function findByPollers(Collection $pollers): Collection
     {
-        /** @var list<array{config_id: int|string, config_name: string, cache_directory: string|null}> $rows */
-        $rows = $this->connection->createQueryBuilder()
-            ->select('config_id', 'config_name', 'cache_directory')
+        /** @var array<int, Poller> $pollersById */
+        $pollersById = [];
+        foreach ($pollers as $poller) {
+            $pollersById[$poller->id()->value] = $poller;
+        }
+        if ($pollersById === []) {
+            return new Collection([], MonitoredBroker::class);
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        /** @var list<array{config_id: int|string, config_name: string, cache_directory: string|null, ns_nagios_server: int|string}> $rows */
+        $rows = $qb->select('config_id', 'config_name', 'cache_directory', 'ns_nagios_server')
             ->from('cfg_centreonbroker')
-            ->where('ns_nagios_server = :poller_id')
+            ->where($qb->expr()->in('ns_nagios_server', ':poller_ids'))
             ->andWhere("config_activate = '1'")
             ->andWhere("stats_activate = '1'")
-            // the brokers first, then the module of the engine
-            ->orderBy('daemon', 'DESC')
+            ->orderBy('ns_nagios_server')
+            ->addOrderBy('daemon', 'DESC')
             ->addOrderBy('config_id')
-            ->setParameter('poller_id', $pollerId->value, ParameterType::INTEGER)
+            ->setParameter('poller_ids', array_keys($pollersById), ArrayParameterType::INTEGER)
             ->executeQuery()
             ->fetchAllAssociative();
 
@@ -62,10 +70,10 @@ final readonly class DbalMonitoredBrokerRepository implements MonitoredBrokerRep
         return new Collection(
             array_map(
                 static fn (array $row): MonitoredBroker => new MonitoredBroker(
-                    pollerId: $pollerId,
+                    pollerId: $pollersById[(int) $row['ns_nagios_server']]->id(),
                     name: $row['config_name'],
                     cacheDirectory: (string) $row['cache_directory'],
-                    isLocal: $isLocal,
+                    isLocal: $pollersById[(int) $row['ns_nagios_server']]->isCentral,
                     directions: $directions[(int) $row['config_id']] ?? [],
                 ),
                 $rows,

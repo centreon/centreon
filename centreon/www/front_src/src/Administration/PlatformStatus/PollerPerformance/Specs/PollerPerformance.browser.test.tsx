@@ -315,6 +315,33 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
       await screen.findByRole('region', { name: labelPollers })
     ).toBeVisible();
     expect(window.location.search).toBe('');
+    // the button that had the focus is gone
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('comes back to the whole platform when its menu entry is used', async () => {
+    initialize({ query: '?poller=2&view=full' });
+    await screen.findByRole('heading', { name: 'Paris' });
+
+    await userEvent.click(screen.getByRole('link', { name: 'menu' }));
+
+    expect(
+      await screen.findByRole('region', { name: labelPollers })
+    ).toBeVisible();
+  });
+
+  it('adds nothing to go back to when the poller open is picked again', async () => {
+    initialize();
+    const engine = within(await getMap()).getByRole('button', {
+      name: 'Show the performance of Paris (poller-module)'
+    });
+    await userEvent.click(engine);
+    await getPanel('Paris');
+    await userEvent.click(engine);
+
+    act(() => window.history.back());
+
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
   });
 
   it('leads to the same poller on the other pages', async () => {
@@ -380,6 +407,7 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
   it('refreshes all that it shows', async () => {
     initialize({ query: '?poller=2&view=full' });
     await screen.findByRole('region', { name: labelHostCheckLatency });
+    await screen.findByRole('region', { name: 'poller-module' });
     const refresh = screen.getByRole('button', { name: labelRefresh });
     await waitFor(() => expect(refresh).toBeEnabled());
     const countOf = (alias: string): number => getRequestCalls(alias).length;

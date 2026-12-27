@@ -27,7 +27,7 @@ const getPanel = (pageWidth: number, dragTo = 0): HTMLElement => {
 
 describe('usePanelWidth: ', () => {
   it.each([
-    [3000, 'beside 900'],
+    [3000, 'beside 960'],
     [1600, 'beside 720'],
     [1000, 'beside 560'],
     [999, 'over 560'],

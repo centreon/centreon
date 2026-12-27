@@ -157,7 +157,12 @@ final readonly class DbalConfiguredBrokerRepository implements ConfiguredBrokerR
             // the host of a server is the address it listens to
             host: $isOnNetwork && $type !== 'bbdo_server' && $host !== '' ? $host : null,
             port: $isOnNetwork ? (int) ($values['port'] ?? 0) : null,
-            isEncrypted: \in_array('yes', [$values['tls'] ?? '', $values['encryption'] ?? ''], true),
+            isEncrypted: match (true) {
+                \in_array('yes', [$values['tls'] ?? '', $values['encryption'] ?? ''], true) => true,
+                // the brokers agree on it when they connect
+                ($values['tls'] ?? '') === 'auto' => null,
+                default => false,
+            },
         );
     }
 }

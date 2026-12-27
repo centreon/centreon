@@ -39,7 +39,6 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
     private const ROUTE_MAP = __DIR__ . '/../../../../../../www/front_src/src/reactRoutes/routeMap.ts';
     private const LEGACY_URL = './include/Administration/brokerPerformance/brokerPerformance.php';
     private const PARENT_LABEL = 'Administration > Platform Status';
-    private const BROKER_PAGE = 50501;
     private const PARENT_PAGE = 505;
 
     private Connection $connection;
@@ -117,7 +116,7 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
 
             return $accessId;
         };
-        $both = $grant('both', [50501 => 1, 50502 => 1]);
+        $both = $grant('both', [50501 => 1, 50502 => 2]);
         $brokerOnly = $grant('broker-only', [50501 => 1]);
         $oneRefused = $grant('one-refused', [50501 => 1, 50502 => 0]);
 
@@ -133,20 +132,41 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
         ));
     }
 
-    public function testAContactThatOpenedOnTheMenuWithoutUrlOpensOnThePage(): void
+    public function testTheContactsThatOpenedOnThePagesOpenOnPollerPerformanceWhenTheyMay(): void
     {
-        $insert = function (string $alias, ?int $page): int {
-            $this->connection->insert('contact', ['contact_name' => $alias, 'contact_alias' => $alias, 'default_page' => $page]);
+        $contact = fn (string $alias, ?int $page, string $isAdmin = '0'): int => $this->insert('contact', ['contact_name' => $alias, 'contact_alias' => $alias, 'contact_admin' => $isAdmin, 'default_page' => $page]);
 
-            return (int) $this->connection->lastInsertId();
-        };
-        $ids = [$insert('opens-on-parent', self::PARENT_PAGE), $insert('opens-elsewhere', 103), $insert('opens-anywhere', null)];
+        $groupId = $this->insert('acl_groups', ['acl_group_name' => 'performance', 'acl_group_alias' => 'performance', 'acl_group_activate' => '1']);
+        $accessId = $this->insert('acl_topology', ['acl_topo_name' => 'performance', 'acl_topo_activate' => '1']);
+        $this->connection->insert('acl_topology_relations', ['topology_topology_id' => $this->menu(50504)['topology_id'], 'acl_topo_id' => $accessId, 'access_right' => 2]);
+        $this->connection->insert('acl_group_topology_relations', ['acl_group_id' => $groupId, 'acl_topology_id' => $accessId]);
 
-        $this->declaredClosure('moveDefaultPage')(self::PARENT_PAGE, self::BROKER_PAGE, self::PARENT_LABEL);
+        $contactGroupId = $this->insert('contactgroup', ['cg_name' => 'performance', 'cg_alias' => 'performance']);
+        $this->connection->insert('acl_group_contactgroups_relations', ['cg_cg_id' => $contactGroupId, 'acl_group_id' => $groupId]);
+
+        $direct = $contact('direct', 50501);
+        $this->connection->insert('acl_group_contacts_relations', ['contact_contact_id' => $direct, 'acl_group_id' => $groupId]);
+        $throughGroup = $contact('through-group', self::PARENT_PAGE);
+        $this->connection->insert('contactgroup_contact_relation', ['contact_contact_id' => $throughGroup, 'contactgroup_cg_id' => $contactGroupId]);
+        $expected = [
+            $direct => 50504,
+            $throughGroup => 50504,
+            $contact('admin', 50502, isAdmin: '1') => 50504,
+            $contact('not-granted-on-parent', self::PARENT_PAGE) => null,
+            // hidden, though it still opens
+            $contact('not-granted', 50501) => 50501,
+            $contact('elsewhere', 103, isAdmin: '1') => 103,
+            $contact('anywhere', null) => null,
+        ];
+
+        $this->declaredClosure('moveDefaultPages')();
 
         self::assertEquals(
-            [self::BROKER_PAGE, 103, null],
-            array_map(fn (int $id): mixed => $this->connection->fetchOne('SELECT default_page FROM contact WHERE contact_id = ?', [$id]), $ids),
+            $expected,
+            array_combine(array_keys($expected), array_map(
+                fn (int $id): mixed => $this->connection->fetchOne('SELECT default_page FROM contact WHERE contact_id = ?', [$id]),
+                array_keys($expected),
+            )),
         );
     }
 
@@ -158,7 +178,6 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
             '$addPollerPerformanceMenu();',
             '$grantPollerPerformance();',
             "\$clearMenuUrl(505, '" . self::PARENT_LABEL . "');",
-            "\$moveDefaultPage(505, 50501, '" . self::PARENT_LABEL . "');",
         ];
         foreach (self::providePages() as [$page, $name, $url]) {
             $calls[] = "\$switchPageToReact({$page}, '{$url}', '" . self::PARENT_LABEL . " > {$name}');";
@@ -167,12 +186,28 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
         foreach ($calls as $call) {
             self::assertMatchesRegularExpression('/^\s+' . preg_quote($call, '/') . '$/m', $script);
         }
+
+        // each one needs what the one before did
+        self::assertMatchesRegularExpression(
+            '/^\s+\$addPollerPerformanceMenu\(\);\s+\$grantPollerPerformance\(\);.+^\s+\$moveDefaultPages\(\);$/ms',
+            $script,
+        );
     }
 
     #[DataProvider('providePages')]
     public function testTheMenuLeadsToTheRouteOfThePage(int $page, string $name, string $url, string $route): void
     {
         self::assertStringContainsString("{$route}: '{$url}'", (string) file_get_contents(self::ROUTE_MAP));
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function insert(string $table, array $row): int
+    {
+        $this->connection->insert($table, $row);
+
+        return (int) $this->connection->lastInsertId();
     }
 
     /**

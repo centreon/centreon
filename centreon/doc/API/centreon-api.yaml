@@ -18572,7 +18572,9 @@ components:
             - integer
             - 'null'
         is_encrypted:
-          type: boolean
+          type:
+            - boolean
+            - 'null'
     MapLinkOutput.jsonld:
       type: object
       properties:
@@ -18605,7 +18607,9 @@ components:
             - integer
             - 'null'
         is_encrypted:
-          type: boolean
+          type:
+            - boolean
+            - 'null'
     MapNodeOutput:
       type: object
       properties:

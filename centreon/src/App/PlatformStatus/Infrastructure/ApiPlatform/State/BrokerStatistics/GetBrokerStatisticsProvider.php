@@ -25,6 +25,7 @@ namespace App\PlatformStatus\Infrastructure\ApiPlatform\State\BrokerStatistics;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
 use App\MonitoringConfiguration\Domain\Exception\PollerNotFoundException;
 use App\PlatformStatus\Domain\Exception\BrokerStatisticsUnavailableException;
 use App\PlatformStatus\Domain\Model\BrokerStatistics\MonitoredBroker;
@@ -33,6 +34,7 @@ use App\PlatformStatus\Domain\Service\BrokerStatisticsReaderInterface;
 use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\BrokerOutput;
 use App\PlatformStatus\Infrastructure\ApiPlatform\Resource\BrokerStatistics\BrokerStatisticsResource;
 use App\PlatformStatus\Infrastructure\ApiPlatform\State\VisiblePollers;
+use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
@@ -63,7 +65,7 @@ final readonly class GetBrokerStatisticsProvider implements ProviderInterface
         $poller = $this->visiblePollers->get($uriVariables['pollerId']);
 
         $brokers = [];
-        foreach ($this->brokerRepository->findByPoller($poller->id(), $poller->isCentral) as $broker) {
+        foreach ($this->brokerRepository->findByPollers(new Collection([$poller], Poller::class)) as $broker) {
             $brokers[] = $this->transformer->transform($this->publish($broker));
         }
 

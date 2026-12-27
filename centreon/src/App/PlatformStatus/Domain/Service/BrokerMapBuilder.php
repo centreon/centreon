@@ -79,14 +79,14 @@ final readonly class BrokerMapBuilder
 
                 $isOutput = $endpoint->direction === BrokerDirectionEnum::Output;
                 $connection = $this->findConnection($statistics[$broker->id] ?? null, $endpoint->name);
-                $queuedEvents = $connection?->queuedEvents;
+                // the events wait where they are sent from
+                $queuedEvents = $isOutput ? $connection?->queuedEvents : null;
 
                 $peer = $endpoint->isOnNetwork() ? $this->findPeer($broker, $endpoint, $brokers, $addresses, $unlocatedCentralId, $takenAddresses) : null;
                 if ($peer !== null) {
                     [$otherBroker, $otherEndpoint] = $peer;
                     $otherId = $this->idOf($otherBroker);
                     if (! $isOutput) {
-                        // the events wait where they are sent from
                         $queuedEvents = $this->findConnection($statistics[$otherBroker->id] ?? null, $otherEndpoint->name)?->queuedEvents;
                     }
                 } else {

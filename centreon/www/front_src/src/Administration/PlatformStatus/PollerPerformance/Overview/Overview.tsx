@@ -7,7 +7,7 @@ import PollersTable from './PollersTable';
 import Summary from './Summary';
 
 interface Props {
-  openGroup: (parentId: number) => void;
+  openGroup: (destination: string) => void;
   performance: PollerPerformance;
   selectPoller: (id: number, tab?: PanelTab) => void;
   selectedPollerId: number | null;

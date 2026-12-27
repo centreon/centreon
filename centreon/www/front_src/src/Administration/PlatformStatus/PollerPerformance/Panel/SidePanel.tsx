@@ -12,7 +12,7 @@ interface Props {
   children: ReactNode;
   close: () => void;
   // changes with what the panel is about
-  contentId: number;
+  contentId: number | string;
   header: ReactElement;
   label: string;
   resize: (width: number) => void;

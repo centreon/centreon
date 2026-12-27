@@ -170,6 +170,8 @@ final class BrokerMapBuilderTest extends TestCase
             $this->build($brokers, [10 => $receiver, 20 => $this->statistics('wait', BrokerConnectionStateEnum::Listening, 50000)])->links->toArray(),
         );
         self::assertNull($this->build($brokers, [10 => $receiver])->links->toArray()[0]->queuedEvents);
+        // what sends is not on the map
+        self::assertNull($this->build([$brokers[0]], [10 => $receiver])->links->toArray()[0]->queuedEvents);
     }
 
     public function testAnInputThatReadsAFileIsNotOnTheMap(): void

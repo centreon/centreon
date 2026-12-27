@@ -12,6 +12,7 @@ const initialize = (): { getDate: () => Date } => {
   const store = createStore();
   store.set(userAtom, {
     alias: 'admin',
+    canManageApiTokens: false,
     default_page: null,
     isExportButtonEnabled: true,
     locale: 'en_US',

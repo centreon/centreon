@@ -1,5 +1,6 @@
 import { groupBy } from 'ramda';
 
+import { getDestinations, toDestination } from '../attachments';
 import { getHealth, hasProblem } from '../health';
 import type {
   DataFlow,
@@ -12,12 +13,14 @@ import type {
 export interface ShownNode extends Omit<MapNode, 'kind'> {
   // of several pollers drawn as one
   group?: {
-    // the poller they send to, null when it is not known
-    parentId: number | null;
-    parentName?: string;
+    // where they send to
+    destination: string;
+    destinationName: string;
     problems: number;
     total: number;
   };
+  // of a poller drawn as one card
+  hasProblem?: boolean;
   // `pollers`: a group; `remote`: a poller that others send to
   kind: NodeKind | 'pollers' | 'remote';
 }
@@ -41,22 +44,30 @@ const maxSiblings = 5;
 // those with a problem that stay out of the groups
 const maxProblems = 8;
 
-const severities = ['down', 'waiting', 'unknown', 'established'];
+const severities = ['down', 'waiting', 'unknown', 'established'] as const;
 
-// Several links as one, in the state most of them are in, the worst when even.
+// The links in the worst state.
+const getWorst = (states: Array<Array<MapLink>>): Array<MapLink> => states[0];
+
+// The links in the state most of them are in, the worst when even.
+const getMost = (states: Array<Array<MapLink>>): Array<MapLink> =>
+  states.reduce((most, same) => (same.length > most.length ? same : most));
+
+// Several links as one.
 const mergeLinks = (
   links: Array<MapLink>,
   source: string,
-  target: string
+  target: string,
+  pickState: typeof getWorst
 ): MapLink => {
   const byHealth = groupBy(getHealth, links);
-  const [{ state }] = severities
-    .flatMap((health) => {
-      const same = byHealth[health as keyof typeof byHealth];
+  const [{ state }] = pickState(
+    severities.flatMap((health) => {
+      const same = byHealth[health];
 
       return same ? [same] : [];
     })
-    .reduce((most, same) => (same.length > most.length ? same : most));
+  );
   const sum = (values: Array<number | null>): number | null => {
     const known = values.filter((value) => value !== null);
 
@@ -67,7 +78,9 @@ const mergeLinks = (
 
   return {
     eventsPerSecond: sum(links.map(({ eventsPerSecond }) => eventsPerSecond)),
-    isEncrypted: links.every(({ isEncrypted }) => isEncrypted),
+    isEncrypted: links.some(({ isEncrypted }) => isEncrypted === false)
+      ? false
+      : links.every(({ isEncrypted }) => isEncrypted) || null,
     name: links[0].name,
     queuedEvents: sum(links.map(({ queuedEvents }) => queuedEvents)),
     source,
@@ -79,7 +92,8 @@ const mergeLinks = (
 // Draws the links again between what the nodes became, without those inside.
 const moveLinks = (
   links: Array<MapLink>,
-  getNewId: (id: string) => string
+  getNewId: (id: string) => string,
+  pickState: typeof getWorst
 ): Array<MapLink> => {
   const pairs = new Map<string, Array<MapLink>>();
   for (const link of links) {
@@ -98,7 +112,7 @@ const moveLinks = (
     // untouched: two links between the same brokers stay two
     return source === pair[0].source && target === pair[0].target
       ? pair
-      : [mergeLinks(pair, source, target)];
+      : [mergeLinks(pair, source, target, pickState)];
   });
 };
 
@@ -153,11 +167,16 @@ export const simplify = ({
     }
   }
   const getCardId = (id: string): string => newIds.get(id) ?? id;
-  const cardLinks = moveLinks(links, getCardId);
+  const cardLinks = moveLinks(links, getCardId, getWorst);
 
   const nodesByPoller = groupBy(
     ({ pollerId }) => String(pollerId),
     nodes.filter(({ pollerId }) => isReduced(pollerId))
+  );
+  const problemIds = new Set(
+    pollers
+      .filter((poller) => hasProblem({ links, nodes }, poller))
+      .map(({ id }) => id)
   );
   const receivers = new Set(cardLinks.map(({ target }) => target));
   const cards = Object.values(nodesByPoller).flatMap(
@@ -172,6 +191,7 @@ export const simplify = ({
       return [
         {
           failure: own.find(({ failure }) => failure !== null)?.failure ?? null,
+          hasProblem: problemIds.has(poller.id),
           id,
           isOutdated: own.some(({ isOutdated }) => isOutdated),
           kind: receivers.has(id) ? 'remote' : 'engine',
@@ -182,45 +202,39 @@ export const simplify = ({
     }
   );
 
-  const targets = groupBy(({ source }) => source, cardLinks);
+  const destinations = getDestinations({ links, nodes });
   const siblings = groupBy(
-    ({ id }) => targets[id]?.[0].target ?? '',
+    ({ pollerId }) => toDestination(destinations.get(pollerId ?? 0)),
     cards.filter(
-      ({ id, kind, pollerId }) =>
-        kind === 'engine' &&
-        pollerId !== selectedPollerId &&
-        (targets[id]?.length ?? 0) <= 1
+      ({ kind, pollerId }) => kind === 'engine' && pollerId !== selectedPollerId
     )
   );
-  const owners = new Map(
-    [...nodes, ...cards].map(({ id, pollerId }) => [id, pollerId])
-  );
-  const problemIds = new Set(
-    pollers
-      .filter((poller) => hasProblem({ links, nodes }, poller))
-      .map(({ id }) => toCardId(id))
-  );
+  const nodeNames = new Map(nodes.map(({ id, name }) => [id, name]));
 
   const groupIds = new Map<string, string>();
   const groups: Array<ShownNode> = [];
   let shownProblems = 0;
-  for (const [target, members = []] of Object.entries(siblings)) {
-    const problems = members.filter(({ id }) => problemIds.has(id));
+  for (const [destination, members = []] of Object.entries(siblings)) {
+    const problems = members.filter((member) => member.hasProblem);
     const alone = problems.slice(0, maxProblems - shownProblems);
     const grouped = members.filter((member) => !alone.includes(member));
     if (members.length > maxSiblings && grouped.length > 1) {
       shownProblems += alone.length;
-      const id = `pollers-${target}`;
+      const id = `pollers-${destination}`;
       for (const member of grouped) {
         groupIds.set(member.id, id);
       }
-      const parentId = owners.get(target) ?? null;
       groups.push({
         failure: null,
         group: {
-          parentId,
-          parentName:
-            parentId === null ? undefined : pollersById.get(parentId)?.name,
+          destination,
+          destinationName: destination
+            .split(',')
+            .flatMap(
+              (part) =>
+                pollersById.get(Number(part))?.name ?? nodeNames.get(part) ?? []
+            )
+            .join(', '),
           problems: problems.length - alone.length,
           total: grouped.length
         },
@@ -234,7 +248,7 @@ export const simplify = ({
   }
 
   return {
-    links: moveLinks(cardLinks, (id) => groupIds.get(id) ?? id),
+    links: moveLinks(cardLinks, (id) => groupIds.get(id) ?? id, getMost),
     nodes: [
       ...nodes.filter(({ id }) => getCardId(id) === id),
       ...cards.filter(({ id }) => !groupIds.has(id)),

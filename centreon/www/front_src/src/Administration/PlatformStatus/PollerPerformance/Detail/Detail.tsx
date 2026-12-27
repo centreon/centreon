@@ -30,7 +30,7 @@ interface Props {
   broker: ReturnType<typeof useBrokerStatistics>;
   close: () => void;
   engine: ReturnType<typeof useEngineStatistics>;
-  openGroup: (parentId: number) => void;
+  openGroup: (destination: string) => void;
   performance: PollerPerformance;
   periodState: ReturnType<typeof usePeriod>;
   pollerId: number;

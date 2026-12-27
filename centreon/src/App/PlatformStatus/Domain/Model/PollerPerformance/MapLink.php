@@ -37,7 +37,7 @@ final readonly class MapLink
         public BrokerConnectionStateEnum $state,
         public ?float $eventsPerSecond,
         public ?int $queuedEvents,
-        public bool $isEncrypted,
+        public ?bool $isEncrypted,
     ) {
     }
 }

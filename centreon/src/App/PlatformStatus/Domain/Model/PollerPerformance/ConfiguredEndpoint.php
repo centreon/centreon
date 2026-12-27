@@ -41,7 +41,7 @@ final readonly class ConfiguredEndpoint
         public string $type,
         public ?string $host = null,
         public ?int $port = null,
-        public bool $isEncrypted = false,
+        public ?bool $isEncrypted = false,
     ) {
         Assert::stringNotEmpty($name);
     }

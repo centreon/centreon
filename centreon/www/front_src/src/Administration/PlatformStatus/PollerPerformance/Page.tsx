@@ -4,7 +4,7 @@ import { Alert } from '@mui/material';
 import { LoadingSkeleton } from '@centreon/ui';
 import { Button, PageHeader, PageLayout } from '@centreon/ui/components';
 
-import type { ReactElement } from 'react';
+import { type ReactElement, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useBrokerStatistics } from '../BrokerStatistics/hooks/useBrokerStatistics';
@@ -34,11 +34,11 @@ const Page = (): ReactElement => {
   const { t } = useTranslation();
   const {
     close,
+    destination,
     isFullView,
     openFullView,
     openGroup,
     openPanel,
-    parentId,
     pollerId,
     selectTab,
     tab
@@ -54,8 +54,18 @@ const Page = (): ReactElement => {
   });
   const broker = useBrokerStatistics(isBrokerShown ? pollerId : null);
   const { isBeside, ref, resize, width } = usePanelWidth();
+  const wasFullView = useRef(isFullView);
+
+  // what had the focus is gone with the full view
+  useEffect(() => {
+    if (wasFullView.current && !isFullView) {
+      ref.current?.focus();
+    }
+    wasFullView.current = isFullView;
+  }, [isFullView, ref]);
+
   const isPanelOpen =
-    (pollerId !== null || parentId !== null) &&
+    (pollerId !== null || destination !== null) &&
     !isFullView &&
     !!data &&
     data.pollers.length > 0;
@@ -127,9 +137,10 @@ const Page = (): ReactElement => {
 
   return (
     <div
-      className="relative h-full"
+      className="relative h-full outline-none"
       ref={ref}
       style={{ paddingRight: isPanelOpen && isBeside ? width : 0 }}
+      tabIndex={-1}
     >
       <PageLayout>
         <PageLayout.Header>
@@ -167,10 +178,10 @@ const Page = (): ReactElement => {
           </div>
         </PageLayout.Body>
       </PageLayout>
-      {isPanelOpen && parentId !== null && (
+      {isPanelOpen && destination !== null && (
         <GroupPanel
           close={close}
-          parentId={parentId}
+          destination={destination}
           performance={data}
           resize={resize}
           selectPoller={pickPoller}

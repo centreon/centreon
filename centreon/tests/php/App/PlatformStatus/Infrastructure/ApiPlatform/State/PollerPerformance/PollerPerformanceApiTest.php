@@ -146,6 +146,23 @@ final class PollerPerformanceApiTest extends ApiTestCase
         self::assertSame(['unknown'], array_column($body['links'], 'state'));
     }
 
+    public function testItDoesNotTellWhetherALinkIsEncryptedWhenTheBrokersAgreeOnIt(): void
+    {
+        $this->publishStatisticsOf('now');
+        $pollerId = $this->insertPoller('poller', 1);
+        $broker = $this->insertBroker($pollerId, 'module', isDaemon: false);
+        foreach (['auto', 'yes', 'no'] as $index => $tls) {
+            $this->insertEndpoint($broker, 'output', $index, ['name' => $tls, 'type' => 'ipv4', 'port' => '5669', 'host' => '203.0.113.9', 'tls' => $tls]);
+        }
+        $this->loginWithPollers($pollerId);
+
+        $body = $this->request('GET', self::ENDPOINT)->toArray();
+
+        self::assertIsArray($body['links']);
+        self::assertSame(['yes' => true, 'no' => false], array_column($body['links'], 'is_encrypted', 'name'));
+        self::assertCount(3, $body['links']);
+    }
+
     public function testAPollerOutOfTheAccessRightsIsAnAddressOnTheMap(): void
     {
         $this->publishStatisticsOf('now');

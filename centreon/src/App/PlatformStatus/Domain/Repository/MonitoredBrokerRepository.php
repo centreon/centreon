@@ -23,16 +23,18 @@ declare(strict_types=1);
 
 namespace App\PlatformStatus\Domain\Repository;
 
-use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\Poller;
 use App\PlatformStatus\Domain\Model\BrokerStatistics\MonitoredBroker;
 use App\Shared\Domain\Collection;
 
 interface MonitoredBrokerRepository
 {
     /**
-     * @return Collection<MonitoredBroker>
+     * @param Collection<Poller> $pollers
+     *
+     * @return Collection<MonitoredBroker> of each poller, the brokers first, then the module of the engine
      */
-    public function findByPoller(PollerId $pollerId, bool $isLocal): Collection;
+    public function findByPollers(Collection $pollers): Collection;
 
     /**
      * Whether the platform brings the statistics of the other pollers back.

@@ -13,7 +13,11 @@ const poller = (id: number, name: string): object => ({
   version: '26.10.1'
 });
 
-const node = (id: string, kind: string, pollerId?: number): object => ({
+const node = (
+  id: string,
+  kind: string,
+  pollerId?: number
+): Record<string, unknown> => ({
   id,
   is_outdated: false,
   kind,
@@ -21,7 +25,17 @@ const node = (id: string, kind: string, pollerId?: number): object => ({
   poller_id: pollerId
 });
 
-const link = (source: string, target: string, isDown = false): object => ({
+interface Link {
+  events_per_second: number;
+  is_encrypted: boolean;
+  name: string;
+  queued_events: number;
+  source: string;
+  state: string;
+  target: string;
+}
+
+const link = (source: string, target: string, isDown = false): Link => ({
   events_per_second: isDown ? 0 : 2,
   is_encrypted: false,
   name: source,

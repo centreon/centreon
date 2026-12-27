@@ -21,7 +21,7 @@ import {
 import { useFormat } from '../../hooks/useFormat';
 import { labelPoller } from '../../translatedLabels';
 import { unescaped } from '../../unescaped';
-import { getParents } from '../attachments';
+import { getDestinations } from '../attachments';
 import PollerStateChip from '../components/PollerStateChip';
 import { getLinkFigures, getSentLinks, hasProblem } from '../health';
 import { useSeconds } from '../hooks/useSeconds';
@@ -75,23 +75,24 @@ const PollersTable = ({
 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const parents = getParents(performance);
-  // the remote server it goes through, which the central is not
-  const getRemoteName = (id: number): string | null => {
-    const parent = performance.pollers.find(
-      (poller) => poller.id === parents.get(id)
-    );
-
-    return parent && !parent.isLocal ? parent.name : null;
-  };
-  const parentIds = new Set(parents.values());
+  const destinations = getDestinations(performance);
+  // the remote servers it goes through, which the central is not
+  const getRemoteName = (id: number): string =>
+    performance.pollers
+      .filter(
+        (poller) =>
+          !poller.isLocal && destinations.get(id)?.includes(String(poller.id))
+      )
+      .map(({ name }) => name)
+      .join(', ');
+  const receiverIds = new Set([...destinations.values()].flat());
   const searched = search.trim().toLowerCase();
 
   const listed = pollers ?? performance.pollers;
   const found = listed
     .filter(({ id, name }) =>
       [name, getRemoteName(id)].some((text) =>
-        text?.toLowerCase().includes(searched)
+        text.toLowerCase().includes(searched)
       )
     )
     .map((poller) => ({
@@ -99,7 +100,7 @@ const PollersTable = ({
       isProblem: hasProblem(performance, poller),
       poller,
       // the same for all of a group
-      remoteName: pollers ? null : getRemoteName(poller.id)
+      remoteName: pollers ? '' : getRemoteName(poller.id)
     }))
     .sort(
       (first, second) =>
@@ -179,9 +180,10 @@ const PollersTable = ({
                       <span className="flex flex-wrap gap-x-2 text-xs text-text-secondary">
                         {poller.version && <span>{poller.version}</span>}
                         {poller.isLocal && <span>{t(labelThisServer)}</span>}
-                        {!poller.isLocal && parentIds.has(poller.id) && (
-                          <span>{t(labelRemoteServer)}</span>
-                        )}
+                        {!poller.isLocal &&
+                          receiverIds.has(String(poller.id)) && (
+                            <span>{t(labelRemoteServer)}</span>
+                          )}
                         {remoteName && (
                           <span>
                             {t(labelSendsToPoller, {

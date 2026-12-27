@@ -75,7 +75,7 @@ const nodeDecoder = JsonDecoder.object<MapNode>(
 const linkDecoder = JsonDecoder.object<MapLink>(
   {
     eventsPerSecond: nullable(JsonDecoder.number),
-    isEncrypted: JsonDecoder.boolean,
+    isEncrypted: nullable(JsonDecoder.boolean),
     name: JsonDecoder.string,
     queuedEvents: nullable(JsonDecoder.number),
     source: JsonDecoder.string,

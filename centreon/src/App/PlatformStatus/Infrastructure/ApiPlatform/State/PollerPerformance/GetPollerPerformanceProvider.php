@@ -143,15 +143,13 @@ final readonly class GetPollerPerformanceProvider implements ProviderInterface
     private function publish(Collection $pollers): array
     {
         $published = [];
-        foreach ($pollers as $poller) {
-            foreach ($this->monitoredBrokerRepository->findByPoller($poller->id(), $poller->isCentral) as $broker) {
-                try {
-                    $publishedBroker = new PublishedBroker($broker->name, $this->reader->read($broker));
-                } catch (BrokerStatisticsUnavailableException $exception) {
-                    $publishedBroker = new PublishedBroker($broker->name, failure: $exception->failure);
-                }
-                $published[$poller->id()->value][$broker->name] = $publishedBroker;
+        foreach ($this->monitoredBrokerRepository->findByPollers($pollers) as $broker) {
+            try {
+                $publishedBroker = new PublishedBroker($broker->name, $this->reader->read($broker));
+            } catch (BrokerStatisticsUnavailableException $exception) {
+                $publishedBroker = new PublishedBroker($broker->name, failure: $exception->failure);
             }
+            $published[$broker->pollerId->value][$broker->name] = $publishedBroker;
         }
 
         return $published;

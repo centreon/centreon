@@ -12,7 +12,8 @@ interface PanelWidth {
 }
 
 export const minPanelWidth = 560;
-const maxDefaultWidth = 900;
+// the graphs show two by two
+const maxDefaultWidth = 960;
 // what the map needs to stay usable
 const minMapWidth = 440;
 

@@ -105,6 +105,7 @@ final class FileBrokerStatisticsReaderTest extends TestCase
         $broker = $this->broker();
         $writer = new Process(['sh', '-c', '{ printf %s "{"; sleep 8; } > "$1"', 'sh', $this->pipeOf($broker)]);
         $writer->start();
+
         $start = microtime(true);
 
         $this->assertFails(StatisticsFailureEnum::Unreadable, $broker, secondsBetweenChunks: 1);

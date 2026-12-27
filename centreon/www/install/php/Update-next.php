@@ -110,8 +110,7 @@ $normalizeGeoCoords = function (string $table, string $idColumn) use ($pearDB, &
 
 /**
  * Serves a menu entry with its React page: sets its URL, clears its URL options and flags it React. It keeps its
- * topology_show, as a platform may hide the entry on purpose, and its topology_page, so the menu access rights granted
- * on it still apply. Idempotent: it only sets the row to what it must be.
+ * topology_page, so the menu access rights granted on it still apply. Idempotent: it only sets the row to what it must be.
  */
 $switchPageToReact = function (int $page, string $url, string $label) use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = "Unable to switch the {$label} menu to its React page";
@@ -207,8 +206,8 @@ $hideMenu = function (int $page, string $label) use ($pearDB, &$errorMessage, $v
 };
 
 /**
- * Grants the Poller Performance page to the menu accesses that give both the Broker and the Engine Statistics: it opens
- * these pages, now hidden, and shows nothing more. Idempotent.
+ * Grants the Poller Performance page to the menu accesses that give both the Broker and the Engine Statistics: it leads
+ * to these pages, now hidden, and shows the same pollers. Idempotent.
  */
 $grantPollerPerformance = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to grant the Poller Performance menu';
@@ -236,6 +235,28 @@ $grantPollerPerformance = function () use ($pearDB, &$errorMessage, $version): v
             SQL
     );
     LoggerUpgrade::create()->info($version, "Granted the Poller Performance menu to {$grantedCount} menu access(es)");
+
+    /** @var list<string> $names */
+    $names = $pearDB->fetchFirstColumn(
+        <<<'SQL'
+            SELECT access.acl_topo_name
+            FROM acl_topology access
+            INNER JOIN acl_topology_relations relation ON relation.acl_topo_id = access.acl_topo_id
+            INNER JOIN topology ON topology.topology_id = relation.topology_topology_id
+            WHERE topology.topology_page IN (50501, 50502) AND relation.access_right IN (1, 2)
+            GROUP BY access.acl_topo_id, access.acl_topo_name
+            HAVING COUNT(DISTINCT topology.topology_page) = 1
+            SQL
+    );
+    if ($names !== []) {
+        LoggerUpgrade::create()->warning(
+            $version,
+            sprintf(
+                'These menu accesses give the Broker or the Engine Statistics only, which left the menu: grant them Poller Performance to keep an entry (%s)',
+                implode(', ', $names)
+            )
+        );
+    }
 };
 
 /**
@@ -257,21 +278,42 @@ $clearMenuUrl = function (int $page, string $label) use ($pearDB, &$errorMessage
 };
 
 /**
- * Give another default page to the contacts and contact templates that open on a page without a URL anymore: they
+ * Opens Poller Performance for the contacts that opened on Platform Status or on one of the pages now hidden, when they
+ * have access to it. The others open on their first page rather than on Platform Status, which has no URL anymore: they
  * could not log in.
  */
-$moveDefaultPage = function (int $from, int $to, string $label) use ($pearDB, &$errorMessage, $version): void {
-    $errorMessage = "Unable to move the default page of the contacts that open on {$label}";
-    LoggerUpgrade::create()->info($version, "Moving the default page of the contacts that open on {$label}");
+$moveDefaultPages = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to move the default page of the contacts that open on Platform Status';
+    LoggerUpgrade::create()->info($version, 'Moving the default page of the contacts that open on Platform Status');
 
     $pearDB->update(
-        $pearDB->createQueryBuilder()
-            ->update('contact')
-            ->set('default_page', ':to')
-            ->where($pearDB->createExpressionBuilder()->equal('default_page', ':from'))
-            ->getQuery(),
-        QueryParameters::create([QueryParameter::int('to', $to), QueryParameter::int('from', $from)])
+        <<<'SQL'
+            UPDATE contact
+            SET default_page = 50504
+            WHERE default_page IN (505, 50501, 50502)
+                AND (
+                    contact_admin = '1'
+                    OR contact_id IN (
+                        SELECT member.contact_id
+                        FROM (
+                            SELECT contact_contact_id AS contact_id, acl_group_id
+                            FROM acl_group_contacts_relations
+                            UNION
+                            SELECT contactgroup_contact_relation.contact_contact_id, acl_group_contactgroups_relations.acl_group_id
+                            FROM acl_group_contactgroups_relations
+                            INNER JOIN contactgroup_contact_relation
+                                ON contactgroup_contact_relation.contactgroup_cg_id = acl_group_contactgroups_relations.cg_cg_id
+                        ) member
+                        INNER JOIN acl_groups ON acl_groups.acl_group_id = member.acl_group_id AND acl_groups.acl_group_activate = '1'
+                        INNER JOIN acl_group_topology_relations granted ON granted.acl_group_id = member.acl_group_id
+                        INNER JOIN acl_topology ON acl_topology.acl_topo_id = granted.acl_topology_id AND acl_topology.acl_topo_activate = '1'
+                        INNER JOIN acl_topology_relations relation ON relation.acl_topo_id = acl_topology.acl_topo_id AND relation.access_right IN (1, 2)
+                        INNER JOIN topology ON topology.topology_id = relation.topology_topology_id AND topology.topology_page = 50504
+                    )
+                )
+            SQL
     );
+    $pearDB->update('UPDATE contact SET default_page = NULL WHERE default_page = 505');
 };
 
 $cleanHostSnmpVersions = function () use ($pearDB, &$errorMessage, $version): void {
@@ -472,7 +514,7 @@ try {
     $hideMenu(50501, 'Administration > Platform Status > Broker Statistics');
     $hideMenu(50502, 'Administration > Platform Status > Engine Statistics');
     $clearMenuUrl(505, 'Administration > Platform Status');
-    $moveDefaultPage(505, 50501, 'Administration > Platform Status');
+    $moveDefaultPages();
     $decodeContactPagerAndAddressHtmlEntities();
 
     $errorMessage = 'Unable to commit the configuration database transaction';

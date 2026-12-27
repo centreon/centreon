@@ -49,7 +49,8 @@ export interface MapNode {
 // The data goes from the source to the target.
 export interface MapLink {
   eventsPerSecond: number | null;
-  isEncrypted: boolean;
+  // null when the brokers agree on it by themselves
+  isEncrypted: boolean | null;
   name: string;
   queuedEvents: number | null;
   source: string;

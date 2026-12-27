@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { labelConnectionsDown } from '../../BrokerStatistics/translatedLabels';
 import {
   labelDataFlow,
   labelNextPage,
@@ -78,6 +79,128 @@ describe('Poller Performance of a large platform: ', () => {
     await screen.findByRole('complementary', {
       name: 'Pollers that send to Remote 2'
     });
+  });
+
+  it('shows on its card what is wrong with a server that still runs', async () => {
+    initialize({
+      response: {
+        ...largePlatform,
+        links: largePlatform.links.map((link) =>
+          link.source === 'master-2' && link.target === 'sql-2'
+            ? { ...link, state: 'disconnected' }
+            : link
+        )
+      }
+    });
+
+    const card = within(await getMap()).getByRole('button', {
+      name: 'Show the performance of Remote 2'
+    });
+    expect(card).toHaveTextContent(labelConnectionsDown);
+    expect(card).toHaveAccessibleDescription(labelConnectionsDown);
+  });
+
+  it('keeps on its line the worst of the links of a server', async () => {
+    const second = {
+      ...largePlatform.links[0],
+      name: 'second',
+      source: 'rrd-2',
+      target: 'master-1'
+    };
+    initialize({
+      response: {
+        ...largePlatform,
+        links: [
+          ...largePlatform.links,
+          second,
+          { ...second, name: 'third', state: 'disconnected' }
+        ]
+      }
+    });
+
+    const map = await getMap();
+    expect(map.querySelectorAll('[data-health="down"]')).toHaveLength(
+      // the two stopped pollers have theirs
+      3
+    );
+  });
+
+  it('groups the pollers that send to two servers, and those that send to one that is unknown', async () => {
+    const isAmong =
+      (first: number, last: number) =>
+      ({ source }: { source: string }): boolean => {
+        const id = Number(source.replace('module-', ''));
+
+        return id >= first && id <= last;
+      };
+    const outside = (address: string): object => ({
+      id: `server-${address}`,
+      is_outdated: false,
+      kind: 'server',
+      name: address
+    });
+    initialize({
+      response: {
+        ...largePlatform,
+        links: [
+          ...largePlatform.links.map((link) => {
+            const address = isAmong(200, 234)(link)
+              ? '203.0.113.1:5669'
+              : isAmong(300, 334)(link)
+                ? '203.0.113.2:5669'
+                : null;
+
+            return address ? { ...link, target: `server-${address}` } : link;
+          }),
+          ...largePlatform.links
+            .filter(isAmong(400, 434))
+            .map((link) => ({ ...link, name: 'other', target: 'master-6' }))
+        ],
+        nodes: [
+          ...largePlatform.nodes,
+          outside('203.0.113.1:5669'),
+          outside('203.0.113.2:5669')
+        ]
+      }
+    });
+    const map = await getMap();
+
+    expect(getCards(map).filter((name) => name?.includes('pollers'))).toEqual(
+      expect.arrayContaining([
+        'Show the list: 35 pollers (203.0.113.1:5669)',
+        'Show the list: 35 pollers (203.0.113.2:5669)',
+        'Show the list: 35 pollers (Remote 5, Remote 6)'
+      ])
+    );
+
+    await userEvent.click(
+      within(map).getByRole('button', {
+        name: 'Show the list: 35 pollers (203.0.113.2:5669)'
+      })
+    );
+
+    const list = await screen.findByRole('complementary', {
+      name: 'Pollers that send to 203.0.113.2:5669'
+    });
+    expect(within(list).getByText('1-25 of 35')).toBeVisible();
+    expect(
+      within(list).getByRole('button', { name: 'Poller 300' })
+    ).toBeVisible();
+  });
+
+  it('dims nothing once the card pointed at has left the map', async () => {
+    initialize({ query: '?poller=2&view=full', response: largePlatform });
+    const card = await within(await getMap()).findByRole('button', {
+      name: 'Show the performance of Poller 120 (module-120)'
+    });
+
+    await userEvent.hover(card);
+    await userEvent.click(card);
+
+    await screen.findByRole('heading', { name: 'Poller 120' });
+    for (const shown of within(await getMap()).getAllByRole('button')) {
+      expect(shown).not.toHaveClass('opacity-30');
+    }
   });
 
   it('finds a poller by its name, or by its remote server', async () => {

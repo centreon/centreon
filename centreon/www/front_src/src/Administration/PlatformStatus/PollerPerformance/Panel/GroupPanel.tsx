@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { unescaped } from '../../unescaped';
-import { getParents } from '../attachments';
+import { getDestinations, toDestination } from '../attachments';
 import type { PollerPerformance } from '../models';
 import PollersTable from '../Overview/PollersTable';
 import { labelPollers, labelPollersSendingTo } from '../translatedLabels';
@@ -12,8 +12,8 @@ import SidePanel from './SidePanel';
 
 interface Props {
   close: () => void;
-  // the poller they send to, 0 when it is not known
-  parentId: number;
+  // where they send to
+  destination: string;
   performance: PollerPerformance;
   resize: (width: number) => void;
   selectPoller: (id: number) => void;
@@ -23,26 +23,35 @@ interface Props {
 // The pollers a card of the map stands for.
 const GroupPanel = ({
   close,
-  parentId,
+  destination,
   performance,
   resize,
   selectPoller,
   width
 }: Props): ReactElement => {
   const { t } = useTranslation();
-  const parents = getParents(performance);
-  const parent = performance.pollers.find(({ id }) => id === parentId);
+  const destinations = getDestinations(performance);
+  const name = destination
+    .split(',')
+    .flatMap(
+      (part) =>
+        performance.pollers.find(({ id }) => String(id) === part)?.name ??
+        performance.nodes.find(({ id }) => id === part)?.name ??
+        []
+    )
+    .join(', ');
   const pollers = performance.pollers.filter(
-    ({ id, isLocal }) => !isLocal && (parents.get(id) ?? 0) === parentId
+    ({ id, isLocal }) =>
+      !isLocal && toDestination(destinations.get(id)) === destination
   );
-  const title = parent
-    ? t(labelPollersSendingTo, { ...unescaped, name: parent.name })
+  const title = name
+    ? t(labelPollersSendingTo, { ...unescaped, name })
     : t(labelPollers);
 
   return (
     <SidePanel
       close={close}
-      contentId={parentId}
+      contentId={destination}
       header={
         <Typography className="pl-3" component="h2" variant="h5">
           {title}
@@ -54,7 +63,7 @@ const GroupPanel = ({
     >
       <PollersTable
         // from the first page, and without a search
-        key={parentId}
+        key={destination}
         performance={performance}
         pollers={pollers}
         selectedPollerId={null}

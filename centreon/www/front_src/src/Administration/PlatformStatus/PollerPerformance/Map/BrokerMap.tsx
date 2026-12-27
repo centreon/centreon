@@ -27,8 +27,8 @@ import { simplify } from './simplify';
 interface Props extends DataFlow {
   // whose brokers show one by one, as those of the central
   detailedPollerId?: number;
-  // shows the pollers drawn as one, by the poller they send to
-  openGroup: (parentId: number) => void;
+  // shows the pollers drawn as one, by the place they send to
+  openGroup: (destination: string) => void;
   pollers: Array<PollerActivity>;
   // when a node leads to the detail of its poller
   selectPoller?: (id: number, tab: PanelTab) => void;
@@ -104,7 +104,10 @@ const BrokerMap = ({
     }
   }, [selectedX, selectedY]);
 
-  const focusedIds = highlightedId === null ? selectedIds : [highlightedId];
+  // a card that left the map tells nothing when it goes
+  const focusedIds = nodes.some(({ id }) => id === highlightedId)
+    ? [highlightedId]
+    : selectedIds;
   const isDimmed = ({ source, target }: MapLink): boolean =>
     focusedIds.length > 0 &&
     !focusedIds.includes(source) &&
@@ -161,7 +164,7 @@ const BrokerMap = ({
           </span>
         )}
         {hasQueue && (
-          <strong className="font-medium text-warning-dark">
+          <strong className="font-medium text-text-primary">
             {t(labelEventsInQueueShort, {
               ...unescaped,
               value: toNumber(queuedEvents)

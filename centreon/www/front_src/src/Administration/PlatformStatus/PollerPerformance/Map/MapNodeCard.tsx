@@ -16,6 +16,7 @@ import { Tooltip } from '@centreon/ui/components';
 import { type ComponentType, type ReactElement, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { labelConnectionsDown } from '../../BrokerStatistics/translatedLabels';
 import { unescaped } from '../../unescaped';
 import PollerStateChip from '../components/PollerStateChip';
 import type { PanelTab } from '../hooks/usePollerOfUrl';
@@ -44,7 +45,7 @@ interface Props {
   isDimmed: boolean;
   isSelected: boolean;
   node: ShownNode;
-  openGroup: (parentId: number) => void;
+  openGroup: (destination: string) => void;
   // of an engine or a broker
   poller?: PollerActivity;
   position: Point;
@@ -95,6 +96,13 @@ const MapNodeCard = ({
   const notice = getNotice(node);
 
   const getTexts = (): { subtitle?: string; title: string } => {
+    // the state tells the rest
+    if (node.hasProblem && !isStopped) {
+      return {
+        subtitle: t(labelConnectionsDown),
+        title: poller?.name ?? name
+      };
+    }
     if (group) {
       return {
         subtitle:
@@ -115,10 +123,10 @@ const MapNodeCard = ({
     return { subtitle: title === name ? poller?.name : name, title };
   };
   const { subtitle, title } = getTexts();
-  const hasGroupProblem = (group?.problems ?? 0) > 0;
+  const isInError = node.hasProblem || (group?.problems ?? 0) > 0;
 
   const border =
-    isStopped || hasGroupProblem
+    isStopped || isInError
       ? 'border-l-error-main'
       : poller || group
         ? 'border-l-primary-main'
@@ -135,7 +143,7 @@ const MapNodeCard = ({
         </span>
         {subtitle && (
           <span
-            className={`truncate text-xs ${hasGroupProblem ? 'text-error-main' : 'text-text-secondary'}`}
+            className={`truncate text-xs ${isInError ? 'text-error-main' : 'text-text-secondary'}`}
             title={subtitle}
           >
             {subtitle}
@@ -143,7 +151,9 @@ const MapNodeCard = ({
         )}
       </span>
       <span className="flex shrink-0 items-center gap-1" id={descriptionId}>
-        {group && <span className="sr-only">{subtitle}</span>}
+        {(group || node.hasProblem) && (
+          <span className="sr-only">{subtitle}</span>
+        )}
         {isStopped && <PollerStateChip state="stopped" />}
         {notice && (
           <>
@@ -166,9 +176,11 @@ const MapNodeCard = ({
       return {
         label: t(labelShowGroup, {
           ...unescaped,
-          name: group.parentName ? `${title} (${group.parentName})` : title
+          name: group.destinationName
+            ? `${title} (${group.destinationName})`
+            : title
         }),
-        open: () => openGroup(group.parentId ?? 0)
+        open: () => openGroup(group.destination)
       };
     }
     if (!poller || !selectPoller) {

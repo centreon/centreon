@@ -70,7 +70,11 @@ const LinksTable = ({ links, nodes }: DataFlow): ReactElement => {
               </td>
               <td>{toFigure(link.eventsPerSecond)}</td>
               <td>{toFigure(link.queuedEvents)}</td>
-              <td>{t(link.isEncrypted ? labelYes : labelNo)}</td>
+              <td>
+                {link.isEncrypted === null
+                  ? '-'
+                  : t(link.isEncrypted ? labelYes : labelNo)}
+              </td>
             </tr>
           ))}
         </tbody>
