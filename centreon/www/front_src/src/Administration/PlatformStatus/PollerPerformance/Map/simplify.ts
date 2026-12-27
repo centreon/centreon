@@ -1,13 +1,13 @@
 import { groupBy } from 'ramda';
 
 import { getDestinations, toDestination } from '../attachments';
-import { getHealth, hasProblem } from '../health';
+import { getHealth, getLinkFigures, getSentLinks, hasProblem } from '../health';
 import type {
   DataFlow,
   MapLink,
   MapNode,
   NodeKind,
-  PollerActivity
+  PollerPerformance
 } from '../models';
 
 export interface ShownNode extends Omit<MapNode, 'kind'> {
@@ -20,6 +20,7 @@ export interface ShownNode extends Omit<MapNode, 'kind'> {
     total: number;
   };
   // of a poller drawn as one card
+  hasConnectionDown?: boolean;
   hasProblem?: boolean;
   // `pollers`: a group; `remote`: a poller that others send to
   kind: NodeKind | 'pollers' | 'remote';
@@ -33,7 +34,8 @@ export interface ShownDataFlow {
 interface Props extends DataFlow {
   // whose brokers show one by one
   detailedPollerIds: Array<number>;
-  pollers: Array<PollerActivity>;
+  // of the whole platform: the links may be those around a poller only
+  performance: PollerPerformance;
   selectedPollerId: number | null;
 }
 
@@ -123,7 +125,7 @@ export const simplify = ({
   detailedPollerIds,
   links,
   nodes,
-  pollers,
+  performance,
   selectedPollerId
 }: Props): ShownDataFlow => {
   const drawnPollerIds = new Set(
@@ -133,6 +135,7 @@ export const simplify = ({
     return { links, nodes };
   }
 
+  const { pollers } = performance;
   const pollersById = new Map(pollers.map((poller) => [poller.id, poller]));
   const isReduced = (pollerId: number | null): pollerId is number =>
     pollerId !== null &&
@@ -175,7 +178,7 @@ export const simplify = ({
   );
   const problemIds = new Set(
     pollers
-      .filter((poller) => hasProblem({ links, nodes }, poller))
+      .filter((poller) => hasProblem(performance, poller))
       .map(({ id }) => id)
   );
   const receivers = new Set(cardLinks.map(({ target }) => target));
@@ -191,6 +194,9 @@ export const simplify = ({
       return [
         {
           failure: own.find(({ failure }) => failure !== null)?.failure ?? null,
+          hasConnectionDown:
+            getLinkFigures(getSentLinks(performance, poller.id))
+              .notEstablished > 0,
           hasProblem: problemIds.has(poller.id),
           id,
           isOutdated: own.some(({ isOutdated }) => isOutdated),
@@ -202,14 +208,16 @@ export const simplify = ({
     }
   );
 
-  const destinations = getDestinations({ links, nodes });
+  const destinations = getDestinations(performance);
   const siblings = groupBy(
     ({ pollerId }) => toDestination(destinations.get(pollerId ?? 0)),
     cards.filter(
       ({ kind, pollerId }) => kind === 'engine' && pollerId !== selectedPollerId
     )
   );
-  const nodeNames = new Map(nodes.map(({ id, name }) => [id, name]));
+  const nodeNames = new Map(
+    performance.nodes.map(({ id, name }) => [id, name])
+  );
 
   const groupIds = new Map<string, string>();
   const groups: Array<ShownNode> = [];

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { labelConnectionsDown } from '../../BrokerStatistics/translatedLabels';
@@ -188,6 +188,52 @@ describe('Poller Performance of a large platform: ', () => {
     ).toBeVisible();
   });
 
+  it('lists the same pollers from the full view of one of the servers they send to', async () => {
+    const otherLinks = largePlatform.links
+      .filter(({ target }) => target === 'master-5')
+      .filter(({ source }) => /^module-\d{3}$/.test(source))
+      .map((link) => ({ ...link, name: 'other', target: 'master-6' }));
+    initialize({
+      query: '?poller=5&view=full',
+      response: {
+        ...largePlatform,
+        links: [...largePlatform.links, ...otherLinks]
+      }
+    });
+
+    await userEvent.click(
+      await within(await getMap()).findByRole('button', {
+        name: 'Show the list: 35 pollers (Remote 5, Remote 6)'
+      })
+    );
+
+    const list = await screen.findByRole('complementary', {
+      name: 'Pollers that send to Remote 5, Remote 6'
+    });
+    expect(within(list).getByText('1-25 of 35')).toBeVisible();
+    expect(list).toHaveFocus();
+  });
+
+  it('does not take a poller that never connected for a failed connection', async () => {
+    initialize({
+      response: {
+        ...largePlatform,
+        links: largePlatform.links.map((link) =>
+          link.source === 'module-101' ? { ...link, state: 'unknown' } : link
+        ),
+        pollers: largePlatform.pollers.map((poller) =>
+          poller.id === 101 ? { ...poller, state: 'unknown' } : poller
+        )
+      }
+    });
+
+    const card = within(await getMap()).getByRole('button', {
+      name: 'Show the performance of Poller 101 (module-101)'
+    });
+    expect(card).toHaveTextContent('Unknown');
+    expect(card).not.toHaveTextContent(labelConnectionsDown);
+  });
+
   it('dims nothing once the card pointed at has left the map', async () => {
     initialize({ query: '?poller=2&view=full', response: largePlatform });
     const card = await within(await getMap()).findByRole('button', {
@@ -201,6 +247,13 @@ describe('Poller Performance of a large platform: ', () => {
     for (const shown of within(await getMap()).getAllByRole('button')) {
       expect(shown).not.toHaveClass('opacity-30');
     }
+
+    await userEvent.unhover(within(await getMap()).getAllByRole('button')[0]);
+    act(() => window.history.back());
+    await screen.findByRole('heading', { name: 'Remote 2' });
+    await waitFor(() =>
+      expect(document.querySelectorAll('button.opacity-30')).toHaveLength(0)
+    );
   });
 
   it('finds a poller by its name, or by its remote server', async () => {

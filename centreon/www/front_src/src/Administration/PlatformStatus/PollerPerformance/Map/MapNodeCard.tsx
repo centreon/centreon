@@ -92,12 +92,13 @@ const MapNodeCard = ({
   const { group, kind, name } = node;
   const Icon = icons[kind];
   const isStopped = poller?.state === 'stopped';
+  // the state of a stopped poller tells the rest
+  const tellsConnection = !!node.hasConnectionDown && !isStopped;
   const destination = destinations[kind];
   const notice = getNotice(node);
 
   const getTexts = (): { subtitle?: string; title: string } => {
-    // the state tells the rest
-    if (node.hasProblem && !isStopped) {
+    if (tellsConnection) {
       return {
         subtitle: t(labelConnectionsDown),
         title: poller?.name ?? name
@@ -123,10 +124,10 @@ const MapNodeCard = ({
     return { subtitle: title === name ? poller?.name : name, title };
   };
   const { subtitle, title } = getTexts();
-  const isInError = node.hasProblem || (group?.problems ?? 0) > 0;
+  const isSubtitleProblem = tellsConnection || (group?.problems ?? 0) > 0;
 
   const border =
-    isStopped || isInError
+    isStopped || node.hasProblem || isSubtitleProblem
       ? 'border-l-error-main'
       : poller || group
         ? 'border-l-primary-main'
@@ -143,7 +144,7 @@ const MapNodeCard = ({
         </span>
         {subtitle && (
           <span
-            className={`truncate text-xs ${isInError ? 'text-error-main' : 'text-text-secondary'}`}
+            className={`truncate text-xs ${isSubtitleProblem ? 'text-error-main' : 'text-text-secondary'}`}
             title={subtitle}
           >
             {subtitle}
@@ -151,10 +152,12 @@ const MapNodeCard = ({
         )}
       </span>
       <span className="flex shrink-0 items-center gap-1" id={descriptionId}>
-        {(group || node.hasProblem) && (
+        {(group || tellsConnection) && (
           <span className="sr-only">{subtitle}</span>
         )}
-        {isStopped && <PollerStateChip state="stopped" />}
+        {poller && (isStopped || (node.hasProblem && !tellsConnection)) && (
+          <PollerStateChip state={poller.state} />
+        )}
         {notice && (
           <>
             <WarningIcon className="text-warning-dark" fontSize="small" />

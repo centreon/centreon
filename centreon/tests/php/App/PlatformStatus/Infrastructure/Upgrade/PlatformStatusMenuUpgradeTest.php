@@ -134,7 +134,21 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
 
     public function testTheContactsThatOpenedOnThePagesOpenOnPollerPerformanceWhenTheyMay(): void
     {
-        $contact = fn (string $alias, ?int $page, string $isAdmin = '0'): int => $this->insert('contact', ['contact_name' => $alias, 'contact_alias' => $alias, 'contact_admin' => $isAdmin, 'default_page' => $page]);
+        $contact = fn (string $alias, ?int $page, string $isAdmin = '0', ?int $templateId = null, int $isContact = 1): int => $this->insert('contact', [
+            'contact_name' => $alias,
+            'contact_alias' => $alias,
+            'contact_admin' => $isAdmin,
+            'contact_register' => $isContact,
+            'contact_template_id' => $templateId,
+            'default_page' => $page,
+        ]);
+        $giveAccess = function (int $contactId, string $isGroupActive = '1', string $isAccessActive = '1', int $right = 1): void {
+            $groupId = $this->insert('acl_groups', ['acl_group_name' => "group-{$contactId}", 'acl_group_alias' => 'group', 'acl_group_activate' => $isGroupActive]);
+            $accessId = $this->insert('acl_topology', ['acl_topo_name' => "access-{$contactId}", 'acl_topo_activate' => $isAccessActive]);
+            $this->connection->insert('acl_topology_relations', ['topology_topology_id' => $this->menu(50504)['topology_id'], 'acl_topo_id' => $accessId, 'access_right' => $right]);
+            $this->connection->insert('acl_group_topology_relations', ['acl_group_id' => $groupId, 'acl_topology_id' => $accessId]);
+            $this->connection->insert('acl_group_contacts_relations', ['contact_contact_id' => $contactId, 'acl_group_id' => $groupId]);
+        };
 
         $groupId = $this->insert('acl_groups', ['acl_group_name' => 'performance', 'acl_group_alias' => 'performance', 'acl_group_activate' => '1']);
         $accessId = $this->insert('acl_topology', ['acl_topo_name' => 'performance', 'acl_topo_activate' => '1']);
@@ -148,8 +162,25 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
         $this->connection->insert('acl_group_contacts_relations', ['contact_contact_id' => $direct, 'acl_group_id' => $groupId]);
         $throughGroup = $contact('through-group', self::PARENT_PAGE);
         $this->connection->insert('contactgroup_contact_relation', ['contact_contact_id' => $throughGroup, 'contactgroup_cg_id' => $contactGroupId]);
+        $grantedTemplate = $contact('granted-template', null, isContact: 0);
+        $giveAccess($grantedTemplate);
+        $middleTemplate = $contact('middle-template', null, templateId: $grantedTemplate, isContact: 0);
+        $disabledGroup = $contact('disabled-group', self::PARENT_PAGE);
+        $giveAccess($disabledGroup, isGroupActive: '0');
+        $disabledAccess = $contact('disabled-access', self::PARENT_PAGE);
+        $giveAccess($disabledAccess, isAccessActive: '0');
+        $refused = $contact('refused', self::PARENT_PAGE);
+        $giveAccess($refused, right: 0);
+        $looping = $contact('looping', self::PARENT_PAGE);
+        $this->connection->update('contact', ['contact_template_id' => $looping], ['contact_id' => $looping]);
         $expected = [
             $direct => 50504,
+            $contact('through-template', self::PARENT_PAGE, templateId: $middleTemplate) => 50504,
+            $contact('template', self::PARENT_PAGE, isContact: 0) => 50504,
+            $disabledGroup => null,
+            $disabledAccess => null,
+            $refused => null,
+            $looping => null,
             $throughGroup => 50504,
             $contact('admin', 50502, isAdmin: '1') => 50504,
             $contact('not-granted-on-parent', self::PARENT_PAGE) => null,

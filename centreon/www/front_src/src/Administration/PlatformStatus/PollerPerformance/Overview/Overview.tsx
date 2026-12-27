@@ -26,7 +26,7 @@ const Overview = ({
       links={performance.links}
       nodes={performance.nodes}
       openGroup={openGroup}
-      pollers={performance.pollers}
+      performance={performance}
       selectedPollerId={selectedPollerId}
       selectPoller={selectPoller}
     />

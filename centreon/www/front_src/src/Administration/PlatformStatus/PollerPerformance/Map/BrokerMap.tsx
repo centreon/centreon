@@ -8,7 +8,7 @@ import Message from '../../components/Message';
 import { useFormat } from '../../hooks/useFormat';
 import { unescaped } from '../../unescaped';
 import type { PanelTab } from '../hooks/usePollerOfUrl';
-import type { DataFlow, MapLink, PollerActivity } from '../models';
+import type { DataFlow, MapLink, PollerPerformance } from '../models';
 import {
   labelDataFlow,
   labelDataFlowDescription,
@@ -29,7 +29,8 @@ interface Props extends DataFlow {
   detailedPollerId?: number;
   // shows the pollers drawn as one, by the place they send to
   openGroup: (destination: string) => void;
-  pollers: Array<PollerActivity>;
+  // of the whole platform, when the map shows a part of it
+  performance: PollerPerformance;
   // when a node leads to the detail of its poller
   selectPoller?: (id: number, tab: PanelTab) => void;
   // the one whose detail shows: its part of the map stands out
@@ -47,7 +48,7 @@ const BrokerMap = ({
   links: allLinks,
   nodes: allNodes,
   openGroup,
-  pollers,
+  performance,
   selectPoller,
   selectedPollerId = null
 }: Props): ReactElement => {
@@ -56,6 +57,7 @@ const BrokerMap = ({
   const isMotionReduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const { pollers } = performance;
   const { links, nodes } = useMemo(
     () =>
       simplify({
@@ -64,10 +66,10 @@ const BrokerMap = ({
           .map(({ id }) => id),
         links: allLinks,
         nodes: allNodes,
-        pollers,
+        performance,
         selectedPollerId
       }),
-    [allLinks, allNodes, detailedPollerId, pollers, selectedPollerId]
+    [allLinks, allNodes, detailedPollerId, performance, selectedPollerId]
   );
   const { height, positions, width } = useMemo(
     () => getLayout({ links, nodes }),
@@ -230,6 +232,7 @@ const BrokerMap = ({
                     selectPoller &&
                     ((id, tab) => {
                       setPickedId(node.id);
+                      setHighlightedId(null);
                       selectPoller(id, tab);
                     })
                   }

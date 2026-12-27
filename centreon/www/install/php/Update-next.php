@@ -279,40 +279,64 @@ $clearMenuUrl = function (int $page, string $label) use ($pearDB, &$errorMessage
 
 /**
  * Opens Poller Performance for the contacts that opened on Platform Status or on one of the pages now hidden, when they
- * have access to it. The others open on their first page rather than on Platform Status, which has no URL anymore: they
- * could not log in.
+ * have access to it, by themselves or through their templates. The templates move whatever their access, as their
+ * contacts inherit the page. Platform Status has no URL anymore: a contact left on it could not log in, so it has no
+ * default page left. A contact left on a hidden page keeps it.
  */
 $moveDefaultPages = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to move the default page of the contacts that open on Platform Status';
     LoggerUpgrade::create()->info($version, 'Moving the default page of the contacts that open on Platform Status');
 
-    $pearDB->update(
+    /** @var list<int|string> $grantedIds */
+    $grantedIds = $pearDB->fetchFirstColumn(
         <<<'SQL'
-            UPDATE contact
-            SET default_page = 50504
-            WHERE default_page IN (505, 50501, 50502)
-                AND (
-                    contact_admin = '1'
-                    OR contact_id IN (
-                        SELECT member.contact_id
-                        FROM (
-                            SELECT contact_contact_id AS contact_id, acl_group_id
-                            FROM acl_group_contacts_relations
-                            UNION
-                            SELECT contactgroup_contact_relation.contact_contact_id, acl_group_contactgroups_relations.acl_group_id
-                            FROM acl_group_contactgroups_relations
-                            INNER JOIN contactgroup_contact_relation
-                                ON contactgroup_contact_relation.contactgroup_cg_id = acl_group_contactgroups_relations.cg_cg_id
-                        ) member
-                        INNER JOIN acl_groups ON acl_groups.acl_group_id = member.acl_group_id AND acl_groups.acl_group_activate = '1'
-                        INNER JOIN acl_group_topology_relations granted ON granted.acl_group_id = member.acl_group_id
-                        INNER JOIN acl_topology ON acl_topology.acl_topo_id = granted.acl_topology_id AND acl_topology.acl_topo_activate = '1'
-                        INNER JOIN acl_topology_relations relation ON relation.acl_topo_id = acl_topology.acl_topo_id AND relation.access_right IN (1, 2)
-                        INNER JOIN topology ON topology.topology_id = relation.topology_topology_id AND topology.topology_page = 50504
-                    )
-                )
+            SELECT DISTINCT member.contact_id
+            FROM (
+                SELECT contact_contact_id AS contact_id, acl_group_id
+                FROM acl_group_contacts_relations
+                UNION
+                SELECT contactgroup_contact_relation.contact_contact_id, acl_group_contactgroups_relations.acl_group_id
+                FROM acl_group_contactgroups_relations
+                INNER JOIN contactgroup_contact_relation
+                    ON contactgroup_contact_relation.contactgroup_cg_id = acl_group_contactgroups_relations.cg_cg_id
+            ) member
+            INNER JOIN acl_groups ON acl_groups.acl_group_id = member.acl_group_id AND acl_groups.acl_group_activate = '1'
+            INNER JOIN acl_group_topology_relations granted ON granted.acl_group_id = member.acl_group_id
+            INNER JOIN acl_topology ON acl_topology.acl_topo_id = granted.acl_topology_id AND acl_topology.acl_topo_activate = '1'
+            INNER JOIN acl_topology_relations relation ON relation.acl_topo_id = acl_topology.acl_topo_id AND relation.access_right IN (1, 2)
+            INNER JOIN topology ON topology.topology_id = relation.topology_topology_id AND topology.topology_page = 50504
             SQL
     );
+    $isGranted = array_fill_keys(array_map(intval(...), $grantedIds), true);
+    /** @var array<int, int|string|null> $templateIds */
+    $templateIds = $pearDB->fetchAllKeyValue('SELECT contact_id, contact_template_id FROM contact');
+    /** @var list<array{contact_id: int|string, is_moved: int|string}> $contacts */
+    $contacts = $pearDB->fetchAllAssociative(
+        <<<'SQL'
+            SELECT contact_id, (contact_admin = '1' OR contact_register = 0) AS is_moved
+            FROM contact
+            WHERE default_page IN (505, 50501, 50502)
+            SQL
+    );
+
+    foreach ($contacts as $contact) {
+        $contactId = (int) $contact['contact_id'];
+        $isMoved = (bool) $contact['is_moved'];
+        $id = $contactId;
+        // a template may lead back to itself
+        $seenIds = [];
+        while (! $isMoved && $id !== 0 && ! isset($seenIds[$id])) {
+            $seenIds[$id] = true;
+            $isMoved = isset($isGranted[$id]);
+            $id = (int) ($templateIds[$id] ?? 0);
+        }
+        if ($isMoved) {
+            $pearDB->update(
+                'UPDATE contact SET default_page = 50504 WHERE contact_id = :id',
+                QueryParameters::create([QueryParameter::int('id', $contactId)])
+            );
+        }
+    }
     $pearDB->update('UPDATE contact SET default_page = NULL WHERE default_page = 505');
 };
 

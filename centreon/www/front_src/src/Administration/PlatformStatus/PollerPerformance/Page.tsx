@@ -56,9 +56,10 @@ const Page = (): ReactElement => {
   const { isBeside, ref, resize, width } = usePanelWidth();
   const wasFullView = useRef(isFullView);
 
-  // what had the focus is gone with the full view
+  // what had the focus may be gone with the full view
   useEffect(() => {
-    if (wasFullView.current && !isFullView) {
+    const isFocusLost = document.activeElement === document.body;
+    if (wasFullView.current && !isFullView && isFocusLost) {
       ref.current?.focus();
     }
     wasFullView.current = isFullView;

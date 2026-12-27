@@ -89,7 +89,7 @@ const Detail = ({
             {...dataFlow}
             detailedPollerId={pollerId}
             openGroup={openGroup}
-            pollers={performance.pollers}
+            performance={performance}
             selectPoller={selectPoller}
           />
           <Exchanges

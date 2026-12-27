@@ -304,7 +304,8 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
     expect(window.location.search).toBe('?poller=1&view=full');
 
     act(() => window.history.go(-2));
-    await getPanel('Paris');
+    const panel = await getPanel('Paris');
+    await waitFor(() => expect(panel).toHaveFocus());
     act(() => window.history.forward());
     await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
 

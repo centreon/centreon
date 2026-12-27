@@ -3,7 +3,17 @@ const remoteCount = 6;
 const pollersByRemote = 35;
 const stoppedIds = [120, 130];
 
-const poller = (id: number, name: string): object => ({
+interface Poller {
+  id: number;
+  is_local: boolean;
+  last_alive_at: string;
+  name: string;
+  service_check_latency: number;
+  state: string;
+  version: string;
+}
+
+const poller = (id: number, name: string): Poller => ({
   id,
   is_local: id === 1,
   last_alive_at: '2026-10-05T10:00:00+00:00',
