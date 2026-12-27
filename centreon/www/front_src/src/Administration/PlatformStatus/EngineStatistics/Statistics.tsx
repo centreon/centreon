@@ -7,7 +7,7 @@ import LoadFailure from '../components/LoadFailure';
 import Message from '../components/Message';
 import EngineChartCard from './Charts/EngineChartCard';
 import type { useEngineStatistics } from './hooks/useEngineStatistics';
-import type { ChartName, Period } from './models';
+import type { Period } from './models';
 import Summary from './Summary/Summary';
 import {
   labelNoMeasure,
@@ -18,8 +18,6 @@ import {
 
 interface Props extends ReturnType<typeof useEngineStatistics> {
   period: Period;
-  // the only charts to show, all of them when left out
-  shownCharts?: Array<ChartName>;
   zoom: (interval: Interval) => void;
 }
 
@@ -32,7 +30,6 @@ const Statistics = ({
   isNotFound,
   period,
   refetch,
-  shownCharts,
   zoom
 }: Props): ReactElement => {
   const { t } = useTranslation();
@@ -60,15 +57,11 @@ const Statistics = ({
     return <Message message={t(labelNoMeasureOverPeriod)} />;
   }
 
-  const charts = data.charts.filter(
-    ({ name }) => shownCharts?.includes(name) ?? true
-  );
-
   return (
     <>
       <Summary statistics={data} />
       <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-2">
-        {charts.map((chart) => (
+        {data.charts.map((chart) => (
           <EngineChartCard
             chart={chart}
             isLoading={isFetching}

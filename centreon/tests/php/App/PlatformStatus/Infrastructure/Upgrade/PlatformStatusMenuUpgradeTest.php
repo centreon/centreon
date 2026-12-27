@@ -65,22 +65,23 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
     public function testTheUpgradeGivesTheMenuTheRowsOfAFreshInstallAndASecondRunChangesNothing(int $page, string $name, string $url): void
     {
         foreach ([$page, self::PARENT_PAGE] as $legacyPage) {
-            $this->connection->update('topology', ['topology_url' => self::LEGACY_URL, 'topology_url_opt' => '&o=x', 'is_react' => '0', 'topology_show' => '0'], ['topology_page' => $legacyPage]);
+            $this->connection->update('topology', ['topology_url' => self::LEGACY_URL, 'topology_url_opt' => '&o=x', 'is_react' => '0', 'topology_show' => '1'], ['topology_page' => $legacyPage]);
         }
         $before = $this->menu($page);
         $parentBefore = $this->menu(self::PARENT_PAGE);
 
         for ($run = 0; $run < 2; $run++) {
             $this->declaredClosure('switchPageToReact')($page, $url, self::PARENT_LABEL . " > {$name}");
+            $this->declaredClosure('hideMenu')($page, self::PARENT_LABEL . " > {$name}");
             $this->declaredClosure('clearMenuUrl')(self::PARENT_PAGE, self::PARENT_LABEL);
 
-            // the same rows, so the menu access rights still apply, hidden as the platform chose
-            self::assertSame([...$before, 'topology_url' => $url, 'topology_url_opt' => null, 'is_react' => '1'], $this->menu($page));
+            // the same rows, so the menu access rights still apply
+            self::assertSame([...$before, 'topology_url' => $url, 'topology_url_opt' => null, 'is_react' => '1', 'topology_show' => '0'], $this->menu($page));
             self::assertSame([...$parentBefore, 'topology_url' => null, 'topology_url_opt' => null], $this->menu(self::PARENT_PAGE));
         }
 
         $installed = $this->freshInstallRow($page);
-        self::assertSame([$name, $url, '1', '1'], [$installed['topology_name'], $installed['topology_url'], $installed['is_react'], $installed['topology_show']]);
+        self::assertSame([$name, $url, '1', '0'], [$installed['topology_name'], $installed['topology_url'], $installed['is_react'], $installed['topology_show']]);
         self::assertNull($this->freshInstallRow(self::PARENT_PAGE)['topology_url']);
     }
 
@@ -100,6 +101,36 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
         self::assertSame([...$added, 'topology_show' => '0'], $this->menu(50504));
         self::assertEquals(1, $this->connection->fetchOne('SELECT COUNT(*) FROM topology WHERE topology_page = 50504'));
         self::assertStringContainsString("pollerPerformance: '" . $installed['topology_url'] . "'", (string) file_get_contents(self::ROUTE_MAP));
+    }
+
+    public function testTheUpgradeGrantsPollerPerformanceToWhoSeesBothPagesOnly(): void
+    {
+        $this->connection->delete('topology', ['topology_page' => 50504]);
+        $this->declaredClosure('addPollerPerformanceMenu')();
+
+        $grant = function (string $name, array $rights): int {
+            $this->connection->insert('acl_topology', ['acl_topo_name' => $name, 'acl_topo_activate' => '1']);
+            $accessId = (int) $this->connection->lastInsertId();
+            foreach ($rights as $page => $right) {
+                $this->connection->insert('acl_topology_relations', ['topology_topology_id' => $this->menu($page)['topology_id'], 'acl_topo_id' => $accessId, 'access_right' => $right]);
+            }
+
+            return $accessId;
+        };
+        $both = $grant('both', [50501 => 1, 50502 => 1]);
+        $brokerOnly = $grant('broker-only', [50501 => 1]);
+        $oneRefused = $grant('one-refused', [50501 => 1, 50502 => 0]);
+
+        $this->declaredClosure('grantPollerPerformance')();
+        $this->declaredClosure('grantPollerPerformance')();
+
+        self::assertEquals([1, 0, 0], array_map(
+            fn (int $id): mixed => $this->connection->fetchOne(
+                'SELECT COUNT(*) FROM acl_topology_relations WHERE acl_topo_id = ? AND topology_topology_id = ? AND access_right = 1',
+                [$id, $this->menu(50504)['topology_id']],
+            ),
+            [$both, $brokerOnly, $oneRefused],
+        ));
     }
 
     public function testAContactThatOpenedOnTheMenuWithoutUrlOpensOnThePage(): void
@@ -125,11 +156,13 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
 
         $calls = [
             '$addPollerPerformanceMenu();',
+            '$grantPollerPerformance();',
             "\$clearMenuUrl(505, '" . self::PARENT_LABEL . "');",
             "\$moveDefaultPage(505, 50501, '" . self::PARENT_LABEL . "');",
         ];
         foreach (self::providePages() as [$page, $name, $url]) {
             $calls[] = "\$switchPageToReact({$page}, '{$url}', '" . self::PARENT_LABEL . " > {$name}');";
+            $calls[] = "\$hideMenu({$page}, '" . self::PARENT_LABEL . " > {$name}');";
         }
         foreach ($calls as $call) {
             self::assertMatchesRegularExpression('/^\s+' . preg_quote($call, '/') . '$/m', $script);

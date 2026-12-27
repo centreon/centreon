@@ -11,7 +11,6 @@ import { labelPollerNotFound } from '../../BrokerStatistics/translatedLabels';
 import Message from '../../components/Message';
 import SeeAlso from '../../components/SeeAlso';
 import type { useEngineStatistics } from '../../EngineStatistics/hooks/useEngineStatistics';
-import type { ChartName } from '../../EngineStatistics/models';
 import PeriodPicker from '../../EngineStatistics/Period/PeriodPicker';
 import type { usePeriod } from '../../EngineStatistics/Period/usePeriod';
 import EngineStatistics from '../../EngineStatistics/Statistics';
@@ -47,15 +46,7 @@ const tabLabels: Record<PanelTab, string> = {
   engine: labelEngineActivity
 };
 
-// what tells first that an engine does not keep up
-const mainCharts: Array<ChartName> = [
-  'host_check_latency',
-  'service_check_latency',
-  'hosts_checked',
-  'services_checked'
-];
-
-// The main figures of a poller, beside the map it was picked on.
+// All the figures of a poller, beside the map it was picked on.
 const PollerPanel = ({
   broker,
   close,
@@ -78,12 +69,7 @@ const PollerPanel = ({
     tab === 'engine' ? (
       <>
         <PeriodPicker {...picker} />
-        <EngineStatistics
-          {...engine}
-          period={period}
-          shownCharts={mainCharts}
-          zoom={zoom}
-        />
+        <EngineStatistics {...engine} period={period} zoom={zoom} />
       </>
     ) : (
       <>

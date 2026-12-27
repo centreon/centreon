@@ -175,10 +175,10 @@ describe('Administration > Platform Status > Poller Performance: ', () => {
     expect(
       await within(panel).findByRole('region', { name: labelHostCheckLatency })
     ).toBeVisible();
-    // the main ones only
+    // down to the last one, as in the full view
     expect(
-      within(panel).queryByRole('region', { name: labelCommandBuffer })
-    ).toBeNull();
+      within(panel).getByRole('region', { name: labelCommandBuffer })
+    ).toBeInTheDocument();
     // nothing it does not show is loaded
     expect(getRequestCalls('getBroker')).toHaveLength(0);
     // the map stays there, on this poller

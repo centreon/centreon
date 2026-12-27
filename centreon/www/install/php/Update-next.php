@@ -189,6 +189,56 @@ $addPollerPerformanceMenu = function () use ($pearDB, &$errorMessage, $version):
 };
 
 /**
+ * Hides a menu entry whose page now opens from another one. The row stays: it carries the access rights to the page.
+ * Idempotent.
+ */
+$hideMenu = function (int $page, string $label) use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = "Unable to hide the {$label} menu";
+    LoggerUpgrade::create()->info($version, "Hiding the {$label} menu");
+
+    $pearDB->update(
+        $pearDB->createQueryBuilder()
+            ->update('topology')
+            ->set('topology_show', ':show')
+            ->where($pearDB->createExpressionBuilder()->equal('topology_page', ':page'))
+            ->getQuery(),
+        QueryParameters::create([QueryParameter::string('show', '0'), QueryParameter::int('page', $page)])
+    );
+};
+
+/**
+ * Grants the Poller Performance page to the menu accesses that give both the Broker and the Engine Statistics: it opens
+ * these pages, now hidden, and shows nothing more. Idempotent.
+ */
+$grantPollerPerformance = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to grant the Poller Performance menu';
+
+    $grantedCount = $pearDB->insert(
+        <<<'SQL'
+            INSERT INTO acl_topology_relations (topology_topology_id, acl_topo_id, access_right)
+            SELECT performance.topology_id, granted.acl_topo_id, 1
+            FROM topology performance
+            INNER JOIN (
+                SELECT relation.acl_topo_id
+                FROM acl_topology_relations relation
+                INNER JOIN topology ON topology.topology_id = relation.topology_topology_id
+                WHERE topology.topology_page IN (50501, 50502) AND relation.access_right IN (1, 2)
+                GROUP BY relation.acl_topo_id
+                HAVING COUNT(DISTINCT topology.topology_page) = 2
+            ) granted
+            WHERE performance.topology_page = 50504
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM acl_topology_relations existing
+                    WHERE existing.topology_topology_id = performance.topology_id
+                        AND existing.acl_topo_id = granted.acl_topo_id
+                )
+            SQL
+    );
+    LoggerUpgrade::create()->info($version, "Granted the Poller Performance menu to {$grantedCount} menu access(es)");
+};
+
+/**
  * Leaves a menu entry without a page of its own: it then opens the first page below it.
  */
 $clearMenuUrl = function (int $page, string $label) use ($pearDB, &$errorMessage, $version): void {
@@ -418,6 +468,9 @@ try {
     $switchPageToReact(50501, '/administration/platform-status/broker-statistics', 'Administration > Platform Status > Broker Statistics');
     $switchPageToReact(50502, '/administration/platform-status/engine-statistics', 'Administration > Platform Status > Engine Statistics');
     $addPollerPerformanceMenu();
+    $grantPollerPerformance();
+    $hideMenu(50501, 'Administration > Platform Status > Broker Statistics');
+    $hideMenu(50502, 'Administration > Platform Status > Engine Statistics');
     $clearMenuUrl(505, 'Administration > Platform Status');
     $moveDefaultPage(505, 50501, 'Administration > Platform Status');
     $decodeContactPagerAndAddressHtmlEntities();
