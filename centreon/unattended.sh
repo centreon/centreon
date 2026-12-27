@@ -1696,7 +1696,7 @@ function play_update_api () {
 
 	log "INFO" "Update Centreon using API"
 
-	local api_body message modules module widgets widget clear_line status status_message
+	local api_body message modules module widgets widget clear_line status status_message has_upgrade_available
 	local -a module_information widget_information
 	api_body=$(mktemp)
 
@@ -1710,16 +1710,20 @@ function play_update_api () {
 	[ -n "${token}" ] || error_and_exit "Unable to extract the API token from the login response"
 	log "DEBUG" "APIv2 token: ${token}"
 
-	# Trigger the centreon-web update. 204 = done; 404 is tolerated (returned when there is
-	# nothing to update on this version).
-	API_EXTRA_OK="404"
 	api_curl "Centreon Web update" "$api_body" \
 		"${central_ip}/centreon/api/latest/platform/updates" \
-		--request PATCH \
+		--request POST \
 		--header "X-AUTH-TOKEN: ${token}" \
 		--header 'Content-Type: application/json' \
 		--data '{"components":[{"name":"centreon-web"}]}'
-	API_EXTRA_OK=""
+
+	api_curl "Centreon installation status" "$api_body" \
+		"${central_ip}/centreon/api/latest/platform/installation/status" \
+		--request GET
+	has_upgrade_available=$(jq -r '.has_upgrade_available' "$api_body") || error_and_exit "Centreon Web update: could not parse the installation status response (response: $(head -c 400 "$api_body" 2>/dev/null | tr -d '\n'))"
+	if [ "${has_upgrade_available}" != "false" ]; then
+		error_and_exit "Centreon Web update did not complete: an upgrade is still available (has_upgrade_available=${has_upgrade_available})"
+	fi
 	log "INFO" "Centreon Web update completed"
 
 	# APIv1 login -> tokenv1
