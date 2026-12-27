@@ -25,6 +25,7 @@ namespace CentreonModule\Infrastructure\Service;
 
 use CentreonModule\Infrastructure\Entity\Module;
 use CentreonModule\Infrastructure\Source\ModuleSource;
+use CentreonModule\Infrastructure\Source\WidgetSource;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
@@ -165,27 +166,65 @@ class CentreonModuleServiceTest extends TestCase
         $this->assertSame([], $this->service($this->createMock(ModuleSource::class))->updateAll('unknown'));
     }
 
-    private function service(ModuleSource $source): CentreonModuleService
+    public function testUpdateInternalWidgetsAttemptsEveryInternalWidgetThenReturnsTheFailures(): void
     {
-        return new class (new \Pimple\Psr11\Container(new \Pimple\Container()), $source) extends CentreonModuleService {
-            public function __construct(ContainerInterface $services, private readonly ModuleSource $moduleSource)
-            {
+        $source = $this->createMock(WidgetSource::class);
+        $source->expects($this->once())->method('getList')->with(null, true, null)->willReturn([
+            $this->module('grid-map', updated: true, internal: true),
+            $this->module('third-party', updated: false),
+            $this->module('single-metric', updated: true, internal: true),
+        ]);
+        $updatedWidgets = [];
+        $source->method('update')->willReturnCallback(function (string $id) use (&$updatedWidgets): Module {
+            if ($id === 'grid-map') {
+                throw new \Exception('Unknown type : compare found in configuration file');
+            }
+            $updatedWidgets[] = $id;
+
+            return $this->module($id, updated: true, internal: true);
+        });
+
+        $failures = $this->service($source, WidgetSource::TYPE)->updateInternalWidgets();
+
+        $this->assertSame(['grid-map: Unknown type : compare found in configuration file'], $failures);
+        $this->assertSame(['single-metric'], $updatedWidgets, 'A failing widget does not stop the others, and only internal ones are updated');
+    }
+
+    public function testUpdateInternalWidgetsReturnsNoFailureWhenEveryWidgetIsUpdated(): void
+    {
+        $source = $this->createMock(WidgetSource::class);
+        $source->method('getList')->willReturn([$this->module('grid-map', updated: true, internal: true)]);
+        $source->expects($this->once())->method('update')->with('grid-map')->willReturn($this->module('grid-map', updated: true, internal: true));
+
+        $this->assertSame([], $this->service($source, WidgetSource::TYPE)->updateInternalWidgets());
+    }
+
+    private function service(ModuleSource|WidgetSource $source, string $type = ModuleSource::TYPE): CentreonModuleService
+    {
+        return new class (new \Pimple\Psr11\Container(new \Pimple\Container()), $source, $type) extends CentreonModuleService {
+            public function __construct(
+                ContainerInterface $services,
+                private readonly ModuleSource|WidgetSource $source,
+                private readonly string $type,
+            ) {
                 parent::__construct($services);
             }
 
             protected function initSources(ContainerInterface $services): void
             {
-                $this->sources = [ModuleSource::TYPE => $this->moduleSource];
+                $this->sources = [$this->type => $this->source];
             }
         };
     }
 
-    private function module(string $id, bool $updated): Module
+    private function module(string $id, bool $updated, bool $internal = false): Module
     {
         $module = new Module();
         $module->setId($id);
         $module->setInstalled(true);
         $module->setUpdated($updated);
+        $module->setName($id);
+        $module->setInternal($internal);
 
         return $module;
     }
