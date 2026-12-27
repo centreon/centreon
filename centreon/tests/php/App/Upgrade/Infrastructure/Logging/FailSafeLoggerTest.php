@@ -21,9 +21,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Upgrade\Infrastructure\Log;
+namespace Tests\App\Upgrade\Infrastructure\Logging;
 
-use App\Upgrade\Infrastructure\Log\FailSafeLogger;
+use App\Upgrade\Infrastructure\Logging\FailSafeLogger;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 use Tests\App\Upgrade\Infrastructure\Double\UnwritableLogger;
@@ -77,5 +77,17 @@ final class FailSafeLoggerTest extends TestCase
         );
         self::assertStringContainsString('LogicException: Migration failed in ' . __FILE__, $errorLog);
         self::assertStringContainsString('Next', $errorLog);
+    }
+
+    public function testKeepsTheLineWhenAContextValueCannotBeEncoded(): void
+    {
+        $channel = new UnwritableLogger(new \UnexpectedValueException('Permission denied'));
+
+        (new FailSafeLogger($channel))->error('Step failed', ['step' => "\xB1", 'version' => '26.12.0']);
+
+        self::assertStringContainsString(
+            'Upgrade log unavailable (Permission denied): [error] Step failed {"step":null,"version":"26.12.0"}',
+            (string) file_get_contents($this->errorLog),
+        );
     }
 }
