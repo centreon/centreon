@@ -57,11 +57,10 @@ const BrokerMap = ({
   const isMotionReduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const { pollers } = performance;
   const { links, nodes } = useMemo(
     () =>
       simplify({
-        detailedPollerIds: pollers
+        detailedPollerIds: performance.pollers
           .filter(({ id, isLocal }) => isLocal || id === detailedPollerId)
           .map(({ id }) => id),
         links: allLinks,
@@ -226,7 +225,9 @@ const BrokerMap = ({
                   key={node.id}
                   node={node}
                   openGroup={openGroup}
-                  poller={pollers.find(({ id }) => id === node.pollerId)}
+                  poller={performance.pollers.find(
+                    ({ id }) => id === node.pollerId
+                  )}
                   position={positions[node.id]}
                   selectPoller={
                     selectPoller &&

@@ -279,9 +279,9 @@ $clearMenuUrl = function (int $page, string $label) use ($pearDB, &$errorMessage
 
 /**
  * Opens Poller Performance for the contacts that opened on Platform Status or on one of the pages now hidden, when they
- * have access to it, by themselves or through their templates. The templates move whatever their access, as their
- * contacts inherit the page. Platform Status has no URL anymore: a contact left on it could not log in, so it has no
- * default page left. A contact left on a hidden page keeps it.
+ * have access to it, by themselves or through their templates. The others keep the hidden page, which still opens.
+ * Platform Status has no URL anymore, and a contact left on it could not log in: it has no default page left. A template
+ * moves off Platform Status whatever its access, as its contacts inherit the page.
  */
 $moveDefaultPages = function () use ($pearDB, &$errorMessage, $version): void {
     $errorMessage = 'Unable to move the default page of the contacts that open on Platform Status';
@@ -313,7 +313,7 @@ $moveDefaultPages = function () use ($pearDB, &$errorMessage, $version): void {
     /** @var list<array{contact_id: int|string, is_moved: int|string}> $contacts */
     $contacts = $pearDB->fetchAllAssociative(
         <<<'SQL'
-            SELECT contact_id, (contact_admin = '1' OR contact_register = 0) AS is_moved
+            SELECT contact_id, (contact_admin = '1' OR (contact_register = 0 AND default_page = 505)) AS is_moved
             FROM contact
             WHERE default_page IN (505, 50501, 50502)
             SQL

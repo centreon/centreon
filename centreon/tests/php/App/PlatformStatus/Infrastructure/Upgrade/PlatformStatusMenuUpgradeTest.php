@@ -177,6 +177,7 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
             $direct => 50504,
             $contact('through-template', self::PARENT_PAGE, templateId: $middleTemplate) => 50504,
             $contact('template', self::PARENT_PAGE, isContact: 0) => 50504,
+            $contact('template-on-hidden-page', 50501, isContact: 0) => 50501,
             $disabledGroup => null,
             $disabledAccess => null,
             $refused => null,

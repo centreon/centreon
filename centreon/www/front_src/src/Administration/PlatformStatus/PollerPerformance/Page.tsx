@@ -54,22 +54,24 @@ const Page = (): ReactElement => {
   });
   const broker = useBrokerStatistics(isBrokerShown ? pollerId : null);
   const { isBeside, ref, resize, width } = usePanelWidth();
-  const wasFullView = useRef(isFullView);
-
-  // what had the focus may be gone with the full view
-  useEffect(() => {
-    const isFocusLost = document.activeElement === document.body;
-    if (wasFullView.current && !isFullView && isFocusLost) {
-      ref.current?.focus();
-    }
-    wasFullView.current = isFullView;
-  }, [isFullView, ref]);
-
   const isPanelOpen =
     (pollerId !== null || destination !== null) &&
     !isFullView &&
     !!data &&
     data.pollers.length > 0;
+  const shownDetail = useRef({ isFullView, isPanelOpen });
+
+  // what had the focus may be gone with the full view or the panel
+  useEffect(() => {
+    const { current: before } = shownDetail;
+    const isClosed =
+      (before.isFullView && !isFullView) ||
+      (before.isPanelOpen && !isPanelOpen);
+    if (isClosed && document.activeElement === document.body) {
+      ref.current?.focus();
+    }
+    shownDetail.current = { isFullView, isPanelOpen };
+  }, [isFullView, isPanelOpen, ref]);
 
   // the page may have been open for long
   const pickPoller = (id: number, newTab?: PanelTab): void => {

@@ -212,6 +212,53 @@ describe('Poller Performance of a large platform: ', () => {
     });
     expect(within(list).getByText('1-25 of 35')).toBeVisible();
     expect(list).toHaveFocus();
+
+    // what opened it is gone with the full view
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(list).not.toBeInTheDocument());
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('keeps the remote servers apart in the full view of the central', async () => {
+    const directIds = Array.from({ length: 12 }, (_, index) => 901 + index);
+    const [sample] = largePlatform.pollers.slice(-1);
+    initialize({
+      query: '?poller=1&view=full',
+      response: {
+        ...largePlatform,
+        links: [
+          ...largePlatform.links,
+          ...directIds.map((id) => ({
+            ...largePlatform.links[0],
+            name: `module-${id}`,
+            source: `module-${id}`,
+            target: 'master-1'
+          }))
+        ],
+        nodes: [
+          ...largePlatform.nodes,
+          ...directIds.map((id) => ({
+            id: `module-${id}`,
+            is_outdated: false,
+            kind: 'engine',
+            name: `module-${id}`,
+            poller_id: id
+          }))
+        ],
+        pollers: [
+          ...largePlatform.pollers,
+          ...directIds.map((id) => ({ ...sample, id, name: `Poller ${id}` }))
+        ]
+      }
+    });
+
+    const map = await getMap();
+    await within(map).findByRole('button', {
+      name: 'Show the list: 12 pollers (Central)'
+    });
+    expect(
+      getCards(map).filter((name) => /Remote \d/.test(name ?? ''))
+    ).toHaveLength(6);
   });
 
   it('does not take a poller that never connected for a failed connection', async () => {

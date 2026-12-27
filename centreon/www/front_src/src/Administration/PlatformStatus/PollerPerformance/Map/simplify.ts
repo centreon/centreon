@@ -181,7 +181,8 @@ export const simplify = ({
       .filter((poller) => hasProblem(performance, poller))
       .map(({ id }) => id)
   );
-  const receivers = new Set(cardLinks.map(({ target }) => target));
+  const destinations = getDestinations(performance);
+  const receiverIds = new Set([...destinations.values()].flat());
   const cards = Object.values(nodesByPoller).flatMap(
     (own): Array<ShownNode> => {
       const pollerId = own?.[0].pollerId ?? null;
@@ -200,7 +201,7 @@ export const simplify = ({
           hasProblem: problemIds.has(poller.id),
           id,
           isOutdated: own.some(({ isOutdated }) => isOutdated),
-          kind: receivers.has(id) ? 'remote' : 'engine',
+          kind: receiverIds.has(String(poller.id)) ? 'remote' : 'engine',
           name: own.length === 1 ? own[0].name : poller.name,
           pollerId: poller.id
         }
@@ -208,7 +209,6 @@ export const simplify = ({
     }
   );
 
-  const destinations = getDestinations(performance);
   const siblings = groupBy(
     ({ pollerId }) => toDestination(destinations.get(pollerId ?? 0)),
     cards.filter(
