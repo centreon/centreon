@@ -34,7 +34,7 @@ export interface PollerRow extends Poller {
 
 export interface Filters {
   name: string;
-  'poller.id': Array<SelectEntry>;
+  poller_id: Array<SelectEntry>;
   type: Array<SelectEntry>;
 }
 
@@ -123,11 +123,12 @@ export interface AgentConfigurationForm {
 }
 
 export interface AgentConfigurationAPI {
-  configuration: TelegrafConfigurationAPI | CMAConfigurationAPI;
+  // The parameters given tell the type of the agent.
+  centreon_agent?: CMAConfigurationAPI;
   connection_mode: ConnectionMode;
   name: string;
   poller_ids: Array<number>;
-  type?: AgentType;
+  telegraf?: TelegrafConfigurationAPI;
 }
 
 export interface InstallationCommand {

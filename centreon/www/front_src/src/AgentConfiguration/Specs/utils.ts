@@ -41,7 +41,18 @@ export const agents = agentsWithoutCentral.map((agent) => {
   return agent;
 });
 
-export const getListingResponse = (
+export const getAgentsResponse = (
+  member: Array<object>,
+  totalItems = member.length
+): object => ({
+  '@context': '/centreon/api/contexts/AgentConfiguration',
+  '@id': '/centreon/api/configuration/agent-configurations',
+  '@type': 'Collection',
+  member,
+  totalItems
+});
+
+const getListingResponse = (
   result: Array<object>,
   total = result.length
 ): object => ({
@@ -66,7 +77,11 @@ export const tokensResponse = getListingResponse([
 ]);
 
 export const telegrafAgent = {
-  configuration: {
+  connection_mode: 'secure',
+  id: 1,
+  name: 'agent',
+  pollers: twoPollers,
+  telegraf: {
     conf_certificate: '/sub/test.crt',
     conf_private_key: 'test.key',
     conf_server_port: 9090,
@@ -74,15 +89,11 @@ export const telegrafAgent = {
     otel_private_key: 'test.key',
     otel_public_certificate: 'test.cer'
   },
-  connection_mode: 'secure',
-  id: 1,
-  name: 'agent',
-  pollers: twoPollers,
   type: 'telegraf'
 };
 
 export const cmaAgent = {
-  configuration: {
+  centreon_agent: {
     agent_initiated: true,
     create_host_auto: true,
     hosts: [
@@ -96,7 +107,6 @@ export const cmaAgent = {
         token: { creator_id: 1, name: 'token 2' }
       }
     ],
-    otel_ca_certificate: null,
     otel_private_key: 'private.key',
     otel_public_certificate: 'public.crt',
     poller_initiated: true,

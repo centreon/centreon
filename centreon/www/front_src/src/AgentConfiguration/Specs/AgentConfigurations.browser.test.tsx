@@ -1,6 +1,7 @@
 import { getRequestCalls, waitForRequest } from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { omit } from 'ramda';
 
 import { panelDataTestIds } from '../../Configuration/ConfigurationBase/Panel/dataTestIds';
 import {
@@ -42,10 +43,13 @@ const initializeListing = async (
   return request.url.searchParams;
 };
 
-const getSentSearch = async (): Promise<unknown> => {
+const getSentFilters = async (): Promise<object> => {
   const { request } = await waitForRequest('@getAgentConfigurations');
 
-  return JSON.parse(request.url.searchParams.get('search') ?? '{}');
+  return omit(
+    ['itemsPerPage', 'page', 'sort[name]'],
+    Object.fromEntries(request.url.searchParams)
+  );
 };
 
 const openFilters = async (): Promise<HTMLElement> => {
@@ -112,10 +116,9 @@ describe('Agent configurations', () => {
     const parameters = await initializeListing();
 
     expect(Object.fromEntries(parameters)).toEqual({
-      limit: '10',
+      itemsPerPage: '10',
       page: '1',
-      search: '{"$and":[]}',
-      sort_by: '{"name":"asc"}'
+      'sort[name]': 'asc'
     });
 
     [
@@ -143,13 +146,13 @@ describe('Agent configurations', () => {
   it('sends a request when a column sort is clicked', async () => {
     const parameters = await initializeListing();
 
-    expect(parameters.get('sort_by')).toBe('{"name":"asc"}');
+    expect(parameters.get('sort[name]')).toBe('asc');
 
     await userEvent.click(screen.getByText(labelName));
 
     const { request } = await waitForRequest('@getAgentConfigurations');
 
-    expect(request.url.searchParams.get('sort_by')).toBe('{"name":"desc"}');
+    expect(request.url.searchParams.get('sort[name]')).toBe('desc');
   });
 
   it('sends a listing request with the search bar content when after a delay', async () => {
@@ -157,9 +160,7 @@ describe('Agent configurations', () => {
 
     await userEvent.type(screen.getByPlaceholderText(labelSearch), 'My agent');
 
-    expect(await getSentSearch()).toEqual({
-      $and: [{ $or: [{ name: { $rg: 'My agent' } }] }]
-    });
+    expect(await getSentFilters()).toEqual({ 'name[lk]': 'My agent' });
   });
 
   it('sends a listing request when the filters are updated and search button clicked', async () => {
@@ -172,12 +173,10 @@ describe('Agent configurations', () => {
     await userEvent.type(getNameFilter(panel), 'My agent');
     await userEvent.click(screen.getByTestId(labelSearch));
 
-    expect(await getSentSearch()).toEqual({
-      $and: expect.arrayContaining([
-        { $or: [{ name: { $rg: 'My agent' } }] },
-        { $or: [{ type: { $in: ['telegraf'] } }] },
-        { $or: [{ 'poller.id': { $in: [6] } }] }
-      ])
+    expect(await getSentFilters()).toEqual({
+      'name[lk]': 'My agent',
+      'poller_id[]': '6',
+      'type[]': 'telegraf'
     });
   });
 
@@ -220,11 +219,11 @@ describe('Agent configurations', () => {
     await pickFilter(panel, labelPoller, 'poller6');
     await userEvent.type(getNameFilter(panel), 'My agent');
     await userEvent.click(screen.getByTestId(labelSearch));
-    await getSentSearch();
+    await getSentFilters();
 
     await userEvent.click(screen.getByTestId(labelClear));
 
-    expect(await getSentSearch()).toEqual({ $and: [] });
+    expect(await getSentFilters()).toEqual({});
     expect(getNameFilter(panel)).toHaveValue('');
     expect(within(panel).queryByText('poller6')).not.toBeInTheDocument();
     expect(within(panel).queryByText(labelTelegraf)).not.toBeInTheDocument();

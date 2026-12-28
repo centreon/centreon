@@ -13,6 +13,7 @@ import {
   getAgentConfigurationFormDecoder
 } from './api/decoders';
 import {
+  agentConfigurationsBaseEndpoint,
   agentConfigurationsEndpoint,
   getAgentConfigurationEndpoint,
   getPollersEndpoint
@@ -27,6 +28,9 @@ interface UseAgentConfigurationsState {
 
 const getApi = (t: TFunction): APIType => ({
   adapter: adaptFormToAPI as APIType['adapter'],
+  apiFormat: 'JSON-LD',
+  baseEndpoint: agentConfigurationsBaseEndpoint,
+  conflictField: 'name',
   decoders: {
     getAll: agentConfigurationsListingDecoder,
     getOne: getAgentConfigurationFormDecoder(t)
@@ -37,7 +41,8 @@ const getApi = (t: TFunction): APIType => ({
     getAll: agentConfigurationsEndpoint,
     getOne: getAgentConfigurationEndpoint,
     update: getAgentConfigurationEndpoint
-  }
+  },
+  writeBaseEndpoint: agentConfigurationsBaseEndpoint
 });
 
 export const useAgentConfigurations = (): UseAgentConfigurationsState => {
@@ -59,7 +64,7 @@ export const useAgentConfigurations = (): UseAgentConfigurationsState => {
         options: getAgentTypes(t)
       },
       {
-        fieldName: 'poller.id',
+        fieldName: 'poller_id',
         fieldType: FieldType.MultiConnectedAutocomplete,
         getEndpoint: getPollersEndpoint as never,
         name: t(labelPoller)

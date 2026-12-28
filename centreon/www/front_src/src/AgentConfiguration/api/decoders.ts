@@ -17,6 +17,11 @@ import {
   TelegrafConfiguration
 } from '../models';
 
+// A field without a value is left out of the response.
+const nullableStringDecoder = JsonDecoder.optional(
+  JsonDecoder.nullable(JsonDecoder.string)
+).map((value) => value ?? null);
+
 const pollerDecoder = JsonDecoder.object<Poller>(
   {
     id: JsonDecoder.number,
@@ -32,6 +37,7 @@ const pollerDecoder = JsonDecoder.object<Poller>(
 const pollersDecoder = JsonDecoder.array(pollerDecoder, 'pollers');
 
 export const agentConfigurationsListingDecoder = buildListingDecoder({
+  apiFormat: 'JSON-LD',
   entityDecoder: JsonDecoder.object<AgentConfigurationListing>(
     {
       id: JsonDecoder.number,
@@ -53,12 +59,12 @@ export const agentConfigurationsListingDecoder = buildListingDecoder({
 
 const telegrafConfigurationDecoder = JsonDecoder.object<TelegrafConfiguration>(
   {
-    confCertificate: JsonDecoder.nullable(JsonDecoder.string),
-    confPrivateKey: JsonDecoder.nullable(JsonDecoder.string),
+    confCertificate: nullableStringDecoder,
+    confPrivateKey: nullableStringDecoder,
     confServerPort: JsonDecoder.number,
-    otelCaCertificate: JsonDecoder.nullable(JsonDecoder.string),
-    otelPrivateKey: JsonDecoder.nullable(JsonDecoder.string),
-    otelPublicCertificate: JsonDecoder.nullable(JsonDecoder.string)
+    otelCaCertificate: nullableStringDecoder,
+    otelPrivateKey: nullableStringDecoder,
+    otelPublicCertificate: nullableStringDecoder
   },
   'Telegraf configuration',
   {
@@ -106,8 +112,8 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
           name: JsonDecoder.optional(
             JsonDecoder.string
           ) as JsonDecoder.Decoder<string>,
-          pollerCaCertificate: JsonDecoder.nullable(JsonDecoder.string),
-          pollerCaName: JsonDecoder.nullable(JsonDecoder.string),
+          pollerCaCertificate: nullableStringDecoder,
+          pollerCaName: nullableStringDecoder,
           port: JsonDecoder.number,
           token: JsonDecoder.optional(
             JsonDecoder.nullable(tokenReferenceDecoder)
@@ -121,9 +127,9 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
       ),
       'Host configurations'
     ),
-    otelCaCertificate: JsonDecoder.nullable(JsonDecoder.string),
-    otelPrivateKey: JsonDecoder.nullable(JsonDecoder.string),
-    otelPublicCertificate: JsonDecoder.nullable(JsonDecoder.string),
+    otelCaCertificate: nullableStringDecoder,
+    otelPrivateKey: nullableStringDecoder,
+    otelPublicCertificate: nullableStringDecoder,
     pollerInitiated: JsonDecoder.boolean,
     port: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.number)),
     tokens: JsonDecoder.optional(
@@ -141,12 +147,15 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
   }
 );
 
-const agentConfigurationDecoder = JsonDecoder.object<AgentConfiguration>(
+interface AgentConfigurationDetail
+  extends Omit<AgentConfiguration, 'configuration'> {
+  centreonAgent?: CMAConfiguration;
+  telegraf?: TelegrafConfiguration;
+}
+
+const agentConfigurationDecoder = JsonDecoder.object<AgentConfigurationDetail>(
   {
-    configuration: JsonDecoder.oneOf<TelegrafConfiguration | CMAConfiguration>(
-      [telegrafConfigurationDecoder, cmaConfigurationDecoder],
-      'Agent configuration configuration'
-    ),
+    centreonAgent: JsonDecoder.optional(cmaConfigurationDecoder),
     connectionMode: JsonDecoder.enumeration<ConnectionMode>(
       ConnectionMode,
       'Connection mode'
@@ -154,12 +163,21 @@ const agentConfigurationDecoder = JsonDecoder.object<AgentConfiguration>(
     id: JsonDecoder.number,
     name: JsonDecoder.string,
     pollers: pollersDecoder,
+    telegraf: JsonDecoder.optional(telegrafConfigurationDecoder),
     type: JsonDecoder.enumeration<AgentType>(AgentType, 'Agent type')
   },
   'Agent configuration',
   {
+    centreonAgent: 'centreon_agent',
     connectionMode: 'connection_mode'
   }
+).map(
+  ({ centreonAgent, telegraf, ...agentConfiguration }): AgentConfiguration => ({
+    ...agentConfiguration,
+    configuration: (telegraf ?? centreonAgent) as
+      | TelegrafConfiguration
+      | CMAConfiguration
+  })
 );
 
 export const installationCommandDecoder =

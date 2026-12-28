@@ -28,7 +28,7 @@ import AgentConfigurationPage from '../Page';
 import {
   agents,
   cmaAgent,
-  getListingResponse,
+  getAgentsResponse,
   hostsResponse,
   installationCommandResponse,
   pollersResponse,
@@ -54,16 +54,16 @@ const mockRequests = ({
   interceptAPIRequest({
     alias: 'getAgentConfigurations',
     method: Method.GET,
-    path: `**${agentConfigurationsEndpoint}?**`,
+    path: `**/api${agentConfigurationsEndpoint}?**`,
     response: isListingEmpty
-      ? getListingResponse([])
-      : getListingResponse(listing, 20)
+      ? getAgentsResponse([])
+      : getAgentsResponse(listing, 20)
   });
 
   interceptAPIRequest({
     alias: 'postAgentConfiguration',
     method: Method.POST,
-    path: `**${agentConfigurationsEndpoint}`,
+    path: `**/api${agentConfigurationsEndpoint}`,
     response: { id: 10 },
     statusCode: 201
   });
@@ -72,13 +72,13 @@ const mockRequests = ({
     interceptAPIRequest({
       alias: `getAgentConfiguration${agent.id}`,
       method: Method.GET,
-      path: `**${getAgentConfigurationEndpoint(agent)}`,
+      path: `**/api${getAgentConfigurationEndpoint(agent)}`,
       response: agent
     });
     interceptAPIRequest({
       alias: `putAgentConfiguration${agent.id}`,
       method: Method.PUT,
-      path: `**${getAgentConfigurationEndpoint(agent)}`,
+      path: `**/api${getAgentConfigurationEndpoint(agent)}`,
       response: {}
     });
   });
@@ -89,13 +89,13 @@ const mockRequests = ({
     interceptAPIRequest({
       alias: `deleteAgent${id}`,
       method: Method.DELETE,
-      path: `**${getAgentConfigurationEndpoint({ id })}`,
+      path: `**/api${getAgentConfigurationEndpoint({ id })}`,
       response: {}
     });
     interceptAPIRequest({
       alias: `deletePollerOfAgent${id}`,
       method: Method.DELETE,
-      path: `**${getPollerLinkEndpoint({ agentId: id, pollerId: 1 })}`,
+      path: `**/api${getPollerLinkEndpoint({ agentId: id, pollerId: 1 })}`,
       ...(refusesPollerRemoval
         ? {
             response: { code: 403, message: 'You cannot remove this poller' },

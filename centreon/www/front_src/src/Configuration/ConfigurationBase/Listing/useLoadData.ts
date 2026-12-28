@@ -170,6 +170,20 @@ const useLoadData = ({ filtersAtom, filtersAtomKey }): LoadDataState => {
           : [];
       });
 
+  const getMultiAutocompleteQueries = () =>
+    (configuration?.filtersConfiguration ?? [])
+      .filter(
+        ({ fieldType }) =>
+          equals(fieldType, FieldType.MultiAutocomplete) ||
+          equals(fieldType, FieldType.MultiConnectedAutocomplete)
+      )
+      .flatMap(({ fieldName }) =>
+        pluck('id', filters?.[fieldName as string] ?? []).map((id) => ({
+          name: `${fieldName}[]`,
+          value: id
+        }))
+      );
+
   const getTextQueries = () =>
     (configuration?.filtersConfiguration ?? [])
       .filter((filter) => equals(filter.fieldType, FieldType.Text))
@@ -199,6 +213,7 @@ const useLoadData = ({ filtersAtom, filtersAtomKey }): LoadDataState => {
       ...getTextQueries(),
       ...getStatusQueries(),
       ...getSingleConnectedAutocompleteQueries(),
+      ...getMultiAutocompleteQueries(),
       ...getCheckboxesQueries(),
       ...getCheckboxQueries()
     ];

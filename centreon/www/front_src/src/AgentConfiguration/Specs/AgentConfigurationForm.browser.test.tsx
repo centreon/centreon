@@ -171,10 +171,10 @@ const getSentBody = async (alias: string): Promise<unknown> => {
 };
 
 const updatedTelegrafAgent = {
-  configuration: telegrafAgent.configuration,
   connection_mode: 'secure',
   name: 'agent updated',
-  poller_ids: [1, 2]
+  poller_ids: [1, 2],
+  telegraf: telegrafAgent.telegraf
 };
 
 const openInstallationCommand = async (): Promise<void> => {
@@ -263,18 +263,17 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@postAgentConfiguration')).toEqual({
-      configuration: {
+      connection_mode: 'secure',
+      name: 'agent',
+      poller_ids: [1],
+      telegraf: {
         conf_certificate: 'test.cer',
         conf_private_key: '/sub/test.key',
         conf_server_port: 1234,
         otel_ca_certificate: null,
         otel_private_key: '/sub/test.key',
         otel_public_certificate: 'test.crt'
-      },
-      connection_mode: 'secure',
-      name: 'agent',
-      poller_ids: [1],
-      type: 'telegraf'
+      }
     });
     expect(
       await screen.findByText(labelAgentConfigurationCreated)
@@ -385,7 +384,7 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@postAgentConfiguration')).toEqual({
-      configuration: {
+      centreon_agent: {
         agent_initiated: true,
         create_host_auto: false,
         hosts: [],
@@ -398,8 +397,7 @@ describe('Agent configurations modal', () => {
       },
       connection_mode: 'secure',
       name: 'My agent',
-      poller_ids: [1],
-      type: 'centreon-agent'
+      poller_ids: [1]
     });
   });
 
@@ -469,7 +467,7 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@postAgentConfiguration')).toEqual({
-      configuration: {
+      centreon_agent: {
         agent_initiated: true,
         create_host_auto: false,
         hosts: [
@@ -491,8 +489,7 @@ describe('Agent configurations modal', () => {
       },
       connection_mode: 'secure',
       name: 'My agent',
-      poller_ids: [1],
-      type: 'centreon-agent'
+      poller_ids: [1]
     });
     expect(
       await screen.findByText(labelAgentConfigurationCreated)
@@ -536,18 +533,17 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@postAgentConfiguration')).toEqual({
-      configuration: {
+      connection_mode: 'no-tls',
+      name: 'My agent',
+      poller_ids: [1],
+      telegraf: {
         conf_certificate: null,
         conf_private_key: null,
         conf_server_port: 1234,
         otel_ca_certificate: null,
         otel_private_key: null,
         otel_public_certificate: null
-      },
-      connection_mode: 'no-tls',
-      name: 'My agent',
-      poller_ids: [1],
-      type: 'telegraf'
+      }
     });
     expect(
       await screen.findByText(labelAgentConfigurationCreated)
@@ -575,7 +571,7 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@postAgentConfiguration')).toEqual({
-      configuration: {
+      centreon_agent: {
         agent_initiated: true,
         create_host_auto: false,
         hosts: [
@@ -597,8 +593,7 @@ describe('Agent configurations modal', () => {
       },
       connection_mode: 'no-tls',
       name: 'My agent',
-      poller_ids: [1],
-      type: 'centreon-agent'
+      poller_ids: [1]
     });
     expect(
       await screen.findByText(labelAgentConfigurationCreated)
@@ -623,18 +618,17 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@postAgentConfiguration')).toEqual({
-      configuration: {
+      connection_mode: 'insecure',
+      name: 'Insecure Agent',
+      poller_ids: [1],
+      telegraf: {
         conf_certificate: 'test.cer',
         conf_private_key: 'test.key',
         conf_server_port: 1234,
         otel_ca_certificate: 'ca.crt',
         otel_private_key: 'test.key',
         otel_public_certificate: 'test.crt'
-      },
-      connection_mode: 'insecure',
-      name: 'Insecure Agent',
-      poller_ids: [1],
-      type: 'telegraf'
+      }
     });
     expect(
       await screen.findByText(labelAgentConfigurationCreated)
@@ -677,7 +671,7 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@postAgentConfiguration')).toEqual({
-      configuration: {
+      centreon_agent: {
         agent_initiated: true,
         create_host_auto: false,
         hosts: [
@@ -699,8 +693,7 @@ describe('Agent configurations modal', () => {
       },
       connection_mode: 'insecure',
       name: 'My agent',
-      poller_ids: [1],
-      type: 'centreon-agent'
+      poller_ids: [1]
     });
     expect(
       await screen.findByText(labelAgentConfigurationCreated)
@@ -792,10 +785,11 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@putAgentConfiguration2')).toEqual({
-      configuration: {
-        ...cmaAgent.configuration,
+      centreon_agent: {
+        ...cmaAgent.centreon_agent,
         // The server names the hosts itself.
-        hosts: cmaAgent.configuration.hosts.map(omit(['name']))
+        hosts: cmaAgent.centreon_agent.hosts.map(omit(['name'])),
+        otel_ca_certificate: null
       },
       connection_mode: 'insecure',
       name: 'AC 2 renamed',
@@ -810,12 +804,23 @@ describe('Agent configurations modal', () => {
     await save();
 
     expect(await getSentBody('@putAgentConfiguration2')).toMatchObject({
-      configuration: {
+      centreon_agent: {
         agent_initiated: false,
         create_host_auto: false,
         port: null,
         tokens: []
       }
+    });
+  });
+
+  it('sends no host once the poller no longer connects to the agents', async () => {
+    await openAgent('AC 2', 2);
+
+    await enablePollerConnection();
+    await save();
+
+    expect(await getSentBody('@putAgentConfiguration2')).toMatchObject({
+      centreon_agent: { hosts: [], poller_initiated: false }
     });
   });
 

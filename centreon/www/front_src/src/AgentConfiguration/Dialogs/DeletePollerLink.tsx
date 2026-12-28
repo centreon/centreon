@@ -8,7 +8,10 @@ import { useAtom } from 'jotai';
 import type { ReactElement } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { getPollerLinkEndpoint } from '../api/endpoints';
+import {
+  agentConfigurationsBaseEndpoint,
+  getPollerLinkEndpoint
+} from '../api/endpoints';
 import { pollerLinkToDeleteAtom } from '../atoms';
 import {
   labelCancel,
@@ -27,6 +30,7 @@ const DeletePollerLink = (): ReactElement | null => {
     object,
     Parameters<typeof getPollerLinkEndpoint>[0]
   >({
+    baseEndpoint: agentConfigurationsBaseEndpoint,
     getEndpoint: getPollerLinkEndpoint,
     method: Method.DELETE,
     onSuccess: () => {

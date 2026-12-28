@@ -2,7 +2,7 @@ import type { Filters } from './models';
 
 export const filtersInitialValues: Filters = {
   name: '',
-  'poller.id': [],
+  poller_id: [],
   type: []
 };
 

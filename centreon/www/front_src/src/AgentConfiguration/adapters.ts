@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { equals, isNil, pick, pluck } from 'ramda';
+import { equals, pick, pluck } from 'ramda';
 
 import {
   type AgentConfiguration,
@@ -73,7 +73,10 @@ const getCMAPayload = (
   return {
     agent_initiated: agentInitiated,
     create_host_auto: agentInitiated && !!createHostAuto,
-    hosts: hosts.map((host) => getHostPayload(host, getCertificate)),
+    // The server checks what it is sent, even what it would not keep.
+    hosts: pollerInitiated
+      ? hosts.map((host) => getHostPayload(host, getCertificate))
+      : [],
     otel_ca_certificate: getCertificate(configuration.otelCaCertificate),
     otel_private_key: getCertificate(configuration.otelPrivateKey),
     otel_public_certificate: getCertificate(
@@ -88,7 +91,6 @@ const getCMAPayload = (
 export const adaptFormToAPI = ({
   configuration,
   connectionMode,
-  id,
   name,
   pollers,
   type
@@ -99,17 +101,22 @@ export const adaptFormToAPI = ({
     hasCertificates(connectionMode) ? certificate : null;
 
   return {
-    configuration: equals(type?.id, AgentType.Telegraf)
-      ? getTelegrafPayload(
-          configuration as TelegrafConfiguration,
-          getCertificate
-        )
-      : getCMAPayload(configuration as CMAConfiguration, getCertificate),
+    ...(equals(type?.id, AgentType.Telegraf)
+      ? {
+          telegraf: getTelegrafPayload(
+            configuration as TelegrafConfiguration,
+            getCertificate
+          )
+        }
+      : {
+          centreon_agent: getCMAPayload(
+            configuration as CMAConfiguration,
+            getCertificate
+          )
+        }),
     connection_mode: connectionMode.id,
     name,
-    poller_ids: pluck('id', pollers),
-    // The type of an existing agent cannot change: the update refuses it.
-    ...(isNil(id) && type && { type: type.id })
+    poller_ids: pluck('id', pollers)
   };
 };
 

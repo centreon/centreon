@@ -2,6 +2,10 @@ import { buildListingEndpoint, type ListingParameters } from '@centreon/ui';
 
 import dayjs from 'dayjs';
 
+// Served by API Platform at `./api`; the selectors of the form still read the
+// Core API, under the default `./api/latest`.
+export const agentConfigurationsBaseEndpoint = './api';
+
 export const agentConfigurationsEndpoint =
   '/configuration/agent-configurations';
 
