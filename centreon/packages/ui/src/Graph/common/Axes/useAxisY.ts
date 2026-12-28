@@ -47,7 +47,7 @@ const useAxisY = ({
     ? graphHeight && Math.ceil(graphHeight / 30)
     : graphWidth && Math.ceil(graphWidth / 60);
 
-  const displayAxisRight = data?.axisYRight?.display || Boolean(secondUnit);
+  const displayAxisRight = data?.axisYRight?.display || !isNil(secondUnit);
   const displayUnitAxisRight =
     data?.axisYRight?.displayUnit || Boolean(secondUnit);
   const displayUnitAxisLeft = data?.axisYLeft?.displayUnit || true;

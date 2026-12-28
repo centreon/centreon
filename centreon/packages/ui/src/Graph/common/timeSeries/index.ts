@@ -170,7 +170,8 @@ const toLine = ({
         ? Number.parseInt(safeDsData.ds_order || '0', 10)
         : null,
     transparency: safeDsData.ds_transparency,
-    unit
+    // A metric sent without a unit still gets its own scale and axis.
+    unit: unit ?? ''
   };
 };
 

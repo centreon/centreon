@@ -119,7 +119,7 @@ const ResponsiveBarChart = ({
 
   const { legendRef, graphWidth, graphHeight, titleRef } =
     useComputeBaseChartDimensions({
-      hasSecondUnit: Boolean(secondUnit),
+      hasSecondUnit: !isNil(secondUnit),
       height,
       legendDisplay: legend?.display,
       legendPlacement: legend?.placement,

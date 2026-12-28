@@ -470,6 +470,23 @@ describe('Line chart', () => {
   });
 
   describe('Axis', () => {
+    it('displays a second Y axis for a curve without a unit', async () => {
+      initialize({
+        data: {
+          ...dataLastDay,
+          metrics: dataLastDay.metrics.map(({ unit, ...metric }) =>
+            equals(metric.metric, 'hitratio') ? metric : { ...metric, unit }
+          )
+        }
+      });
+
+      await checkGraphWidth();
+
+      expect(
+        document.querySelectorAll('line[class*="visx-axis-line"]')
+      ).toHaveLength(3);
+    });
+
     it('does not display axis borders when the prop is set', async () => {
       initialize({ axis: { showBorder: false } });
 
