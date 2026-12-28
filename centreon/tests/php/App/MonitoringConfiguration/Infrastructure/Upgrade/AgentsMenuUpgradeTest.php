@@ -28,6 +28,8 @@ use Adaptation\Database\Connection\Model\ConnectionConfig;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\Security\Domain\Aggregate\Permission;
 use App\Security\Infrastructure\Dbal\DbalCredentialRepository;
+use Centreon\Infrastructure\DatabaseConnection;
+use Centreon\Infrastructure\Menu\MenuRepositoryRDB;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -37,7 +39,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class AgentsMenuUpgradeTest extends KernelTestCase
 {
-    private const UPGRADE_SCRIPT = __DIR__ . '/../../../../../../www/install/php/Update-next.php';
+    private const UPGRADE_SCRIPTS = __DIR__ . '/../../../../../../www/install/php/Update-*.php';
+    private const MENU_FILES = __DIR__ . '/../../../../../../src/Centreon/Infrastructure/Resources/sql/';
     private const LEGACY_PAGE = 60905;
     private const PAGE = 621;
 
@@ -109,9 +112,76 @@ final class AgentsMenuUpgradeTest extends KernelTestCase
         );
     }
 
+    public function testTheUpgradeRemovesThePollersMenuLeftWithoutAnyPage(): void
+    {
+        $this->restoreLegacyMenu('1');
+        $agentsOnly = $this->contact('agents-only', 1);
+        $agentsAndPollers = $this->contact('agents-pollers', 1);
+        $pollersOnly = $this->contact('pollers-only', 1);
+        $this->grant($agentsOnly, [6, 609, self::LEGACY_PAGE]);
+        $this->grant($agentsAndPollers, [6, 609, 60901, self::LEGACY_PAGE]);
+        $this->grant($pollersOnly, [6, 609]);
+
+        $this->moveAgentsMenu();
+
+        self::assertSame([6, self::PAGE], $this->grantedPages($agentsOnly));
+        self::assertSame([6, 609, self::PAGE, 60901], $this->grantedPages($agentsAndPollers));
+        self::assertSame([6, 609], $this->grantedPages($pollersOnly));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(Connection): void, \Closure(Connection): void}>
+     */
+    public static function provideRemoteConversions(): iterable
+    {
+        yield 'from the interface' => [
+            static fn (Connection $connection) => self::menuRepository($connection)->disableCentralMenus(),
+            static fn (Connection $connection) => self::menuRepository($connection)->enableCentralMenus(),
+        ];
+
+        yield 'from the command line' => [
+            static fn (Connection $connection) => self::runMenuFile($connection, 'disablemenus.sql'),
+            static fn (Connection $connection) => self::runMenuFile($connection, 'enablemenus.sql'),
+        ];
+    }
+
+    /**
+     * @param \Closure(Connection): void $convertToRemote
+     * @param \Closure(Connection): void $convertToCentral
+     */
+    #[DataProvider('provideRemoteConversions')]
+    public function testARemoteServerHidesTheMenu(\Closure $convertToRemote, \Closure $convertToCentral): void
+    {
+        $convertToRemote($this->connection);
+        self::assertSame('0', $this->menu(self::PAGE)['topology_show']);
+
+        $convertToCentral($this->connection);
+        self::assertSame('1', $this->menu(self::PAGE)['topology_show']);
+    }
+
     public function testTheUpgradeRunsTheStep(): void
     {
-        self::assertMatchesRegularExpression('/^    \$moveAgentsMenu\(\);$/m', (string) file_get_contents(self::UPGRADE_SCRIPT));
+        self::assertMatchesRegularExpression('/^    \$moveAgentsMenu\(\);$/m', $this->upgradeScript());
+    }
+
+    /**
+     * The repository, on the connection of the test: its own would write outside the transaction rolled back.
+     */
+    private static function menuRepository(Connection $connection): MenuRepositoryRDB
+    {
+        $database = self::createStub(DatabaseConnection::class);
+        $database->method('query')->willReturnCallback(static function (string $query) use ($connection): false {
+            $connection->executeStatement($query);
+
+            return false;
+        });
+
+        return new MenuRepositoryRDB($database);
+    }
+
+    private static function runMenuFile(Connection $connection, string $file): void
+    {
+        $connection->executeStatement((string) file_get_contents(self::MENU_FILES . $file));
     }
 
     private function restoreLegacyMenu(string $isShown): void
@@ -154,6 +224,26 @@ final class AgentsMenuUpgradeTest extends KernelTestCase
     }
 
     /**
+     * @return list<int>
+     */
+    private function grantedPages(int $contactId): array
+    {
+        $pages = $this->connection->fetchFirstColumn(
+            <<<'SQL'
+                SELECT menu.topology_page
+                FROM acl_topology_relations relation
+                INNER JOIN acl_topology access ON access.acl_topo_id = relation.acl_topo_id
+                INNER JOIN topology menu ON menu.topology_id = relation.topology_topology_id
+                WHERE access.acl_topo_name = ?
+                ORDER BY menu.topology_page
+                SQL,
+            ["access-{$contactId}"],
+        );
+
+        return array_map(static fn (mixed $page): int => is_numeric($page) ? (int) $page : 0, $pages);
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private function insert(string $table, array $row): int
@@ -172,11 +262,25 @@ final class AgentsMenuUpgradeTest extends KernelTestCase
     }
 
     /**
+     * The script that holds the step: each release renames Update-next.php and starts a new one.
+     */
+    private function upgradeScript(): string
+    {
+        $scripts = array_filter(
+            array_map(static fn (string $file): string => (string) file_get_contents($file), glob(self::UPGRADE_SCRIPTS) ?: []),
+            static fn (string $script): bool => str_contains($script, '$moveAgentsMenu = '),
+        );
+        self::assertCount(1, $scripts);
+
+        return array_values($scripts)[0];
+    }
+
+    /**
      * Runs the step alone, as written: the whole script would also commit the test's transaction.
      */
     private function moveAgentsMenu(): void
     {
-        $script = (string) file_get_contents(self::UPGRADE_SCRIPT);
+        $script = $this->upgradeScript();
         self::assertSame(1, preg_match('/^\$moveAgentsMenu = (function .+?^\});$/ms', $script, $step));
         preg_match_all('/^use [^;]+;$/m', $script, $imports);
 
