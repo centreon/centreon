@@ -90,3 +90,5 @@ export const labelCommand = 'Command';
 export const labelCreateHostAutomatically = 'Create hosts automatically';
 export const labelHiddenHosts =
   'Hosts not displayed because you do not have access to them: {{ count }}. They are kept when you save.';
+export const labelAddAtLeastOneHost =
+  'Add at least one host to connect to, or disable this connection.';

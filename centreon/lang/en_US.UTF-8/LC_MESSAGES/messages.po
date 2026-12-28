@@ -20520,3 +20520,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "Hosts not displayed because you do not have access to them: {{ count }}. They are kept when you save."
 msgstr "Hosts not displayed because you do not have access to them: {{ count }}. They are kept when you save."
+
+#: centreon/www/install/front_translate.php
+msgid "Add at least one host to connect to, or disable this connection."
+msgstr "Add at least one host to connect to, or disable this connection."

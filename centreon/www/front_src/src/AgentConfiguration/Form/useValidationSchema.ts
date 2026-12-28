@@ -13,6 +13,7 @@ import {
 
 import { AgentType } from '../models';
 import {
+  labelAddAtLeastOneHost,
   labelAddressInvalid,
   labelAtLeastOneConnexionMode,
   labelInvalidExtension,
@@ -133,7 +134,7 @@ export const useValidationSchema = (): ObjectSchema<object> => {
           pollerInitiated && !hiddenHostsCount,
         otherwise: (schema) => schema.min(0),
         // biome-ignore lint/suspicious/noThenProperty: false positive
-        then: (schema) => schema.min(1)
+        then: (schema) => schema.min(1, t(labelAddAtLeastOneHost))
       }),
     otelCaCertificate: certificateValidation(false, 'agentInitiated'),
     otelPrivateKey: certificateValidation(true, 'agentInitiated'),

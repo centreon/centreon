@@ -1,5 +1,5 @@
 import DeleteOutline from '@mui/icons-material/DeleteOutline';
-import { Divider, Typography } from '@mui/material';
+import { Divider, FormHelperText, Typography } from '@mui/material';
 
 import { IconButton } from '@centreon/ui/components';
 
@@ -22,7 +22,7 @@ import HostConfiguration from './HostConfiguration';
 const HostConfigurations = (): ReactElement => {
   const { t } = useTranslation();
 
-  const [{ value: hosts }, , { setValue }] = useField<
+  const [{ value: hosts }, { error }, { setValue }] = useField<
     Array<HostConfigurationModel>
   >('configuration.hosts');
   const [{ value: hiddenHostsCount = 0 }] = useField<number | undefined>(
@@ -54,6 +54,12 @@ const HostConfigurations = (): ReactElement => {
           </div>
         </Fragment>
       ))}
+      {/* The error of the list itself: those of a host are on its fields. */}
+      {typeof error === 'string' && (
+        <FormHelperText className="mb-2 text-center" error>
+          {error}
+        </FormHelperText>
+      )}
       <AddButton onAddItem={() => setValue(append(emptyHost, hosts))} />
     </div>
   );

@@ -263,6 +263,34 @@ describe('Agent configurations', () => {
     );
   });
 
+  it('waits for the search to list again, from the first page', async () => {
+    await initializeListing();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() =>
+      expect(getLastListingRequest().searchParams.get('page')).toBe('2')
+    );
+
+    const panel = await openFilters();
+    await pickFilter(panel, labelPoller, 'poller6');
+    await userEvent.type(getNameFilter(panel), 'My agent');
+    expect(getRequestCalls('getAgentConfigurations')).toHaveLength(2);
+
+    await userEvent.click(screen.getByTestId(labelSearch));
+    await expectSentFilters({ 'name[lk]': 'My agent', 'poller_id[]': '6' });
+    expect(getLastListingRequest().searchParams.get('page')).toBe('1');
+    expect(getRequestCalls('getAgentConfigurations')).toHaveLength(3);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() =>
+      expect(getLastListingRequest().searchParams.get('page')).toBe('2')
+    );
+
+    await openFilters();
+    await userEvent.click(screen.getByTestId(labelClear));
+    await expectSentFilters({});
+    expect(getLastListingRequest().searchParams.get('page')).toBe('1');
+  });
+
   it('displays the columns stored by the former page', async () => {
     await initializeListing({ storedColumnIds: ['name', 'actions'] });
 

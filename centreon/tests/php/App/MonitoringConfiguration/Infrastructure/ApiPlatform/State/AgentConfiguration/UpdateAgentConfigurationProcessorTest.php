@@ -120,7 +120,8 @@ final class UpdateAgentConfigurationProcessorTest extends AgentConfigurationApiT
     {
         $pollerId = $this->insertPoller('poller');
         $hostId = $this->insertHost('server');
-        $hiddenHostId = $this->insertHost('hidden');
+        // even without a name
+        $hiddenHostId = $this->insertHost('');
         // expired since it was chosen
         $token = ['name' => 'expired', 'creator_id' => $this->contactId()];
         $host = ['address' => '192.0.2.2', 'port' => 4317, 'poller_ca_certificate' => null, 'poller_ca_name' => null, 'token' => $token];

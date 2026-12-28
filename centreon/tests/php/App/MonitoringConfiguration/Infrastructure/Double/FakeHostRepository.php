@@ -289,6 +289,13 @@ final class FakeHostRepository implements HostRepository
         return $names;
     }
 
+    public function findExistingIds(Collection $ids): array
+    {
+        $idValues = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));
+
+        return array_values(array_intersect($idValues, array_keys($this->hosts)));
+    }
+
     public function findIconIdsByIds(Collection $ids): Collection
     {
         $this->receivedIconHostIds[] = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));

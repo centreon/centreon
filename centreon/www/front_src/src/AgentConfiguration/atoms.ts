@@ -1,14 +1,12 @@
 import { atom } from 'jotai';
 import { atomWithStorage, createJSONStorage } from 'jotai/utils';
 import { equals } from 'ramda';
-import type { SetStateAction } from 'react';
 
 import {
   formStateAtom,
   isCloseConfirmationDialogOpenAtom,
   isFormDirtyAtom
 } from '../Configuration/ConfigurationBase/atoms';
-import { pageAtom } from '../Configuration/ConfigurationBase/Listing/atoms';
 import type { Filters, NamedEntity } from './models';
 import {
   columnsAtomKey,
@@ -36,20 +34,10 @@ const filtersStorage: typeof jsonStorage = {
   }
 };
 
-const storedFiltersAtom = atomWithStorage<Filters>(
+export const filtersAtom = atomWithStorage<Filters>(
   filtersAtomKey,
   filtersInitialValues,
   filtersStorage
-);
-
-// A filter that changes brings the listing back to its first page: the page
-// it was on may not exist in the new result.
-export const filtersAtom = atom(
-  (get) => get(storedFiltersAtom),
-  (_get, set, filters: SetStateAction<Filters>) => {
-    set(storedFiltersAtom, filters);
-    set(pageAtom, undefined);
-  }
 );
 
 export const selectedColumnIdsAtom = atomWithStorage<Array<string>>(

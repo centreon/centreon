@@ -122,7 +122,7 @@ final readonly class AgentConfigurationReferencesChecker
 
         $missingIds = $this->scopes->hosts($actor, $parameters)->missing(
             $addedIds,
-            array_keys($this->hostRepository->findStoredNamesByIds($addedIds)),
+            $this->hostRepository->findExistingIds($addedIds),
         );
         if ($missingIds !== []) {
             throw new HostNotFoundException($missingIds, 'centreonAgent');
@@ -144,7 +144,7 @@ final readonly class AgentConfigurationReferencesChecker
 
         $hiddenHosts = $stored->hostsOutOf(
             $this->scopes->hosts($actor, $stored),
-            array_keys($this->hostRepository->findStoredNamesByIds($stored->hostIds())),
+            $this->hostRepository->findExistingIds($stored->hostIds()),
         );
         if ($hiddenHosts === []) {
             return $parameters;

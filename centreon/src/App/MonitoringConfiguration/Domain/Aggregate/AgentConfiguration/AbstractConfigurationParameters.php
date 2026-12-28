@@ -87,7 +87,7 @@ abstract class AbstractConfigurationParameters
 
     /**
      * The tokens these parameters refer to, once each, but for those the stored ones already use at the same place: the
-     * agents' side, or the same host.
+     * agents' side, or the same host at the same address.
      *
      * @return Collection<AgentTokenReference>
      */

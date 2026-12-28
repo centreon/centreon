@@ -24,6 +24,7 @@ import {
 } from '../api/endpoints';
 import {
   labelAddAHost,
+  labelAddAtLeastOneHost,
   labelAgents,
   labelAgentType,
   labelByAgent,
@@ -1014,6 +1015,30 @@ describe('Agent configurations modal', () => {
       centreon_agent: { hosts: [], poller_initiated: true }
     });
     expect(body).not.toHaveProperty('centreon_agent.hidden_hosts_count');
+  });
+
+  it('asks for a host when the only one of the agent was deleted', async () => {
+    await openAgent('AC 2', 2, {
+      agent: {
+        ...cmaAgent,
+        centreon_agent: { ...cmaAgent.centreon_agent, hosts: [] }
+      }
+    });
+    await openTab(labelByPoller);
+
+    expect(await screen.findByText(labelAddAtLeastOneHost)).toBeVisible();
+    await userEvent.type(getInput(labelName), ' renamed');
+    expect(getSaveButton()).toBeDisabled();
+
+    await userEvent.click(screen.getByTestId(labelAddAHost));
+    await pickOption(labelSelectHost, 'central');
+    await pickOption(labelSelectExistingCMAToken, 'token 1');
+
+    expect(screen.queryByText(labelAddAtLeastOneHost)).toBeNull();
+    await save();
+    expect(await getSentBody('@putAgentConfiguration2')).toMatchObject({
+      centreon_agent: { hosts: [{ id: 1 }] }
+    });
   });
 
   it('asks for a poller to generate the command when the listing shows no central', async () => {
