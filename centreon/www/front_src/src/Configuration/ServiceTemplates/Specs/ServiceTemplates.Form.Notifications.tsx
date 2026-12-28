@@ -2,16 +2,28 @@ import { getRequestCalls, waitForRequest } from '@test-setup/api';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { panelDataTestIds } from '../../ConfigurationBase/Panel/dataTestIds';
 import {
+  labelAdd,
+  labelAlias,
+  labelName,
+  labelSave
+} from '../../ConfigurationBase/translatedLabels';
+import {
+  labelContactAdditiveInheritance,
+  labelContactGroupAdditiveInheritance,
   labelCritical,
   labelDefault,
+  labelFirstNotificationDelay,
   labelInheritContactsFromHost,
   labelLinkedContactGroups,
   labelLinkedContacts,
   labelMustBePositiveIntegerOrZero,
   labelNo,
   labelNone,
+  labelNotificationEnabled,
+  labelNotificationInterval,
+  labelNotificationPeriod,
+  labelRecoveryNotificationDelay,
   labelUnknown,
   labelWarning,
   labelYes
@@ -29,38 +41,29 @@ interface RequestBody {
   notifications?: Record<string, unknown>;
 }
 
-const testId = (field: string): string =>
-  `service-template-form-notifications-${field}`;
+const getNumberField = (name: string): Promise<HTMLInputElement> =>
+  screen.findByRole('spinbutton', { name });
 
-// `@centreon/ui` text fields put the same test id on the wrapper and the
-// input: the input is the second one.
-const getInput = async (field: string): Promise<HTMLInputElement> =>
-  (await screen.findAllByTestId(testId(field)))[1] as HTMLInputElement;
+const getSelector = (name: string): HTMLElement =>
+  screen.getByRole('combobox', { name });
 
-const getOption = (label: string): HTMLElement =>
-  screen.getByTestId(`${testId('options')}-${label}`);
+const getOption = (name: string): HTMLElement =>
+  screen.getByRole('button', { name });
 
-const getSwitch = (field: string): HTMLInputElement =>
-  screen.getByTestId(testId(field)).querySelector('input') as HTMLInputElement;
+const getSwitch = (name: string): HTMLElement =>
+  screen.getByRole('checkbox', { name });
 
-const getSaveButton = (): HTMLButtonElement | null =>
-  document.querySelector<HTMLButtonElement>(
-    `button[data-testid="${panelDataTestIds.save}"]`
-  );
+const getSaveButton = (): HTMLElement =>
+  screen.getByRole('button', { name: labelSave });
 
 // A click before the form has validated what was typed last is lost.
 const save = async (): Promise<void> => {
   await waitFor(() => expect(getSaveButton()).toBeEnabled());
-  await userEvent.click(getSaveButton() as HTMLButtonElement);
+  await userEvent.click(getSaveButton());
 };
 
-const getPopper = (): HTMLElement =>
-  document.querySelector('.MuiAutocomplete-popper') as HTMLElement;
-
-// Scoped to the popper: a name can also appear in the listing behind it.
-const pickOption = async (option: string): Promise<void> => {
-  await waitFor(() => expect(getPopper()).not.toBeNull());
-  await userEvent.click(await within(getPopper()).findByText(option));
+const pickOption = async (name: string): Promise<void> => {
+  await userEvent.click(await screen.findByRole('option', { name }));
 };
 
 const getChips = (label: string): NodeListOf<Element> =>
@@ -77,28 +80,22 @@ const expectSingleChip = async (label: string, chip: string): Promise<void> => {
   });
 };
 
-const clickEnabled = async (label: string): Promise<void> => {
-  await userEvent.click(
-    within(screen.getByTestId(testId('enabled'))).getByRole('button', {
-      name: label
-    })
-  );
-};
+const getEnabledButton = (name: string): HTMLElement =>
+  within(
+    screen.getByRole('group', { name: labelNotificationEnabled })
+  ).getByRole('button', { name });
+
+const clickEnabled = (label: string): Promise<void> =>
+  userEvent.click(getEnabledButton(label));
 
 const expectEnabled = async (label: string): Promise<void> => {
   await waitFor(() =>
-    expect(
-      within(screen.getByTestId(testId('enabled'))).getByRole('button', {
-        name: label
-      })
-    ).toHaveAttribute('aria-pressed', 'true')
+    expect(getEnabledButton(label)).toHaveAttribute('aria-pressed', 'true')
   );
 };
 
-const getNameInput = async (): Promise<HTMLInputElement> =>
-  (
-    await screen.findAllByTestId('service-template-form-name')
-  )[1] as HTMLInputElement;
+const getTextField = (name: string): Promise<HTMLInputElement> =>
+  screen.findByRole('textbox', { name });
 
 const openNewTemplate = async (
   props: Parameters<typeof initialize>[0] = {}
@@ -107,13 +104,11 @@ const openNewTemplate = async (
 
   await waitForRequest('@getAllServiceTemplates');
 
-  await userEvent.click(await screen.findByTestId('add-resource'));
+  await userEvent.click(await screen.findByRole('button', { name: labelAdd }));
 
   // Without a name and an alias the form cannot be saved.
-  const [, alias] = await screen.findAllByTestId('service-template-form-alias');
-
-  await userEvent.type(await getNameInput(), 'new-template');
-  await userEvent.type(alias as HTMLInputElement, 'New template');
+  await userEvent.type(await getTextField(labelName), 'new-template');
+  await userEvent.type(await getTextField(labelAlias), 'New template');
 };
 
 const openTemplate = async (
@@ -134,7 +129,7 @@ const openTemplate = async (
   await userEvent.click(row as HTMLElement);
 
   await waitForRequest(`@getServiceTemplate${id}`);
-  await waitFor(async () => expect(await getNameInput()).toHaveValue(name));
+  await screen.findByDisplayValue(name);
 };
 
 const getRequestBody = async (alias: string): Promise<RequestBody> => {
@@ -160,33 +155,31 @@ export default () => {
       await expectSingleChip(labelLinkedContacts, 'admin');
       await expectSingleChip(labelLinkedContactGroups, 'Supervisors');
 
-      expect(await getInput('interval')).toHaveValue(3);
-      expect(await getInput('firstDelay')).toHaveValue(1);
+      expect(await getNumberField(labelNotificationInterval)).toHaveValue(3);
+      expect(await getNumberField(labelFirstNotificationDelay)).toHaveValue(1);
       // Left out of the response, so still empty.
-      expect(await getInput('recoveryDelay')).toHaveValue(null);
-      expect(screen.getByTestId(testId('timeperiod'))).toHaveValue('24x7');
+      expect(await getNumberField(labelRecoveryNotificationDelay)).toHaveValue(
+        null
+      );
+      expect(getSelector(labelNotificationPeriod)).toHaveValue('24x7');
 
       expect(getOption(labelWarning)).toHaveAttribute('aria-pressed', 'true');
       expect(getOption(labelCritical)).toHaveAttribute('aria-pressed', 'true');
       expect(getOption(labelRecovery)).toHaveAttribute('aria-pressed', 'true');
       expect(getOption(labelUnknown)).toHaveAttribute('aria-pressed', 'false');
 
-      expect(getSwitch('contact-additive-inheritance')).toBeChecked();
-      expect(getSwitch('contact-group-additive-inheritance')).not.toBeChecked();
+      expect(getSwitch(labelContactAdditiveInheritance)).toBeChecked();
+      expect(getSwitch(labelContactGroupAdditiveInheritance)).not.toBeChecked();
     });
 
     it('opens a template with no notification settings on their defaults', async () => {
       await openTemplate({}, { id: 2, name: 'generic-service' });
 
       await expectEnabled(labelDefault);
-      expect(await getInput('interval')).toHaveValue(null);
+      expect(await getNumberField(labelNotificationInterval)).toHaveValue(null);
 
       // Template 2 has no alias: it is required to save.
-      const [, alias] = await screen.findAllByTestId(
-        'service-template-form-alias'
-      );
-
-      await userEvent.type(alias as HTMLInputElement, 'Generic');
+      await userEvent.type(await getTextField(labelAlias), 'Generic');
       await clickEnabled(labelYes);
 
       await save();
@@ -204,7 +197,7 @@ export default () => {
 
       await expectSingleChip(labelLinkedContacts, 'admin');
 
-      const interval = await getInput('interval');
+      const interval = await getNumberField(labelNotificationInterval);
 
       await userEvent.clear(interval);
       await userEvent.type(interval, '4');
@@ -234,7 +227,7 @@ export default () => {
 
       await clickEnabled(labelYes);
 
-      await userEvent.click(screen.getByTestId(testId('contacts')));
+      await userEvent.click(getSelector(labelLinkedContacts));
       const { request: contactsRequest } =
         await waitForRequest('@getForm-contacts');
 
@@ -245,7 +238,7 @@ export default () => {
       // A multi-select stays open after a pick.
       await userEvent.keyboard('{Escape}');
 
-      await userEvent.click(screen.getByTestId(testId('contact-groups')));
+      await userEvent.click(getSelector(labelLinkedContactGroups));
       const { request: contactGroupsRequest } = await waitForRequest(
         '@getForm-contact_groups'
       );
@@ -256,9 +249,12 @@ export default () => {
       await pickOption('Supervisors');
       await userEvent.keyboard('{Escape}');
 
-      await userEvent.type(await getInput('interval'), '5');
+      await userEvent.type(
+        await getNumberField(labelNotificationInterval),
+        '5'
+      );
 
-      await userEvent.click(screen.getByTestId(testId('timeperiod')));
+      await userEvent.click(getSelector(labelNotificationPeriod));
       const { request: timePeriodsRequest } = await waitForRequest(
         '@getForm-timeperiods'
       );
@@ -277,8 +273,14 @@ export default () => {
         await userEvent.click(getOption(option));
       }
 
-      await userEvent.type(await getInput('firstDelay'), '0');
-      await userEvent.type(await getInput('recoveryDelay'), '2');
+      await userEvent.type(
+        await getNumberField(labelFirstNotificationDelay),
+        '0'
+      );
+      await userEvent.type(
+        await getNumberField(labelRecoveryNotificationDelay),
+        '2'
+      );
 
       await save();
 
@@ -322,13 +324,10 @@ export default () => {
       await expectSingleChip(labelLinkedContacts, 'admin');
 
       expect(
-        screen.queryByTestId(testId('use-only-contacts-from-host'))
-      ).not.toBeInTheDocument();
-      expect(
         screen.queryByText(labelInheritContactsFromHost)
       ).not.toBeInTheDocument();
       // Never disabled by a host's recipients.
-      expect(screen.getByTestId(testId('contacts'))).toBeEnabled();
+      expect(getSelector(labelLinkedContacts)).toBeEnabled();
     });
   });
 
@@ -337,17 +336,21 @@ export default () => {
       await openNewTemplate();
 
       expect(
-        screen.queryByTestId(testId('contact-additive-inheritance'))
+        screen.queryByRole('checkbox', {
+          name: labelContactAdditiveInheritance
+        })
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByTestId(testId('contact-group-additive-inheritance'))
+        screen.queryByRole('checkbox', {
+          name: labelContactGroupAdditiveInheritance
+        })
       ).not.toBeInTheDocument();
     });
 
     it('sends the additive inheritance toggles where the platform uses them', async () => {
       await openNewTemplate({ isAdditiveInheritanceEnabled: true });
 
-      await userEvent.click(getSwitch('contact-group-additive-inheritance'));
+      await userEvent.click(getSwitch(labelContactGroupAdditiveInheritance));
 
       await save();
 
@@ -365,8 +368,13 @@ export default () => {
     it('refuses a negative notification interval or delay', async () => {
       await openNewTemplate();
 
-      await userEvent.type(await getInput('interval'), '-1');
-      const recoveryDelay = await getInput('recoveryDelay');
+      await userEvent.type(
+        await getNumberField(labelNotificationInterval),
+        '-1'
+      );
+      const recoveryDelay = await getNumberField(
+        labelRecoveryNotificationDelay
+      );
 
       await userEvent.type(recoveryDelay, '-3');
       act(() => {
@@ -391,14 +399,14 @@ export default () => {
 
       await expectSingleChip(labelLinkedContacts, 'admin');
 
-      expect(await getInput('interval')).toBeDisabled();
-      expect(screen.getByTestId(testId('contacts'))).toBeDisabled();
-      expect(screen.getByTestId(testId('contact-groups'))).toBeDisabled();
-      expect(screen.getByTestId(testId('timeperiod'))).toBeDisabled();
-      expect(getSwitch('contact-additive-inheritance')).toBeDisabled();
+      expect(await getNumberField(labelNotificationInterval)).toBeDisabled();
+      expect(getSelector(labelLinkedContacts)).toBeDisabled();
+      expect(getSelector(labelLinkedContactGroups)).toBeDisabled();
+      expect(getSelector(labelNotificationPeriod)).toBeDisabled();
+      expect(getSwitch(labelContactAdditiveInheritance)).toBeDisabled();
       expect(getOption(labelWarning)).toHaveAttribute('aria-disabled', 'true');
 
-      await userEvent.click(screen.getByTestId(testId('contacts')));
+      await userEvent.click(getSelector(labelLinkedContacts));
 
       expect(getSelectorCallCount()).toBe(0);
     });
@@ -407,10 +415,10 @@ export default () => {
       await openTemplate({}, { id: 3, name: 'OS-Linux-SNMP-cpu-custom' });
 
       await waitFor(async () =>
-        expect(await getInput('interval')).toHaveValue(5)
+        expect(await getNumberField(labelNotificationInterval)).toHaveValue(5)
       );
-      expect(await getInput('interval')).toBeDisabled();
-      expect(screen.getByTestId(testId('contacts'))).toBeDisabled();
+      expect(await getNumberField(labelNotificationInterval)).toBeDisabled();
+      expect(getSelector(labelLinkedContacts)).toBeDisabled();
     });
   });
 
@@ -419,7 +427,9 @@ export default () => {
       await openNewTemplate({ isCloudPlatform: true });
 
       expect(screen.queryByText(labelNotifications)).not.toBeInTheDocument();
-      expect(screen.queryByTestId(testId('enabled'))).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('group', { name: labelNotificationEnabled })
+      ).not.toBeInTheDocument();
 
       await save();
 
