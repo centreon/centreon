@@ -34,13 +34,15 @@ use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Logs this request of the upgrade wizard, and the processes it starts, under the run the wizard started.
+ * Logs this request of the upgrade wizard, and the processes it starts, under the run the wizard started,
+ * or starts it when the wizard was resumed past its first step.
  */
 function adoptUpgradeRunId(): void
 {
-    if (isset($_SESSION['UPGRADE_RUN_ID']) && is_string($_SESSION['UPGRADE_RUN_ID'])) {
-        UpgradeRunIdProcessor::adopt($_SESSION['UPGRADE_RUN_ID']);
+    if (! isset($_SESSION['UPGRADE_RUN_ID']) || ! is_string($_SESSION['UPGRADE_RUN_ID'])) {
+        $_SESSION['UPGRADE_RUN_ID'] = UpgradeRunIdProcessor::runId();
     }
+    UpgradeRunIdProcessor::adopt($_SESSION['UPGRADE_RUN_ID']);
 }
 
 /**
