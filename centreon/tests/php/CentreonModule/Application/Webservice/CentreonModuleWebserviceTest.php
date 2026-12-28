@@ -331,6 +331,36 @@ class CentreonModuleWebserviceTest extends TestCase
         $this->assertSame(0, $this->pauses);
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function malformedChanges(): iterable
+    {
+        foreach (['postInstall', 'postUpdate', 'deleteRemove'] as $action) {
+            yield $action . ' with an id list' => [$action, ['id' => ['bam'], 'type' => 'module']];
+
+            yield $action . ' with a type list' => [$action, ['id' => 'bam', 'type' => ['module']]];
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     */
+    #[DataProvider('malformedChanges')]
+    public function testRefusesAChangeWhoseIdOrTypeIsNotAString(string $action, array $query): void
+    {
+        $_GET = $query;
+        $this->moduleService->expects($this->never())->method($this->anything());
+
+        $response = $this->webservice->{$action}()->jsonSerialize();
+
+        $this->assertFalse($response['status']);
+        $result = $response['result'];
+        $message = $result instanceof UpdateAction ? $result->jsonSerialize()['message'] : $result;
+        $this->assertSame('The "id" and "type" parameters must be strings', $message);
+        $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire(), 'The update lock is not taken');
+    }
+
     public function testLogsAChangeRefusedWhileAnotherUpdateRuns(): void
     {
         $_GET = ['id' => 'engine-status', 'type' => 'widget'];

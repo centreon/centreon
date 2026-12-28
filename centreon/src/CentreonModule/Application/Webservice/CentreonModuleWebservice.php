@@ -148,10 +148,8 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         // extract post payload
         $request = $this->query();
 
-        $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
-        $type = $request['type'] ?? '';
-
         try {
+            [$id, $type] = $this->changeParameters($request);
             // Released on return.
             $lock = $this->lockChanges($id, $type);
         } catch (\RuntimeException $e) {
@@ -193,10 +191,8 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         // extract post payload
         $request = $this->query();
 
-        $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
-        $type = $request['type'] ?? '';
-
         try {
+            [$id, $type] = $this->changeParameters($request);
             // Released on return.
             $lock = $this->lockChanges($id, $type);
         } catch (\RuntimeException $e) {
@@ -308,10 +304,8 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         // extract post payload
         $request = $this->query();
 
-        $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
-        $type = $request['type'] ?? '';
-
         try {
+            [$id, $type] = $this->changeParameters($request);
             // Released on return.
             $lock = $this->lockChanges($id, $type);
         } catch (\RuntimeException $e) {
@@ -341,6 +335,24 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     public static function getName(): string
     {
         return 'centreon_module';
+    }
+
+    /**
+     * @param array<mixed> $request
+     *
+     * @throws \RuntimeException
+     *
+     * @return array{string, string}
+     */
+    private function changeParameters(array $request): array
+    {
+        $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
+        $type = $request['type'] ?? '';
+        if (! is_string($id) || ! is_string($type)) {
+            throw new \RuntimeException('The "id" and "type" parameters must be strings');
+        }
+
+        return [$id, $type];
     }
 
     /**
