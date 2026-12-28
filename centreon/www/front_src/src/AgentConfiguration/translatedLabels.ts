@@ -88,3 +88,5 @@ export const labelCommandCopied = 'Command copied!';
 export const labelFailedToCopyTheCommand = 'Failed to copy the command!';
 export const labelCommand = 'Command';
 export const labelCreateHostAutomatically = 'Create hosts automatically';
+export const labelHiddenHosts =
+  'Hosts not displayed because you do not have access to them: {{ count }}. They are kept when you save.';

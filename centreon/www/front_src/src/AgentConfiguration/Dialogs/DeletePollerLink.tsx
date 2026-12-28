@@ -33,9 +33,9 @@ const DeletePollerLink = (): ReactElement | null => {
     baseEndpoint: agentConfigurationsBaseEndpoint,
     getEndpoint: getPollerLinkEndpoint,
     method: Method.DELETE,
-    onSuccess: () => {
+    onSuccess: (_, { _meta }) => {
       queryClient.invalidateQueries({ queryKey: ['listResources'] });
-      queryClient.resetQueries({ queryKey: ['getDetails'] });
+      queryClient.resetQueries({ queryKey: ['getDetails', _meta?.agentId] });
     }
   });
 

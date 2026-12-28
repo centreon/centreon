@@ -25,32 +25,45 @@ import {
   pollersEndpoint
 } from '../api/endpoints';
 import AgentConfigurationPage from '../Page';
+import { filtersAtomKey } from '../utils';
 import {
   agents,
   cmaAgent,
   getAgentsResponse,
   hostsResponse,
   installationCommandResponse,
+  otherInstallationCommandResponse,
   pollersResponse,
   telegrafAgent,
   tokensResponse
 } from './utils';
 
 interface Props {
+  // Replaces what the server answers for the agent of the same id.
+  agent?: { id: number; [parameter: string]: unknown };
   isAdmin?: boolean;
   isCloudPlatform?: boolean;
   isListingEmpty?: boolean;
   listing?: Array<object>;
-  // The server refuses to remove a poller from an agent.
   refusesPollerRemoval?: boolean;
+  // What the server answers to a creation and to an update.
+  saveError?: { message: string; statusCode: number };
   search?: string;
+  storedFilters?: object;
 }
 
 const mockRequests = ({
+  agent: changedAgent,
   isListingEmpty,
   listing = agents,
-  refusesPollerRemoval
+  refusesPollerRemoval,
+  saveError
 }: Props): void => {
+  const refusal = saveError && {
+    response: { code: saveError.statusCode, message: saveError.message },
+    statusCode: saveError.statusCode
+  };
+
   interceptAPIRequest({
     alias: 'getAgentConfigurations',
     method: Method.GET,
@@ -65,7 +78,8 @@ const mockRequests = ({
     method: Method.POST,
     path: `**/api${agentConfigurationsEndpoint}`,
     response: { id: 10 },
-    statusCode: 201
+    statusCode: 201,
+    ...refusal
   });
 
   [telegrafAgent, cmaAgent].forEach((agent) => {
@@ -73,13 +87,14 @@ const mockRequests = ({
       alias: `getAgentConfiguration${agent.id}`,
       method: Method.GET,
       path: `**/api${getAgentConfigurationEndpoint(agent)}`,
-      response: agent
+      response: agent.id === changedAgent?.id ? changedAgent : agent
     });
     interceptAPIRequest({
       alias: `putAgentConfiguration${agent.id}`,
       method: Method.PUT,
       path: `**/api${getAgentConfigurationEndpoint(agent)}`,
-      response: {}
+      response: {},
+      ...refusal
     });
   });
 
@@ -132,12 +147,20 @@ const mockRequests = ({
     path: `**${getInstallationCommandEndpoint(1)}`,
     response: installationCommandResponse
   });
+
+  interceptAPIRequest({
+    alias: 'getOtherCommandDetails',
+    method: Method.GET,
+    path: `**${getInstallationCommandEndpoint(2)}`,
+    response: otherInstallationCommandResponse
+  });
 };
 
 const initialize = ({
   isAdmin = true,
   isCloudPlatform = false,
   search = '',
+  storedFilters,
   ...requests
 }: Props = {}): void => {
   i18next.use(initReactI18next).init({
@@ -149,6 +172,10 @@ const initialize = ({
   // form nor the stored filters may leak into the next one.
   window.history.pushState({}, '', `${window.location.pathname}${search}`);
   window.localStorage.clear();
+
+  if (storedFilters) {
+    window.localStorage.setItem(filtersAtomKey, JSON.stringify(storedFilters));
+  }
 
   const store = createStore();
 

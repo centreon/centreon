@@ -73,7 +73,6 @@ const getCMAPayload = (
   return {
     agent_initiated: agentInitiated,
     create_host_auto: agentInitiated && !!createHostAuto,
-    // The server checks what it is sent, even what it would not keep.
     hosts: pollerInitiated
       ? hosts.map((host) => getHostPayload(host, getCertificate))
       : [],

@@ -7,12 +7,14 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface Props {
+  hasError?: boolean;
   isEnabled: boolean;
   label: string;
   tooltipLabel: string;
 }
 
 const ConnectionTab = ({
+  hasError = false,
   isEnabled,
   label,
   tooltipLabel
@@ -27,7 +29,7 @@ const ConnectionTab = ({
           data-testid={`${label} selected`}
         />
       )}
-      <div>{t(label)}</div>
+      <div className={hasError ? 'text-error-main' : undefined}>{t(label)}</div>
       <Tooltip label={t(tooltipLabel)}>
         <InfoOutlinedIcon className="text-xl" color="primary" />
       </Tooltip>

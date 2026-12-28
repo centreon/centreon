@@ -223,12 +223,12 @@ export default () => {
       expect(request.url.searchParams.get('page')).toBe('1');
     });
 
-    it('stays on the page another listing was on without a host in the URL', async () => {
+    it('opens on the first page without a host in the URL, whatever page another listing was on', async () => {
       initialize({ page: 3 });
 
       const { request } = await waitForRequest('@getAllServices');
 
-      expect(request.url.searchParams.get('page')).toBe('3');
+      expect(request.url.searchParams.get('page')).toBe('1');
     });
 
     it('keeps a form deep link next to the host in the URL', async () => {

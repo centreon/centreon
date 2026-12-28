@@ -178,6 +178,7 @@ describe('useValidationSchema', () => {
         hosts: [
           {
             address: '192.168.1.100',
+            id: 1,
             pollerCaCertificate: null,
             pollerCaName: null,
             port: 4317,
@@ -274,6 +275,7 @@ describe('useValidationSchema', () => {
         hosts: [
           {
             address: '192.168.1.1',
+            id: 1,
             pollerCaCertificate: null,
             pollerCaName: null,
             port: 4317,

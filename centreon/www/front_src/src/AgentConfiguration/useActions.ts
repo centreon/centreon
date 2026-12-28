@@ -5,7 +5,10 @@ import { equals, isNotNil, pick } from 'ramda';
 import { useMemo } from 'react';
 
 import type { Actions, ResourceRow } from '../Configuration/models';
-import { pollerLinkToDeleteAtom, pollerToGenerateCommandAtom } from './atoms';
+import {
+  askPollerLinkDeletionAtom,
+  pollerToGenerateCommandAtom
+} from './atoms';
 import DeleteIcon from './Columns/DeleteIcon';
 import {
   type AgentConfigurationListing,
@@ -34,7 +37,7 @@ export const useActions = (): Actions => {
   const { canManage } = usePermissions();
 
   const setPollerToGenerateCommand = useSetAtom(pollerToGenerateCommandAtom);
-  const setPollerLinkToDelete = useSetAtom(pollerLinkToDeleteAtom);
+  const askPollerLinkDeletion = useSetAtom(askPollerLinkDeletionAtom);
 
   return useMemo(
     () => ({
@@ -63,13 +66,13 @@ export const useActions = (): Actions => {
             isPoller(row) && canManage(getAgentOfPoller(row).pollers),
           label: labelDelete,
           onClick: (row) =>
-            setPollerLinkToDelete({
+            askPollerLinkDeletion({
               agent: pick(['id', 'name'], getAgentOfPoller(row)),
               poller: pick(['id', 'name'], row as unknown as PollerRow)
             })
         }
       ]
     }),
-    [canManage, setPollerLinkToDelete, setPollerToGenerateCommand]
+    [askPollerLinkDeletion, canManage, setPollerToGenerateCommand]
   );
 };

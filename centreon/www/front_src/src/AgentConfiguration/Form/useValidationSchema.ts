@@ -99,6 +99,7 @@ export const useValidationSchema = (): ObjectSchema<object> => {
                 )
             })
             .required(t(labelRequired)),
+          id: number().required(t(labelRequired)),
           pollerCaCertificate: certificateValidation(),
           pollerCaName: string().nullable(),
           port: portValidation,
@@ -124,8 +125,9 @@ export const useValidationSchema = (): ObjectSchema<object> => {
           })
         })
       )
-      .when('pollerInitiated', {
-        is: true,
+      .when(['pollerInitiated', 'hiddenHostsCount'], {
+        is: (pollerInitiated: boolean, hiddenHostsCount?: number) =>
+          pollerInitiated && !hiddenHostsCount,
         otherwise: (schema) => schema.min(0),
         // biome-ignore lint/suspicious/noThenProperty: false positive
         then: (schema) => schema.min(1)

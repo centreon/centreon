@@ -1,14 +1,22 @@
-import { getRequestCalls, waitForRequest } from '@test-setup/api';
+import { Method } from '@centreon/ui';
+
+import {
+  getRequestCalls,
+  interceptAPIRequest,
+  waitForRequest
+} from '@test-setup/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { omit } from 'ramda';
 
 import { panelDataTestIds } from '../../Configuration/ConfigurationBase/Panel/dataTestIds';
 import {
+  labelAlreadyExists,
   labelClose,
   labelResourceCreated,
   labelResourceUpdated
 } from '../../Configuration/ConfigurationBase/translatedLabels';
+import { agentConfigurationsEndpoint } from '../api/endpoints';
 import {
   labelAddAHost,
   labelAgents,
@@ -23,11 +31,14 @@ import {
   labelConfigurationServer,
   labelConnectionInitiated,
   labelCreateHostAutomatically,
+  labelDelete,
+  labelDeletePoller,
   labelDNSIP,
   labelEnable,
   labelEncryptionLevel,
   labelExecuteTheScript,
   labelGenerateInstallationCommand,
+  labelHiddenHosts,
   labelInsecure,
   labelInvalidExtension,
   labelInvalidPath,
@@ -55,8 +66,12 @@ import {
 } from '../translatedLabels';
 import initialize from './initialize';
 import {
+  agents,
+  agentsWithoutCentral,
   cmaAgent,
+  getAgentsResponse,
   linuxCommandLine,
+  otherWindowsCommandLine,
   telegrafAgent,
   windowsCommandLine
 } from './utils';
@@ -77,8 +92,11 @@ const initializeListing = async (
   await screen.findByText('AC 0');
 };
 
-const openCreationForm = async (type?: string): Promise<void> => {
-  await initializeListing();
+const openCreationForm = async (
+  type?: string,
+  props?: Parameters<typeof initialize>[0]
+): Promise<void> => {
+  await initializeListing(props);
 
   await userEvent.click(screen.getByTestId('add-resource'));
   await screen.findByTestId(panelDataTestIds.content);
@@ -88,8 +106,12 @@ const openCreationForm = async (type?: string): Promise<void> => {
   }
 };
 
-const openAgent = async (name: string, id: number): Promise<void> => {
-  await initializeListing();
+const openAgent = async (
+  name: string,
+  id: number,
+  props?: Parameters<typeof initialize>[0]
+): Promise<void> => {
+  await initializeListing(props);
 
   await userEvent.click(screen.getByText(name));
   await waitForRequest(`@getAgentConfiguration${id}`);
@@ -185,6 +207,23 @@ const openInstallationCommand = async (): Promise<void> => {
 
 const getSelectPoller = (): HTMLElement =>
   within(screen.getByRole('dialog')).getByRole('combobox');
+
+const backToForm = async (): Promise<void> => {
+  const question = await screen.findByText('Do you want to save the changes?');
+
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(question).not.toBeInTheDocument());
+};
+
+const pickPollerOfCommand = async (poller: string): Promise<void> => {
+  await userEvent.click(getSelectPoller());
+  await userEvent.click(await screen.findByRole('option', { name: poller }));
+};
+
+const agentsWithPollers = agents.map((agent) => ({
+  ...agent,
+  pollers: agents[0].pollers
+}));
 
 const expectCommand = async (command: string): Promise<void> => {
   const dialog = within(screen.getByRole('dialog'));
@@ -833,6 +872,236 @@ describe('Agent configurations modal', () => {
 
     await userEvent.type(getInput(labelPort), '4318');
     expect(getInput(labelPort)).toHaveValue(4318);
+  });
+
+  it.each([
+    ['a creation', 'postAgentConfiguration'],
+    ['an update', 'putAgentConfiguration1']
+  ])(
+    'shows on its field that the name of %s is already used',
+    async (_, alias) => {
+      const props = {
+        saveError: { message: 'The name exists', statusCode: 409 }
+      };
+
+      if (alias === 'postAgentConfiguration') {
+        await openCreationForm(labelTelegraf, props);
+        await pickOption(labelEncryptionLevel, labelNoTLS);
+        await pickOptionOfSeveral(labelPollers, 'poller1');
+      } else {
+        await openAgent('AC 1', 1, props);
+      }
+
+      await fill(labelName, 'used');
+      await save();
+      await waitForRequest(`@${alias}`);
+
+      expect(await screen.findByText(labelAlreadyExists)).toBeVisible();
+      expect(getInput(labelName)).toBeInvalid();
+      expect(getInput(labelName)).toHaveValue('used');
+    }
+  );
+
+  it('keeps what was typed when the server refuses it', async () => {
+    await openAgent('AC 1', 1, {
+      saveError: { message: 'This poller is refused', statusCode: 422 }
+    });
+
+    await fill(labelName, 'refused');
+    await save();
+
+    expect(await screen.findByText(/This poller is refused/)).toBeVisible();
+    expect(getInput(labelName)).toHaveValue('refused');
+    await waitFor(() => expect(getSaveButton()).toBeEnabled());
+  });
+
+  it('shows what is to be corrected in a host stored by a former version', async () => {
+    await openAgent('AC 2', 2, {
+      agent: {
+        ...cmaAgent,
+        centreon_agent: {
+          agent_initiated: false,
+          hosts: [{ address: '10.0.0.1', port: 0 }],
+          poller_initiated: true
+        }
+      }
+    });
+
+    expect(await screen.findAllByText(labelRequired)).toHaveLength(2);
+    expect(screen.getByText(labelPortMustStartFrom1)).toBeVisible();
+    expect(getInput(labelDNSIP)).toHaveValue('10.0.0.1');
+    expect(getSaveButton()).toBeDisabled();
+
+    await pickOption(labelSelectHost, 'central');
+    await pickOption(labelSelectExistingCMAToken, 'token 1');
+    await save();
+
+    expect(await getSentBody('@putAgentConfiguration2')).toMatchObject({
+      centreon_agent: {
+        hosts: [
+          {
+            address: '127.0.0.2',
+            id: 1,
+            port: 4317,
+            token: { creator_id: 1, name: 'token 1' }
+          }
+        ]
+      }
+    });
+  });
+
+  it('shows what is to be corrected in a Telegraf agent stored by a former version', async () => {
+    await openAgent('AC 1', 1, {
+      agent: {
+        ...telegrafAgent,
+        telegraf: { ...telegrafAgent.telegraf, conf_server_port: 0 }
+      }
+    });
+
+    expect(await screen.findByText(labelPortMustStartFrom1)).toBeVisible();
+
+    await fill(labelPort, '1443');
+    await save();
+
+    expect(await getSentBody('@putAgentConfiguration1')).toMatchObject({
+      telegraf: { conf_server_port: 1443 }
+    });
+  });
+
+  it('tells how many hosts of the agent are not displayed and keeps their connection', async () => {
+    await openAgent('AC 2', 2, {
+      agent: {
+        ...cmaAgent,
+        centreon_agent: {
+          ...cmaAgent.centreon_agent,
+          hidden_hosts_count: 2,
+          hosts: []
+        }
+      }
+    });
+
+    await openTab(labelByPoller);
+
+    expect(
+      await screen.findByText(labelHiddenHosts.replace('{{ count }}', '2'))
+    ).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: labelEnable })).toBeDisabled();
+
+    await userEvent.type(getInput(labelName), ' renamed');
+    await save();
+
+    const body = await getSentBody('@putAgentConfiguration2');
+
+    expect(body).toMatchObject({
+      centreon_agent: { hosts: [], poller_initiated: true }
+    });
+    expect(body).not.toHaveProperty('centreon_agent.hidden_hosts_count');
+  });
+
+  it('asks for a poller to generate the command when the listing shows no central', async () => {
+    await initializeListing({ listing: agentsWithoutCentral });
+
+    await userEvent.click(screen.getByRole('button', { name: labelCommand }));
+    await screen.findByText(labelGenerateInstallationCommand);
+
+    expect(getSelectPoller()).toHaveValue('');
+    expect(
+      within(screen.getByRole('dialog')).queryByTestId(labelCommand)
+    ).not.toBeInTheDocument();
+    expect(getRequestCalls('getCommandDetails')).toHaveLength(0);
+
+    await pickPollerOfCommand('poller1');
+    await expectCommand(windowsCommandLine);
+
+    await pickPollerOfCommand('poller2');
+    await expectCommand(otherWindowsCommandLine);
+  });
+
+  it('generates the command of the central of the last listing loaded', async () => {
+    await initializeListing({ listing: agentsWithoutCentral });
+
+    interceptAPIRequest({
+      alias: 'getAgentConfigurations',
+      method: Method.GET,
+      path: `**/api${agentConfigurationsEndpoint}?**`,
+      response: getAgentsResponse(agents, 20)
+    });
+    await userEvent.click(screen.getByText(labelName));
+    await waitForRequest('@getAgentConfigurations');
+    await waitFor(() =>
+      expect(screen.getAllByText(labelCMA).length).toBeGreaterThan(0)
+    );
+
+    await openInstallationCommand();
+
+    expect(getSelectPoller()).toHaveValue('Central');
+  });
+
+  it('asks before leaving unsaved changes for another agent', async () => {
+    await openAgent('AC 1', 1);
+
+    await fill(labelName, 'changed');
+    await userEvent.click(screen.getByText('AC 2'));
+
+    await backToForm();
+
+    expect(getInput(labelName)).toHaveValue('changed');
+    expect(getRequestCalls('getAgentConfiguration2')).toHaveLength(0);
+  });
+
+  it('asks before removing a poller of the agent that has unsaved changes', async () => {
+    await openAgent('AC 1', 1, { listing: agentsWithPollers });
+
+    await fill(labelName, 'changed');
+    await userEvent.click(screen.getByTestId('Expand 1'));
+    await userEvent.click(await screen.findByTestId('agent-poller-delete_1_1'));
+
+    await backToForm();
+
+    expect(screen.queryByText(labelDeletePoller)).not.toBeInTheDocument();
+    expect(getInput(labelName)).toHaveValue('changed');
+  });
+
+  it('keeps the unsaved changes of an agent when a poller of another is removed', async () => {
+    await openAgent('AC 1', 1);
+
+    await fill(labelName, 'changed');
+    await userEvent.click(screen.getByTestId('Expand 0'));
+    await userEvent.click(await screen.findByTestId('agent-poller-delete_0_1'));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: labelDelete
+      })
+    );
+    await waitForRequest('@deletePollerOfAgent0');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+
+    expect(getInput(labelName)).toHaveValue('changed');
+    expect(getRequestCalls('getAgentConfiguration1')).toHaveLength(1);
+  });
+
+  it('offers neither to save nor to delete an agent the user may not manage', async () => {
+    await initializeListing({
+      isAdmin: false,
+      isCloudPlatform: true,
+      search: '?mode=edit&id=2'
+    });
+    await waitForRequest('@getAgentConfiguration2');
+    await waitFor(() => expect(getInput(labelName)).toHaveValue('AC 2'));
+
+    expect(screen.queryByTestId(panelDataTestIds.save)).toBeNull();
+    expect(screen.queryByTestId(panelDataTestIds.delete)).toBeNull();
+  });
+
+  it('offers to delete the agent the URL names once it is loaded', async () => {
+    await initializeListing({ search: '?mode=edit&id=1' });
+    await waitForRequest('@getAgentConfiguration1');
+
+    expect(
+      (await screen.findAllByTestId(panelDataTestIds.delete))[0]
+    ).toBeVisible();
   });
 
   it('saves nothing while the form is left untouched', async () => {

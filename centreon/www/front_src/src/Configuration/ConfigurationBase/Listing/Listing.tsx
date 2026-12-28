@@ -70,6 +70,7 @@ const Listing = <TFilters,>({
           ToolbarActions={ToolbarActions}
         />
       }
+      actionsBarMemoProps={[data?.result, ToolbarActions, hasWriteAccess]}
       checkable={hasWriteAccess && !!actions?.massive}
       columnConfiguration={{
         selectedColumnIds,

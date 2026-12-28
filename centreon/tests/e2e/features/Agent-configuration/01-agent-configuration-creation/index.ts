@@ -4,6 +4,13 @@ import { PAGES } from 'fixtures/shared/constants/pages';
 
 import agentsConfiguration from '../../../fixtures/agents-configuration/agent-config.json';
 
+// An open list has a Close button of its own.
+const closeForm = (): void => {
+  cy.get(
+    'button[aria-label="Close"]:not(.MuiAutocomplete-popupIndicator)'
+  ).click();
+};
+
 before(() => {
   cy.startContainers();
   cy.setUserTokenApiV1().executeCommandsViaClapi(
@@ -316,7 +323,7 @@ When('the user fills in the needed information', () => {
 });
 
 When('the user clicks on the Close button of the creation form', () => {
-  cy.getByLabel({ label: 'Close', tag: 'button' }).click();
+  closeForm();
 });
 
 Then('a pop-up appears to confirm cancellation', () => {
@@ -389,7 +396,7 @@ When('the user fills all the Telegraf mandatory fields', () => {
 });
 
 When('the user closes the form', () => {
-  cy.getByLabel({ label: 'Close', tag: 'button' }).click();
+  closeForm();
 });
 
 Then('a pop-up is displayed', () => {

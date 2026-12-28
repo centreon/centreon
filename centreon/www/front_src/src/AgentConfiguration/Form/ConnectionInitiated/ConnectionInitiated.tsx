@@ -3,7 +3,7 @@ import { FormControlLabel } from '@mui/material';
 
 import { Switch } from '@centreon/ui/components';
 
-import { useFormikContext } from 'formik';
+import { getIn, useFormikContext } from 'formik';
 import type { ChangeEvent, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,6 +16,7 @@ import {
   labelEnable
 } from '../../translatedLabels';
 import { emptyHost } from '../defaultValues';
+import StoredErrors from '../StoredErrors';
 import AgentInitiated from './AgentInitiated';
 import ConnectionTab from './ConnectionTab';
 import HostConfigurations from './HostConfigurations/HostConfigurations';
@@ -41,9 +42,17 @@ const connections = [
 const ConnectionInitiated = (): ReactElement => {
   const { t } = useTranslation();
 
-  const { setFieldValue, values } = useFormikContext<AgentConfigurationForm>();
+  const { errors, setFieldValue, touched, values } =
+    useFormikContext<AgentConfigurationForm>();
 
   const configuration = values.configuration as CMAConfiguration;
+
+  const hasHostErrors =
+    !!getIn(errors, 'configuration.hosts') &&
+    !!getIn(touched, 'configuration.hosts');
+
+  const isOnlyByPoller =
+    configuration.pollerInitiated && !configuration.agentInitiated;
 
   const toggleConnection =
     (name: (typeof connections)[number]['name']) =>
@@ -63,44 +72,54 @@ const ConnectionInitiated = (): ReactElement => {
     };
 
   return (
-    <Tabs
-      defaultTab="agent"
-      tabs={connections.map(({ label, name, tooltipLabel, value }) => ({
-        ariaLabel: t(label),
-        label: (
-          <ConnectionTab
-            isEnabled={configuration[name]}
-            label={label}
-            tooltipLabel={tooltipLabel}
-          />
-        ),
-        value
-      }))}
-    >
-      {connections.map(({ Content, name, value }) => (
-        <TabPanel
-          className="bg-background-default p-4"
-          key={value}
-          value={value}
-        >
-          <FormControlLabel
-            className="mb-4 ml-0 gap-4"
-            control={
-              <Switch
-                checked={configuration[name]}
-                color="success"
-                data-testid={`enable_${value}`}
-                onChange={toggleConnection(name)}
-                size="small"
-              />
-            }
-            label={t(labelEnable)}
-            labelPlacement="start"
-          />
-          {configuration[name] && <Content />}
-        </TabPanel>
-      ))}
-    </Tabs>
+    <>
+      <StoredErrors />
+      <Tabs
+        defaultTab={isOnlyByPoller ? 'poller' : 'agent'}
+        tabs={connections.map(({ label, name, tooltipLabel, value }) => ({
+          ariaLabel: t(label),
+          label: (
+            <ConnectionTab
+              hasError={name === 'pollerInitiated' && hasHostErrors}
+              isEnabled={configuration[name]}
+              label={label}
+              tooltipLabel={tooltipLabel}
+            />
+          ),
+          value
+        }))}
+      >
+        {connections.map(({ Content, name, value }) => (
+          <TabPanel
+            className="bg-background-default p-4"
+            key={value}
+            value={value}
+          >
+            <FormControlLabel
+              className="mb-4 ml-0 gap-4"
+              control={
+                <Switch
+                  checked={configuration[name]}
+                  color="success"
+                  data-testid={`enable_${value}`}
+                  // Hosts the user cannot see rely on it.
+                  disabled={
+                    name === 'pollerInitiated' &&
+                    configuration.pollerInitiated &&
+                    !!configuration.hiddenHostsCount
+                  }
+                  onChange={toggleConnection(name)}
+                  size="small"
+                />
+              }
+              label={t(labelEnable)}
+              labelPlacement="start"
+            />
+            {configuration[name] && <Content />}
+          </TabPanel>
+        ))}
+      </Tabs>
+    </>
   );
 };
 

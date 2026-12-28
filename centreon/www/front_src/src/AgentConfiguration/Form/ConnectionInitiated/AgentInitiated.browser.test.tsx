@@ -211,7 +211,7 @@ describe('AgentInitiated', () => {
     expect(screen.queryByTestId('CancelIcon')).not.toBeInTheDocument();
   });
 
-  it('should call changeCMATokens when token selection changes', async () => {
+  it('should keep the selected tokens while another is searched', async () => {
     initialize();
 
     await userEvent.type(getTokensField(), 'test-token');

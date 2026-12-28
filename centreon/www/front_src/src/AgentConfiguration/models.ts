@@ -42,16 +42,17 @@ export interface TelegrafConfiguration {
   otelPublicCertificate: string | null;
   otelCaCertificate: string | null;
   otelPrivateKey: string | null;
-  confServerPort: string | number;
+  confServerPort: string | number | null;
   confCertificate: string | null;
   confPrivateKey: string | null;
 }
 
 export interface HostConfiguration {
-  id: number;
-  name: string;
+  // Missing when a former version stored none.
+  id?: number;
+  name?: string;
   address: string;
-  port: number;
+  port: number | null;
   pollerCaCertificate: string | null;
   pollerCaName: string | null;
   token?: Token | null;
@@ -73,13 +74,15 @@ export interface CMAConfiguration {
   hosts: Array<HostConfiguration>;
   tokens?: Array<Token>;
   createHostAuto?: boolean;
+  // Hosts of the agent the user cannot access: an update keeps them.
+  hiddenHostsCount?: number;
 }
 
 export interface TelegrafConfigurationAPI {
   otel_public_certificate: string | null;
   otel_ca_certificate: string | null;
   otel_private_key: string | null;
-  conf_server_port: string | number;
+  conf_server_port: string | number | null;
   conf_certificate: string | null;
   conf_private_key: string | null;
 }
@@ -87,7 +90,7 @@ export interface TelegrafConfigurationAPI {
 export interface HostConfigurationToAPI {
   address: string;
   id?: number;
-  port: number;
+  port: number | null;
   poller_ca_certificate: string | null;
   poller_ca_name: string | null;
   token?: { creator_id?: number; name?: string } | null;

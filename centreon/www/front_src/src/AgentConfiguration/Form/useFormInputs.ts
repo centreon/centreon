@@ -37,6 +37,7 @@ import {
 import ConnectionInitiated from './ConnectionInitiated/ConnectionInitiated';
 import { getDefaultConfiguration } from './defaultValues';
 import EncryptionLevelWarning from './EncryptionLevelWarning';
+import StoredErrors from './StoredErrors';
 
 const isType =
   (type: AgentType) =>
@@ -170,6 +171,12 @@ export const useFormInputs = (): UseFormInputsState => {
             {
               ...getTextInput('configuration.confPrivateKey', labelPrivateKey),
               hideInput: hasNoTLS
+            },
+            {
+              custom: { Component: StoredErrors },
+              fieldName: 'storedErrors',
+              label: 'storedErrors',
+              type: InputType.Custom
             }
           ],
           idPrefix: 'telegraf',

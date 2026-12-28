@@ -22,6 +22,10 @@ const nullableStringDecoder = JsonDecoder.optional(
   JsonDecoder.nullable(JsonDecoder.string)
 ).map((value) => value ?? null);
 
+const nullableNumberDecoder = JsonDecoder.optional(
+  JsonDecoder.nullable(JsonDecoder.number)
+).map((value) => value ?? null);
+
 const pollerDecoder = JsonDecoder.object<Poller>(
   {
     id: JsonDecoder.number,
@@ -61,7 +65,7 @@ const telegrafConfigurationDecoder = JsonDecoder.object<TelegrafConfiguration>(
   {
     confCertificate: nullableStringDecoder,
     confPrivateKey: nullableStringDecoder,
-    confServerPort: JsonDecoder.number,
+    confServerPort: nullableNumberDecoder,
     otelCaCertificate: nullableStringDecoder,
     otelPrivateKey: nullableStringDecoder,
     otelPublicCertificate: nullableStringDecoder
@@ -102,10 +106,11 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
   {
     agentInitiated: JsonDecoder.boolean,
     createHostAuto: JsonDecoder.optional(JsonDecoder.boolean),
+    hiddenHostsCount: JsonDecoder.optional(JsonDecoder.number),
     hosts: JsonDecoder.array(
       JsonDecoder.object<HostConfiguration>(
         {
-          address: JsonDecoder.string,
+          address: nullableStringDecoder.map((address) => address ?? ''),
           id: JsonDecoder.optional(
             JsonDecoder.number
           ) as JsonDecoder.Decoder<number>,
@@ -114,10 +119,10 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
           ) as JsonDecoder.Decoder<string>,
           pollerCaCertificate: nullableStringDecoder,
           pollerCaName: nullableStringDecoder,
-          port: JsonDecoder.number,
+          port: nullableNumberDecoder,
           token: JsonDecoder.optional(
             JsonDecoder.nullable(tokenReferenceDecoder)
-          )
+          ).map((token) => token ?? null)
         },
         'Host configuration',
         {
@@ -140,6 +145,7 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
   {
     agentInitiated: 'agent_initiated',
     createHostAuto: 'create_host_auto',
+    hiddenHostsCount: 'hidden_hosts_count',
     otelCaCertificate: 'otel_ca_certificate',
     otelPrivateKey: 'otel_private_key',
     otelPublicCertificate: 'otel_public_certificate',

@@ -42,6 +42,7 @@ const HostConfiguration = ({ host, index }: Props): ReactElement => {
     useFormikContext<AgentConfigurationForm>();
 
   const hostName = `configuration.hosts.${index}`;
+  const [, idMeta] = useField<number>(`${hostName}.id`);
   const [, addressMeta] = useField<string>(`${hostName}.address`);
   const [, tokenMeta] = useField<HostConfigurationModel['token']>(
     `${hostName}.token`
@@ -97,12 +98,13 @@ const HostConfiguration = ({ host, index }: Props): ReactElement => {
   return (
     <div className="grid flex-1 grid-cols-1 gap-4 @[600px]:grid-cols-2 @[1100px]:grid-cols-3">
       <SingleConnectedAutocompleteField
+        error={idMeta.touched ? idMeta.error : undefined}
         field="name"
         getEndpoint={getHostsEndpoint as never}
         label={t(labelSelectHost)}
         onChange={selectHost as never}
         required
-        value={{ id: host.id, name: host.name }}
+        value={host.id ? { id: host.id, name: host.name ?? '' } : null}
       />
       <TextField
         dataTestId={labelDNSIP}

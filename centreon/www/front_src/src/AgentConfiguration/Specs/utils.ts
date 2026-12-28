@@ -9,6 +9,15 @@ export const installationCommandResponse = {
   windows_installation_command: windowsCommandLine
 };
 
+export const otherWindowsCommandLine =
+  'installcma.ps /FINGERPRINT=ooooo /ENDPOINT=https://poller/centreon:4318';
+
+export const otherInstallationCommandResponse = {
+  linux_installation_command: linuxCommandLine,
+  poller_id: 2,
+  windows_installation_command: otherWindowsCommandLine
+};
+
 const twoPollers = [
   { id: 1, name: 'poller 1' },
   { id: 2, name: 'poller 2' }
