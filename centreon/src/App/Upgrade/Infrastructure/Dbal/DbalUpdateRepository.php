@@ -31,7 +31,7 @@ use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Runs the individual upgrade operations. Step sequencing and logging are owned by the
- * caller (UpdateCommandHandler): this repository only performs each operation.
+ * caller (UpdatePlatformCommandHandler): this repository only performs each operation.
  */
 final readonly class DbalUpdateRepository implements UpdateRepository
 {

@@ -37,7 +37,7 @@ in [`migrations/README.md`](../../../migrations/README.md).
 
 ## How a platform update runs
 
-The update API ([`UpdateCommandHandler`](../../../src/App/Upgrade/Application/Command/UpdateCommandHandler.php))
+The update API ([`UpdatePlatformCommandHandler`](../../../src/App/Upgrade/Application/Command/UpdatePlatformCommandHandler.php))
 runs, in order:
 
 1. For each pending version, the legacy steps: `monitoring_sql`, `php_script`, `configuration_sql`, `php_post_script`,
