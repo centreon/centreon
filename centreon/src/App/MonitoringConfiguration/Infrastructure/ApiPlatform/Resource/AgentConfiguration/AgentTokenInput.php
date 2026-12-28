@@ -24,10 +24,8 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration;
 
 use ApiPlatform\Metadata\ApiProperty;
-use App\MonitoringConfiguration\Infrastructure\Validator\UsableAgentToken;
 use Symfony\Component\Validator\Constraints as Assert;
 
-#[UsableAgentToken]
 final readonly class AgentTokenInput
 {
     public function __construct(

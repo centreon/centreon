@@ -56,6 +56,19 @@ interface AgentConfigurationRepository
     public function findOne(AgentConfigurationId $id, ActingUser $actor): ?AgentConfiguration;
 
     /**
+     * @return Collection<PollerId> the pollers linked to the configuration, none when the id is unknown
+     */
+    public function findPollerIds(AgentConfigurationId $id): Collection;
+
+    /**
+     * Takes the exclusive lock of the pollers, by id, then of the configuration, until the end of the transaction. To be
+     * called before anything is read in it, so that what is read next is up to date.
+     *
+     * @param Collection<PollerId> $pollerIds
+     */
+    public function lock(Collection $pollerIds, ?AgentConfigurationId $id = null): void;
+
+    /**
      * Whether another configuration has this name, compared with the column's collation.
      */
     public function isNameUsed(AgentConfigurationName $name, ?AgentConfigurationId $excludingId = null): bool;
@@ -91,6 +104,8 @@ interface AgentConfigurationRepository
      * @throws AgentConfigurationAlreadyExistsException when its name was taken in between
      */
     public function update(AgentConfiguration $agentConfiguration): void;
+
+    public function unlinkPoller(AgentConfiguration $agentConfiguration, PollerId $pollerId): void;
 
     public function delete(AgentConfiguration $agentConfiguration): void;
 }

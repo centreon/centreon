@@ -47,6 +47,8 @@ final readonly class UnlinkAgentConfigurationPollerCommandHandler
 
     public function __invoke(UnlinkAgentConfigurationPollerCommand $command): void
     {
+        $this->repository->lock($command->linkedPollerIds, $command->id);
+
         $agentConfiguration = $this->repository->findOne($command->id, $command->actor);
         if (! $agentConfiguration instanceof AgentConfiguration) {
             throw new AgentConfigurationNotFoundException(['id' => $command->id->value]);
@@ -65,7 +67,7 @@ final readonly class UnlinkAgentConfigurationPollerCommandHandler
 
         $previousPollerIds = $agentConfiguration->pollerIds;
         $agentConfiguration->unlinkPoller($command->pollerId);
-        $this->repository->update($agentConfiguration);
+        $this->repository->unlinkPoller($agentConfiguration, $command->pollerId);
 
         $this->eventBus->fire(new AgentConfigurationUpdated(
             id: $agentConfiguration->id(),
@@ -74,6 +76,8 @@ final readonly class UnlinkAgentConfigurationPollerCommandHandler
             pollerIds: $previousPollerIds,
             actor: $command->actor,
             firedAt: $this->clock->now(),
+            linkedPollerIds: $agentConfiguration->pollerIds,
+            brokerModule: null,
         ));
     }
 }

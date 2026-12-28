@@ -53,12 +53,13 @@ final readonly class GetAgentConfigurationProvider implements ProviderInterface
 
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
+        $actor = $credentialUser->credential->actingUser();
 
-        $agentConfiguration = $this->repository->findOne($id, $credentialUser->credential->actingUser());
+        $agentConfiguration = $this->repository->findOne($id, $actor);
         if (! $agentConfiguration instanceof AgentConfiguration) {
             throw new AgentConfigurationNotFoundException(['id' => $id->value]);
         }
 
-        return $this->resourceBuilder->build($agentConfiguration);
+        return $this->resourceBuilder->build($agentConfiguration, $actor);
     }
 }

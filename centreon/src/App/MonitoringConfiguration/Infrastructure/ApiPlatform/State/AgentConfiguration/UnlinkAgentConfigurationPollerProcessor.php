@@ -28,6 +28,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\MonitoringConfiguration\Application\Command\UnlinkAgentConfigurationPollerCommand;
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationId;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Repository\AgentConfigurationRepository;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Application\Command\CommandBus;
@@ -42,6 +43,7 @@ final readonly class UnlinkAgentConfigurationPollerProcessor implements Processo
     public function __construct(
         private CommandBus $commandBus,
         private Security $security,
+        private AgentConfigurationRepository $repository,
     ) {
     }
 
@@ -49,14 +51,16 @@ final readonly class UnlinkAgentConfigurationPollerProcessor implements Processo
     {
         Assert::integer($uriVariables['id']);
         Assert::integer($uriVariables['pollerId']);
+        $id = new AgentConfigurationId($uriVariables['id']);
 
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
 
         $this->commandBus->execute(new UnlinkAgentConfigurationPollerCommand(
-            id: new AgentConfigurationId($uriVariables['id']),
+            id: $id,
             pollerId: new PollerId($uriVariables['pollerId']),
             actor: $credentialUser->credential->actingUser(),
+            linkedPollerIds: $this->repository->findPollerIds($id),
             mayManageCentral: $this->security->isGranted(AgentConfigurationPermissionEnum::CanManageCentral->value),
         ));
     }

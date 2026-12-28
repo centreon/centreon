@@ -45,6 +45,8 @@ final readonly class DeleteAgentConfigurationCommandHandler
 
     public function __invoke(DeleteAgentConfigurationCommand $command): void
     {
+        $this->repository->lock($command->linkedPollerIds, $command->id);
+
         $agentConfiguration = $this->repository->findOne($command->id, $command->actor);
         if (! $agentConfiguration instanceof AgentConfiguration) {
             throw new AgentConfigurationNotFoundException(['id' => $command->id->value]);

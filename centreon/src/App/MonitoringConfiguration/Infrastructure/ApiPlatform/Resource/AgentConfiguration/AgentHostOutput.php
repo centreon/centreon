@@ -26,13 +26,14 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentC
 final readonly class AgentHostOutput
 {
     /**
+     * @param ?int $id null when a former version stored none
      * @param ?string $name null once the host is deleted
      */
     public function __construct(
-        public int $id,
+        public ?int $id,
         public ?string $name,
-        public string $address,
-        public int $port,
+        public ?string $address,
+        public ?int $port,
         public ?AgentTokenOutput $token,
         public ?string $pollerCaCertificate,
         public ?string $pollerCaName,

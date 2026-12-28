@@ -26,7 +26,7 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentC
 final readonly class TelegrafConfigurationOutput
 {
     public function __construct(
-        public int $confServerPort,
+        public ?int $confServerPort,
         public ?string $confCertificate,
         public ?string $confPrivateKey,
         public ?string $otelPublicCertificate,

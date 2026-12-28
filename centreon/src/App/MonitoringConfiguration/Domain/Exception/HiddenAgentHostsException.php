@@ -21,17 +21,17 @@
 
 declare(strict_types=1);
 
-namespace App\MonitoringConfiguration\Infrastructure\Validator;
+namespace App\MonitoringConfiguration\Domain\Exception;
 
-use Symfony\Component\Validator\Constraint;
+use App\Shared\Domain\Exception\AggregateConflictException;
 
-#[\Attribute(\Attribute::TARGET_CLASS)]
-final class UsableAgentToken extends Constraint
+final class HiddenAgentHostsException extends AggregateConflictException
 {
-    public string $message = 'This token does not exist or cannot be used.';
-
-    public function getTargets(): string
+    public static function forHosts(int $count): self
     {
-        return self::CLASS_CONSTRAINT;
+        return new self(
+            ['centreonAgent' => $count],
+            'The connection from the poller cannot be disabled: it is used by hosts you cannot access.',
+        );
     }
 }

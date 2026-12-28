@@ -64,6 +64,7 @@ final readonly class CreateAgentConfigurationProcessor implements ProcessorInter
         Assert::string($data->name);
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
+        $actor = $credentialUser->credential->actingUser();
 
         $agentConfiguration = $this->commandBus->execute(new CreateAgentConfigurationCommand(
             name: new AgentConfigurationName($data->name),
@@ -73,12 +74,12 @@ final readonly class CreateAgentConfigurationProcessor implements ProcessorInter
                 array_map(static fn (int $id): PollerId => new PollerId($id), array_values(array_unique($data->pollerIds))),
                 PollerId::class,
             ),
-            actor: $credentialUser->credential->actingUser(),
+            actor: $actor,
             mayManageCentral: $this->security->isGranted(AgentConfigurationPermissionEnum::CanManageCentral->value),
             mayUseEveryToken: $this->security->isGranted(AgentConfigurationPermissionEnum::CanUseEveryToken->value),
         ));
         Assert::isInstanceOf($agentConfiguration, AgentConfiguration::class);
 
-        return $this->resourceBuilder->build($agentConfiguration);
+        return $this->resourceBuilder->build($agentConfiguration, $actor);
     }
 }

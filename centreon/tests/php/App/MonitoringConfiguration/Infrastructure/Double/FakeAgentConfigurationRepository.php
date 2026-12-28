@@ -31,6 +31,7 @@ use App\MonitoringConfiguration\Domain\Exception\AgentConfigurationNotFoundExcep
 use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentPoller;
 use App\MonitoringConfiguration\Domain\Repository\AgentConfigurationRepository;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\AgentConfigurationCriteria;
+use App\MonitoringConfiguration\Domain\Service\AgentConfigurationScopeResolver;
 use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Aggregate\AggregateRoot;
@@ -48,12 +49,18 @@ final class FakeAgentConfigurationRepository implements AgentConfigurationReposi
     /** @var list<int> the ids given to update() */
     public array $updatedIds = [];
 
-    private readonly AccessScopeResolver $accessScopes;
+    /** @var list<int> the ids given to unlinkPoller() */
+    public array $unlinkedPollerIds = [];
+
+    /** @var list<array{pollerIds: list<int>, id: ?int}> the calls to lock() */
+    public array $locks = [];
+
+    private readonly AgentConfigurationScopeResolver $scopes;
 
     public function __construct(
         public readonly FakeResourceAccessRepository $resourceAccess = new FakeResourceAccessRepository(),
     ) {
-        $this->accessScopes = new AccessScopeResolver($resourceAccess);
+        $this->scopes = new AgentConfigurationScopeResolver(new AccessScopeResolver($resourceAccess));
     }
 
     public function seedPoller(int $id, bool $isCentral = false): void
@@ -84,7 +91,7 @@ final class FakeAgentConfigurationRepository implements AgentConfigurationReposi
             return null;
         }
 
-        $scope = $this->accessScopes->pollers($actor);
+        $scope = $this->scopes->pollers($actor);
         foreach ($agentConfiguration->pollerIds as $pollerId) {
             if (! $scope->allows($pollerId)) {
                 return null;
@@ -92,6 +99,19 @@ final class FakeAgentConfigurationRepository implements AgentConfigurationReposi
         }
 
         return $agentConfiguration;
+    }
+
+    public function findPollerIds(AgentConfigurationId $id): Collection
+    {
+        return ($this->agentConfigurations[$id->value] ?? null)->pollerIds ?? new Collection([], PollerId::class);
+    }
+
+    public function lock(Collection $pollerIds, ?AgentConfigurationId $id = null): void
+    {
+        $this->locks[] = [
+            'pollerIds' => array_values(array_map(static fn (PollerId $pollerId): int => $pollerId->value, $pollerIds->toArray())),
+            'id' => $id?->value,
+        ];
     }
 
     public function isNameUsed(AgentConfigurationName $name, ?AgentConfigurationId $excludingId = null): bool
@@ -143,6 +163,11 @@ final class FakeAgentConfigurationRepository implements AgentConfigurationReposi
     {
         $this->updatedIds[] = $agentConfiguration->id()->value;
         $this->agentConfigurations[$agentConfiguration->id()->value] = $agentConfiguration;
+    }
+
+    public function unlinkPoller(AgentConfiguration $agentConfiguration, PollerId $pollerId): void
+    {
+        $this->unlinkedPollerIds[] = $pollerId->value;
     }
 
     public function delete(AgentConfiguration $agentConfiguration): void

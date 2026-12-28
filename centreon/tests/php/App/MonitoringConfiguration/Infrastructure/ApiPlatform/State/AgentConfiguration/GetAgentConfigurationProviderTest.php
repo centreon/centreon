@@ -23,7 +23,11 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\AgentConfiguration;
 
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfiguration;
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationId;
+use App\MonitoringConfiguration\Domain\Repository\AgentConfigurationRepository;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\AgentConfigurationResource;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
 final class GetAgentConfigurationProviderTest extends AgentConfigurationApiTestCase
 {
@@ -85,22 +89,59 @@ final class GetAgentConfigurationProviderTest extends AgentConfigurationApiTestC
         self::assertArrayNotHasKey('telegraf', $configuration);
     }
 
-    public function testItGetsAConfigurationStoredByAFormerVersion(): void
+    public function testItGetsWhatAFormerVersionStored(): void
     {
-        $id = $this->insertAgentConfiguration('agents', [$this->insertPoller('poller')], 'centreon-agent');
-        $this->connection->update('agent_configuration', ['configuration' => json_encode([
-            'agent_initiated' => false,
-            'poller_initiated' => true,
-            'otel_public_certificate' => null,
-            'otel_ca_certificate' => null,
-            'otel_private_key' => null,
-            'hosts' => [['id' => 1, 'address' => '192.0.2.2', 'port' => 4317, 'poller_ca_certificate' => null, 'token' => null]],
-        ], JSON_THROW_ON_ERROR)], ['id' => $id]);
+        $centreonAgentId = $this->insertAgentConfiguration('agents', [$this->insertPoller('poller')], 'centreon-agent');
+        $this->storeParameters($centreonAgentId, $this->parametersNoLongerAccepted());
+        $telegrafId = $this->insertAgentConfiguration('telegraf', [$this->insertPoller('other')]);
+        $this->storeParameters($telegrafId, ['conf_server_port' => 0]);
         $this->login();
 
-        $this->getAgentConfiguration($id);
+        self::assertEquals(
+            [
+                'agent_initiated' => false,
+                'poller_initiated' => true,
+                'tokens' => [],
+                'create_host_auto' => false,
+                'hosts' => [['address' => '192.0.2.2', 'port' => 0, 'token' => ['name' => 'token', 'creator_id' => 1], 'poller_ca_certificate' => '/tmp/ca.crt']],
+                'hidden_hosts_count' => 0,
+            ],
+            $this->getAgentConfiguration($centreonAgentId)['centreon_agent'],
+        );
+        self::assertSame(['conf_server_port' => 0], $this->getAgentConfiguration($telegrafId)['telegraf']);
+    }
 
-        self::assertJsonContains(['centreon_agent' => ['tokens' => [], 'create_host_auto' => false]]);
+    public function testItCountsTheHostsTheUserCannotAccess(): void
+    {
+        $pollerId = $this->insertPoller('poller');
+        $hostId = $this->insertHost('server');
+        $host = ['address' => '192.0.2.2', 'port' => 4317, 'poller_ca_certificate' => null, 'token' => ['name' => 'token', 'creator_id' => 1]];
+        $id = $this->insertAgentConfiguration('agents', [$pollerId], 'centreon-agent', [
+            'poller_initiated' => true,
+            'hosts' => [['id' => $this->insertHost('hidden'), ...$host], ['id' => $hostId, ...$host], ['id' => false, ...$host]],
+        ]);
+        ['accessGroupId' => $accessGroupId] = $this->loginAsEditor([$pollerId]);
+        $this->grantHost($hostId, $accessGroupId);
+
+        /** @var array{hosts: list<array{id: int}>, hidden_hosts_count: int} $parameters */
+        $parameters = $this->getAgentConfiguration($id)['centreon_agent'];
+
+        self::assertSame([$hostId], array_column($parameters['hosts'], 'id'));
+        self::assertSame(2, $parameters['hidden_hosts_count']);
+    }
+
+    public function testItIsUnknownToAUserWithoutActiveAccessGroup(): void
+    {
+        $id = new AgentConfigurationId($this->insertAgentConfiguration('agents', [$this->insertPoller('poller')]));
+        ['contactId' => $contactId, 'accessGroupId' => $accessGroupId] = $this->loginAsEditor([]);
+        $actor = TestActingUsers::restricted($contactId);
+
+        /** @var AgentConfigurationRepository $repository */
+        $repository = self::getContainer()->get(AgentConfigurationRepository::class);
+        self::assertInstanceOf(AgentConfiguration::class, $repository->findOne($id, $actor));
+
+        $this->connection->update('acl_groups', ['acl_group_activate' => '0'], ['acl_group_id' => $accessGroupId]);
+        self::assertNull($repository->findOne($id, $actor));
     }
 
     public function testItIsUnknownToAUserWhoDoesNotReachEveryPoller(): void

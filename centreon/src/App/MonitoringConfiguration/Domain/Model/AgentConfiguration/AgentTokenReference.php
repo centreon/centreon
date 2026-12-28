@@ -27,7 +27,7 @@ use App\Security\Domain\Aggregate\UserId;
 use Webmozart\Assert\Assert;
 
 /**
- * The token an agent authenticates with, as a configuration refers to it: never its value.
+ * A token as a configuration refers to it, without its value.
  */
 final readonly class AgentTokenReference
 {

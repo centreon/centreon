@@ -37,6 +37,8 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentTokenReference;
+use App\MonitoringConfiguration\Domain\Service\AgentConfigurationScopeResolver;
+use App\Security\Domain\Aggregate\AccessGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\UserId;
 use App\Security\Domain\Service\AccessScopeResolver;
@@ -81,6 +83,8 @@ abstract class AgentConfigurationCommandTestCase extends TestCase
             PollerId::class,
             [new PollerId(self::CENTRAL), new PollerId(self::POLLER), new PollerId(self::OTHER_POLLER)],
         );
+        $this->resourceAccess->activeAccessGroupIds = new Collection([new AccessGroupId(1)], AccessGroupId::class);
+
         $this->repository = new FakeAgentConfigurationRepository($this->resourceAccess);
         $this->repository->seedPoller(self::CENTRAL, isCentral: true);
         $this->repository->seedPoller(self::POLLER);
@@ -95,7 +99,7 @@ abstract class AgentConfigurationCommandTestCase extends TestCase
             $this->repository,
             $this->tokenRepository,
             $this->hostRepository,
-            new AccessScopeResolver($this->resourceAccess),
+            new AgentConfigurationScopeResolver(new AccessScopeResolver($this->resourceAccess)),
             $this->clock,
         );
     }
@@ -115,7 +119,7 @@ abstract class AgentConfigurationCommandTestCase extends TestCase
     /**
      * @param list<int> $hostIds
      */
-    protected function centreonAgent(array $hostIds = [], ?AgentTokenReference $token = null): CmaConfigurationParameters
+    protected function centreonAgent(array $hostIds = [], ?AgentTokenReference $token = null, string $address = '10.0.0.1'): CmaConfigurationParameters
     {
         $token ??= $this->usableToken();
         $storedToken = ['name' => $token->name, 'creator_id' => $token->creatorId->value];
@@ -131,7 +135,7 @@ abstract class AgentConfigurationCommandTestCase extends TestCase
             'hosts' => array_map(
                 static fn (int $id): array => [
                     'id' => $id,
-                    'address' => '10.0.0.1',
+                    'address' => $address,
                     'port' => 4317,
                     'poller_ca_certificate' => null,
                     'token' => $storedToken,

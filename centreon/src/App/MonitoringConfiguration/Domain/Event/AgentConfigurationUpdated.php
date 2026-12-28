@@ -23,6 +23,30 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Event;
 
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationId;
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationName;
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationTypeEnum;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Collection;
+
 final readonly class AgentConfigurationUpdated extends AgentConfigurationChanged
 {
+    /**
+     * @param Collection<PollerId> $pollerIds
+     * @param Collection<PollerId> $linkedPollerIds the pollers still linked after the change
+     * @param ?string $brokerModule the module the engine of the linked pollers has to load
+     */
+    public function __construct(
+        AgentConfigurationId $id,
+        AgentConfigurationName $name,
+        AgentConfigurationTypeEnum $type,
+        Collection $pollerIds,
+        ActingUser $actor,
+        \DateTimeImmutable $firedAt,
+        public Collection $linkedPollerIds,
+        public ?string $brokerModule,
+    ) {
+        parent::__construct($id, $name, $type, $pollerIds, $actor, $firedAt);
+    }
 }

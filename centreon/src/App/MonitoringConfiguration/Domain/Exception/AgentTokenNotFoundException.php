@@ -32,6 +32,6 @@ final class AgentTokenNotFoundException extends AggregateNotFoundException
      */
     public function __construct(array $names, string $criterion)
     {
-        parent::__construct([$criterion => $names], 'One or more tokens do not exist or cannot be used.');
+        parent::__construct([$criterion => $names], sprintf('These tokens do not exist or cannot be used: %s.', implode(', ', $names)));
     }
 }

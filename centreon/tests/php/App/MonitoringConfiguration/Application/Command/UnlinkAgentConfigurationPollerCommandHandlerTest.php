@@ -42,7 +42,9 @@ final class UnlinkAgentConfigurationPollerCommandHandlerTest extends AgentConfig
 
         $this->handle($agentConfiguration->id(), self::POLLER);
 
-        self::assertSame([$agentConfiguration->id()->value], $this->repository->updatedIds);
+        self::assertSame([self::POLLER], $this->repository->unlinkedPollerIds);
+        self::assertSame([], $this->repository->updatedIds);
+        self::assertSame([['pollerIds' => [self::POLLER, self::OTHER_POLLER], 'id' => $agentConfiguration->id()->value]], $this->repository->locks);
         self::assertSame([self::OTHER_POLLER], $this->values($agentConfiguration->pollerIds));
         $events = $this->eventBus->getDispatchedEvents(AgentConfigurationUpdated::class);
         self::assertCount(1, $events);
@@ -85,6 +87,6 @@ final class UnlinkAgentConfigurationPollerCommandHandlerTest extends AgentConfig
     {
         $handler = new UnlinkAgentConfigurationPollerCommandHandler($this->repository, $this->references, $this->eventBus, $this->clock);
 
-        $handler(new UnlinkAgentConfigurationPollerCommand($id, new PollerId($pollerId), TestActingUsers::restricted(self::ACTOR)));
+        $handler(new UnlinkAgentConfigurationPollerCommand($id, new PollerId($pollerId), TestActingUsers::restricted(self::ACTOR), $this->repository->findPollerIds($id)));
     }
 }

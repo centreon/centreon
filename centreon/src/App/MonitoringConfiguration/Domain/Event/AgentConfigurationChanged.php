@@ -31,9 +31,6 @@ use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Event\EventInterface;
 
-/**
- * What every change of an agent configuration carries.
- */
 abstract readonly class AgentConfigurationChanged implements EventInterface
 {
     /**

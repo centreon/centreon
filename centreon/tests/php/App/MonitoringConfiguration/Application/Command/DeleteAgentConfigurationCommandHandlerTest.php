@@ -40,6 +40,7 @@ final class DeleteAgentConfigurationCommandHandlerTest extends AgentConfiguratio
         $this->handle($agentConfiguration->id());
 
         self::assertSame([], $this->repository->agentConfigurations);
+        self::assertSame([['pollerIds' => [self::POLLER, self::OTHER_POLLER], 'id' => $agentConfiguration->id()->value]], $this->repository->locks);
         $events = $this->eventBus->getDispatchedEvents(AgentConfigurationDeleted::class);
         self::assertCount(1, $events);
         self::assertSame([self::POLLER, self::OTHER_POLLER], $this->values($events[0]->pollerIds));
@@ -72,6 +73,6 @@ final class DeleteAgentConfigurationCommandHandlerTest extends AgentConfiguratio
     {
         $handler = new DeleteAgentConfigurationCommandHandler($this->repository, $this->references, $this->eventBus, $this->clock);
 
-        $handler(new DeleteAgentConfigurationCommand($id, TestActingUsers::restricted(self::ACTOR), $mayManageCentral));
+        $handler(new DeleteAgentConfigurationCommand($id, TestActingUsers::restricted(self::ACTOR), $this->repository->findPollerIds($id), $mayManageCentral));
     }
 }

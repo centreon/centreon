@@ -40,8 +40,9 @@ abstract class AbstractConfigurationParameters
 
     /**
      * @param array<string,mixed> $parameters
+     * @param bool $fromReadRepository whether they are read as stored: a value no longer accepted is then kept, so that it can be corrected
      */
-    public function __construct(protected array $parameters)
+    public function __construct(protected array $parameters, protected readonly bool $fromReadRepository = false)
     {
     }
 
@@ -85,11 +86,12 @@ abstract class AbstractConfigurationParameters
     }
 
     /**
-     * Every token the configuration refers to, once each.
+     * The tokens these parameters refer to, once each, but for those the stored ones already use at the same place: the
+     * agents' side, or the same host.
      *
      * @return Collection<AgentTokenReference>
      */
-    public function tokens(): Collection
+    public function newTokens(?self $stored = null): Collection
     {
         return new Collection([], AgentTokenReference::class);
     }
@@ -102,20 +104,20 @@ abstract class AbstractConfigurationParameters
      */
     protected function normalizeCertificateParam(string $key, string $field): void
     {
-        $this->parameters[$key] = $this->validateCertificatePath(
-            is_string($this->parameters[$key]) ? $this->parameters[$key] : null,
-            $field
-        );
+        $this->parameters[$key] = $this->validateCertificatePath($this->parameters[$key] ?? null, $field);
     }
 
     /**
-     * @param string $path
      * @param string $field Name of the configuration parameter (e.g. 'ca_certificate', 'server_certificate'),
      *                      used as a label in validation error messages.
      */
-    protected function validateCertificatePath(?string $path, string $field): ?string
+    protected function validateCertificatePath(mixed $path, string $field): ?string
     {
-        return self::normalizeCertificatePath($path, $field);
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        return $this->fromReadRepository ? self::prependPrefix($path) : self::normalizeCertificatePath($path, $field);
     }
 
     private static function prependPrefix(string $path): string
@@ -134,6 +136,9 @@ abstract class AbstractConfigurationParameters
      */
     private static function assertPathSecurity(string $path, string $field): void
     {
+        // The messages are formats.
+        $displayedPath = str_replace('%', '%%', $path);
+
         // Reject relative path patterns
         Assert::false(
             str_contains($path, '../')
@@ -141,21 +146,21 @@ abstract class AbstractConfigurationParameters
             || str_contains($path, './')
             || $path === '.'
             || $path === '..',
-            sprintf('[%s] The path "%s" contains invalid relative path patterns', $field, $path)
+            sprintf('[%s] The path "%s" contains invalid relative path patterns', $field, $displayedPath)
         );
 
         // Reject hidden directories
         Assert::false(
             (bool) preg_match('#/\\.#', $path)
             || (str_starts_with($path, '.') && ! str_starts_with($path, './')),
-            sprintf('[%s] The path "%s" cannot be in a hidden directory', $field, $path)
+            sprintf('[%s] The path "%s" cannot be in a hidden directory', $field, $displayedPath)
         );
 
         // Reject forbidden directories
         foreach (self::FORBIDDEN_DIRECTORIES as $forbiddenDirectory) {
             Assert::false(
                 str_starts_with($path, $forbiddenDirectory . '/') || $path === $forbiddenDirectory,
-                sprintf('[%s] The path "%s" cannot be in directory %s', $field, $path, $forbiddenDirectory)
+                sprintf('[%s] The path "%s" cannot be in directory %s', $field, $displayedPath, $forbiddenDirectory)
             );
         }
 
@@ -164,7 +169,7 @@ abstract class AbstractConfigurationParameters
             $basePath = rtrim(self::CERTIFICATE_BASE_PATH, '/');
             Assert::true(
                 $path === $basePath || str_starts_with($path, $basePath . '/'),
-                sprintf('[%s] The path "%s" can only be in /etc/pki/ directory', $field, $path)
+                sprintf('[%s] The path "%s" can only be in /etc/pki/ directory', $field, $displayedPath)
             );
         }
     }

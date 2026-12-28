@@ -25,28 +25,26 @@ namespace App\MonitoringConfiguration\Application\Service;
 
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AbstractConfigurationParameters;
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationId;
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\CmaConfigurationParameters;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Exception\AgentConfigurationOnCentralException;
 use App\MonitoringConfiguration\Domain\Exception\AgentTokenNotFoundException;
+use App\MonitoringConfiguration\Domain\Exception\HiddenAgentHostsException;
 use App\MonitoringConfiguration\Domain\Exception\HostNotFoundException;
 use App\MonitoringConfiguration\Domain\Exception\PollerAlreadyLinkedToAgentConfigurationException;
 use App\MonitoringConfiguration\Domain\Exception\PollerNotFoundException;
 use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentPoller;
-use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentTokenReference;
 use App\MonitoringConfiguration\Domain\Repository\AgentConfigurationRepository;
 use App\MonitoringConfiguration\Domain\Repository\AgentTokenRepository;
 use App\MonitoringConfiguration\Domain\Repository\HostRepository;
+use App\MonitoringConfiguration\Domain\Service\AgentConfigurationScopeResolver;
 use App\Security\Domain\Aggregate\ActingUser;
-use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
 use Psr\Clock\ClockInterface;
 
 /**
- * The resources an agent configuration refers to. The input runs these checks early, the command handler runs them
- * again as the authority.
- *
- * What the actor cannot access is reported like what does not exist, so a restricted actor cannot probe for it.
+ * The resources an agent configuration refers to. What the actor cannot access is reported like what does not exist.
  */
 final readonly class AgentConfigurationReferencesChecker
 {
@@ -54,7 +52,7 @@ final readonly class AgentConfigurationReferencesChecker
         private AgentConfigurationRepository $repository,
         private AgentTokenRepository $tokenRepository,
         private HostRepository $hostRepository,
-        private AccessScopeResolver $accessScopes,
+        private AgentConfigurationScopeResolver $scopes,
         private ClockInterface $clock,
     ) {
     }
@@ -66,7 +64,7 @@ final readonly class AgentConfigurationReferencesChecker
     {
         $existingIds = array_map(static fn (AgentPoller $poller): int => $poller->id->value, array_values($this->repository->findPollers($pollerIds)->toArray()));
 
-        $missingIds = $this->accessScopes->pollers($actor)->missing($pollerIds, $existingIds);
+        $missingIds = $this->scopes->pollers($actor)->missing($pollerIds, $existingIds);
         if ($missingIds !== []) {
             throw new PollerNotFoundException(['pollerIds' => $missingIds], 'One or more pollers do not exist.');
         }
@@ -99,23 +97,22 @@ final readonly class AgentConfigurationReferencesChecker
     }
 
     /**
-     * @param ?AbstractConfigurationParameters $stored the parameters being replaced: the hosts they already refer to are
-     *                                                 kept, even those the actor cannot see
+     * @param ?AbstractConfigurationParameters $stored the parameters being replaced: the hosts of theirs the actor can
+     *                                                 access are accepted, even deleted since
      */
     public function assertHostsAccessible(
         AbstractConfigurationParameters $parameters,
         ActingUser $actor,
         ?AbstractConfigurationParameters $stored = null,
     ): void {
-        $keptIds = [];
-        foreach ($stored?->hostIds() ?? [] as $hostId) {
-            $keptIds[$hostId->value] = true;
-        }
-
+        $storedIds = $stored instanceof AbstractConfigurationParameters
+            ? $this->scopes->hosts($actor, $stored)->filter($stored->hostIds())->toArray()
+            : [];
         $addedIds = new Collection(
-            array_values(array_filter(
+            array_values(array_udiff(
                 $parameters->hostIds()->toArray(),
-                static fn (HostId $hostId): bool => ! isset($keptIds[$hostId->value]),
+                $storedIds,
+                static fn (HostId $one, HostId $other): int => $one->value <=> $other->value,
             )),
             HostId::class,
         );
@@ -123,7 +120,7 @@ final readonly class AgentConfigurationReferencesChecker
             return;
         }
 
-        $missingIds = $this->accessScopes->hosts($actor, $addedIds)->missing(
+        $missingIds = $this->scopes->hosts($actor, $parameters)->missing(
             $addedIds,
             array_keys($this->hostRepository->findStoredNamesByIds($addedIds)),
         );
@@ -133,11 +130,40 @@ final readonly class AgentConfigurationReferencesChecker
     }
 
     /**
-     * @param Collection<AgentTokenReference> $tokens
-     * @param bool $mayUseEveryToken whether the actor may refer to a token someone else created
+     * The parameters that replace the stored ones, with the hosts the actor cannot access put back as they are.
      */
-    public function assertTokensUsable(Collection $tokens, ActingUser $actor, bool $mayUseEveryToken): void
-    {
+    public function keepHiddenHosts(
+        AbstractConfigurationParameters $parameters,
+        ActingUser $actor,
+        AbstractConfigurationParameters $stored,
+    ): AbstractConfigurationParameters {
+        if (! $parameters instanceof CmaConfigurationParameters || ! $stored instanceof CmaConfigurationParameters) {
+            return $parameters;
+        }
+
+        $hiddenHosts = $stored->hostsOutOf($this->scopes->hosts($actor, $stored));
+        if ($hiddenHosts === []) {
+            return $parameters;
+        }
+        if (! $parameters->isPollerInitiated()) {
+            throw HiddenAgentHostsException::forHosts(count($hiddenHosts));
+        }
+
+        return $parameters->withStoredHosts($hiddenHosts);
+    }
+
+    /**
+     * @param bool $mayUseEveryToken whether the actor may refer to a token someone else created
+     * @param ?AbstractConfigurationParameters $stored the parameters being replaced: the tokens they use are accepted where
+     *                                                 they are, even expired or revoked since
+     */
+    public function assertTokensUsable(
+        AbstractConfigurationParameters $parameters,
+        ActingUser $actor,
+        bool $mayUseEveryToken,
+        ?AbstractConfigurationParameters $stored = null,
+    ): void {
+        $tokens = $parameters->newTokens($stored);
         if (count($tokens) === 0) {
             return;
         }

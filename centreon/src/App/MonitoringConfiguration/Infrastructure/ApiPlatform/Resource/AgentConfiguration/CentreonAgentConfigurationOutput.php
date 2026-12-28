@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration;
 
+use ApiPlatform\Metadata\ApiProperty;
+
 final readonly class CentreonAgentConfigurationOutput
 {
     /**
@@ -39,6 +41,9 @@ final readonly class CentreonAgentConfigurationOutput
         public array $tokens,
         public bool $createHostAuto,
         public array $hosts,
+
+        #[ApiProperty(description: 'How many other hosts the configuration has, which the user cannot access. An update keeps them.')]
+        public int $hiddenHostsCount,
     ) {
     }
 }

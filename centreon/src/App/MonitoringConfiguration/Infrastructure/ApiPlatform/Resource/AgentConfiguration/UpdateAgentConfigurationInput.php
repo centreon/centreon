@@ -32,8 +32,7 @@ use App\Shared\Infrastructure\Validator\Constraints\IdList;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Replaces the whole configuration. Its type cannot change. The checks that need the stored configuration, such as a
- * name or a poller used by another one, are the handler's.
+ * Replaces the whole configuration. Its type cannot change.
  */
 #[Assert\Expression(
     '(this.telegraf === null) !== (this.centreonAgent === null)',
@@ -56,7 +55,7 @@ final readonly class UpdateAgentConfigurationInput
         public ConnectionModeEnum $connectionMode = ConnectionModeEnum::SECURE,
 
         #[ApiProperty(description: 'A poller belongs to one agent configuration at most.')]
-        #[Assert\Sequentially([new Assert\Count(min: 1), new IdList(), new SelectablePollers()])]
+        #[Assert\Sequentially([new Assert\Count(min: 1, max: CreateAgentConfigurationInput::MAX_POLLERS), new IdList(), new SelectablePollers()])]
         public array $pollerIds = [],
 
         #[ApiProperty(description: 'The parameters of a Telegraf agent.')]

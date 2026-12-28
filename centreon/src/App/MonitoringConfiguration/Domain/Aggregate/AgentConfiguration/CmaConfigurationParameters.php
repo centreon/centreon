@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentTokenReference;
+use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\UserId;
 use App\Shared\Domain\Assert\Assert as CentreonAssert;
 use App\Shared\Domain\Collection;
@@ -59,15 +60,22 @@ class CmaConfigurationParameters extends AbstractConfigurationParameters
     public const TOKEN_NAME = 'name';
     public const TOKEN_CREATOR_ID = 'creator_id';
 
-    public function __construct(array $parameters, private readonly bool $fromReadRepository = false)
+    public function __construct(array $parameters, bool $fromReadRepository = false)
     {
-        parent::__construct($parameters);
+        parent::__construct([
+            self::PARAM_AGENT_INITIATED => true,
+            self::PARAM_POLLER_INITIATED => false,
+            self::PARAM_TOKENS => [],
+            self::PARAM_HOSTS => [],
+            ...$parameters,
+        ], $fromReadRepository);
 
-        Assert::true(
-            $this->parameters[self::PARAM_AGENT_INITIATED] === true
-            || $this->parameters[self::PARAM_POLLER_INITIATED] === true,
-            '[configuration] At least one connection mode must be enabled.'
-        );
+        if (! $this->fromReadRepository) {
+            Assert::true(
+                $this->parameters[self::PARAM_AGENT_INITIATED] === true || $this->isPollerInitiated(),
+                '[configuration] At least one connection mode must be enabled.'
+            );
+        }
 
         $this->applyAgentInitiatedParameters();
         $this->applyPollerInitiatedParameters();
@@ -88,33 +96,128 @@ class CmaConfigurationParameters extends AbstractConfigurationParameters
         return AgentConfigurationTypeEnum::CMA;
     }
 
-    public function hostIds(): Collection
+    public function isPollerInitiated(): bool
     {
-        /** @var list<array{id: int}> $hosts */
-        $hosts = $this->parameters[self::PARAM_HOSTS];
-
-        return new Collection(
-            array_map(static fn (int $id): HostId => new HostId($id), array_values(array_unique(array_column($hosts, self::HOST_ID)))),
-            HostId::class,
-        );
+        return $this->parameters[self::PARAM_POLLER_INITIATED] === true;
     }
 
-    public function tokens(): Collection
+    public function hostIds(): Collection
     {
-        /** @var list<array{name: string, creator_id: int}> $agentTokens */
-        $agentTokens = $this->parameters[self::PARAM_TOKENS] ?? [];
-        /** @var list<array{token?: array{name: string, creator_id: int}|null}> $hosts */
-        $hosts = $this->parameters[self::PARAM_HOSTS];
+        $hostIds = [];
+        foreach ($this->hosts() as $host) {
+            $hostId = self::positiveInteger($host[self::HOST_ID] ?? null);
+            if ($hostId !== null) {
+                $hostIds[$hostId] = new HostId($hostId);
+            }
+        }
+
+        return new Collection(array_values($hostIds), HostId::class);
+    }
+
+    /**
+     * @param AccessScope<HostId> $scope
+     *
+     * @return list<array<mixed>> the entries whose host the scope allows
+     */
+    public function hostsWithin(AccessScope $scope): array
+    {
+        return array_values(array_filter($this->hosts(), fn (array $host): bool => $this->isHostWithin($scope, $host)));
+    }
+
+    /**
+     * @param AccessScope<HostId> $scope
+     *
+     * @return list<array<mixed>> the other entries
+     */
+    public function hostsOutOf(AccessScope $scope): array
+    {
+        return array_values(array_filter($this->hosts(), fn (array $host): bool => ! $this->isHostWithin($scope, $host)));
+    }
+
+    /**
+     * These parameters with entries that are already stored, taken as they are.
+     *
+     * @param list<array<mixed>> $hosts
+     */
+    public function withStoredHosts(array $hosts): self
+    {
+        $parameters = clone $this;
+        $parameters->parameters[self::PARAM_HOSTS] = [...$this->hosts(), ...$hosts];
+
+        return $parameters;
+    }
+
+    public function newTokens(?AbstractConfigurationParameters $stored = null): Collection
+    {
+        $newTokens = array_diff_key($this->tokensByPlace(), $stored instanceof self ? $stored->tokensByPlace() : []);
 
         $tokens = [];
-        foreach ([...$agentTokens, ...array_filter(array_column($hosts, self::HOST_TOKEN))] as $token) {
-            $tokens[$token[self::TOKEN_CREATOR_ID] . '-' . $token[self::TOKEN_NAME]] = new AgentTokenReference(
-                $token[self::TOKEN_NAME],
-                new UserId($token[self::TOKEN_CREATOR_ID]),
-            );
+        foreach ($newTokens as $token) {
+            $tokens["{$token->creatorId->value}-{$token->name}"] = $token;
         }
 
         return new Collection(array_values($tokens), AgentTokenReference::class);
+    }
+
+    /**
+     * @return ?int null for what a former version may have stored instead of an id
+     */
+    public static function positiveInteger(mixed $value): ?int
+    {
+        $integer = is_int($value) || is_string($value) ? (int) $value : 0;
+
+        return $integer > 0 ? $integer : null;
+    }
+
+    /**
+     * An entry without a valid host is only within an unrestricted scope.
+     *
+     * @param AccessScope<HostId> $scope
+     * @param array<mixed> $host
+     */
+    private function isHostWithin(AccessScope $scope, array $host): bool
+    {
+        $hostId = self::positiveInteger($host[self::HOST_ID] ?? null);
+        if ($scope->isUnrestricted()) {
+            return true;
+        }
+
+        return $hostId !== null && $scope->allows(new HostId($hostId));
+    }
+
+    /**
+     * @return array<string, AgentTokenReference>
+     */
+    private function tokensByPlace(): array
+    {
+        /** @var array<mixed> $agentTokens */
+        $agentTokens = $this->parameters[self::PARAM_TOKENS] ?? [];
+
+        $places = array_map(static fn (mixed $token): array => ['agent', $token], array_values($agentTokens));
+        foreach ($this->hosts() as $host) {
+            $places[] = ['host ' . self::positiveInteger($host[self::HOST_ID] ?? null), $host[self::HOST_TOKEN] ?? null];
+        }
+
+        $tokens = [];
+        foreach ($places as [$place, $token]) {
+            $name = is_array($token) ? $token[self::TOKEN_NAME] ?? null : null;
+            $creatorId = is_array($token) ? self::positiveInteger($token[self::TOKEN_CREATOR_ID] ?? null) : null;
+            if (is_string($name) && $name !== '' && $creatorId !== null) {
+                $tokens["{$place} {$creatorId} {$name}"] = new AgentTokenReference($name, new UserId($creatorId));
+            }
+        }
+
+        return $tokens;
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private function hosts(): array
+    {
+        $hosts = $this->parameters[self::PARAM_HOSTS];
+
+        return is_array($hosts) ? array_values(array_filter($hosts, is_array(...))) : [];
     }
 
     private function applyAgentInitiatedParameters(): void
@@ -144,6 +247,10 @@ class CmaConfigurationParameters extends AbstractConfigurationParameters
         if (! isset($this->parameters[self::PARAM_PORT])) {
             $this->parameters[self::PARAM_PORT] = AgentConfiguration::DEFAULT_PORT;
         }
+        if ($this->fromReadRepository) {
+            return;
+        }
+
         $portValue = $this->parameters[self::PARAM_PORT] ?? null;
         $port = is_int($portValue) ? $portValue : AgentConfiguration::DEFAULT_PORT;
         Assert::range($port, 1, 65535, '[configuration.port] Port must be between 1 and 65535. Got: %s');
@@ -173,6 +280,10 @@ class CmaConfigurationParameters extends AbstractConfigurationParameters
             return;
         }
 
+        if ($this->fromReadRepository) {
+            return;
+        }
+
         /** @var array<int|string, array{id: mixed, address: mixed, port: mixed, poller_ca_certificate: mixed, token: mixed}> $hosts */
         $hosts = $this->parameters[self::PARAM_HOSTS];
         foreach ($hosts as $key => $host) {
@@ -190,23 +301,21 @@ class CmaConfigurationParameters extends AbstractConfigurationParameters
     {
         Assert::positiveInteger($host[self::HOST_ID], '[configuration.hosts[].id] Host id must be a positive integer. Got: %s');
 
-        /** @var string $hostAddress */
-        $hostAddress = $host[self::HOST_ADDRESS];
+        $hostAddress = trim(is_string($host[self::HOST_ADDRESS]) ? $host[self::HOST_ADDRESS] : '');
         CentreonAssert::ipOrHostname($hostAddress, 'configuration.hosts[].address');
+        $host[self::HOST_ADDRESS] = $hostAddress;
 
         Assert::range($host[self::HOST_PORT], 1, 65535, '[configuration.hosts[].port] Port must be between 1 and 65535. Got: %s');
 
         $host[self::HOST_POLLER_CA_CERTIFICATE] = $this->validateCertificatePath(
-            is_string($host[self::HOST_POLLER_CA_CERTIFICATE]) ? $host[self::HOST_POLLER_CA_CERTIFICATE] : null,
+            $host[self::HOST_POLLER_CA_CERTIFICATE],
             'configuration.hosts[].poller_ca_certificate'
         );
 
-        if (! $this->fromReadRepository) {
-            Assert::notNull($host[self::HOST_TOKEN], '[configuration.hosts[].token] Token cannot be null.');
-            /** @var array<string, mixed> $hostToken */
-            $hostToken = $host[self::HOST_TOKEN];
-            $this->validateHostToken($hostToken);
-        }
+        Assert::notNull($host[self::HOST_TOKEN], '[configuration.hosts[].token] Token cannot be null.');
+        /** @var array<string, mixed> $hostToken */
+        $hostToken = $host[self::HOST_TOKEN];
+        $this->validateHostToken($hostToken);
 
         return $host;
     }

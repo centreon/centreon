@@ -34,9 +34,9 @@ use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentConfigurati
 use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentPoller;
 use App\MonitoringConfiguration\Domain\Repository\AgentConfigurationRepository;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\AgentConfigurationCriteria;
+use App\MonitoringConfiguration\Domain\Service\AgentConfigurationScopeResolver;
 use App\Security\Domain\Aggregate\AccessScope;
 use App\Security\Domain\Aggregate\ActingUser;
-use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
@@ -90,7 +90,7 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
         #[Autowire(service: AgentConfigurationSummaryTransformer::class)]
         private TransformerInterface $summaryTransformer,
 
-        private AccessScopeResolver $accessScopes,
+        private AgentConfigurationScopeResolver $scopes,
     ) {
     }
 
@@ -118,7 +118,7 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
 
     public function findAll(AgentConfigurationCriteria $criteria): \IteratorAggregate&\Countable
     {
-        $scope = $criteria->accessScope($this->accessScopes->pollers(...), PollerId::class);
+        $scope = $criteria->accessScope($this->scopes->pollers(...), PollerId::class);
         if ($scope->allowsNothing()) {
             return $this->emptyResult($criteria, AgentConfigurationSummary::class);
         }
@@ -165,7 +165,7 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
 
     public function findOne(AgentConfigurationId $id, ActingUser $actor): ?AgentConfiguration
     {
-        $scope = $this->accessScopes->pollers($actor);
+        $scope = $this->scopes->pollers($actor);
         if ($scope->allowsNothing()) {
             return null;
         }
@@ -180,6 +180,37 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
         $row = $qb->executeQuery()->fetchAssociative();
 
         return $row !== false ? $this->createAgentConfiguration($row) : null;
+    }
+
+    public function findPollerIds(AgentConfigurationId $id): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('rel.poller_id')
+            ->from(self::POLLER_RELATION_TABLE_NAME, 'rel')
+            ->where($qb->expr()->eq('rel.ac_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->orderBy('rel.poller_id');
+
+        return $this->toPollerIds($qb);
+    }
+
+    public function lock(Collection $pollerIds, ?AgentConfigurationId $id = null): void
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('id')
+            ->from(DbalPollerRepository::TABLE_NAME)
+            ->where($qb->expr()->in('id', $qb->createNamedParameter($this->idValues($pollerIds), ArrayParameterType::INTEGER)))
+            ->orderBy('id')
+            ->forUpdate()
+            ->executeQuery();
+
+        if ($id instanceof AgentConfigurationId) {
+            $qb = $this->connection->createQueryBuilder();
+            $qb->select('id')
+                ->from(self::TABLE_NAME)
+                ->where($qb->expr()->eq('id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+                ->forUpdate()
+                ->executeQuery();
+        }
     }
 
     public function isNameUsed(AgentConfigurationName $name, ?AgentConfigurationId $excludingId = null): bool
@@ -230,10 +261,7 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
             $qb->andWhere($qb->expr()->neq('rel.ac_id', $qb->createNamedParameter($excludingId->value, ParameterType::INTEGER)));
         }
 
-        /** @var list<int|string> $ids */
-        $ids = $qb->executeQuery()->fetchFirstColumn();
-
-        return new Collection(array_map(static fn (int|string $id): PollerId => new PollerId((int) $id), $ids), PollerId::class);
+        return $this->toPollerIds($qb);
     }
 
     public function add(AgentConfiguration $agentConfiguration): void
@@ -253,21 +281,33 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
         }
         $this->setId($agentConfiguration, new AgentConfigurationId($id));
 
-        $this->linkPollers($agentConfiguration);
+        $this->linkPollers($agentConfiguration->id(), $agentConfiguration->pollerIds);
     }
 
     public function update(AgentConfiguration $agentConfiguration): void
     {
-        $id = $agentConfiguration->id()->value;
+        $id = $agentConfiguration->id();
 
         try {
-            $this->connection->update(self::TABLE_NAME, $this->toColumns($agentConfiguration), ['id' => $id]);
+            $this->connection->update(self::TABLE_NAME, $this->toColumns($agentConfiguration), ['id' => $id->value]);
         } catch (UniqueConstraintViolationException $exception) {
             throw AgentConfigurationAlreadyExistsException::forName($agentConfiguration->name->value, $exception);
         }
 
-        $this->connection->delete(self::POLLER_RELATION_TABLE_NAME, ['ac_id' => $id]);
-        $this->linkPollers($agentConfiguration);
+        // Link by link: deleting them all would also lock the links of the neighbouring configurations.
+        $linkedPollerIds = $this->findPollerIds($id);
+        foreach ($this->without($linkedPollerIds, $agentConfiguration->pollerIds) as $pollerId) {
+            $this->unlinkPoller($agentConfiguration, $pollerId);
+        }
+        $this->linkPollers($id, $this->without($agentConfiguration->pollerIds, $linkedPollerIds));
+    }
+
+    public function unlinkPoller(AgentConfiguration $agentConfiguration, PollerId $pollerId): void
+    {
+        $this->connection->delete(self::POLLER_RELATION_TABLE_NAME, [
+            'ac_id' => $agentConfiguration->id()->value,
+            'poller_id' => $pollerId->value,
+        ]);
     }
 
     public function delete(AgentConfiguration $agentConfiguration): void
@@ -372,16 +412,10 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
      */
     private function createAgentConfiguration(array $row): AgentConfiguration
     {
-        $qb = $this->connection->createQueryBuilder();
-        $qb->select('rel.poller_id')
-            ->from(self::POLLER_RELATION_TABLE_NAME, 'rel')
-            ->where($qb->expr()->eq('rel.ac_id', $qb->createNamedParameter($row['ac_id'], ParameterType::INTEGER)))
-            ->orderBy('rel.poller_id');
-
-        /** @var list<int> $pollerIds */
-        $pollerIds = $qb->executeQuery()->fetchFirstColumn();
-
-        return $this->agentConfigurationTransformer->transform([...$row, 'poller_ids' => $pollerIds]);
+        return $this->agentConfigurationTransformer->transform([
+            ...$row,
+            'poller_ids' => $this->idValues($this->findPollerIds(new AgentConfigurationId($row['ac_id']))),
+        ]);
     }
 
     /**
@@ -396,11 +430,14 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
         ];
     }
 
-    private function linkPollers(AgentConfiguration $agentConfiguration): void
+    /**
+     * @param Collection<PollerId> $pollerIds
+     */
+    private function linkPollers(AgentConfigurationId $id, Collection $pollerIds): void
     {
-        foreach ($agentConfiguration->pollerIds as $pollerId) {
+        foreach ($pollerIds as $pollerId) {
             $this->connection->insert(self::POLLER_RELATION_TABLE_NAME, [
-                'ac_id' => $agentConfiguration->id()->value,
+                'ac_id' => $id->value,
                 'poller_id' => $pollerId->value,
             ]);
         }
@@ -414,5 +451,37 @@ final readonly class DbalAgentConfigurationRepository extends DbalRepository imp
     private function idValues(Collection $ids): array
     {
         return array_values(array_map(static fn (PollerId $id): int => $id->value, $ids->toArray()));
+    }
+
+    /**
+     * @param Collection<PollerId> $ids
+     * @param Collection<PollerId> $excludedIds
+     *
+     * @return Collection<PollerId>
+     */
+    private function without(Collection $ids, Collection $excludedIds): Collection
+    {
+        return $this->createPollerIds(array_diff($this->idValues($ids), $this->idValues($excludedIds)));
+    }
+
+    /**
+     * @return Collection<PollerId>
+     */
+    private function toPollerIds(QueryBuilder $qb): Collection
+    {
+        /** @var list<int|string> $ids */
+        $ids = $qb->executeQuery()->fetchFirstColumn();
+
+        return $this->createPollerIds($ids);
+    }
+
+    /**
+     * @param array<int|string> $ids
+     *
+     * @return Collection<PollerId>
+     */
+    private function createPollerIds(array $ids): Collection
+    {
+        return new Collection(array_map(static fn (int|string $id): PollerId => new PollerId((int) $id), array_values($ids)), PollerId::class);
     }
 }

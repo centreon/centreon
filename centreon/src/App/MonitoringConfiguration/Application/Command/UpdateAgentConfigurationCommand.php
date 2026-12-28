@@ -39,6 +39,7 @@ final readonly class UpdateAgentConfigurationCommand
     /**
      * @param Collection<PollerId> $pollerIds
      * @param ActingUser $actor whose scope bounds the pollers and the hosts
+     * @param Collection<PollerId> $linkedPollerIds the pollers of the configuration when the command is sent, locked before it is read
      * @param bool $mayManageCentral whether the actor may link the central server
      * @param bool $mayUseEveryToken whether the actor may refer to a token someone else created
      */
@@ -49,6 +50,7 @@ final readonly class UpdateAgentConfigurationCommand
         public AbstractConfigurationParameters $configuration,
         public Collection $pollerIds,
         public ActingUser $actor,
+        public Collection $linkedPollerIds,
         public bool $mayManageCentral = false,
         public bool $mayUseEveryToken = false,
     ) {

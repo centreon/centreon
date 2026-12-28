@@ -361,6 +361,8 @@ final class FlagPollerChangedEventHandlerTest extends TestCase
             pollerIds: new Collection([new PollerId(2), new PollerId(3)], PollerId::class),
             actor: TestActingUsers::unrestricted(),
             firedAt: new \DateTimeImmutable(),
+            linkedPollerIds: new Collection([new PollerId(3)], PollerId::class),
+            brokerModule: null,
         ));
 
         self::assertSame([2, 3], $pollerRepository->flaggedPollerIds);

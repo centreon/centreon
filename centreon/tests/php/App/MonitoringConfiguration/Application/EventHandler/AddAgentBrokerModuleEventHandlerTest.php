@@ -29,6 +29,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigu
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationTypeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Event\AgentConfigurationCreated;
+use App\MonitoringConfiguration\Domain\Event\AgentConfigurationUpdated;
 use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakeEngineConfigurationRepository;
@@ -52,6 +53,24 @@ final class AddAgentBrokerModuleEventHandlerTest extends TestCase
         (new AddAgentBrokerModuleEventHandler($repository))($this->event(null));
 
         self::assertSame([], $repository->brokerModules);
+    }
+
+    public function testAfterAnUpdateItOnlyConcernsThePollersStillLinked(): void
+    {
+        $repository = new FakeEngineConfigurationRepository();
+
+        (new AddAgentBrokerModuleEventHandler($repository))(new AgentConfigurationUpdated(
+            id: new AgentConfigurationId(1),
+            name: new AgentConfigurationName('agents'),
+            type: AgentConfigurationTypeEnum::CMA,
+            pollerIds: new Collection([new PollerId(2), new PollerId(3)], PollerId::class),
+            actor: TestActingUsers::unrestricted(),
+            firedAt: new \DateTimeImmutable(),
+            linkedPollerIds: new Collection([new PollerId(3)], PollerId::class),
+            brokerModule: 'module.so',
+        ));
+
+        self::assertSame([['module' => 'module.so', 'pollerIds' => [3]]], $repository->brokerModules);
     }
 
     private function event(?string $brokerModule): AgentConfigurationCreated

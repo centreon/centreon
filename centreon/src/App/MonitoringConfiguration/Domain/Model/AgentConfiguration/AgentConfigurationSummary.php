@@ -28,9 +28,6 @@ use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigu
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationTypeEnum;
 use App\Shared\Domain\Collection;
 
-/**
- * An agent configuration as a listing shows it.
- */
 final readonly class AgentConfigurationSummary
 {
     /**

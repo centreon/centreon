@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\AgentConfiguration;
 
 use Doctrine\DBAL\Connection;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 use Tests\App\Shared\ApiTestCase;
 use Webmozart\Assert\Assert;
 
@@ -87,6 +88,81 @@ abstract class AgentConfigurationApiTestCase extends ApiTestCase
         $this->connection->insert('cfg_nagios', ['nagios_name' => $name, 'nagios_server_id' => $id, 'nagios_activate' => '1']);
 
         return $id;
+    }
+
+    /**
+     * Lets an access group see a host, as the ACL calculation does.
+     */
+    protected function grantHost(int $hostId, int $accessGroupId): void
+    {
+        /** @var Connection $realTimeConnection */
+        $realTimeConnection = self::getContainer()->get('doctrine.dbal.realtime_connection');
+        $realTimeConnection->insert('centreon_acl', ['host_id' => $hostId, 'service_id' => null, 'group_id' => $accessGroupId]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function brokerModules(int $pollerId): array
+    {
+        /** @var list<string> */
+        return $this->connection->fetchFirstColumn(
+            'SELECT broker_module FROM cfg_nagios_broker_module m INNER JOIN cfg_nagios c ON c.nagios_id = m.cfg_nagios_id WHERE c.nagios_server_id = ?',
+            [$pollerId],
+        );
+    }
+
+    /**
+     * @return array<string, mixed> the parameters, as they are in the database
+     */
+    protected function storedParameters(int $id): array
+    {
+        $stored = $this->connection->fetchOne('SELECT configuration FROM agent_configuration WHERE id = ?', [$id]);
+        self::assertIsString($stored);
+
+        /** @var array<string, mixed> */
+        return json_decode($stored, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function linkedPollerIds(int $id): array
+    {
+        /** @var list<int> */
+        return $this->connection->fetchFirstColumn('SELECT poller_id FROM ac_poller_relation WHERE ac_id = ? ORDER BY poller_id', [$id]);
+    }
+
+    /**
+     * Replaces the stored parameters altogether, for the shapes former versions left.
+     *
+     * @param array<string, mixed> $parameters
+     */
+    protected function storeParameters(int $id, array $parameters): void
+    {
+        $this->connection->update('agent_configuration', ['configuration' => json_encode($parameters, JSON_THROW_ON_ERROR)], ['id' => $id]);
+    }
+
+    /**
+     * What Update-25.09.0 stored for a host whose address it did not find.
+     *
+     * @return array<string, mixed>
+     */
+    protected function parametersNoLongerAccepted(): array
+    {
+        return [
+            'agent_initiated' => false,
+            'poller_initiated' => true,
+            'hosts' => [['id' => false, 'address' => '192.0.2.2', 'port' => 0, 'poller_ca_certificate' => '/tmp/ca.crt', 'token' => ['name' => 'token', 'creator_id' => 1]]],
+        ];
+    }
+
+    protected function errorMessage(ResponseInterface $response): string
+    {
+        /** @var array{message: string} $error */
+        $error = $response->toArray(throw: false);
+
+        return $error['message'];
     }
 
     protected function insertHost(string $name): int

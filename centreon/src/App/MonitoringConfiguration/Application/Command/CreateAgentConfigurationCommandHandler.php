@@ -45,14 +45,15 @@ final readonly class CreateAgentConfigurationCommandHandler
 
     public function __invoke(CreateAgentConfigurationCommand $command): AgentConfiguration
     {
-        // References first: a restricted actor must not tell a taken name from a reference out of their scope.
+        $this->repository->lock($command->pollerIds);
+
         $this->references->assertPollersAccessible($command->pollerIds, $command->actor);
         if (! $command->mayManageCentral) {
             $this->references->assertNoCentral($command->pollerIds);
         }
         $this->references->assertPollersFree($command->pollerIds);
         $this->references->assertHostsAccessible($command->configuration, $command->actor);
-        $this->references->assertTokensUsable($command->configuration->tokens(), $command->actor, $command->mayUseEveryToken);
+        $this->references->assertTokensUsable($command->configuration, $command->actor, $command->mayUseEveryToken);
 
         if ($this->repository->isNameUsed($command->name)) {
             throw AgentConfigurationAlreadyExistsException::forName($command->name->value);

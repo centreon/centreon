@@ -55,6 +55,8 @@ final class CreateAgentConfigurationCommandHandlerTest extends AgentConfiguratio
         self::assertSame(AgentConfigurationTypeEnum::CMA, $agentConfiguration->type);
         self::assertSame([self::POLLER, self::OTHER_POLLER], $this->values($agentConfiguration->pollerIds));
 
+        self::assertSame([['pollerIds' => [self::POLLER, self::OTHER_POLLER, self::POLLER], 'id' => null]], $this->repository->locks);
+
         $events = $this->eventBus->getDispatchedEvents(AgentConfigurationCreated::class);
         self::assertCount(1, $events);
         self::assertSame([self::POLLER, self::OTHER_POLLER], $this->values($events[0]->pollerIds));

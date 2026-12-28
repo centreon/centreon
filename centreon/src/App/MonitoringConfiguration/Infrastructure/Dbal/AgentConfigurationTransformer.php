@@ -62,7 +62,7 @@ final readonly class AgentConfigurationTransformer implements TransformerInterfa
             type: $type,
             connectionMode: $connectionMode,
             configuration: match ($type) {
-                AgentConfigurationTypeEnum::TELEGRAF => new TelegrafConfigurationParameters($configuration),
+                AgentConfigurationTypeEnum::TELEGRAF => new TelegrafConfigurationParameters($configuration, true),
                 AgentConfigurationTypeEnum::CMA => new CmaConfigurationParameters($configuration, true),
             },
             pollerIds: new Collection(

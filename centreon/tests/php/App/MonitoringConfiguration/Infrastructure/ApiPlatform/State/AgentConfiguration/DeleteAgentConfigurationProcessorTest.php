@@ -51,6 +51,17 @@ final class DeleteAgentConfigurationProcessorTest extends AgentConfigurationApiT
         self::assertTrue($this->isPollerFlagged($pollerId));
     }
 
+    public function testItDeletesAConfigurationWhoseParametersAreNoLongerAccepted(): void
+    {
+        $id = $this->insertAgentConfiguration('agents', [$this->insertPoller('poller')], 'centreon-agent');
+        $this->storeParameters($id, $this->parametersNoLongerAccepted());
+        $this->login();
+
+        $this->request('DELETE', self::ENDPOINT . '/' . $id);
+
+        self::assertResponseStatusCodeSame(204);
+    }
+
     public function testItIsUnknownToAUserWhoDoesNotReachEveryPoller(): void
     {
         $pollerId = $this->insertPoller('reached');
@@ -72,5 +83,10 @@ final class DeleteAgentConfigurationProcessorTest extends AgentConfigurationApiT
         $this->request('DELETE', self::ENDPOINT . '/' . $id);
 
         self::assertResponseStatusCodeSame(403);
+        self::assertSame([$centralId], $this->linkedPollerIds($id));
+
+        $this->login();
+        $this->request('DELETE', self::ENDPOINT . '/' . $id);
+        self::assertResponseStatusCodeSame(204);
     }
 }

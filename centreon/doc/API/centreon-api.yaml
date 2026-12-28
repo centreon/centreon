@@ -7828,9 +7828,9 @@ paths:
         '403':
           description: 'You are not allowed to create agent configurations, or it is linked to the central server of a Cloud platform'
         '409':
-          description: 'An agent configuration took this name while the request was processed'
+          description: 'Another agent configuration already uses this name'
         '422':
-          description: 'Invalid value, a name or a poller already used, or a reference that does not exist or cannot be used'
+          description: 'Invalid value, a poller already used or without engine configuration, or a reference that does not exist or cannot be used'
           content:
             application/ld+json:
               schema:
@@ -7926,7 +7926,7 @@ paths:
         '409':
           description: 'Another agent configuration already uses this name'
         '422':
-          description: 'Invalid value, another type, a poller already used, or a reference that does not exist or cannot be used'
+          description: 'Invalid value, another type, a poller already used or without engine configuration, hosts the user cannot access while the poller no longer connects, or a reference that does not exist or cannot be used'
           content:
             application/ld+json:
               schema:
@@ -18345,6 +18345,7 @@ components:
             - insecure
         poller_ids:
           minItems: 1
+          maxItems: 1000
           description: 'A poller belongs to one agent configuration at most.'
           type: array
           items:
@@ -18382,6 +18383,7 @@ components:
             - insecure
         poller_ids:
           minItems: 1
+          maxItems: 1000
           description: 'A poller belongs to one agent configuration at most.'
           type: array
           items:
@@ -18483,16 +18485,23 @@ components:
       type: object
       properties:
         id:
-          type: integer
+          description: 'null when a former version stored none'
+          type:
+            - integer
+            - 'null'
         name:
           description: 'null once the host is deleted'
           type:
             - string
             - 'null'
         address:
-          type: string
+          type:
+            - string
+            - 'null'
         port:
-          type: integer
+          type:
+            - integer
+            - 'null'
         token:
           anyOf:
             -
@@ -18511,16 +18520,23 @@ components:
       type: object
       properties:
         id:
-          type: integer
+          description: 'null when a former version stored none'
+          type:
+            - integer
+            - 'null'
         name:
           description: 'null once the host is deleted'
           type:
             - string
             - 'null'
         address:
-          type: string
+          type:
+            - string
+            - 'null'
         port:
-          type: integer
+          type:
+            - integer
+            - 'null'
         token:
           anyOf:
             -
@@ -18596,9 +18612,7 @@ components:
           description: 'The poller connects to the agent.'
           type: boolean
         port:
-          minimum: 1
-          maximum: 65535
-          description: 'Mandatory when the agent connects to the poller.'
+          description: 'From 1 to 65535. Mandatory when the agent connects to the poller.'
           type:
             - integer
             - 'null'
@@ -18659,6 +18673,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AgentHostOutput'
+        hidden_hosts_count:
+          description: 'How many other hosts the configuration has, which the user cannot access. An update keeps them.'
+          type: integer
     CentreonAgentConfigurationOutput.jsonld:
       type: object
       properties:
@@ -18692,6 +18709,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AgentHostOutput.jsonld'
+        hidden_hosts_count:
+          description: 'How many other hosts the configuration has, which the user cannot access. An update keeps them.'
+          type: integer
     TelegrafConfigurationInput:
       type: object
       required:
@@ -18727,7 +18747,9 @@ components:
       type: object
       properties:
         conf_server_port:
-          type: integer
+          type:
+            - integer
+            - 'null'
         conf_certificate:
           type:
             - string
@@ -18752,7 +18774,9 @@ components:
       type: object
       properties:
         conf_server_port:
-          type: integer
+          type:
+            - integer
+            - 'null'
         conf_certificate:
           type:
             - string

@@ -26,16 +26,19 @@ namespace App\MonitoringConfiguration\Application\Command;
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationId;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Collection;
 
 final readonly class UnlinkAgentConfigurationPollerCommand
 {
     /**
+     * @param Collection<PollerId> $linkedPollerIds the pollers of the configuration when the command is sent, locked before it is read
      * @param bool $mayManageCentral whether the actor may change a configuration linked to the central server
      */
     public function __construct(
         public AgentConfigurationId $id,
         public PollerId $pollerId,
         public ActingUser $actor,
+        public Collection $linkedPollerIds,
         public bool $mayManageCentral = false,
     ) {
     }

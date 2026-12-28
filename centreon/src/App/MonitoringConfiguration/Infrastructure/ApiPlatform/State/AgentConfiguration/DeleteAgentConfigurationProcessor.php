@@ -27,6 +27,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\MonitoringConfiguration\Application\Command\DeleteAgentConfigurationCommand;
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationId;
+use App\MonitoringConfiguration\Domain\Repository\AgentConfigurationRepository;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\Security\Infrastructure\Security\CredentialUser;
 use App\Shared\Application\Command\CommandBus;
@@ -41,19 +42,22 @@ final readonly class DeleteAgentConfigurationProcessor implements ProcessorInter
     public function __construct(
         private CommandBus $commandBus,
         private Security $security,
+        private AgentConfigurationRepository $repository,
     ) {
     }
 
     public function process($data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
         Assert::integer($uriVariables['id']);
+        $id = new AgentConfigurationId($uriVariables['id']);
 
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
 
         $this->commandBus->execute(new DeleteAgentConfigurationCommand(
-            id: new AgentConfigurationId($uriVariables['id']),
+            id: $id,
             actor: $credentialUser->credential->actingUser(),
+            linkedPollerIds: $this->repository->findPollerIds($id),
             mayManageCentral: $this->security->isGranted(AgentConfigurationPermissionEnum::CanManageCentral->value),
         ));
     }

@@ -47,7 +47,8 @@ final class Assert
             sprintf(
                 '[%s] The value "%s" was expected to be a valid IP address or hostname',
                 $propertyPath ?? '',
-                $value
+                // the message is a format
+                str_replace('%', '%%', $value)
             )
         );
     }

@@ -31,6 +31,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigu
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationId;
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationName;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Repository\AgentConfigurationRepository;
 use App\MonitoringConfiguration\Domain\Security\AgentConfigurationPermissionEnum;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\AgentConfigurationResource;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\CreateAgentConfigurationInput;
@@ -57,18 +58,21 @@ final readonly class UpdateAgentConfigurationProcessor implements ProcessorInter
         #[Autowire(service: AbstractConfigurationParametersTransformer::class)]
         private TransformerInterface $parametersTransformer,
         private AgentConfigurationResourceBuilder $resourceBuilder,
+        private AgentConfigurationRepository $repository,
     ) {
     }
 
     public function process($data, Operation $operation, array $uriVariables = [], array $context = []): AgentConfigurationResource
     {
         Assert::integer($uriVariables['id']);
+        $id = new AgentConfigurationId($uriVariables['id']);
         Assert::string($data->name);
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
+        $actor = $credentialUser->credential->actingUser();
 
         $agentConfiguration = $this->commandBus->execute(new UpdateAgentConfigurationCommand(
-            id: new AgentConfigurationId($uriVariables['id']),
+            id: $id,
             name: new AgentConfigurationName($data->name),
             connectionMode: $data->connectionMode,
             configuration: $this->parametersTransformer->transform($data),
@@ -76,12 +80,13 @@ final readonly class UpdateAgentConfigurationProcessor implements ProcessorInter
                 array_map(static fn (int $id): PollerId => new PollerId($id), array_values(array_unique($data->pollerIds))),
                 PollerId::class,
             ),
-            actor: $credentialUser->credential->actingUser(),
+            actor: $actor,
+            linkedPollerIds: $this->repository->findPollerIds($id),
             mayManageCentral: $this->security->isGranted(AgentConfigurationPermissionEnum::CanManageCentral->value),
             mayUseEveryToken: $this->security->isGranted(AgentConfigurationPermissionEnum::CanUseEveryToken->value),
         ));
         Assert::isInstanceOf($agentConfiguration, AgentConfiguration::class);
 
-        return $this->resourceBuilder->build($agentConfiguration);
+        return $this->resourceBuilder->build($agentConfiguration, $actor);
     }
 }

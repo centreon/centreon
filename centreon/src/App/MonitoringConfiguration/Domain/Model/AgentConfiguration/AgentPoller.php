@@ -25,9 +25,6 @@ namespace App\MonitoringConfiguration\Domain\Model\AgentConfiguration;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 
-/**
- * A poller as an agent configuration refers to it.
- */
 final readonly class AgentPoller
 {
     /**

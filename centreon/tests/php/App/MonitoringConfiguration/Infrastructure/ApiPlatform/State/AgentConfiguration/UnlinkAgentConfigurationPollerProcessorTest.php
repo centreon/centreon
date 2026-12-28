@@ -60,6 +60,19 @@ final class UnlinkAgentConfigurationPollerProcessorTest extends AgentConfigurati
         self::assertResponseStatusCodeSame(409);
     }
 
+    public function testItLeavesTheParametersAsTheyAre(): void
+    {
+        $pollerId = $this->insertPoller('poller');
+        $id = $this->insertAgentConfiguration('agents', [$pollerId, $this->insertPoller('kept')], 'centreon-agent');
+        $this->storeParameters($id, $this->parametersNoLongerAccepted());
+        $this->login();
+
+        $this->unlink($id, $pollerId);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertEquals($this->parametersNoLongerAccepted(), $this->storedParameters($id));
+    }
+
     public function testItIsUnknownToAUserWhoDoesNotReachEveryPoller(): void
     {
         $pollerId = $this->insertPoller('reached');
@@ -80,8 +93,25 @@ final class UnlinkAgentConfigurationPollerProcessorTest extends AgentConfigurati
 
         $this->loginAsEditor([$centralId, $pollerId]);
         $this->unlink($id, $pollerId);
-
         self::assertResponseStatusCodeSame(403);
+        self::assertSame([$centralId, $pollerId], $this->linkedPollerIds($id));
+
+        $this->login();
+        $this->unlink($id, $pollerId);
+        self::assertResponseStatusCodeSame(204);
+    }
+
+    public function testItLetsAnEditorTakeAPollerFromTheCentralOnPremise(): void
+    {
+        $centralId = $this->insertPoller('central', isLocal: true);
+        $pollerId = $this->insertPoller('poller');
+        $id = $this->insertAgentConfiguration('agents', [$centralId, $pollerId]);
+        $this->loginAsEditor([$centralId, $pollerId]);
+
+        $this->unlink($id, $pollerId);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame([$centralId], $this->linkedPollerIds($id));
     }
 
     private function unlink(int $id, int $pollerId): void

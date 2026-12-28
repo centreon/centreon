@@ -37,9 +37,11 @@ final class CertificateFile extends Constraint
 
     /**
      * @param list<string> $extensions
+     * @param bool $anyExtensionWithoutTls whether the extension is free when the agent configuration does not use TLS
      */
     public function __construct(
         public readonly array $extensions = self::CERTIFICATE_EXTENSIONS,
+        public readonly bool $anyExtensionWithoutTls = false,
     ) {
         parent::__construct();
     }

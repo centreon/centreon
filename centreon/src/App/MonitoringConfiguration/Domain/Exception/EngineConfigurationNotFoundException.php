@@ -30,6 +30,6 @@ final class EngineConfigurationNotFoundException extends AggregateNotFoundExcept
 {
     public static function forPoller(PollerId $pollerId): self
     {
-        return new self(['poller_id' => $pollerId->value], sprintf('Poller #%d has no engine configuration.', $pollerId->value));
+        return new self(['pollerIds' => [$pollerId->value]], sprintf('Poller #%d has no engine configuration.', $pollerId->value));
     }
 }

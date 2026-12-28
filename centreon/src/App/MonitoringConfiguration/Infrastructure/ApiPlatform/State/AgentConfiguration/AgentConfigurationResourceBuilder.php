@@ -29,19 +29,21 @@ use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\TelegrafConf
 use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentPoller;
 use App\MonitoringConfiguration\Domain\Repository\AgentConfigurationRepository;
 use App\MonitoringConfiguration\Domain\Repository\HostRepository;
+use App\MonitoringConfiguration\Domain\Service\AgentConfigurationScopeResolver;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\AgentConfigurationResource;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\AgentHostOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\AgentPollerOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\AgentTokenOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\CentreonAgentConfigurationOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\TelegrafConfigurationOutput;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Names the pollers and the hosts of a configuration.
+ * Names the pollers and the hosts of a configuration, and leaves out the hosts the actor cannot access.
  *
- * @phpstan-type TokenParameters = array{name: string, creator_id: int}
+ * A value a former version stored in another type reads as null.
  */
 final readonly class AgentConfigurationResourceBuilder
 {
@@ -53,10 +55,11 @@ final readonly class AgentConfigurationResourceBuilder
         private TransformerInterface $pollerTransformer,
         private AgentConfigurationRepository $repository,
         private HostRepository $hostRepository,
+        private AgentConfigurationScopeResolver $scopes,
     ) {
     }
 
-    public function build(AgentConfiguration $agentConfiguration): AgentConfigurationResource
+    public function build(AgentConfiguration $agentConfiguration, ActingUser $actor): AgentConfigurationResource
     {
         $configuration = $agentConfiguration->configuration;
 
@@ -70,84 +73,91 @@ final readonly class AgentConfigurationResourceBuilder
                 array_values($this->repository->findPollers($agentConfiguration->pollerIds)->toArray()),
             ),
             telegraf: $configuration instanceof TelegrafConfigurationParameters ? $this->telegraf($configuration) : null,
-            centreonAgent: $configuration instanceof CmaConfigurationParameters ? $this->centreonAgent($configuration) : null,
+            centreonAgent: $configuration instanceof CmaConfigurationParameters ? $this->centreonAgent($configuration, $actor) : null,
         );
     }
 
     private function telegraf(TelegrafConfigurationParameters $configuration): TelegrafConfigurationOutput
     {
-        /**
-         * @var array{
-         *   conf_server_port: int,
-         *   conf_certificate: ?string,
-         *   conf_private_key: ?string,
-         *   otel_public_certificate: ?string,
-         *   otel_ca_certificate: ?string,
-         *   otel_private_key: ?string,
-         * } $parameters
-         */
         $parameters = $configuration->getData();
 
         return new TelegrafConfigurationOutput(
-            confServerPort: $parameters['conf_server_port'],
-            confCertificate: $parameters['conf_certificate'],
-            confPrivateKey: $parameters['conf_private_key'],
-            otelPublicCertificate: $parameters['otel_public_certificate'],
-            otelCaCertificate: $parameters['otel_ca_certificate'],
-            otelPrivateKey: $parameters['otel_private_key'],
+            confServerPort: $this->integer($parameters['conf_server_port'] ?? null),
+            confCertificate: $this->text($parameters['conf_certificate'] ?? null),
+            confPrivateKey: $this->text($parameters['conf_private_key'] ?? null),
+            otelPublicCertificate: $this->text($parameters['otel_public_certificate'] ?? null),
+            otelCaCertificate: $this->text($parameters['otel_ca_certificate'] ?? null),
+            otelPrivateKey: $this->text($parameters['otel_private_key'] ?? null),
         );
     }
 
-    /**
-     * Reads as absent what a configuration stored by a former version does not hold.
-     */
-    private function centreonAgent(CmaConfigurationParameters $configuration): CentreonAgentConfigurationOutput
+    private function centreonAgent(CmaConfigurationParameters $configuration, ActingUser $actor): CentreonAgentConfigurationOutput
     {
-        /**
-         * @var array{
-         *   agent_initiated: bool,
-         *   poller_initiated: bool,
-         *   port?: ?int,
-         *   otel_public_certificate: ?string,
-         *   otel_ca_certificate: ?string,
-         *   otel_private_key: ?string,
-         *   tokens?: list<TokenParameters>,
-         *   create_host_auto?: bool,
-         *   hosts: list<array{id: int, address: string, port: int, token?: ?TokenParameters, poller_ca_certificate: ?string, poller_ca_name?: ?string}>,
-         * } $parameters
-         */
-        $parameters = $configuration->getData();
+        $scope = $this->scopes->hosts($actor, $configuration);
         $hostNames = $this->hostRepository->findStoredNamesByIds($configuration->hostIds());
 
+        $parameters = $configuration->getData();
+        /** @var list<mixed> $tokens */
+        $tokens = $parameters[CmaConfigurationParameters::PARAM_TOKENS] ?? [];
+
         return new CentreonAgentConfigurationOutput(
-            agentInitiated: $parameters['agent_initiated'],
-            pollerInitiated: $parameters['poller_initiated'],
-            port: $parameters['port'] ?? null,
-            otelPublicCertificate: $parameters['otel_public_certificate'],
-            otelCaCertificate: $parameters['otel_ca_certificate'],
-            otelPrivateKey: $parameters['otel_private_key'],
-            tokens: array_map($this->token(...), $parameters['tokens'] ?? []),
-            createHostAuto: $parameters['create_host_auto'] ?? false,
+            agentInitiated: (bool) $parameters[CmaConfigurationParameters::PARAM_AGENT_INITIATED],
+            pollerInitiated: $configuration->isPollerInitiated(),
+            port: $this->integer($parameters[CmaConfigurationParameters::PARAM_PORT] ?? null),
+            otelPublicCertificate: $this->text($parameters[CmaConfigurationParameters::PARAM_OTEL_PUBLIC_CERTIFICATE] ?? null),
+            otelCaCertificate: $this->text($parameters[CmaConfigurationParameters::PARAM_OTEL_CA_CERTIFICATE] ?? null),
+            otelPrivateKey: $this->text($parameters[CmaConfigurationParameters::PARAM_OTEL_PRIVATE_KEY] ?? null),
+            tokens: array_values(array_filter(array_map($this->token(...), $tokens))),
+            createHostAuto: (bool) ($parameters[CmaConfigurationParameters::PARAM_CREATE_HOST_AUTO] ?? false),
             hosts: array_map(
-                fn (array $host): AgentHostOutput => new AgentHostOutput(
-                    id: $host['id'],
-                    name: $hostNames[$host['id']] ?? null,
-                    address: $host['address'],
-                    port: $host['port'],
-                    token: isset($host['token']) ? $this->token($host['token']) : null,
-                    pollerCaCertificate: $host['poller_ca_certificate'],
-                    pollerCaName: $host['poller_ca_name'] ?? null,
-                ),
-                $parameters['hosts'],
+                fn (array $host): AgentHostOutput => $this->host($host, $hostNames),
+                $configuration->hostsWithin($scope),
             ),
+            hiddenHostsCount: count($configuration->hostsOutOf($scope)),
         );
     }
 
     /**
-     * @param TokenParameters $token
+     * @param array<mixed> $host
+     * @param array<int, string> $names
      */
-    private function token(array $token): AgentTokenOutput
+    private function host(array $host, array $names): AgentHostOutput
     {
-        return new AgentTokenOutput($token['name'], $token['creator_id']);
+        $id = CmaConfigurationParameters::positiveInteger($host[CmaConfigurationParameters::HOST_ID] ?? null);
+
+        return new AgentHostOutput(
+            id: $id,
+            name: $names[$id ?? 0] ?? null,
+            address: $this->text($host[CmaConfigurationParameters::HOST_ADDRESS] ?? null),
+            port: $this->integer($host[CmaConfigurationParameters::HOST_PORT] ?? null),
+            token: $this->token($host[CmaConfigurationParameters::HOST_TOKEN] ?? null),
+            pollerCaCertificate: $this->text($host[CmaConfigurationParameters::HOST_POLLER_CA_CERTIFICATE] ?? null),
+            pollerCaName: $this->text($host[CmaConfigurationParameters::HOST_POLLER_CA_NAME] ?? null),
+        );
+    }
+
+    /**
+     * Null when nothing complete is stored.
+     */
+    private function token(mixed $token): ?AgentTokenOutput
+    {
+        if (! is_array($token)) {
+            return null;
+        }
+
+        $name = $this->text($token[CmaConfigurationParameters::TOKEN_NAME] ?? null);
+        $creatorId = CmaConfigurationParameters::positiveInteger($token[CmaConfigurationParameters::TOKEN_CREATOR_ID] ?? null);
+
+        return $name !== null && $creatorId !== null ? new AgentTokenOutput($name, $creatorId) : null;
+    }
+
+    private function text(mixed $value): ?string
+    {
+        return is_string($value) ? $value : null;
+    }
+
+    private function integer(mixed $value): ?int
+    {
+        return is_int($value) || (is_string($value) && is_numeric($value)) ? (int) $value : null;
     }
 }

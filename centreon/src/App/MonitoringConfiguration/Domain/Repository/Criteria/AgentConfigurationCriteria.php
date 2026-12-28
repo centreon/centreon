@@ -46,9 +46,6 @@ final class AgentConfigurationCriteria implements PaginableCriteria, SortableCri
     /** @var ?Collection<PollerId> */
     private ?Collection $pollerIds = null;
 
-    /**
-     * Matches the configurations whose name contains the given value.
-     */
     public function withName(string $name): self
     {
         // notEmpty() relies on empty(), which would wrongly reject a legitimate name of "0"
@@ -66,8 +63,6 @@ final class AgentConfigurationCriteria implements PaginableCriteria, SortableCri
     }
 
     /**
-     * Matches the configurations of one of these types.
-     *
      * @param list<AgentConfigurationTypeEnum> $types
      */
     public function withTypes(array $types): self
@@ -89,8 +84,6 @@ final class AgentConfigurationCriteria implements PaginableCriteria, SortableCri
     }
 
     /**
-     * Matches the configurations linked to one of these pollers.
-     *
      * @param Collection<PollerId> $pollerIds
      */
     public function withPollerIds(Collection $pollerIds): self

@@ -59,6 +59,7 @@ class AssertTest extends TestCase
             'has colon' => ['not:valid'],
             'has at sign' => ['foo@bar'],
             'consecutive dots' => ['a..b'],
+            'percent sign' => ['100%s'],
             'leading dot' => ['.invalid'],
             'leading hyphen' => ['-bad'],
             'trailing hyphen' => ['bad-'],

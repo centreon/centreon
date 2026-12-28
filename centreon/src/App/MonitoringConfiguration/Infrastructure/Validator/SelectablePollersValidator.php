@@ -36,7 +36,7 @@ use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 /**
- * Early mirror of the handler's checks; unknown and hidden pollers answer alike. Needs a prior IdList.
+ * The handler runs the same checks. Needs a prior IdList.
  */
 final class SelectablePollersValidator extends ConstraintValidator
 {

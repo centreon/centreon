@@ -28,7 +28,6 @@ use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigu
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\ConnectionModeEnum;
 use App\MonitoringConfiguration\Infrastructure\Validator\NoControlCharacters;
 use App\MonitoringConfiguration\Infrastructure\Validator\SelectablePollers;
-use App\MonitoringConfiguration\Infrastructure\Validator\UniqueAgentConfigurationName;
 use App\Shared\Infrastructure\Validator\Constraints\IdList;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -41,6 +40,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 final readonly class CreateAgentConfigurationInput
 {
+    public const MAX_POLLERS = 1000;
+
     /**
      * @param list<int> $pollerIds
      */
@@ -50,14 +51,13 @@ final readonly class CreateAgentConfigurationInput
             new Assert\NotBlank(normalizer: 'trim'),
             new Assert\Length(max: AgentConfigurationName::MAX_LENGTH, normalizer: 'trim'),
             new NoControlCharacters(),
-            new UniqueAgentConfigurationName(),
         ])]
         public ?string $name = null,
 
         public ConnectionModeEnum $connectionMode = ConnectionModeEnum::SECURE,
 
         #[ApiProperty(description: 'A poller belongs to one agent configuration at most.')]
-        #[Assert\Sequentially([new Assert\Count(min: 1), new IdList(), new SelectablePollers(mustBeFree: true)])]
+        #[Assert\Sequentially([new Assert\Count(min: 1, max: self::MAX_POLLERS), new IdList(), new SelectablePollers(mustBeFree: true)])]
         public array $pollerIds = [],
 
         #[ApiProperty(description: 'The parameters of a Telegraf agent.')]

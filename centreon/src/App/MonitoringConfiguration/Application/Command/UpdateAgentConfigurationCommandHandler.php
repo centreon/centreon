@@ -50,6 +50,8 @@ final readonly class UpdateAgentConfigurationCommandHandler
 
     public function __invoke(UpdateAgentConfigurationCommand $command): AgentConfiguration
     {
+        $this->repository->lock($this->merge($command->linkedPollerIds, $command->pollerIds), $command->id);
+
         $agentConfiguration = $this->repository->findOne($command->id, $command->actor);
         if (! $agentConfiguration instanceof AgentConfiguration) {
             throw new AgentConfigurationNotFoundException(['id' => $command->id->value]);
@@ -72,7 +74,9 @@ final readonly class UpdateAgentConfigurationCommandHandler
         }
         $this->references->assertPollersFree($command->pollerIds, $agentConfiguration->id());
         $this->references->assertHostsAccessible($command->configuration, $command->actor, $agentConfiguration->configuration);
-        $this->references->assertTokensUsable($command->configuration->tokens(), $command->actor, $command->mayUseEveryToken);
+        $this->references->assertTokensUsable($command->configuration, $command->actor, $command->mayUseEveryToken, $agentConfiguration->configuration);
+
+        $configuration = $this->references->keepHiddenHosts($command->configuration, $command->actor, $agentConfiguration->configuration);
 
         if ($this->repository->isNameUsed($command->name, $agentConfiguration->id())) {
             throw AgentConfigurationAlreadyExistsException::forName($command->name->value);
@@ -82,7 +86,7 @@ final readonly class UpdateAgentConfigurationCommandHandler
         $agentConfiguration->update(
             $command->name,
             $command->connectionMode,
-            $command->configuration,
+            $configuration,
             $command->pollerIds,
         );
         $this->repository->update($agentConfiguration);
@@ -94,6 +98,8 @@ final readonly class UpdateAgentConfigurationCommandHandler
             pollerIds: $this->merge($previousPollerIds, $agentConfiguration->pollerIds),
             actor: $command->actor,
             firedAt: $this->clock->now(),
+            linkedPollerIds: $agentConfiguration->pollerIds,
+            brokerModule: $agentConfiguration->configuration->getBrokerDirective(),
         ));
 
         return $agentConfiguration;

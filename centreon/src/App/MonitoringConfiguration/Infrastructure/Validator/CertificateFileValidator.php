@@ -24,6 +24,9 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Infrastructure\Validator;
 
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AbstractConfigurationParameters;
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\ConnectionModeEnum;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\CreateAgentConfigurationInput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\AgentConfiguration\UpdateAgentConfigurationInput;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -43,7 +46,7 @@ final class CertificateFileValidator extends ConstraintValidator
             return;
         }
 
-        if (! in_array(pathinfo($value, PATHINFO_EXTENSION), $constraint->extensions, true)) {
+        if (! ($constraint->anyExtensionWithoutTls && $this->isWithoutTls()) && ! in_array(pathinfo($value, PATHINFO_EXTENSION), $constraint->extensions, true)) {
             $this->context->buildViolation($constraint->extensionMessage)
                 ->setParameter('{{ extensions }}', implode(', ', $constraint->extensions))
                 ->addViolation();
@@ -56,5 +59,13 @@ final class CertificateFileValidator extends ConstraintValidator
         } catch (\InvalidArgumentException) {
             $this->context->buildViolation($constraint->message)->addViolation();
         }
+    }
+
+    private function isWithoutTls(): bool
+    {
+        $input = $this->context->getRoot();
+
+        return ($input instanceof CreateAgentConfigurationInput || $input instanceof UpdateAgentConfigurationInput)
+            && $input->connectionMode === ConnectionModeEnum::NO_TLS;
     }
 }

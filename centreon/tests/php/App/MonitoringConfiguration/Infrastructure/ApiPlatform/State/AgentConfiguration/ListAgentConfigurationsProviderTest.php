@@ -143,6 +143,15 @@ final class ListAgentConfigurationsProviderTest extends AgentConfigurationApiTes
         self::assertSame([], $this->listNames());
     }
 
+    public function testItListsEveryConfigurationToAGroupWithoutPollerRestriction(): void
+    {
+        $this->insertAgentConfiguration('agents', [$this->insertPoller('poller')]);
+
+        $this->loginAsEditor([]);
+
+        self::assertSame(['agents'], $this->listNames());
+    }
+
     /**
      * @return list<string>
      */

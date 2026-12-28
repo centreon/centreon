@@ -60,10 +60,7 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
         self::assertJsonContains(['type' => 'telegraf', 'connection_mode' => 'secure', 'telegraf' => $this->withoutMetadata($this->telegraf())]);
 
         self::assertTrue($this->isPollerFlagged($pollerId));
-        self::assertSame([CmaConfigurationParameters::BROKER_MODULE_DIRECTIVE], $this->connection->fetchFirstColumn(
-            'SELECT broker_module FROM cfg_nagios_broker_module m INNER JOIN cfg_nagios c ON c.nagios_id = m.cfg_nagios_id WHERE c.nagios_server_id = ?',
-            [$pollerId],
-        ));
+        self::assertSame([CmaConfigurationParameters::BROKER_MODULE_DIRECTIVE], $this->brokerModules($pollerId));
     }
 
     public function testItStoresACentreonAgentConfigurationLikeTheFormerApi(): void
@@ -84,8 +81,8 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
         ]));
 
         self::assertResponseStatusCodeSame(201);
-        $stored = $this->connection->fetchOne('SELECT configuration FROM agent_configuration WHERE id = ?', [$response->toArray()['id']]);
-        self::assertIsString($stored);
+        $id = $response->toArray()['id'];
+        self::assertIsInt($id);
         self::assertEquals([
             ...$this->centreonAgent(),
             'poller_initiated' => true,
@@ -95,7 +92,7 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
                 'id' => $hostId, 'address' => '192.0.2.2', 'port' => 4317, 'token' => ['name' => 'token', 'creator_id' => $adminId],
                 'poller_ca_certificate' => '/etc/pki/ca.crt', 'poller_ca_name' => 'ca',
             ]],
-        ], json_decode($stored, true, flags: JSON_THROW_ON_ERROR));
+        ], $this->storedParameters($id));
     }
 
     public function testItRollsBackWhenAPollerHasNoEngineConfiguration(): void
@@ -104,9 +101,8 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
         $this->connection->delete('cfg_nagios', ['nagios_server_id' => $pollerId]);
         $this->login();
 
-        $this->create($this->telegrafBody([$pollerId]));
+        $this->assertRefused('poller_ids', $this->telegrafBody([$pollerId]));
 
-        self::assertResponseStatusCodeSame(404);
         self::assertFalse($this->connection->fetchOne("SELECT id FROM agent_configuration WHERE name = 'agents'"));
     }
 
@@ -146,6 +142,10 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
 
         yield 'private key extension' => ['telegraf.conf_private_key', ['telegraf' => ['conf_server_port' => 1443, 'conf_private_key' => 'conf.crt']]];
 
+        yield 'percent sign in the path' => ['telegraf.otel_ca_certificate', ['telegraf' => ['conf_server_port' => 1443, 'otel_ca_certificate' => '/tmp/100%.crt']]];
+
+        yield 'too many pollers' => ['poller_ids', ['poller_ids' => range(1, 1001)]];
+
         yield 'relative path' => ['telegraf.otel_ca_certificate', ['telegraf' => ['conf_server_port' => 1443, 'otel_ca_certificate' => '../ca.crt']]];
     }
 
@@ -176,9 +176,15 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
 
         yield 'no port' => ['centreon_agent.port', ['port' => null]];
 
+        yield 'certificate extension' => ['centreon_agent.otel_public_certificate', ['otel_public_certificate' => 'otel.txt']];
+
+        yield 'percent sign in the address' => ['centreon_agent.hosts[0].address', ['poller_initiated' => true, 'hosts' => [[...$host, 'address' => '100%s']]]];
+
+        yield 'too many tokens' => ['centreon_agent.tokens', ['tokens' => array_fill(0, 1001, $host['token'])]];
+
         yield 'no token' => ['centreon_agent.tokens', ['tokens' => []]];
 
-        yield 'unknown token' => ['centreon_agent.tokens[0]', ['tokens' => [['name' => 'unknown', 'creator_id' => 1]]]];
+        yield 'unknown token' => ['centreon_agent', ['tokens' => [['name' => 'unknown', 'creator_id' => 1]]]];
 
         yield 'host without token' => ['centreon_agent.hosts[0].token', ['poller_initiated' => true, 'hosts' => [[...$host, 'token' => null]]]];
 
@@ -197,7 +203,7 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
         $this->insertToken('token', $adminId, $columns);
         $this->login();
 
-        $this->assertRefused('centreon_agent.tokens[0]', $this->centreonAgentBody(
+        $this->assertRefused('centreon_agent', $this->centreonAgentBody(
             [$this->insertPoller('poller')],
             ['tokens' => [['name' => 'token', 'creator_id' => $adminId]]],
         ));
@@ -222,8 +228,38 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
         $freePollerId = $this->insertPoller('free');
         $this->login();
 
-        $this->assertRefused('name', $this->telegrafBody([$freePollerId], ['name' => 'used']));
+        $this->create($this->telegrafBody([$freePollerId], ['name' => 'used']));
+        self::assertResponseStatusCodeSame(409);
         $this->assertRefused('poller_ids', $this->telegrafBody([$usedPollerId, $freePollerId]));
+    }
+
+    public function testItOnlyChecksWhatTheEnabledConnectionsUse(): void
+    {
+        $adminId = $this->contactId();
+        $token = ['name' => 'token', 'creator_id' => $adminId];
+        $this->insertToken('token', $adminId);
+        $hostId = $this->insertHost('server');
+        $this->login();
+
+        $this->create($this->centreonAgentBody([$this->insertPoller('poller')], [
+            'tokens' => [$token],
+            'hosts' => [['id' => null, 'address' => '', 'port' => 0]],
+        ]));
+        self::assertResponseStatusCodeSame(201);
+
+        $this->create([...$this->centreonAgentBody([$this->insertPoller('other')], [
+            'agent_initiated' => false,
+            'poller_initiated' => true,
+            'port' => 0,
+            'otel_public_certificate' => 'otel.txt',
+            'tokens' => [['name' => '', 'creator_id' => null]],
+            'hosts' => [['id' => $hostId, 'address' => ' 192.0.2.2 ', 'port' => 4317, 'token' => $token]],
+        ]), 'name' => 'other']);
+        self::assertResponseStatusCodeSame(201);
+        self::assertJsonContains(['centreon_agent' => ['tokens' => [], 'hosts' => [['address' => '192.0.2.2']]]]);
+
+        $this->create([...$this->centreonAgentBody([$this->insertPoller('without TLS')], ['tokens' => [$token], 'otel_public_certificate' => 'otel.txt']), 'name' => 'without TLS', 'connection_mode' => 'no-tls']);
+        self::assertResponseStatusCodeSame(201);
     }
 
     public function testItKeepsAUserToTheirPollersHostsAndTokens(): void
@@ -238,7 +274,7 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
         $ownToken = ['name' => 'own token', 'creator_id' => $contactId];
 
         $this->assertRefused('poller_ids', $this->telegrafBody([$pollerId, $hiddenPollerId]));
-        $this->assertRefused('centreon_agent.tokens[0]', $this->centreonAgentBody([$pollerId], ['tokens' => [['name' => 'admin token', 'creator_id' => $adminId]]]));
+        $this->assertRefused('centreon_agent', $this->centreonAgentBody([$pollerId], ['tokens' => [['name' => 'admin token', 'creator_id' => $adminId]]]));
         $this->assertRefused('centreon_agent', $this->centreonAgentBody([$pollerId], [
             'poller_initiated' => true,
             'tokens' => [$ownToken],

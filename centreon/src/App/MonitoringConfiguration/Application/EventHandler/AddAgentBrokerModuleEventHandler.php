@@ -24,12 +24,12 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Application\EventHandler;
 
 use App\MonitoringConfiguration\Domain\Event\AgentConfigurationCreated;
+use App\MonitoringConfiguration\Domain\Event\AgentConfigurationUpdated;
 use App\MonitoringConfiguration\Domain\Repository\EngineConfigurationRepository;
 use App\Shared\Domain\Event\AsEventHandler;
 
 /**
- * The engine of a poller receives the agents' data through a module it has to load. Runs in the transaction of the
- * creation, so both are stored or rolled back together.
+ * The engine of a poller receives the agents' data through a module it has to load.
  */
 #[AsEventHandler]
 final readonly class AddAgentBrokerModuleEventHandler
@@ -39,10 +39,13 @@ final readonly class AddAgentBrokerModuleEventHandler
     ) {
     }
 
-    public function __invoke(AgentConfigurationCreated $event): void
+    public function __invoke(AgentConfigurationCreated|AgentConfigurationUpdated $event): void
     {
         if ($event->brokerModule !== null) {
-            $this->repository->addMissingBrokerModule($event->brokerModule, $event->pollerIds);
+            $this->repository->addMissingBrokerModule(
+                $event->brokerModule,
+                $event instanceof AgentConfigurationUpdated ? $event->linkedPollerIds : $event->pollerIds,
+            );
         }
     }
 }
