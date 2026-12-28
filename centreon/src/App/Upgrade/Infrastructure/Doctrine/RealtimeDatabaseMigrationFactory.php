@@ -31,14 +31,17 @@ use Doctrine\Migrations\Version\MigrationFactory;
 use Psr\Log\LoggerInterface;
 
 /**
- * Instantiates the migrations as Doctrine does, giving them the name of the real-time database.
+ * Instantiates the migrations as Doctrine does, giving them the name of the real-time database, resolved only when a migration uses it.
  */
 final readonly class RealtimeDatabaseMigrationFactory implements MigrationFactory
 {
+    /**
+     * @param \Closure(): string $realtimeDatabase
+     */
     public function __construct(
         private Connection $connection,
         private LoggerInterface $logger,
-        private string $realtimeDatabase,
+        private \Closure $realtimeDatabase,
     ) {
     }
 

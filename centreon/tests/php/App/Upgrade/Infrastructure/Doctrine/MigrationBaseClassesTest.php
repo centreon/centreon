@@ -58,7 +58,7 @@ final class MigrationBaseClassesTest extends TestCase
     public function testMigrationsQualifyTheTablesOfTheRealtimeDatabase(): void
     {
         foreach ([$this->ddlMigration([]), $this->dmlMigration([])] as $migration) {
-            $migration->setRealtimeDatabase('centreon_storage');
+            $migration->setRealtimeDatabase(static fn (): string => 'centreon_storage');
 
             self::assertSame('centreon_storage', (fn (): string => $this->realtimeDatabase())->call($migration));
             self::assertSame('"centreon_storage"."logs"', (fn (): string => $this->realtimeTable('logs'))->call($migration));

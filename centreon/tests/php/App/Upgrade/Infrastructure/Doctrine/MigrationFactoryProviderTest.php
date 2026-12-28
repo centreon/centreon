@@ -23,16 +23,20 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Doctrine;
 
+use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Infrastructure\Doctrine\MigrationFactoryProvider;
 use App\Upgrade\Infrastructure\Doctrine\MigrationSetConfiguration;
+use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\Migrations\Version\Version;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Tests\App\Upgrade\Infrastructure\Double\NamedConnectionRegistry;
 
 final class MigrationFactoryProviderTest extends TestCase
 {
-    public function testFailsWhenTheRealtimeConnectionNamesNoDatabase(): void
+    public function testReadsTheHistoryOfASetWithoutARealtimeDatabase(): void
     {
         $provider = new MigrationFactoryProvider(
             new NamedConnectionRegistry([
@@ -43,9 +47,35 @@ final class MigrationFactoryProviderTest extends TestCase
             '26.12.0',
         );
 
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('The "realtime" connection names no database.');
+        self::assertSame(
+            [],
+            $provider->executedVersions(new MigrationSetConfiguration('default', 'Fixture\Migrations', __DIR__, 'doctrine_migration_versions_fixture'), 'step'),
+            'Only a migration reaching the real-time tables needs it',
+        );
+    }
 
-        $provider->executedVersions(new MigrationSetConfiguration('default', 'Fixture\Migrations', __DIR__, 'doctrine_migration_versions_fixture'), 'step');
+    public function testAMigrationReachingTheRealtimeTablesFailsWhenTheRealtimeConnectionNamesNoDatabase(): void
+    {
+        $provider = new MigrationFactoryProvider(
+            new NamedConnectionRegistry([
+                'default' => DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]),
+                'realtime' => DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]),
+            ]),
+            new NullLogger(),
+            '26.12.0',
+        );
+        $set = MigrationSet::module('realtime-tables');
+        $factory = $provider->create($set, (new MigrationSetRegistry('/nonexistent', __DIR__ . '/Fixtures/modules', new NullLogger()))->configuration($set), 'step', initialize: false);
+
+        try {
+            $migration = $factory->getMigrationRepository()->getMigration(new Version(\RealtimeTables\Migrations\Version20260101000001::class))->getMigration();
+
+            $this->expectException(\LogicException::class);
+            $this->expectExceptionMessage('The "realtime" connection names no database.');
+
+            $migration->up(new Schema());
+        } finally {
+            $provider->release($factory);
+        }
     }
 }
