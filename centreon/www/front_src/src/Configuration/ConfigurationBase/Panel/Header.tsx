@@ -183,7 +183,7 @@ const Header = ({ fallbackTitle, loadedResource }: Props): ReactElement => {
             <SaveIcon color={formActions.canSubmit ? 'primary' : 'disabled'} />
           </IconButton>
         )}
-        {isEditMode && canDelete && (
+        {isEditMode && canDelete && resource && (
           <IconButton
             ariaLabel={t(labelDelete)}
             dataTestid={panelDataTestIds.delete}

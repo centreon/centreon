@@ -1,62 +1,67 @@
 import DeleteOutline from '@mui/icons-material/DeleteOutline';
-import { Box, Divider } from '@mui/material';
+import { Divider, FormHelperText, Typography } from '@mui/material';
 
 import { IconButton } from '@centreon/ui/components';
 
-import { equals } from 'ramda';
-import { Fragment } from 'react';
+import { useField } from 'formik';
+import { append, remove } from 'ramda';
+import { Fragment, type ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { labelMonitoredHosts } from '../../../translatedLabels';
-import Title from '../../ConnectionInitiated/Title';
+import type { HostConfiguration as HostConfigurationModel } from '../../../models';
+import {
+  labelDelete,
+  labelHiddenHosts,
+  labelMonitoredHosts
+} from '../../../translatedLabels';
+import { emptyHost } from '../../defaultValues';
+import Title from '../Title';
 import AddButton from './AddButton';
 import HostConfiguration from './HostConfiguration';
-import { useHostConfigurationsStyle } from './HostConfigurationsStyle';
-import { useHostConfigurations } from './useHostConfigurations';
 
-const HostConfigurations = () => {
-  const { classes } = useHostConfigurationsStyle();
+const HostConfigurations = (): ReactElement => {
+  const { t } = useTranslation();
 
-  const { hosts, addHostConfiguration, deleteHostConfiguration } =
-    useHostConfigurations();
+  const [{ value: hosts }, { error }, { setValue }] = useField<
+    Array<HostConfigurationModel>
+  >('configuration.hosts');
+  const [{ value: hiddenHostsCount = 0 }] = useField<number | undefined>(
+    'configuration.hiddenHostsCount'
+  );
 
   return (
-    <Box className={classes.hostConfigurations}>
+    <div className="flex flex-col">
       <Title label={labelMonitoredHosts} />
-      {hosts?.map((host, index) => (
+      {hiddenHostsCount > 0 && (
+        <Typography className="mb-4" variant="body2">
+          {t(labelHiddenHosts, { count: hiddenHostsCount })}
+        </Typography>
+      )}
+      {hosts.map((host, index) => (
         <Fragment key={index.toString()}>
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'row',
-              position: 'relative',
-              width: 'calc(100% - 15px)'
-            }}
-          >
+          {index > 0 && <Divider className="my-4 border-dashed" />}
+          <div className="flex items-start gap-2">
             <HostConfiguration host={host} index={index} />
-            <Box className={classes.deleteContainer}>
-              <IconButton
-                className={classes.deleteButton}
-                color="default"
-                data-testid={`delete-host-configuration-${index}`}
-                disabled={equals(1, hosts.length)}
-                icon={
-                  <DeleteOutline
-                    className={classes.deleteIcon}
-                    fontSize="small"
-                  />
-                }
-                onClick={deleteHostConfiguration(index)}
-                size="small"
-              />
-            </Box>
-          </Box>
-          {!equals(index, hosts.length - 1) && (
-            <Divider className={classes.divider} variant="middle" />
-          )}
+            <IconButton
+              aria-label={t(labelDelete)}
+              className="hover:text-error-main"
+              data-testid={`delete-host-configuration-${index}`}
+              disabled={hosts.length === 1 && !hiddenHostsCount}
+              icon={<DeleteOutline fontSize="small" />}
+              onClick={() => setValue(remove(index, 1, hosts))}
+              size="small"
+            />
+          </div>
         </Fragment>
       ))}
-      <AddButton addButtonDisabled={false} onAddItem={addHostConfiguration} />
-    </Box>
+      {/* The error of the list itself: those of a host are on its fields. */}
+      {typeof error === 'string' && (
+        <FormHelperText className="mb-2 text-center" error>
+          {error}
+        </FormHelperText>
+      )}
+      <AddButton onAddItem={() => setValue(append(emptyHost, hosts))} />
+    </div>
   );
 };
 

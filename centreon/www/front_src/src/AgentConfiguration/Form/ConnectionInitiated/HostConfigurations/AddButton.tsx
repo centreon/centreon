@@ -1,34 +1,26 @@
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import { Button, Divider } from '@mui/material';
 
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { labelAddAHost } from '../../../translatedLabels';
-import { useAddButtonStyles } from './HostConfigurationsStyle';
 
-type Props = {
-  addButtonDisabled: boolean;
+interface Props {
   onAddItem: () => void;
-};
+}
 
-const AddButton = ({
-  addButtonDisabled,
-  onAddItem
-}: Props): React.ReactElement => {
+const AddButton = ({ onAddItem }: Props): ReactElement => {
   const { t } = useTranslation();
-  const { classes } = useAddButtonStyles();
 
   return (
-    <Divider className={classes.addButtonDivider} variant="middle">
+    <Divider>
       <Button
-        aria-label={labelAddAHost}
-        className={classes.addButton}
+        aria-label={t(labelAddAHost)}
         data-testid={labelAddAHost}
-        disabled={addButtonDisabled}
         onClick={onAddItem}
+        startIcon={<AddCircleIcon />}
       >
-        <AddCircleIcon />
-        &nbsp;
         {t(labelAddAHost)}
       </Button>
     </Divider>

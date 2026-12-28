@@ -4,6 +4,13 @@ import { PAGES } from 'fixtures/shared/constants/pages';
 
 import agentsConfiguration from '../../../fixtures/agents-configuration/agent-config.json';
 
+// An open list has a Close button of its own.
+const closeForm = (): void => {
+  cy.get(
+    'button[aria-label="Close"]:not(.MuiAutocomplete-popupIndicator)'
+  ).click();
+};
+
 before(() => {
   cy.startContainers();
   cy.setUserTokenApiV1().executeCommandsViaClapi(
@@ -75,8 +82,10 @@ When('the user clicks on Add', () => {
 });
 
 Then('a pop-up menu with the form is displayed', () => {
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Add agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).contains(
+    'Add an agent configuration'
+  );
 });
 
 When('the user fills in all the information', () => {
@@ -92,7 +101,7 @@ When('the user fills in all the information', () => {
 });
 
 When('the user clicks on Create', () => {
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
 });
 
 Then('the first agent is displayed in the Agents Configuration page', () => {
@@ -111,12 +120,8 @@ When('the user selects the centreon agent', () => {
 });
 
 Then('the connection initiated by poller field must be disabled', () => {
-  cy.contains('div', 'By poller')
-    .should('exist')
-    .parents('button')
-    .within(() => {
-      cy.get('svg.css-1rqte7i-doneIcon').should('not.exist');
-    });
+  cy.contains('div', 'By poller').should('exist');
+  cy.getByTestId({ testId: 'By poller selected' }).should('not.exist');
 });
 
 When('the user enables the connection initiated by the poller option', () => {
@@ -125,7 +130,7 @@ When('the user enables the connection initiated by the poller option', () => {
 });
 
 Then('a new parameters group is displayed for the host', () => {
-  cy.get('[class$="hostConfigurations"]').should('exist');
+  cy.contains('Monitored hosts').should('exist');
 });
 
 When('the user disables the connection initiated by poller option', () => {
@@ -134,7 +139,7 @@ When('the user disables the connection initiated by poller option', () => {
 });
 
 Then('the group of parameters for the host disappears', () => {
-  cy.get('[class$="hostConfigurations"]').should('not.exist');
+  cy.contains('Monitored hosts').should('not.exist');
 });
 
 When('the user fills in the mandatory information', () => {
@@ -157,9 +162,10 @@ When('the user clicks to add a second host', () => {
 });
 
 Then('a second group of parameters for hosts is displayed', () => {
-  cy.get('[class$="hostConfigurations"]')
-    .find('[class^="MuiBox-root css-1metbx1"]')
-    .should('have.length', 2);
+  cy.get('[data-testid^="delete-host-configuration-"]').should(
+    'have.length',
+    2
+  );
 });
 
 When('the user fills in the centreon agent parameters', () => {
@@ -224,7 +230,9 @@ When("the user doesn't fill in all the mandatory information", () => {
 });
 
 Then('the user cannot click on Create', () => {
-  cy.getByTestId({ testId: 'submit' }).should('be.disabled');
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).should(
+    'be.disabled'
+  );
 });
 
 When("the user doesn't fill in correct type of information", () => {
@@ -314,17 +322,15 @@ When('the user fills in the needed information', () => {
     .type('my-otel-private-key-name-001.key');
 });
 
-When('the user clicks on the Cancel button of the creation form', () => {
-  cy.contains('Cancel').click();
+When('the user clicks on the Close button of the creation form', () => {
+  closeForm();
 });
 
 Then('a pop-up appears to confirm cancellation', () => {
   cy.get('*[role="dialog"]')
-    .eq(1)
     .children()
     .contains('Do you want to save the changes?');
   cy.get('*[role="dialog"]')
-    .eq(1)
     .children()
     .contains('If you click on Discard, your changes will not be saved.');
 });
@@ -334,7 +340,7 @@ When('the user confirms the cancellation', () => {
 });
 
 Then('the creation form is closed', () => {
-  cy.get('*[role="dialog"]').should('not.exist');
+  cy.getByTestId({ testId: 'form-panel' }).should('not.exist');
 });
 
 Then('the agent has not been created', () => {
@@ -342,8 +348,8 @@ Then('the agent has not been created', () => {
 });
 
 Then('the form fields are empty', () => {
-  cy.getByLabel({ label: 'Agent type', tag: 'input' }).should('be.empty');
-  cy.getByLabel({ label: 'Name', tag: 'input' }).should('be.empty');
+  cy.getByLabel({ label: 'Agent type', tag: 'input' }).should('have.value', '');
+  cy.getByLabel({ label: 'Name', tag: 'input' }).should('have.value', '');
 });
 
 When('the user clicks on Save in the cancellation pop-up', () => {
@@ -389,30 +395,22 @@ When('the user fills all the Telegraf mandatory fields', () => {
   });
 });
 
-When('the user {string} the form', (action: string) => {
-  if (action.includes('cancel')) {
-    cy.contains('button', 'Cancel').click();
-  } else {
-    cy.get('body').click(0, 0);
-  }
+When('the user closes the form', () => {
+  closeForm();
 });
 
 Then('a pop-up is displayed', () => {
-  cy.get('div[role="dialog"]').eq(1).should('be.visible');
+  cy.get('div[role="dialog"]').should('be.visible');
 });
 
 Then('the title of this pop-up is {string}', (popupTitle: string) => {
-  cy.get('[data-testid="modal-header"]')
-    .eq(1)
-    .within(() => {
-      cy.get('h2').should('contain.text', popupTitle);
-    });
+  cy.get('[data-testid="modal-header"]').within(() => {
+    cy.get('h2').should('contain.text', popupTitle);
+  });
 });
 
 Then('the message body of this pop-up is {string}', (popupMessage: string) => {
-  cy.get('[data-testid="modal-body"]')
-    .eq(1)
-    .should('contain.text', popupMessage);
+  cy.get('[data-testid="modal-body"]').should('contain.text', popupMessage);
 });
 
 When(

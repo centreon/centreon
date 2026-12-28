@@ -7,6 +7,7 @@ import { JSX, useEffect, useMemo } from 'react';
 import { ConfigurationBase } from '../models';
 import { configurationAtom } from './atoms';
 import {
+  pageAtom,
   sortFieldAtom,
   sortOrderAtom,
   sortsByListingAtom
@@ -33,18 +34,25 @@ const Base = <TFilters,>({
   formVariant,
   formPanelWidth,
   defaultSortField,
-  getRowId
+  getRowId,
+  subItems,
+  ToolbarActions
 }: ConfigurationBase<TFilters>): JSX.Element => {
   const [configuration, setConfiguration] = useAtom(configurationAtom);
   const [filters, setFilters] = useAtom(filtersAtom);
   const setSelectedColumnIds = useSetAtom(selectedColumnIdsAtom);
+  const setPage = useSetAtom(pageAtom);
   const setSortField = useSetAtom(sortFieldAtom);
   const setSortOrder = useSetAtom(sortOrderAtom);
   const sortsByListing = useAtomValue(sortsByListingAtom);
 
-  // The sort atoms are shared by every listing: each page opens on the sort
-  // it was left on, never on another listing's.
+  // The page and sort atoms are shared by every listing: each opens on the
+  // sort it was left on, never on the page or the sort of another.
   useEffect(() => {
+    if (configuration?.resourceType !== resourceType) {
+      setPage(undefined);
+    }
+
     const sort = sortsByListing[resourceType];
 
     setSortField(sort?.field ?? defaultSortField ?? 'name');
@@ -109,6 +117,8 @@ const Base = <TFilters,>({
       navbar={navbar}
       resourceType={resourceType}
       selectedColumnIdsAtom={selectedColumnIdsAtom}
+      subItems={subItems}
+      ToolbarActions={ToolbarActions}
     />
   );
 };

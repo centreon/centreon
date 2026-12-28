@@ -99,6 +99,10 @@ const useListing = ({ selectedColumnIdsAtom }): UseListing => {
   };
 
   const openEditForm = (row) => {
+    if (!(actions?.openable?.(row) ?? true)) {
+      return;
+    }
+
     // A panel has no backdrop: the listing stays clickable while a form is open.
     const openForm = formStateRef.current;
 

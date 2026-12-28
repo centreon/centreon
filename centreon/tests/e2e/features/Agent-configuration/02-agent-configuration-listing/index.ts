@@ -84,9 +84,11 @@ Given('a non-admin user is in the Agents Configuration page', () => {
 });
 
 Given('an already existing agent configuration', () => {
-  cy.getByTestId({ tag: 'button', testId: 'add-agent-configuration' }).click();
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Add agent configuration');
+  cy.getByTestId({ tag: 'button', testId: 'add-resource' }).click();
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).contains(
+    'Add an agent configuration'
+  );
   cy.getByLabel({ label: 'Agent type', tag: 'input' }).click();
   cy.get('*[role="listbox"]').contains('Telegraf').click();
   cy.getByLabel({ label: 'Name', tag: 'input' }).type(
@@ -118,7 +120,7 @@ Given('an already existing agent configuration', () => {
   cy.getByLabel({ label: 'Private key (.key)', tag: 'input' })
     .eq(1)
     .type(agentsConfiguration.telegraf1.privateKFileName);
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
   cy.wait('@addAgents');
   cy.get('*[role="rowgroup"]').should('contain', 'telegraf-001');
   cy.get('*[role="rowgroup"]').should('contain', 'Telegraf');
@@ -130,7 +132,10 @@ When('the user clicks on the line of the agent configuration', () => {
 });
 
 Then('a pop up is displayed with all of the agent information', () => {
-  cy.contains('Update agent configuration').should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).should(
+    'contain',
+    agentsConfiguration.telegraf1.name
+  );
   cy.getByLabel({ label: 'Agent type', tag: 'input' }).should(
     'have.value',
     'Telegraf'
@@ -139,7 +144,7 @@ Then('a pop up is displayed with all of the agent information', () => {
     'have.value',
     agentsConfiguration.telegraf1.name
   );
-  cy.get('*[role="dialog"]')
+  cy.getByTestId({ testId: 'form-panel' })
     .find('[class^="MuiChip-label MuiChip-labelMedium"]')
     .should('have.text', 'Poller-4');
   cy.getByLabel({
@@ -181,8 +186,10 @@ Then('a pop up is displayed with all of the agent information', () => {
 
 Given('some poller agent configurations are created', () => {
   cy.contains('button', 'Add').click();
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Add agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).contains(
+    'Add an agent configuration'
+  );
   cy.getByLabel({ label: 'Agent type', tag: 'input' }).click();
   cy.get('*[role="listbox"]').contains('Centreon Monitoring Agent').click();
   cy.fillCmaMandatoryFields({
@@ -190,12 +197,12 @@ Given('some poller agent configurations are created', () => {
     privateKeyFileName: agentsConfiguration.CMA1.privateKFileName,
     publicCertificationFileName: agentsConfiguration.CMA1.publicCertfFileName
   });
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
   cy.wait('@addAgents');
 });
 
 When('the user enters a non-existent name into the search bar', () => {
-  cy.getByTestId({ testId: 'Search' }).eq(1).clear().type('xYz');
+  cy.get('input[placeholder="Search"]').first().clear().type('xYz');
   cy.wait('@getAgentsPage');
 });
 
@@ -209,8 +216,8 @@ Given('some configured poller agent configurations', () => {
 });
 
 When('the user enters an existing name into the search bar', () => {
-  cy.getByTestId({ testId: 'Search' })
-    .eq(1)
+  cy.get('input[placeholder="Search"]')
+    .first()
     .clear()
     .type(agentsConfiguration.CMA1.name);
   cy.wait('@getAgentsPage');

@@ -1390,6 +1390,19 @@ final class DbalHostRepositoryTest extends KernelTestCase
         );
     }
 
+    public function testFindExistingIdsReturnsTheHostsEvenWithoutAName(): void
+    {
+        $pollerId = $this->createPoller('Central');
+        $hostId = $this->createHost('my host', $pollerId);
+        $templateId = $this->createHostTemplate('generic-active-host');
+        $namelessId = $this->createHost('', $pollerId);
+
+        self::assertEqualsCanonicalizing([$hostId, $namelessId], $this->repository->findExistingIds(
+            new Collection([new HostId($hostId), new HostId($templateId), new HostId($namelessId), new HostId(999999)], HostId::class),
+        ));
+        self::assertSame([], $this->repository->findExistingIds(new Collection([], HostId::class)));
+    }
+
     public function testFindStoredNamesByIdsReturnsNothingForAnEmptyInput(): void
     {
         self::assertSame([], $this->repository->findStoredNamesByIds(new Collection([], HostId::class)));

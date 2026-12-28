@@ -4,7 +4,14 @@ import { JsonDecoder } from 'ts.data.json';
 
 import { Endpoints, FieldType } from '../../models';
 
-const resourceDecoder = JsonDecoder.object(
+interface Resource {
+  alias: string | null;
+  id: number;
+  isActivated: boolean;
+  name: string;
+}
+
+const resourceDecoder = JsonDecoder.object<Resource>(
   {
     alias: JsonDecoder.nullable(JsonDecoder.string),
     id: JsonDecoder.number,
@@ -23,7 +30,7 @@ export const resourceDecoderListDecoder = buildListingDecoder({
   listingDecoderName: 'Resource List'
 });
 
-export const getListingResponse = (resourceType) => ({
+export const getListingResponse = (resourceType: string) => ({
   meta: {
     limit: 10,
     page: 1,
@@ -37,7 +44,7 @@ export const getListingResponse = (resourceType) => ({
   }))
 });
 
-export const getEndpoints = (resourceType): Endpoints => ({
+export const getEndpoints = (resourceType: string): Endpoints => ({
   create: `/configuration/${resourceType}`,
   delete: `/configuration/${resourceType}/_delete`,
   deleteOne: ({ id }) => `/configuration/${resourceType}/${id}`,
@@ -52,7 +59,7 @@ export const getEndpoints = (resourceType): Endpoints => ({
 export const columns = [
   {
     disablePadding: false,
-    getFormattedString: ({ name }) => name,
+    getFormattedString: ({ name }: Resource) => name,
     id: 'name',
     label: 'Name',
     sortable: true,
@@ -61,7 +68,7 @@ export const columns = [
   },
   {
     disablePadding: false,
-    getFormattedString: ({ alias }) => alias,
+    getFormattedString: ({ alias }: Resource) => alias,
     id: 'alias',
     label: 'Alias',
     sortable: true,
@@ -164,14 +171,14 @@ export const inputs = [
   }
 ];
 
-export const getLabelDeleteOne = (type, name) =>
+export const getLabelDeleteOne = (type: string, name: string) =>
   `You are about to delete the ${name} ${type}. This action cannot be undone. Do you want to delete it?`;
 
-export const getLabelDeleteMany = (type, count) =>
+export const getLabelDeleteMany = (type: string, count: number) =>
   `You are about to delete ${count} ${type}. This action cannot be undone. Do you want to delete them?`;
 
-export const getLabelDuplicateOne = (type, name) =>
+export const getLabelDuplicateOne = (type: string, name: string) =>
   `You are about to duplicate the ${name} ${type}. How many duplications would you like to make?`;
 
-export const getLabelDuplicateMany = (type, count) =>
+export const getLabelDuplicateMany = (type: string, count: number) =>
   `You are about to duplicate ${count} ${type}. How many duplications would you like to make?`;

@@ -2,11 +2,14 @@ import { buildListingEndpoint, type ListingParameters } from '@centreon/ui';
 
 import dayjs from 'dayjs';
 
-export const getAgentConfigurationsEndpoint =
+// Served by API Platform at `./api`; the selectors of the form still read the
+// Core API, under the default `./api/latest`.
+export const agentConfigurationsBaseEndpoint = './api';
+
+export const agentConfigurationsEndpoint =
   '/configuration/agent-configurations';
 
 export const pollersEndpoint = '/configuration/monitoring-servers';
-export const agentConfigurationPollersEndpoint = `${getAgentConfigurationsEndpoint}/pollers`;
 
 export const getPollersEndpoint = (parameters: ListingParameters): string =>
   buildListingEndpoint({
@@ -14,22 +17,23 @@ export const getPollersEndpoint = (parameters: ListingParameters): string =>
     parameters
   });
 
-export interface GetPollerAgentEndpointProps {
-  agentId: number;
-  pollerId?: number;
-}
+export const getAgentConfigurationEndpoint = ({
+  id
+}: {
+  id: number | string;
+}): string => `${agentConfigurationsEndpoint}/${id}`;
 
-export const getPollerAgentEndpoint = ({
+export const getPollerLinkEndpoint = ({
   agentId,
   pollerId
-}: GetPollerAgentEndpointProps): string =>
-  `${getAgentConfigurationsEndpoint}/${agentId}${pollerId ? `/pollers/${pollerId}` : ''}`;
-
-export const getAgentConfigurationEndpoint = (id: number) =>
-  `${getAgentConfigurationsEndpoint}/${id}`;
+}: {
+  agentId: number;
+  pollerId: number;
+}): string =>
+  `${getAgentConfigurationEndpoint({ id: agentId })}/pollers/${pollerId}`;
 
 export const getInstallationCommandEndpoint = (id: number) =>
-  `/configuration/agent-configurations/installation-command/${id}`;
+  `${agentConfigurationsEndpoint}/installation-command/${id}`;
 
 export const hostsConfigurationEndpoint = '/configuration/hosts';
 
@@ -77,7 +81,10 @@ export const getTokensEndpoint = (parameters: ListingParameters): string => {
 };
 
 export const getHostsEndpoint = (parameters: ListingParameters): string => {
-  const condition = parameters?.search?.conditions?.[1];
+  // The typed text only: the field also excludes the selected host.
+  const condition = parameters?.search?.conditions?.find(
+    ({ values }) => values?.$lk
+  );
 
   return buildListingEndpoint({
     baseEndpoint: hostsConfigurationEndpoint,

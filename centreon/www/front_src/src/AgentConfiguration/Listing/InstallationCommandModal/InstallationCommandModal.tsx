@@ -15,24 +15,19 @@ import {
   labelExecuteTheScript,
   labelGenerateInstallationCommand,
   labelLinux,
-  labelRunTheFollowingCommand,
   labelSelectOperatingSystem,
   labelSelectPoller,
   labelSelectPollerThatWillMonitor,
   labelWindows
 } from '../../translatedLabels';
-import { CommandLine, Section, Warning } from './Components';
-import { useInstallationCommand } from './useInstallationCommand';
-
-enum Os {
-  windows = 'windows',
-  linux = 'linux'
-}
+import { Section, Warning } from './Components';
+import InstallationCommand from './InstallationCommand';
+import { Os, useInstallationCommand } from './useInstallationCommand';
 
 const InstallationCommandModal = (): ReactElement => {
   const { t } = useTranslation();
 
-  const { isOpen, close, state, setState, changePoller, poller } =
+  const { changePoller, close, isOpen, os, poller, setOs } =
     useInstallationCommand();
 
   return (
@@ -70,16 +65,16 @@ const InstallationCommandModal = (): ReactElement => {
                 <div className="flex flex-col gap-2.5 items-center" key={label}>
                   <IconButton
                     ariaLabel={t(label)}
-                    className={`flex justify-center items-center w-16 h-16 rounded-sm ${equals(name, state.os) ? 'border-2 border-primary-main' : ''}`}
-                    data-selected={equals(name, state.os)}
-                    onClick={() => setState({ ...state, os: name })}
+                    className={`flex justify-center items-center w-16 h-16 rounded-sm ${equals(name, os) ? 'border-2 border-primary-main' : ''}`}
+                    data-selected={equals(name, os)}
+                    onClick={() => setOs(name)}
                   >
                     <img alt={label} className="h-12 w-auto" src={src} />
                   </IconButton>
 
                   <Typography
                     className="font-medium cursor-pointer"
-                    onClick={() => setState({ ...state, os: name })}
+                    onClick={() => setOs(name)}
                     variant="subtitle2"
                   >
                     {t(label)}
@@ -88,16 +83,15 @@ const InstallationCommandModal = (): ReactElement => {
               ))}
             </div>
           </Section>
-          {
-            <Section order={4} title={t(labelExecuteTheScript)}>
-              {state.scriptCommand && (
-                <div className="flex flex-col gap-1">
-                  <Typography>{t(labelRunTheFollowingCommand)}</Typography>
-                  <CommandLine commandLine={state.scriptCommand} />
-                </div>
-              )}
-            </Section>
-          }
+          <Section order={3} title={t(labelExecuteTheScript)}>
+            {poller?.id && (
+              <InstallationCommand
+                key={poller.id}
+                os={os}
+                pollerId={poller.id}
+              />
+            )}
+          </Section>
         </div>
       </Modal.Body>
     </Modal>

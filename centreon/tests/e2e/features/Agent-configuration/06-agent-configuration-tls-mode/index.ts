@@ -9,6 +9,13 @@ const cmaMessage =
 const telegrafMessage = 'You have selected No TLS for the encryption level.';
 const cmaTypeName = 'Centreon Monitoring Agent';
 const telegrafTypeName = 'Telegraf';
+
+const expectNoField = (labels: Array<string>): void => {
+  labels.forEach((label) => {
+    cy.get(`input[aria-label="${label}"]`).should('not.exist');
+  });
+};
+
 before(() => {
   cy.startContainers();
   cy.setUserTokenApiV1().executeCommandsViaClapi(
@@ -41,9 +48,9 @@ beforeEach(() => {
     url: `${INTERCEPTORS.api.agent_configurations}?*`
   }).as('getAgentsPage');
   cy.intercept({
-    method: 'POST',
-    url: INTERCEPTORS.api.agent_configurations
-  }).as('addorUpdateAgents');
+    method: /^(POST|PUT)$/,
+    url: `${INTERCEPTORS.api.agent_configurations}{,/*}`
+  }).as('saveAgent');
   cy.intercept({
     method: 'GET',
     url: `${INTERCEPTORS.api.administration_tokens}?*`
@@ -76,8 +83,10 @@ When('the user clicks on the {string} button', (addBtnName: string) => {
 });
 
 Then('a pop-up form is displayed', () => {
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Add agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).contains(
+    'Add an agent configuration'
+  );
 });
 
 When('the user selects "CMA" as the agent type', () => {
@@ -100,9 +109,11 @@ Then(
 );
 
 Then('no certificate fields are shown', () => {
-  cy.get('#Publiccertificate').should('not.exist');
-  cy.get('#Privatekey').should('not.exist');
-  cy.get('#CA').should('not.exist');
+  expectNoField([
+    'Public certificate (.crt, .cert, .cer)',
+    'Private key (.key)',
+    'CA (.crt, .cert, .cer)'
+  ]);
 });
 
 When('the user enables connection initiated by the poller', () => {
@@ -116,8 +127,8 @@ When('the user enables connection initiated by the poller', () => {
 Then(
   'no certificate fields are displayed in the Host Configuration section',
   () => {
-    cy.get('#CA').should('not.exist');
-    cy.get('#CACommonNameCN').should('not.exist');
+    cy.contains('Monitored hosts').should('exist');
+    expectNoField(['CA (.crt, .cert, .cer)', 'CA Common Name (CN)']);
   }
 );
 
@@ -144,8 +155,11 @@ When('the user fills in the mandatory fields', () => {
 });
 
 When('the user clicks "Save"', () => {
-  cy.getByTestId({ testId: 'submit' }).click();
-  cy.wait('@getAgentsPage');
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
+  cy.wait('@saveAgent')
+    .its('response.statusCode')
+    .should('be.oneOf', [200, 201, 204]);
+  cy.getByTestId({ testId: 'form-panel' }).should('not.exist');
 });
 
 Then('the first created agent appears on the Agents Configuration page', () => {
@@ -159,9 +173,11 @@ When('the user selects "Telegraf" as the agent type', () => {
 });
 
 Then('no Telegraf certificate fields are shown', () => {
-  cy.get('#Publiccertificate').should('not.exist');
-  cy.get('#Privatekey').should('not.exist');
-  cy.get('#CA').should('not.exist');
+  expectNoField([
+    'Public certificate (.crt, .cert, .cer)',
+    'Private key (.key)',
+    'CA (.crt, .cert, .cer)'
+  ]);
 });
 
 When('the user fills in the mandatory Telegraf fields', () => {
@@ -189,15 +205,18 @@ When('the user clicks on the first configured CMA agent', () => {
 
 Then('a pop-up with the agent details is displayed', () => {
   cy.contains('div', 'By poller').click();
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Update agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).should(
+    'contain',
+    agentsConfiguration.CMA1.name
+  );
   cy.get('#Name').should('contain.value', agentsConfiguration.CMA1.name);
   cy.get('#Agenttype').should('have.value', cmaTypeName);
   cy.get('#Encryptionlevel').should('have.value', 'No TLS');
   cy.contains('Poller-1').should('be.visible');
   cy.contains('Poller-2').should('be.visible');
   cy.get('#DNSIP').should('have.value', '10.0.0.0');
-  cy.get('#Port').should('have.value', '43170');
+  cy.get('#Port').should('have.value', '4317');
 });
 
 When('the user updates the CMA details', () => {
@@ -224,8 +243,11 @@ When('the user clicks on the second configured Telegraf agent', () => {
 });
 
 Then('a pop-up with the Telegraf agent details is displayed', () => {
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Update agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).should(
+    'contain',
+    agentsConfiguration.telegraf1.name
+  );
   cy.get('#Name').should('contain.value', agentsConfiguration.telegraf1.name);
   cy.get('#Agenttype').should('have.value', telegrafTypeName);
   cy.get('#Encryptionlevel').should('have.value', 'No TLS');

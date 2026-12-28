@@ -1,7 +1,13 @@
-import { Column, Group, InputProps, Method } from '@centreon/ui';
+import {
+  Column,
+  Group,
+  InputProps,
+  type MemoizedListing,
+  Method
+} from '@centreon/ui';
 
 import type { PrimitiveAtom } from 'jotai';
-import type { ComponentType } from 'react';
+import type { ComponentProps, ComponentType } from 'react';
 import type { JsonDecoder } from 'ts.data.json';
 import { ObjectSchema } from 'yup';
 
@@ -20,7 +26,8 @@ export enum ResourceType {
   AdditionalConfiguration = 'additional configuration',
   Command = 'command',
   HostTemplate = 'host template',
-  ServiceTemplate = 'service template'
+  ServiceTemplate = 'service template',
+  AgentConfiguration = 'agent configuration'
 }
 
 export interface Form {
@@ -81,6 +88,8 @@ export interface Actions {
   edit?: boolean;
   // Whether an opened resource can be changed; every one by default.
   editable?: (resource: ResourceRow) => boolean;
+  // Whether a row click opens its form; every one by default.
+  openable?: (row: ResourceRow) => boolean;
   // Whether a row can be checked, select-all included; every row by default.
   selectable?: (row: ResourceRow) => boolean;
   viewDetails?: boolean;
@@ -93,6 +102,14 @@ export interface Actions {
 
 // Theme spacing units, or `full` to match the search field's width.
 export type FiltersPanelWidth = number | 'full';
+
+// How the listing nests the items of a row under it. The base row actions read
+// a nested item as a resource: `delete` and `duplicate` have to refuse it.
+export type SubItems = ComponentProps<typeof MemoizedListing>['subItems'];
+
+export interface ToolbarActionsProps {
+  rows: Array<ResourceRow>;
+}
 
 export interface ConfigurationBase<TFilters> {
   resourceType: ResourceType;
@@ -132,6 +149,9 @@ export interface ConfigurationBase<TFilters> {
   defaultSortField?: string;
   // What tells two listing rows apart, when `id` alone does not.
   getRowId?: (row: ResourceRow) => number | string;
+  subItems?: SubItems;
+  // What a module adds next to the Add button.
+  ToolbarActions?: ComponentType<ToolbarActionsProps>;
 }
 
 export enum FieldType {

@@ -74,8 +74,10 @@ When('the user clicks on Add', () => {
 });
 
 Then('a pop-up menu with the form is displayed', () => {
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Add agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).contains(
+    'Add an agent configuration'
+  );
 });
 
 When('the admin user fills in all the information', () => {
@@ -89,12 +91,12 @@ When('the admin user fills in all the information', () => {
 });
 
 When('the user clicks on Save', () => {
-  cy.waitForElementToBeVisible('[data-testid="submit"]');
-  cy.get('[data-testid="submit"]').click();
+  cy.waitForElementToBeVisible('button[data-testid="form-panel-save"]');
+  cy.get('button[data-testid="form-panel-save"]').click();
 });
 
 Then('the creation form is closed', () => {
-  cy.get('*[role="dialog"]').should('not.exist');
+  cy.getByTestId({ testId: 'form-panel' }).should('not.exist');
 });
 
 Then(
@@ -121,8 +123,11 @@ When('the user clicks on the line of the Agents Configuration', () => {
 });
 
 Then('a pop up is displayed with all of the agent information', () => {
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.contains('Update agent configuration').should('be.visible');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).should(
+    'contain',
+    agentsConfiguration.telegraf1.name
+  );
   cy.getByLabel({ label: 'Agent type', tag: 'input' }).should(
     'have.value',
     'Telegraf'
@@ -131,7 +136,7 @@ Then('a pop up is displayed with all of the agent information', () => {
     'have.value',
     agentsConfiguration.telegraf1.name
   );
-  cy.get('*[role="dialog"]')
+  cy.getByTestId({ testId: 'form-panel' })
     .find('[class^="MuiChip-label MuiChip-labelMedium"]')
     .should('have.text', 'Poller-5');
   cy.getByLabel({
@@ -183,8 +188,7 @@ When('the user modifies the configuration', () => {
 
 Then('the update form is closed', () => {
   cy.wait('@updateAgents');
-  cy.get('*[role="dialog"]').should('not.exist');
-  cy.contains('Update agent configuration').should('not.exist');
+  cy.getByTestId({ testId: 'form-panel' }).should('not.exist');
 });
 
 Then(
@@ -201,7 +205,7 @@ Then(
 
 When('the user deletes the Agents Configuration', () => {
   cy.contains('[role="row"]', agentsConfiguration.telegraf2.name).within(() => {
-    cy.getByTestId({ testId: 'Delete' }).click();
+    cy.get('button[data-testid^="listing-action-delete_"]').click();
   });
   cy.contains('button', 'Delete').click();
   cy.wait('@deleteAgents').its('response.statusCode').should('eq', 204);
@@ -242,8 +246,10 @@ Given('an agent configuration already created linked with two pollers', () => {
   cy.visit(PAGES.configuration.agentConfigurations);
   cy.wait('@getAgentsPage');
   cy.contains('button', 'Add').click();
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Add agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).contains(
+    'Add an agent configuration'
+  );
   cy.getByLabel({ label: 'Agent type', tag: 'input' }).click();
   cy.get('*[role="listbox"]').contains('Telegraf').click();
   cy.getByLabel({ label: 'Name', tag: 'input' }).type(
@@ -276,7 +282,7 @@ Given('an agent configuration already created linked with two pollers', () => {
   cy.getByLabel({ label: 'Private key (.key)', tag: 'input' })
     .eq(1)
     .type(agentsConfiguration.telegraf1.privateKFileName);
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
   cy.wait('@addAgents');
 });
 
@@ -351,8 +357,11 @@ Then('the user can view the agent configuration linked to the pollers', () => {
 Then(
   'a pop up is displayed with all of the agent configuration information with the 2 pollers',
   () => {
-    cy.get('*[role="dialog"]').should('be.visible');
-    cy.contains('Update agent configuration').should('be.visible');
+    cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+    cy.getByTestId({ testId: 'form-panel-header' }).should(
+      'contain',
+      agentsConfiguration.telegraf1.name
+    );
     cy.getByLabel({ label: 'Agent type', tag: 'input' }).should(
       'have.value',
       'Telegraf'
@@ -361,11 +370,11 @@ Then(
       'have.value',
       agentsConfiguration.telegraf1.name
     );
-    cy.get('*[role="dialog"]')
+    cy.getByTestId({ testId: 'form-panel' })
       .find('[class^="MuiChip-label MuiChip-labelMedium"]')
       .eq(0)
       .should('have.text', 'Poller-1');
-    cy.get('*[role="dialog"]')
+    cy.getByTestId({ testId: 'form-panel' })
       .find('[class^="MuiChip-label MuiChip-labelMedium"]')
       .eq(1)
       .should('have.text', 'Poller-4');
@@ -412,10 +421,9 @@ When('the user can update the Agents Configuration', () => {
     .clear()
     .type(agentsConfiguration.telegraf2.name);
   cy.get('svg[class*="deleteIcon"]').eq(0).click();
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
   cy.wait('@updateAgents');
-  cy.get('*[role="dialog"]').should('not.exist');
-  cy.contains('Update agent configuration').should('not.exist');
+  cy.getByTestId({ testId: 'form-panel' }).should('not.exist');
   cy.get('*[role="rowgroup"]').should(
     'contain',
     agentsConfiguration.telegraf2.name
@@ -486,7 +494,7 @@ Then(
 
 When('the non-admin user deletes an Agent Configuration', () => {
   cy.contains('[role="row"]', agentsConfiguration.telegraf2.name).within(() => {
-    cy.getByTestId({ testId: 'Delete' }).click();
+    cy.get('button[data-testid^="listing-action-delete_"]').click();
   });
   cy.contains('button', 'Delete').click();
   cy.wait('@deleteAgents').its('response.statusCode').should('eq', 204);

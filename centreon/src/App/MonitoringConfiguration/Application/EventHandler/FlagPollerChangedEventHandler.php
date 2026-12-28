@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Application\EventHandler;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Event\AgentConfigurationChanged;
 use App\MonitoringConfiguration\Domain\Event\HostMassChanged;
 use App\MonitoringConfiguration\Domain\Event\HostUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
@@ -45,7 +46,8 @@ use App\Shared\Domain\Event\AsEventHandler;
  * `nagios_server.updated` flag must be raised, or the monitoring engine keeps running on stale
  * configuration until something else touches it. Reacting to the {@see AggregateUpdated} supertype
  * also catches its enable/disable specializations. {@see ServiceMassChanged} and {@see ServiceUpdated} also carry
- * the pollers of the host links a save dropped. A service group spans many pollers: its events carry them.
+ * the pollers of the host links a save dropped. A service group and an agent configuration span many pollers: their
+ * events carry them.
  */
 #[AsEventHandler]
 final readonly class FlagPollerChangedEventHandler
@@ -56,11 +58,11 @@ final readonly class FlagPollerChangedEventHandler
     }
 
     /**
-     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated $event
+     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated|AgentConfigurationChanged $event
      */
-    public function __invoke(AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated $event): void
+    public function __invoke(AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated|AgentConfigurationChanged $event): void
     {
-        if ($event instanceof ServiceGroupCreated) {
+        if ($event instanceof ServiceGroupCreated || $event instanceof AgentConfigurationChanged) {
             foreach ($event->pollerIds as $pollerId) {
                 $this->pollerRepository->flagIdAsChanged($pollerId);
             }

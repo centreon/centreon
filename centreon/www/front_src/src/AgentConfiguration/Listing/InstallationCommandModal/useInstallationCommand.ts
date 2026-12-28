@@ -1,70 +1,35 @@
-import { useFetchQuery } from '@centreon/ui';
-
 import { useAtom } from 'jotai';
-import { equals, isNotNil, pick } from 'ramda';
-import { useCallback, useEffect, useState } from 'react';
+import { isNotNil, pick } from 'ramda';
+import { useState } from 'react';
 
-import { installationCommandDecoder } from '../../api/decoders';
-import { getInstallationCommandEndpoint } from '../../api/endpoints';
 import { pollerToGenerateCommandAtom } from '../../atoms';
-import { InstallationCommand } from '../../models';
+import type { NamedEntity } from '../../models';
 
-enum Os {
+export enum Os {
   windows = 'windows',
   linux = 'linux'
 }
 
-export const useInstallationCommand = () => {
+interface UseInstallationCommandState {
+  changePoller: (_: unknown, poller: NamedEntity | null) => void;
+  close: () => void;
+  isOpen: boolean;
+  os: Os;
+  poller: Partial<NamedEntity> | null;
+  setOs: (os: Os) => void;
+}
+
+export const useInstallationCommand = (): UseInstallationCommandState => {
   const [poller, setPoller] = useAtom(pollerToGenerateCommandAtom);
-  const [state, setState] = useState({
-    os: Os.windows,
-    scriptCommand: ''
-  });
-
-  const isOpen = Boolean(poller);
-
-  const close = useCallback(() => {
-    setPoller(null);
-  }, []);
-
-  const changePoller = (
-    _: unknown,
-    value: { id?: number; name?: string } | null
-  ): void => {
-    const selectedPoller = value ? pick(['id', 'name'], value) : null;
-
-    setPoller(selectedPoller);
-  };
-
-  const { data, isLoading } = useFetchQuery<InstallationCommand>({
-    decoder: installationCommandDecoder,
-    getEndpoint: () => getInstallationCommandEndpoint(poller?.id as number),
-    getQueryKey: () => ['installation-command', poller?.id],
-    queryOptions: {
-      enabled: isNotNil(poller?.id),
-      suspense: false
-    }
-  });
-
-  useEffect(() => {
-    if (!data || isLoading) {
-      return;
-    }
-
-    setState({
-      os: state.os,
-      scriptCommand: equals(state.os, Os.windows)
-        ? data.windowsScriptCommand
-        : data.linuxScriptCommand
-    });
-  }, [data, state.os]);
+  const [os, setOs] = useState(Os.windows);
 
   return {
-    changePoller,
-    close,
-    isOpen,
+    changePoller: (_, newPoller) =>
+      setPoller(newPoller && pick(['id', 'name'], newPoller)),
+    close: () => setPoller(null),
+    isOpen: isNotNil(poller),
+    os,
     poller,
-    setState,
-    state
+    setOs
   };
 };

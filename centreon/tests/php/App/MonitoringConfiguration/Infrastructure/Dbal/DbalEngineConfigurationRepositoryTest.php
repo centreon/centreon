@@ -26,7 +26,9 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\BrokerOptions;
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\EngineConfiguration;
 use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Exception\EngineConfigurationNotFoundException;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalEngineConfigurationRepository;
+use App\Shared\Domain\Collection;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Tests\App\Shared\ClearsInstalledPlatformRows;
@@ -115,6 +117,46 @@ final class DbalEngineConfigurationRepositoryTest extends KernelTestCase
 
         self::assertIsArray($row);
         self::assertSame(BrokerOptions::MODULE_PATH, $row['broker_module']);
+    }
+
+    public function testItAddsAMissingBrokerModuleOnce(): void
+    {
+        $this->repository->add(EngineConfiguration::createDefault(new PollerId(1), 'TestPoller'));
+        $pollerIds = new Collection([new PollerId(1)], PollerId::class);
+
+        $this->repository->addMissingBrokerModule('module.so', $pollerIds);
+        $this->repository->addMissingBrokerModule('module.so', $pollerIds);
+
+        self::assertSame([BrokerOptions::MODULE_PATH, 'module.so'], $this->connection->fetchFirstColumn(
+            'SELECT broker_module FROM cfg_nagios_broker_module m INNER JOIN cfg_nagios c ON c.nagios_id = m.cfg_nagios_id WHERE c.nagios_server_id = 1 ORDER BY m.bk_mod_id',
+        ));
+    }
+
+    public function testItAddsTheBrokerModuleToTheActiveConfiguration(): void
+    {
+        $ids = [];
+        foreach (['0', '1', '1'] as $activate) {
+            $this->connection->insert('cfg_nagios', ['nagios_name' => 'engine', 'nagios_server_id' => 1, 'nagios_activate' => $activate]);
+            $ids[] = (int) $this->connection->lastInsertId();
+        }
+        foreach ([$ids[0], $ids[2]] as $id) {
+            $this->connection->insert('cfg_nagios_broker_module', ['cfg_nagios_id' => $id, 'broker_module' => 'module.so']);
+        }
+
+        $pollerIds = new Collection([new PollerId(1)], PollerId::class);
+        $this->repository->addMissingBrokerModule('module.so', $pollerIds);
+        $this->repository->addMissingBrokerModule('module.so', $pollerIds);
+
+        self::assertSame([$ids[0], $ids[2], $ids[1]], $this->connection->fetchFirstColumn(
+            "SELECT cfg_nagios_id FROM cfg_nagios_broker_module WHERE broker_module = 'module.so' ORDER BY bk_mod_id",
+        ));
+    }
+
+    public function testItRefusesABrokerModuleForAPollerWithoutEngineConfiguration(): void
+    {
+        $this->expectException(EngineConfigurationNotFoundException::class);
+
+        $this->repository->addMissingBrokerModule('module.so', new Collection([new PollerId(1)], PollerId::class));
     }
 
     public function testItSetsAggregateId(): void

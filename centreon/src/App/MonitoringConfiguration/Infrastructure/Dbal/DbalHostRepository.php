@@ -624,6 +624,25 @@ final readonly class DbalHostRepository extends DbalRepository implements HostRe
         return $names;
     }
 
+    public function findExistingIds(Collection $ids): array
+    {
+        $idValues = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));
+        if ($idValues === []) {
+            return [];
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('host_id')
+            ->from(self::TABLE_NAME)
+            ->where("host_register = '1'")
+            ->andWhere($qb->expr()->in('host_id', $qb->createNamedParameter($idValues, ArrayParameterType::INTEGER)));
+
+        /** @var list<int|string> $existingIds */
+        $existingIds = $qb->executeQuery()->fetchFirstColumn();
+
+        return array_map(intval(...), $existingIds);
+    }
+
     public function findIconIdsByIds(Collection $ids): Collection
     {
         $idValues = array_values(array_map(static fn (HostId $id): int => $id->value, $ids->toArray()));

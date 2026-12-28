@@ -24832,3 +24832,35 @@ msgstr "Navigation principale"
 #: centreon/www/install/front_translate.php
 msgid "Open panel"
 msgstr "Ouvrir le panneau"
+
+#: centreon/www/install/front_translate.php
+msgid "Add an agent configuration"
+msgstr "Ajouter une configuration d'agent"
+
+#: centreon/www/install/front_translate.php
+msgid "Modify an agent configuration"
+msgstr "Modifier une configuration d'agent"
+
+#: centreon/www/install/front_translate.php
+msgid "View an agent configuration"
+msgstr "Voir une configuration d'agent"
+
+#: centreon/www/install/front_translate.php
+msgid "Agent configuration deleted"
+msgstr "Configuration d'agent supprimée"
+
+#: centreon/www/install/front_translate.php
+msgid "You are about to delete the <strong>{{ name }}</strong> agent configuration. This action cannot be undone. Do you want to delete it?"
+msgstr "Vous êtes sur le point de supprimer la configuration d'agent <strong>{{ name }}</strong>. Cette action est irréversible. Voulez-vous la supprimer ?"
+
+#: centreon/www/install/front_translate.php
+msgid "Hosts not displayed because you do not have access to them: {{ count }}. They are kept when you save."
+msgstr "Hôtes non affichés car vous n'y avez pas accès : {{ count }}. Ils sont conservés lors de l'enregistrement."
+
+#: centreon/www/install/front_translate.php
+msgid "Configure how the monitoring agents connect to your pollers"
+msgstr "Configurez la connexion des agents de supervision à vos collecteurs"
+
+#: centreon/www/install/front_translate.php
+msgid "Add at least one host to connect to, or disable this connection."
+msgstr "Ajoutez au moins un hôte auquel se connecter, ou désactivez cette connexion."

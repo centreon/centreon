@@ -30,6 +30,8 @@ use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigu
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\CmaConfigurationParameters;
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\ConnectionModeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\TelegrafConfigurationParameters;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
@@ -60,9 +62,13 @@ final readonly class AgentConfigurationTransformer implements TransformerInterfa
             type: $type,
             connectionMode: $connectionMode,
             configuration: match ($type) {
-                AgentConfigurationTypeEnum::TELEGRAF => new TelegrafConfigurationParameters($configuration),
+                AgentConfigurationTypeEnum::TELEGRAF => new TelegrafConfigurationParameters($configuration, true),
                 AgentConfigurationTypeEnum::CMA => new CmaConfigurationParameters($configuration, true),
             },
+            pollerIds: new Collection(
+                array_map(static fn (int $id): PollerId => new PollerId($id), $data['poller_ids'] ?? []),
+                PollerId::class,
+            ),
         );
     }
 }

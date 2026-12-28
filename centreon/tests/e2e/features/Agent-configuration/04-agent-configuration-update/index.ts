@@ -62,7 +62,7 @@ Given('an already existing agent configuration', () => {
     publicCertificationFileName:
       agentsConfiguration.telegraf1.publicCertfFileName
   });
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
   cy.wait('@addAgents');
 });
 
@@ -72,8 +72,11 @@ When('the user clicks on the line of the agent configuration', () => {
 });
 
 Then('a pop up is displayed with all of the agent information', () => {
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.contains('Update agent configuration').should('be.visible');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).should(
+    'contain',
+    agentsConfiguration.telegraf1.name
+  );
   cy.getByLabel({ label: 'Agent type', tag: 'input' }).should(
     'have.value',
     'Telegraf'
@@ -82,7 +85,7 @@ Then('a pop up is displayed with all of the agent information', () => {
     'have.value',
     agentsConfiguration.telegraf1.name
   );
-  cy.get('*[role="dialog"]')
+  cy.getByTestId({ testId: 'form-panel' })
     .find('[class^="MuiChip-label MuiChip-labelMedium"]')
     .should('have.text', 'Poller-5');
   cy.getByLabel({
@@ -133,13 +136,12 @@ When('the user updates some information', () => {
 });
 
 When('the user clicks on Save', () => {
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
   cy.wait('@updateAgents');
 });
 
 Then('the form is closed', () => {
-  cy.get('*[role="dialog"]').should('not.exist');
-  cy.contains('Update agent configuration').should('not.exist');
+  cy.getByTestId({ testId: 'form-panel' }).should('not.exist');
 });
 
 Then('the information are successfully saved', () => {

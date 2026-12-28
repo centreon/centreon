@@ -27,13 +27,13 @@ use Webmozart\Assert\Assert;
 
 final class AgentConfigurationName
 {
-    private const MAX_NAME_LENGTH = 255;
+    public const MAX_LENGTH = 255;
 
     public function __construct(
         public string $value,
     ) {
         $this->value = trim($this->value);
-        Assert::maxLength($this->value, self::MAX_NAME_LENGTH);
+        Assert::maxLength($this->value, self::MAX_LENGTH);
         Assert::stringNotEmpty($this->value);
     }
 }

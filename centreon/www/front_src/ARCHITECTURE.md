@@ -43,7 +43,7 @@ First rstest run: `pnpm rstest:install` (Playwright Chromium).
 One folder per feature in `www/front_src/src/`.
 
 - Reference: `www/front_src/src/Configuration/HostGroups` (built on `www/front_src/src/Configuration/ConfigurationBase`).
-  Standalone page: `www/front_src/src/AgentConfiguration`.
+  With rows nested under others and a form of its own: `www/front_src/src/AgentConfiguration`.
 - Layout, inside each feature folder: `api/endpoints.ts`, `api/decoders.ts`; at the feature root `models.ts`, `atoms.ts`,
   `translatedLabels.ts`.
 - Code style: Biome owns it (`biome.json`, extending `packages/js-config/biome/biome.json`). Do not

@@ -34,15 +34,8 @@ const useMultiAutocomplete = <TFilters>({
       });
     };
 
-  const isOptionEqualToValue = (option, selectedValue): boolean => {
-    return (
-      !isNil(option) &&
-      equals(
-        option.name.toString(),
-        selectedValue.name.toString().replace('_', ' ')
-      )
-    );
-  };
+  const isOptionEqualToValue = (option, selectedValue): boolean =>
+    !isNil(option) && equals(option.id, selectedValue?.id);
 
   return {
     change,

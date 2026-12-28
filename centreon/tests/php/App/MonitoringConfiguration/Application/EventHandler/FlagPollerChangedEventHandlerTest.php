@@ -24,6 +24,9 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Application\EventHandler;
 
 use App\MonitoringConfiguration\Application\EventHandler\FlagPollerChangedEventHandler;
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationId;
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationName;
+use App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration\AgentConfigurationTypeEnum;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\Command;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandId;
 use App\MonitoringConfiguration\Domain\Aggregate\Command\CommandLine;
@@ -52,6 +55,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Service\DroppedHostLinks;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceName;
+use App\MonitoringConfiguration\Domain\Event\AgentConfigurationUpdated;
 use App\MonitoringConfiguration\Domain\Event\CommandUpdated;
 use App\MonitoringConfiguration\Domain\Event\HostCreated;
 use App\MonitoringConfiguration\Domain\Event\HostDeleted;
@@ -70,6 +74,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\MonitoringConfiguration\Domain\Event\ServiceGroupEvents;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakePollerRepository;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
 final class FlagPollerChangedEventHandlerTest extends TestCase
 {
@@ -342,6 +347,25 @@ final class FlagPollerChangedEventHandlerTest extends TestCase
 
         self::assertSame([2, 5], $pollerRepository->flaggedPollerIds);
         self::assertSame([], $pollerRepository->flaggedResources);
+    }
+
+    public function testItFlagsEveryPollerOfAnAgentConfiguration(): void
+    {
+        $pollerRepository = new FakePollerRepository();
+        $handler = new FlagPollerChangedEventHandler($pollerRepository);
+
+        $handler(new AgentConfigurationUpdated(
+            id: new AgentConfigurationId(1),
+            name: new AgentConfigurationName('agents'),
+            type: AgentConfigurationTypeEnum::CMA,
+            pollerIds: new Collection([new PollerId(2), new PollerId(3)], PollerId::class),
+            actor: TestActingUsers::unrestricted(),
+            firedAt: new \DateTimeImmutable(),
+            linkedPollerIds: new Collection([new PollerId(3)], PollerId::class),
+            brokerModule: null,
+        ));
+
+        self::assertSame([2, 3], $pollerRepository->flaggedPollerIds);
     }
 
     private function createService(bool $hostActivated): Service

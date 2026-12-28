@@ -1,17 +1,15 @@
-import { SelectEntry } from '@centreon/ui';
+import type { Filters } from './models';
 
-export interface FiltersState {
-  name: string;
-  'poller.id': Array<SelectEntry>;
-  type: Array<SelectEntry>;
-}
-
-export const filtersInitialValues: FiltersState = {
+export const filtersInitialValues: Filters = {
   name: '',
-  'poller.id': [],
+  poller_id: [],
   type: []
 };
 
-export const baseKey = 'centreon-app-agent-configuration-25.10-';
+// The keys of the former page, so users keep their filters and columns.
+const baseKey = 'centreon-app-agent-configuration-25.10-';
+
+export const filtersAtomKey = `${baseKey}_filters`;
+export const columnsAtomKey = `${baseKey}_column-ids`;
 
 export const defaultSelectedColumnIds = ['name', 'type', 'pollers', 'actions'];

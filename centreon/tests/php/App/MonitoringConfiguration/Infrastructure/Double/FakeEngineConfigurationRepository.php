@@ -25,13 +25,18 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\EngineConfiguration;
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\EngineConfigurationId;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Repository\EngineConfigurationRepository;
 use App\Shared\Domain\Aggregate\AggregateRoot;
+use App\Shared\Domain\Collection;
 
 final class FakeEngineConfigurationRepository implements EngineConfigurationRepository
 {
     /** @var array<int, EngineConfiguration> */
     public array $engineConfigurations = [];
+
+    /** @var list<array{module: string, pollerIds: list<int>}> what each addMissingBrokerModule() call received */
+    public array $brokerModules = [];
 
     public function add(EngineConfiguration $engineConfiguration): void
     {
@@ -44,5 +49,13 @@ final class FakeEngineConfigurationRepository implements EngineConfigurationRepo
         $reflection->setValue($engineConfiguration, new EngineConfigurationId($engineConfigurationId));
 
         $this->engineConfigurations[$engineConfigurationId] = $engineConfiguration;
+    }
+
+    public function addMissingBrokerModule(string $module, Collection $pollerIds): void
+    {
+        $this->brokerModules[] = [
+            'module' => $module,
+            'pollerIds' => array_values(array_map(static fn (PollerId $id): int => $id->value, $pollerIds->toArray())),
+        ];
     }
 }

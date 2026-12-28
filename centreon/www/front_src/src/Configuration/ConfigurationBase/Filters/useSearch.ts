@@ -1,11 +1,11 @@
 import debounce from '@mui/utils/debounce';
 
-import { useQueryClient } from '@tanstack/react-query';
 import { PrimitiveAtom, useAtom, useAtomValue } from 'jotai';
 import { equals, pluck } from 'ramda';
 import { useRef } from 'react';
 
 import { configurationAtom } from '../atoms';
+import { useSearchListing } from '../Listing/useSearchListing';
 
 interface UseSearch<TFilters> {
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
@@ -21,7 +21,7 @@ interface Props<TFilters> {
 const useSearch = <TFilters>({
   filtersAtom
 }: Props<TFilters>): UseSearch<TFilters> => {
-  const queryClient = useQueryClient();
+  const reload = useSearchListing();
 
   const [filters, setFilters] = useAtom(filtersAtom);
   const configuration = useAtomValue(configurationAtom);
@@ -30,10 +30,6 @@ const useSearch = <TFilters>({
   // An endpoint that searches several fields at once has its own parameter;
   // otherwise the bar edits the `name` filter.
   const searchField = configuration?.api?.searchQueryParameter ?? 'name';
-
-  const reload = (): void => {
-    queryClient.invalidateQueries({ queryKey: ['listResources'] });
-  };
 
   const searchDebounced = useRef(
     debounce<(debouncedSearch: string) => void>((): void => {

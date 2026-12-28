@@ -24,8 +24,20 @@ declare(strict_types=1);
 namespace App\MonitoringConfiguration\Domain\Repository;
 
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\EngineConfiguration;
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
+use App\MonitoringConfiguration\Domain\Exception\EngineConfigurationNotFoundException;
+use App\Shared\Domain\Collection;
 
 interface EngineConfigurationRepository
 {
     public function add(EngineConfiguration $engineConfiguration): void;
+
+    /**
+     * Makes the engine of each poller load the module, unless it already does.
+     *
+     * @param Collection<PollerId> $pollerIds
+     *
+     * @throws EngineConfigurationNotFoundException when a poller has no engine configuration
+     */
+    public function addMissingBrokerModule(string $module, Collection $pollerIds): void;
 }
