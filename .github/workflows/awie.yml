@@ -34,8 +34,6 @@ on:
       - ".version"
       - ".version.centreon-awie"
       - "centreon-awie/**"
-    tags:
-      - "centreon-awie-*"
 
 env:
   module: awie

@@ -21,8 +21,6 @@ on:
       - ".github/helm/**"
       - ".github/workflows/helm.yml"
       - ".github/scripts/helm-chart-*.sh"
-    tags:
-      - "centreon-web-*"
 
 env:
   HELM_VERSION: v4.3.1

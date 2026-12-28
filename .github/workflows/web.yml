@@ -47,8 +47,6 @@ on:
       - ".version"
       - ".version.centreon-web"
       - "centreon/**"
-    tags:
-      - "centreon-web-*"
 
 env:
   base_directory: centreon

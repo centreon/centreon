@@ -37,8 +37,6 @@ on:
       - ".version"
       - ".version.centreon-open-tickets"
       - "centreon-open-tickets/**"
-    tags:
-      - "centreon-open-tickets-*"
 
 env:
   module: open-tickets

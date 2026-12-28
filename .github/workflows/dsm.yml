@@ -29,8 +29,6 @@ on:
       - ".version"
       - ".version.centreon-dsm"
       - "centreon-dsm/**"
-    tags:
-      - "centreon-dsm-*"
 
 env:
   module: dsm
