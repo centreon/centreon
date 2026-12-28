@@ -276,6 +276,24 @@ $decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMes
     LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
 };
 
+/**
+ * Moves Configuration > Pollers > Agent configurations to Configuration > Agents. The row stays the same, so the menu
+ * accesses that give the page still do. The level of a menu is read from the length of its page number, which changes.
+ */
+$moveAgentsMenu = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to move the Agents menu';
+    LoggerUpgrade::create()->info($version, 'Moving Configuration > Pollers > Agent configurations to Configuration > Agents');
+
+    $pearDB->update(
+        <<<'SQL'
+            UPDATE topology
+            SET topology_name = 'Agents', topology_parent = 6, topology_page = 621, topology_order = 91
+            WHERE topology_page = 60905
+            SQL
+    );
+    $pearDB->update('UPDATE contact SET default_page = 621 WHERE default_page = 60905');
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -300,6 +318,7 @@ try {
     $normalizeGeoCoords('meta_service', 'meta_id');
     $cleanHostSnmpVersions();
     $decodeContactPagerAndAddressHtmlEntities();
+    $moveAgentsMenu();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();
