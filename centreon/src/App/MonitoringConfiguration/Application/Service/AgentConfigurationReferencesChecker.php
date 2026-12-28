@@ -130,7 +130,8 @@ final readonly class AgentConfigurationReferencesChecker
     }
 
     /**
-     * The parameters that replace the stored ones, with the hosts the actor cannot access put back as they are.
+     * The parameters that replace the stored ones, with the hosts the actor cannot access put back as they are, unless
+     * they were deleted.
      */
     public function keepHiddenHosts(
         AbstractConfigurationParameters $parameters,
@@ -141,7 +142,10 @@ final readonly class AgentConfigurationReferencesChecker
             return $parameters;
         }
 
-        $hiddenHosts = $stored->hostsOutOf($this->scopes->hosts($actor, $stored));
+        $hiddenHosts = $stored->hostsOutOf(
+            $this->scopes->hosts($actor, $stored),
+            array_keys($this->hostRepository->findStoredNamesByIds($stored->hostIds())),
+        );
         if ($hiddenHosts === []) {
             return $parameters;
         }

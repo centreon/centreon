@@ -7,14 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { labelAddAHost } from '../../../translatedLabels';
 
 interface Props {
-  addButtonDisabled?: boolean;
   onAddItem: () => void;
 }
 
-const AddButton = ({
-  addButtonDisabled = false,
-  onAddItem
-}: Props): ReactElement => {
+const AddButton = ({ onAddItem }: Props): ReactElement => {
   const { t } = useTranslation();
 
   return (
@@ -22,7 +18,6 @@ const AddButton = ({
       <Button
         aria-label={t(labelAddAHost)}
         data-testid={labelAddAHost}
-        disabled={addButtonDisabled}
         onClick={onAddItem}
         startIcon={<AddCircleIcon />}
       >

@@ -58,12 +58,11 @@ final readonly class DbalEngineConfigurationRepository extends DbalRepository im
                     SELECT cn.nagios_id, EXISTS (
                         SELECT 1
                         FROM cfg_nagios_broker_module cnbm
-                        INNER JOIN cfg_nagios loading ON loading.nagios_id = cnbm.cfg_nagios_id
-                        WHERE loading.nagios_server_id = cn.nagios_server_id AND cnbm.broker_module = :module
+                        WHERE cnbm.cfg_nagios_id = cn.nagios_id AND cnbm.broker_module = :module
                     ) AS is_loaded
                     FROM cfg_nagios cn
                     WHERE cn.nagios_server_id = :poller_id
-                    ORDER BY cn.nagios_id
+                    ORDER BY cn.nagios_activate = '1' DESC, cn.nagios_id
                     LIMIT 1
                     SQL,
                 ['module' => $module, 'poller_id' => $pollerId->value],

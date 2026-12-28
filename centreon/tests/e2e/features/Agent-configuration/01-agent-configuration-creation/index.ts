@@ -348,8 +348,8 @@ Then('the agent has not been created', () => {
 });
 
 Then('the form fields are empty', () => {
-  cy.getByLabel({ label: 'Agent type', tag: 'input' }).should('be.empty');
-  cy.getByLabel({ label: 'Name', tag: 'input' }).should('be.empty');
+  cy.getByLabel({ label: 'Agent type', tag: 'input' }).should('have.value', '');
+  cy.getByLabel({ label: 'Name', tag: 'input' }).should('have.value', '');
 });
 
 When('the user clicks on Save in the cancellation pop-up', () => {

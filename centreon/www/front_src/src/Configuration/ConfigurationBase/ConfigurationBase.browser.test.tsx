@@ -37,7 +37,8 @@ const listings = {
 
 type Listings = keyof typeof listings;
 
-const typeAtom = atom<Listings>(ResourceType.Host);
+// `null` while another page is open.
+const typeAtom = atom<Listings | null>(ResourceType.Host);
 const filtersAtom = atom<object>(filtersInitialValues);
 const selectedColumnIdsAtom = atom<Array<string>>(['name', 'alias', 'actions']);
 const isWelcomePageDisplayedAtom = atom(false);
@@ -58,6 +59,10 @@ const defaultSelectedColumnIds = ['name', 'alias', 'actions'];
 // None of the optional parts: no nested rows, no toolbar action, no panel.
 const Listing = (): ReactElement => {
   const type = useAtomValue(typeAtom);
+
+  if (!type) {
+    return <div />;
+  }
 
   return (
     <ConfigurationBase
@@ -89,7 +94,7 @@ const Listing = (): ReactElement => {
   );
 };
 
-const initialize = (): ((type: Listings) => void) => {
+const initialize = (): ((type: Listings | null) => void) => {
   i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
   window.history.pushState({}, '', window.location.pathname);
   window.localStorage.clear();
@@ -165,5 +170,20 @@ describe('Configuration base', () => {
     await screen.findByText('host_group 0');
 
     expect(getLastPage('host_group')).toBe('1');
+  });
+
+  it('keeps the page of a listing left for a page without listing', async () => {
+    const showListing = initialize();
+
+    await screen.findByText('host 0');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(getLastPage('host')).toBe('2'));
+
+    showListing(null);
+    await waitFor(() => expect(screen.queryByText('host 0')).toBeNull());
+    showListing(ResourceType.Host);
+    await screen.findByText('host 0');
+
+    expect(getLastPage('host')).toBe('2');
   });
 });

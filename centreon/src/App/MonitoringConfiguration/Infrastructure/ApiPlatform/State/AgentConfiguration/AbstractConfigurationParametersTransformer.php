@@ -74,9 +74,9 @@ final readonly class AbstractConfigurationParametersTransformer implements Trans
             CmaConfigurationParameters::PARAM_OTEL_PUBLIC_CERTIFICATE => $input->otelPublicCertificate,
             CmaConfigurationParameters::PARAM_OTEL_CA_CERTIFICATE => $input->otelCaCertificate,
             CmaConfigurationParameters::PARAM_OTEL_PRIVATE_KEY => $input->otelPrivateKey,
-            CmaConfigurationParameters::PARAM_TOKENS => array_map($this->token(...), $input->tokens),
+            CmaConfigurationParameters::PARAM_TOKENS => array_values(array_map($this->token(...), $input->tokens)),
             CmaConfigurationParameters::PARAM_CREATE_HOST_AUTO => $input->agentInitiated && $input->createHostAuto,
-            CmaConfigurationParameters::PARAM_HOSTS => array_map($this->host(...), $input->hosts),
+            CmaConfigurationParameters::PARAM_HOSTS => array_values(array_map($this->host(...), $input->hosts)),
         ]);
     }
 

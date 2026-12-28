@@ -4,13 +4,14 @@ import { useEffect } from 'react';
 
 import type { AgentConfigurationForm } from '../models';
 
-// Shows what an agent holds that is no longer accepted as soon as it opens.
+// Shows what an agent holds that is no longer accepted, as soon as it opens and
+// again once its changes are reset.
 const StoredErrors = (): null => {
-  const { setTouched, validateForm, values } =
+  const { dirty, initialValues, setTouched, validateForm, values } =
     useFormikContext<AgentConfigurationForm>();
 
   useEffect(() => {
-    if (isNil(values.id)) {
+    if (isNil(values.id) || dirty) {
       return;
     }
 
@@ -19,7 +20,7 @@ const StoredErrors = (): null => {
         setTouched(setNestedObjectValues(errors, true), false);
       }
     });
-  }, [values.id]);
+  }, [dirty, initialValues]);
 
   return null;
 };

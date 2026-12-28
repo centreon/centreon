@@ -43,17 +43,18 @@ const initializeListing = async (
   return request.url.searchParams;
 };
 
-const getSentFilters = async (): Promise<object> => {
-  const { request } = await waitForRequest('@getAgentConfigurations');
-
-  return omit(
-    ['itemsPerPage', 'page', 'sort[name]'],
-    Object.fromEntries(request.url.searchParams)
-  );
-};
-
 const getLastListingRequest = (): URL =>
   getRequestCalls('getAgentConfigurations').at(-1)?.request.url as URL;
+
+const expectSentFilters = (filters: object): Promise<void> =>
+  waitFor(() =>
+    expect(
+      omit(
+        ['itemsPerPage', 'page', 'sort[name]'],
+        Object.fromEntries(getLastListingRequest().searchParams)
+      )
+    ).toEqual(filters)
+  );
 
 const openFilters = async (): Promise<HTMLElement> => {
   await userEvent.click(screen.getByTestId(labelFilters));
@@ -87,6 +88,13 @@ const clickInDialog = async (label: string): Promise<void> => {
 
 const expandPollers = async (agentId: number): Promise<void> => {
   await userEvent.click(await screen.findByTestId(`Expand ${agentId}`));
+};
+
+// Proves that an earlier click had the time to open something.
+const openFirstAgent = async (): Promise<void> => {
+  await userEvent.click(screen.getByText('AC 1'));
+  await waitForRequest('@getAgentConfiguration1');
+  expect(await screen.findByTestId(panelDataTestIds.content)).toBeVisible();
 };
 
 const getRemovalCount = (): number =>
@@ -163,7 +171,7 @@ describe('Agent configurations', () => {
 
     await userEvent.type(screen.getByPlaceholderText(labelSearch), 'My agent');
 
-    expect(await getSentFilters()).toEqual({ 'name[lk]': 'My agent' });
+    await expectSentFilters({ 'name[lk]': 'My agent' });
   });
 
   it('sends a listing request when the filters are updated and search button clicked', async () => {
@@ -176,7 +184,7 @@ describe('Agent configurations', () => {
     await userEvent.type(getNameFilter(panel), 'My agent');
     await userEvent.click(screen.getByTestId(labelSearch));
 
-    expect(await getSentFilters()).toEqual({
+    await expectSentFilters({
       'name[lk]': 'My agent',
       'poller_id[]': '6',
       'type[]': 'telegraf'
@@ -242,6 +250,43 @@ describe('Agent configurations', () => {
     const panel = await openFilters();
 
     expect(within(panel).getByText('poller6')).toBeVisible();
+
+    // Nothing is asked before the search is.
+    await pickFilter(panel, labelPoller, 'poller7');
+    expect(getRequestCalls('getAgentConfigurations')).toHaveLength(1);
+
+    await userEvent.click(screen.getByTestId(labelSearch));
+    await waitFor(() =>
+      expect(
+        getLastListingRequest().searchParams.getAll('poller_id[]')
+      ).toEqual(['6', '7'])
+    );
+  });
+
+  it('displays the columns stored by the former page', async () => {
+    await initializeListing({ storedColumnIds: ['name', 'actions'] });
+
+    expect(screen.getByText(labelName)).toBeVisible();
+    expect(screen.queryByText(labelAgentType)).not.toBeInTheDocument();
+  });
+
+  it('shows as selected a poller whose name has an underscore', async () => {
+    await initializeListing();
+
+    const panel = await openFilters();
+
+    await pickFilter(panel, labelPoller, 'poller_10');
+    await userEvent.click(
+      within(panel).getByRole('combobox', { name: labelPoller })
+    );
+
+    expect(
+      await screen.findByRole('option', { name: 'poller_10' })
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'poller6' })).toHaveAttribute(
+      'aria-selected',
+      'false'
+    );
   });
 
   it('deletes a selected poller when the icon is clicked', async () => {
@@ -283,11 +328,15 @@ describe('Agent configurations', () => {
     await pickFilter(panel, labelPoller, 'poller6');
     await userEvent.type(getNameFilter(panel), 'My agent');
     await userEvent.click(screen.getByTestId(labelSearch));
-    await getSentFilters();
+    await expectSentFilters({
+      'name[lk]': 'My agent',
+      'poller_id[]': '6',
+      'type[]': 'telegraf'
+    });
 
     await userEvent.click(screen.getByTestId(labelClear));
 
-    expect(await getSentFilters()).toEqual({});
+    await expectSentFilters({});
     expect(getNameFilter(panel)).toHaveValue('');
     expect(within(panel).queryByText('poller6')).not.toBeInTheDocument();
     expect(within(panel).queryByText(labelTelegraf)).not.toBeInTheDocument();
@@ -412,13 +461,27 @@ describe('Agent configurations', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('does not offer the installation command on the pollers of a Telegraf agent', async () => {
+    await initializeListing();
+
+    await expandPollers(0);
+
+    expect(
+      await screen.findByTestId('agent-poller-delete_0_1')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('agent-poller-command_0_1')
+    ).not.toBeInTheDocument();
+  });
+
   it('does not open a form when the row of a poller is clicked', async () => {
     await initializeListing();
 
     await expandPollers(0);
-    await userEvent.click(await screen.findByText('poller 1'));
+    await userEvent.click(await screen.findByText('poller 2'));
 
-    expect(screen.queryByTestId(panelDataTestIds.content)).toBeNull();
+    await openFirstAgent();
+    expect(getRequestCalls('getAgentConfiguration2')).toHaveLength(0);
   });
 
   describe('on a cloud platform', () => {
@@ -432,7 +495,7 @@ describe('Agent configurations', () => {
 
       await userEvent.click(screen.getByText('AC 2'));
 
-      expect(screen.queryByTestId(panelDataTestIds.content)).toBeNull();
+      await openFirstAgent();
       expect(getRequestCalls('getAgentConfiguration2')).toHaveLength(0);
 
       await expandPollers(2);

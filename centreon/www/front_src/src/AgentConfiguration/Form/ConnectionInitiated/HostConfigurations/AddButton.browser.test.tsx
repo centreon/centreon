@@ -37,27 +37,6 @@ describe('AddButton', () => {
     expect(onAddItem).toHaveBeenCalledTimes(1);
   });
 
-  it('disables the button when addButtonDisabled is true', () => {
-    initialize({ addButtonDisabled: true });
-
-    expect(getButton()).toBeDisabled();
-  });
-
-  it('enables the button when addButtonDisabled is false', () => {
-    initialize({ addButtonDisabled: false });
-
-    expect(getButton()).toBeEnabled();
-  });
-
-  it('does not call onAddItem when disabled button is clicked', async () => {
-    const onAddItem = rstest.fn();
-    initialize({ addButtonDisabled: true, onAddItem });
-
-    await userEvent.click(getButton(), { pointerEventsCheck: 0 });
-
-    expect(onAddItem).not.toHaveBeenCalled();
-  });
-
   it('has correct aria-label for accessibility', () => {
     initialize();
 

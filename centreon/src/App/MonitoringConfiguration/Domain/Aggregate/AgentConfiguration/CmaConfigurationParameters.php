@@ -126,12 +126,17 @@ class CmaConfigurationParameters extends AbstractConfigurationParameters
 
     /**
      * @param AccessScope<HostId> $scope
+     * @param list<int> $existingIds
      *
-     * @return list<array<mixed>> the other entries
+     * @return list<array<mixed>> the other entries, but those of a host that was deleted
      */
-    public function hostsOutOf(AccessScope $scope): array
+    public function hostsOutOf(AccessScope $scope, array $existingIds): array
     {
-        return array_values(array_filter($this->hosts(), fn (array $host): bool => ! $this->isHostWithin($scope, $host)));
+        return array_values(array_filter($this->hosts(), function (array $host) use ($scope, $existingIds): bool {
+            $hostId = self::positiveInteger($host[self::HOST_ID] ?? null);
+
+            return ! $this->isHostWithin($scope, $host) && ($hostId === null || in_array($hostId, $existingIds, true));
+        }));
     }
 
     /**
@@ -186,6 +191,8 @@ class CmaConfigurationParameters extends AbstractConfigurationParameters
     }
 
     /**
+     * The place of the token of a host is the host at its address.
+     *
      * @return array<string, AgentTokenReference>
      */
     private function tokensByPlace(): array
@@ -195,7 +202,11 @@ class CmaConfigurationParameters extends AbstractConfigurationParameters
 
         $places = array_map(static fn (mixed $token): array => ['agent', $token], array_values($agentTokens));
         foreach ($this->hosts() as $host) {
-            $places[] = ['host ' . self::positiveInteger($host[self::HOST_ID] ?? null), $host[self::HOST_TOKEN] ?? null];
+            $address = $host[self::HOST_ADDRESS] ?? null;
+            $places[] = [
+                sprintf('host %s %s', self::positiveInteger($host[self::HOST_ID] ?? null), is_string($address) ? trim($address) : ''),
+                $host[self::HOST_TOKEN] ?? null,
+            ];
         }
 
         $tokens = [];

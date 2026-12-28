@@ -130,7 +130,7 @@ final class UpdateAgentConfigurationProcessorTest extends AgentConfigurationApiT
             'poller_initiated' => true,
             'hosts' => [$hidden, ['id' => $hostId, ...$host]],
         ]);
-        ['accessGroupId' => $accessGroupId] = $this->loginAsEditor([$pollerId]);
+        ['contactId' => $contactId, 'accessGroupId' => $accessGroupId] = $this->loginAsEditor([$pollerId]);
         $this->grantHost($hostId, $accessGroupId);
 
         $changed = ['id' => $hostId, ...$host, 'port' => 4318];
@@ -144,6 +144,15 @@ final class UpdateAgentConfigurationProcessorTest extends AgentConfigurationApiT
         self::assertEquals([$hidden], $this->storedParameters($id)['hosts']);
 
         $response = $this->update($id, [$pollerId], ['telegraf' => null, 'centreon_agent' => ['poller_initiated' => true, 'hosts' => [$hidden]]]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringStartsWith('[centreon_agent] ', $this->errorMessage($response));
+        self::assertEquals([$hidden], $this->storedParameters($id)['hosts']);
+
+        $this->insertToken('own', $contactId);
+        $response = $this->update($id, [$pollerId], ['telegraf' => null, 'centreon_agent' => [
+            ...$this->centreonAgent(),
+            'tokens' => [['name' => 'own', 'creator_id' => $contactId]],
+        ]]);
         self::assertResponseStatusCodeSame(422);
         self::assertStringStartsWith('[centreon_agent] ', $this->errorMessage($response));
         self::assertEquals([$hidden], $this->storedParameters($id)['hosts']);

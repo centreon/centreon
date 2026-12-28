@@ -49,6 +49,8 @@ final class UnlinkAgentConfigurationPollerCommandHandlerTest extends AgentConfig
         $events = $this->eventBus->getDispatchedEvents(AgentConfigurationUpdated::class);
         self::assertCount(1, $events);
         self::assertSame([self::POLLER, self::OTHER_POLLER], $this->values($events[0]->pollerIds));
+        self::assertSame([self::OTHER_POLLER], $this->values($events[0]->linkedPollerIds));
+        self::assertNull($events[0]->brokerModule);
     }
 
     public function testItKeepsTheLastPoller(): void

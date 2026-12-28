@@ -190,6 +190,8 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
 
         yield 'host address' => ['centreon_agent.hosts[0].address', ['poller_initiated' => true, 'hosts' => [[...$host, 'address' => 'not an address']]]];
 
+        yield 'blank host address' => ['centreon_agent.hosts[0].address', ['poller_initiated' => true, 'hosts' => [[...$host, 'address' => '   ']]]];
+
         yield 'host port' => ['centreon_agent.hosts[0].port', ['poller_initiated' => true, 'hosts' => [[...$host, 'port' => 0]]]];
     }
 
@@ -260,6 +262,29 @@ final class CreateAgentConfigurationProcessorTest extends AgentConfigurationApiT
 
         $this->create([...$this->centreonAgentBody([$this->insertPoller('without TLS')], ['tokens' => [$token], 'otel_public_certificate' => 'otel.txt']), 'name' => 'without TLS', 'connection_mode' => 'no-tls']);
         self::assertResponseStatusCodeSame(201);
+    }
+
+    public function testItStoresTokensAndHostsAsLists(): void
+    {
+        $adminId = $this->contactId();
+        $this->insertToken('token', $adminId);
+        $token = ['name' => 'token', 'creator_id' => $adminId];
+        $host = ['id' => $this->insertHost('server'), 'address' => '192.0.2.2', 'port' => 4317, 'token' => $token];
+        $this->login();
+
+        $response = $this->create($this->centreonAgentBody([$this->insertPoller('poller')], [
+            'poller_initiated' => true,
+            'tokens' => [5 => $token],
+            'hosts' => [5 => $host],
+        ]));
+        self::assertResponseStatusCodeSame(201);
+
+        /** @var array{id: int} $created */
+        $created = $response->toArray();
+        $parameters = $this->storedParameters($created['id']);
+        self::assertIsArray($parameters['tokens']);
+        self::assertIsArray($parameters['hosts']);
+        self::assertSame([[0], [0]], [array_keys($parameters['tokens']), array_keys($parameters['hosts'])]);
     }
 
     public function testItKeepsAUserToTheirPollersHostsAndTokens(): void

@@ -25,6 +25,7 @@ const twoPollers = [
 
 export const agentsWithoutCentral = Array.from({ length: 10 }, (_, id) => ({
   id,
+  is_agent_initiated: true,
   name: `AC ${id}`,
   pollers: id === 1 ? [] : twoPollers,
   type: 'telegraf'
@@ -69,12 +70,13 @@ const getListingResponse = (
   result
 });
 
-export const pollersResponse = getListingResponse(
-  Array.from({ length: 10 }, (_, index) => ({
+export const pollersResponse = getListingResponse([
+  ...Array.from({ length: 9 }, (_, index) => ({
     id: index + 1,
     name: `poller${index + 1}`
-  }))
-);
+  })),
+  { id: 10, name: 'poller_10' }
+]);
 
 export const hostsResponse = getListingResponse([
   { address: '127.0.0.2', id: 1, name: 'central' }

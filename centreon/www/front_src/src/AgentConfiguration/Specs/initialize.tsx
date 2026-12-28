@@ -25,7 +25,6 @@ import {
   pollersEndpoint
 } from '../api/endpoints';
 import AgentConfigurationPage from '../Page';
-import { filtersAtomKey } from '../utils';
 import {
   agents,
   cmaAgent,
@@ -41,6 +40,8 @@ import {
 interface Props {
   // Replaces what the server answers for the agent of the same id.
   agent?: { id: number; [parameter: string]: unknown };
+  // How long the details of an agent take, in milliseconds.
+  detailDelay?: number;
   isAdmin?: boolean;
   isCloudPlatform?: boolean;
   isListingEmpty?: boolean;
@@ -49,11 +50,13 @@ interface Props {
   // What the server answers to a creation and to an update.
   saveError?: { message: string; statusCode: number };
   search?: string;
+  storedColumnIds?: Array<string>;
   storedFilters?: object;
 }
 
 const mockRequests = ({
   agent: changedAgent,
+  detailDelay,
   isListingEmpty,
   listing = agents,
   refusesPollerRemoval,
@@ -85,6 +88,7 @@ const mockRequests = ({
   [telegrafAgent, cmaAgent].forEach((agent) => {
     interceptAPIRequest({
       alias: `getAgentConfiguration${agent.id}`,
+      delay: detailDelay,
       method: Method.GET,
       path: `**/api${getAgentConfigurationEndpoint(agent)}`,
       response: agent.id === changedAgent?.id ? changedAgent : agent
@@ -160,6 +164,7 @@ const initialize = ({
   isAdmin = true,
   isCloudPlatform = false,
   search = '',
+  storedColumnIds,
   storedFilters,
   ...requests
 }: Props = {}): void => {
@@ -173,8 +178,19 @@ const initialize = ({
   window.history.pushState({}, '', `${window.location.pathname}${search}`);
   window.localStorage.clear();
 
+  // The literal keys of the former page.
   if (storedFilters) {
-    window.localStorage.setItem(filtersAtomKey, JSON.stringify(storedFilters));
+    window.localStorage.setItem(
+      'centreon-app-agent-configuration-25.10-_filters',
+      JSON.stringify(storedFilters)
+    );
+  }
+
+  if (storedColumnIds) {
+    window.localStorage.setItem(
+      'centreon-app-agent-configuration-25.10-_column-ids',
+      JSON.stringify(storedColumnIds)
+    );
   }
 
   const store = createStore();

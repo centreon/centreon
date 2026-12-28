@@ -210,6 +210,40 @@ describe('useValidationSchema', () => {
     expect(result).toBeDefined();
   });
 
+  it('ignores the receiver of a CMA agent that does not connect by itself', async () => {
+    const values = {
+      configuration: {
+        agentInitiated: false,
+        hiddenHostsCount: 1,
+        hosts: [],
+        otelCaCertificate: './ca.txt',
+        otelPrivateKey: 'key.txt',
+        otelPublicCertificate: 'public.txt',
+        pollerInitiated: true,
+        port: ''
+      },
+      connectionMode: { id: 'secure', name: 'Secure' },
+      name: 'test',
+      pollers: [{ id: 1, name: 'poller1' }],
+      type: { id: AgentType.CMA }
+    };
+    const options = {
+      context: { connectionMode: { id: 'secure' }, type: { id: AgentType.CMA } }
+    };
+
+    expect(await schema.isValid(values, options)).toBe(true);
+    await expect(
+      schema.validateAt(
+        'configuration.otelPrivateKey',
+        {
+          ...values,
+          configuration: { ...values.configuration, agentInitiated: true }
+        },
+        options
+      )
+    ).rejects.toThrow(labelInvalidExtension);
+  });
+
   it('require at least one connection mode for CMA', async () => {
     const invalidData = {
       configuration: {

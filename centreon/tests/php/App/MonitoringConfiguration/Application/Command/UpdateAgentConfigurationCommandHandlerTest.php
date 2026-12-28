@@ -168,6 +168,15 @@ final class UpdateAgentConfigurationCommandHandlerTest extends AgentConfiguratio
         self::assertSame([], $this->repository->updatedIds);
     }
 
+    public function testAStoredHostThatWasDeletedDoesNotKeepTheConnection(): void
+    {
+        $agentConfiguration = $this->seedAgentConfiguration(configuration: $this->centreonAgent([10]));
+
+        $this->handle($agentConfiguration->id(), $this->centreonAgent(), $this->pollerIds(self::POLLER));
+
+        self::assertSame([], $this->hosts($agentConfiguration));
+    }
+
     public function testAStoredHostThatWasDeletedCanBeKeptOrRemoved(): void
     {
         $agentConfiguration = $this->seedAgentConfiguration(configuration: $this->centreonAgent([10, 11]));

@@ -118,7 +118,7 @@ final class GetAgentConfigurationProviderTest extends AgentConfigurationApiTestC
         $host = ['address' => '192.0.2.2', 'port' => 4317, 'poller_ca_certificate' => null, 'token' => ['name' => 'token', 'creator_id' => 1]];
         $id = $this->insertAgentConfiguration('agents', [$pollerId], 'centreon-agent', [
             'poller_initiated' => true,
-            'hosts' => [['id' => $this->insertHost('hidden'), ...$host], ['id' => $hostId, ...$host], ['id' => false, ...$host]],
+            'hosts' => [['id' => $this->insertHost('hidden'), ...$host], ['id' => $hostId, ...$host], ['id' => false, ...$host], ['id' => 999999, ...$host]],
         ]);
         ['accessGroupId' => $accessGroupId] = $this->loginAsEditor([$pollerId]);
         $this->grantHost($hostId, $accessGroupId);

@@ -60,10 +60,13 @@ export const useValidationSchema = (): ObjectSchema<object> => {
             : validCertificateExtensionRegex.test(value))
       });
 
-  const certificateValidation = (isFile?: boolean) =>
-    string().when('$connectionMode.id', {
-      is: (value: string) =>
-        equals(value, 'secure') || equals(value, 'insecure'),
+  const certificateValidation = (
+    isFile?: boolean,
+    connection = '$connection'
+  ) =>
+    string().when(['$connectionMode.id', connection], {
+      is: (value: string, isEnabled = true) =>
+        isEnabled && (equals(value, 'secure') || equals(value, 'insecure')),
       otherwise: () => string().nullable(),
       // biome-ignore lint/suspicious/noThenProperty: false positive
       then: () => certificateFileValidation(isFile).nullable()
@@ -132,19 +135,16 @@ export const useValidationSchema = (): ObjectSchema<object> => {
         // biome-ignore lint/suspicious/noThenProperty: false positive
         then: (schema) => schema.min(1)
       }),
-    otelCaCertificate: certificateValidation(),
-    otelPrivateKey: certificateValidation(true),
-    otelPublicCertificate: certificateValidation(),
+    otelCaCertificate: certificateValidation(false, 'agentInitiated'),
+    otelPrivateKey: certificateValidation(true, 'agentInitiated'),
+    otelPublicCertificate: certificateValidation(false, 'agentInitiated'),
     pollerInitiated: boolean(),
-    port: number()
-      .min(1, t(labelPortMustStartFrom1))
-      .max(65535, t(labelPortExpectedAtMost))
-      .when('agentInitiated', {
-        is: true,
-        otherwise: (schema) => schema.nullable().notRequired(),
-        // biome-ignore lint/suspicious/noThenProperty: false positive
-        then: (schema) => schema.required(t(labelRequired))
-      }),
+    port: mixed().when('agentInitiated', {
+      is: true,
+      otherwise: (schema) => schema.nullable(),
+      // biome-ignore lint/suspicious/noThenProperty: false positive
+      then: () => portValidation
+    }),
     tokens: array().when(['$type', 'agentInitiated'], {
       is: (type: { id: string } | null | undefined, agentInitiated: unknown) =>
         agentInitiated && equals((type as { id?: string })?.id, AgentType.CMA),

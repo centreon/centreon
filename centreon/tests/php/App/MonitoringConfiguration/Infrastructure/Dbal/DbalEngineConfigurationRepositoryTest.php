@@ -132,6 +132,26 @@ final class DbalEngineConfigurationRepositoryTest extends KernelTestCase
         ));
     }
 
+    public function testItAddsTheBrokerModuleToTheActiveConfiguration(): void
+    {
+        $ids = [];
+        foreach (['0', '1', '1'] as $activate) {
+            $this->connection->insert('cfg_nagios', ['nagios_name' => 'engine', 'nagios_server_id' => 1, 'nagios_activate' => $activate]);
+            $ids[] = (int) $this->connection->lastInsertId();
+        }
+        foreach ([$ids[0], $ids[2]] as $id) {
+            $this->connection->insert('cfg_nagios_broker_module', ['cfg_nagios_id' => $id, 'broker_module' => 'module.so']);
+        }
+
+        $pollerIds = new Collection([new PollerId(1)], PollerId::class);
+        $this->repository->addMissingBrokerModule('module.so', $pollerIds);
+        $this->repository->addMissingBrokerModule('module.so', $pollerIds);
+
+        self::assertSame([$ids[0], $ids[2], $ids[1]], $this->connection->fetchFirstColumn(
+            "SELECT cfg_nagios_id FROM cfg_nagios_broker_module WHERE broker_module = 'module.so' ORDER BY bk_mod_id",
+        ));
+    }
+
     public function testItRefusesABrokerModuleForAPollerWithoutEngineConfiguration(): void
     {
         $this->expectException(EngineConfigurationNotFoundException::class);

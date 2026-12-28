@@ -56,6 +56,10 @@ final class ConfigurationParametersTest extends TestCase
         self::assertSame([['other', 7]], $this->newTokens($this->centreonAgent(['tokens' => [$token, $other]]), $stored));
         self::assertSame([['token', 7]], $this->newTokens($this->centreonAgent(['tokens' => [$token], 'hosts' => [$this->host(10, $token)]]), $stored));
         self::assertSame([['other', 7]], $this->newTokens($this->centreonAgent(['tokens' => [$token], 'hosts' => [$this->host(11, $other)]]), $stored));
+
+        $host = $this->host(10, $other);
+        self::assertSame([], $this->newTokens($this->centreonAgent(['tokens' => [$token], 'hosts' => [[...$host, 'port' => 4318, 'address' => ' 10.0.0.1 ']]]), $stored));
+        self::assertSame([['other', 7]], $this->newTokens($this->centreonAgent(['tokens' => [$token], 'hosts' => [[...$host, 'address' => '10.0.0.2']]]), $stored));
     }
 
     public function testItDropsWhatADisabledConnectionModeDoesNotUse(): void
@@ -75,8 +79,9 @@ final class ConfigurationParametersTest extends TestCase
 
         $scope = AccessScope::restrictedTo(HostId::class, [new HostId(10)]);
         self::assertSame([$allowed], $stored->hostsWithin($scope));
-        self::assertSame([$refused, $withoutHost], $stored->hostsOutOf($scope));
-        self::assertSame([], $stored->hostsOutOf(AccessScope::unrestricted(HostId::class)));
+        self::assertSame([$refused, $withoutHost], $stored->hostsOutOf($scope, [10, 11]));
+        self::assertSame([$withoutHost], $stored->hostsOutOf($scope, [10]));
+        self::assertSame([], $stored->hostsOutOf(AccessScope::unrestricted(HostId::class), [10, 11]));
 
         $merged = $this->centreonAgent(['agent_initiated' => false, 'hosts' => [$allowed]])->withStoredHosts([$withoutHost]);
         self::assertSame([$allowed, $withoutHost], $merged->getData()['hosts']);

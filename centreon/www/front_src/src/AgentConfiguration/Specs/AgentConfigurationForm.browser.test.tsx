@@ -13,10 +13,15 @@ import { panelDataTestIds } from '../../Configuration/ConfigurationBase/Panel/da
 import {
   labelAlreadyExists,
   labelClose,
+  labelReset,
   labelResourceCreated,
   labelResourceUpdated
 } from '../../Configuration/ConfigurationBase/translatedLabels';
-import { agentConfigurationsEndpoint } from '../api/endpoints';
+import {
+  agentConfigurationsEndpoint,
+  getAgentConfigurationEndpoint,
+  getInstallationCommandEndpoint
+} from '../api/endpoints';
 import {
   labelAddAHost,
   labelAgents,
@@ -961,6 +966,19 @@ describe('Agent configurations modal', () => {
     expect(await screen.findByText(labelPortMustStartFrom1)).toBeVisible();
 
     await fill(labelPort, '1443');
+    await waitFor(() =>
+      expect(screen.queryByText(labelPortMustStartFrom1)).toBeNull()
+    );
+
+    await userEvent.click(screen.getByTestId(panelDataTestIds.reset));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: labelReset
+      })
+    );
+    expect(await screen.findByText(labelPortMustStartFrom1)).toBeVisible();
+
+    await fill(labelPort, '1443');
     await save();
 
     expect(await getSentBody('@putAgentConfiguration1')).toMatchObject({
@@ -1015,6 +1033,48 @@ describe('Agent configurations modal', () => {
 
     await pickPollerOfCommand('poller2');
     await expectCommand(otherWindowsCommandLine);
+  });
+
+  it('shows no command when the one of the poller cannot be generated', async () => {
+    await initializeListing();
+    interceptAPIRequest({
+      alias: 'getRefusedCommandDetails',
+      method: Method.GET,
+      path: `**${getInstallationCommandEndpoint(2)}`,
+      response: { code: 500, message: 'No command' },
+      statusCode: 500
+    });
+    await openInstallationCommand();
+    await expectCommand(windowsCommandLine);
+
+    await pickPollerOfCommand('poller2');
+    await waitForRequest('@getRefusedCommandDetails');
+
+    expect(await screen.findByText('No command')).toBeVisible();
+    expect(
+      within(screen.getByRole('dialog')).queryByTestId(labelCommand)
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['of a new host', false],
+    ['once a host is selected', true]
+  ])('searches the typed host %s', async (_, isSelected) => {
+    await openCreationForm(labelCMA);
+    await enablePollerConnection();
+    if (isSelected) {
+      await pickOption(labelSelectHost, 'central');
+    }
+
+    await fill(labelSelectHost, 'web');
+
+    await waitFor(() =>
+      expect(
+        getRequestCalls('getHosts')
+          .at(-1)
+          ?.request.url.searchParams.get('search')
+      ).toContain('{"$lk":"%web%"}')
+    );
   });
 
   it('generates the command of the central of the last listing loaded', async () => {
@@ -1082,6 +1142,31 @@ describe('Agent configurations modal', () => {
     expect(getRequestCalls('getAgentConfiguration1')).toHaveLength(1);
   });
 
+  it('reloads the open agent when one of its pollers is removed', async () => {
+    await openAgent('AC 1', 1, { listing: agentsWithPollers });
+    expect(within(getForm()).getByText('poller 1')).toBeVisible();
+
+    interceptAPIRequest({
+      alias: 'getAgentWithoutPoller',
+      method: Method.GET,
+      path: `**/api${getAgentConfigurationEndpoint({ id: 1 })}`,
+      response: { ...telegrafAgent, pollers: [telegrafAgent.pollers[1]] }
+    });
+    await userEvent.click(screen.getByTestId('Expand 1'));
+    await userEvent.click(await screen.findByTestId('agent-poller-delete_1_1'));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: labelDelete
+      })
+    );
+    await waitForRequest('@getAgentWithoutPoller');
+
+    await waitFor(() =>
+      expect(within(getForm()).queryByText('poller 1')).toBeNull()
+    );
+    expect(await within(getForm()).findByText('poller 2')).toBeVisible();
+  });
+
   it('offers neither to save nor to delete an agent the user may not manage', async () => {
     await initializeListing({
       isAdmin: false,
@@ -1096,7 +1181,11 @@ describe('Agent configurations modal', () => {
   });
 
   it('offers to delete the agent the URL names once it is loaded', async () => {
-    await initializeListing({ search: '?mode=edit&id=1' });
+    await initializeListing({ detailDelay: 1000, search: '?mode=edit&id=1' });
+
+    expect(await screen.findByTestId(panelDataTestIds.header)).toBeVisible();
+    expect(screen.queryAllByTestId(panelDataTestIds.delete)).toHaveLength(0);
+
     await waitForRequest('@getAgentConfiguration1');
 
     expect(

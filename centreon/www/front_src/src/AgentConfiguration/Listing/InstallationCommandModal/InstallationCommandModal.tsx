@@ -15,19 +15,19 @@ import {
   labelExecuteTheScript,
   labelGenerateInstallationCommand,
   labelLinux,
-  labelRunTheFollowingCommand,
   labelSelectOperatingSystem,
   labelSelectPoller,
   labelSelectPollerThatWillMonitor,
   labelWindows
 } from '../../translatedLabels';
-import { CommandLine, Section, Warning } from './Components';
+import { Section, Warning } from './Components';
+import InstallationCommand from './InstallationCommand';
 import { Os, useInstallationCommand } from './useInstallationCommand';
 
 const InstallationCommandModal = (): ReactElement => {
   const { t } = useTranslation();
 
-  const { changePoller, close, command, isOpen, os, poller, setOs } =
+  const { changePoller, close, isOpen, os, poller, setOs } =
     useInstallationCommand();
 
   return (
@@ -84,11 +84,12 @@ const InstallationCommandModal = (): ReactElement => {
             </div>
           </Section>
           <Section order={3} title={t(labelExecuteTheScript)}>
-            {command && (
-              <div className="flex flex-col gap-1">
-                <Typography>{t(labelRunTheFollowingCommand)}</Typography>
-                <CommandLine commandLine={command} />
-              </div>
+            {poller?.id && (
+              <InstallationCommand
+                key={poller.id}
+                os={os}
+                pollerId={poller.id}
+              />
             )}
           </Section>
         </div>

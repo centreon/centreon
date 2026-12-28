@@ -34,7 +34,7 @@ final readonly class AgentHostInput
         #[Assert\Positive]
         public ?int $id = null,
 
-        #[Assert\Sequentially([new Assert\NotBlank(), new ValidHostAddress()])]
+        #[Assert\Sequentially([new Assert\NotBlank(normalizer: 'trim'), new ValidHostAddress()])]
         public ?string $address = null,
 
         #[Assert\NotNull]

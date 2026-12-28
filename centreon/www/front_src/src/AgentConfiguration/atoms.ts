@@ -48,7 +48,7 @@ export const filtersAtom = atom(
   (get) => get(storedFiltersAtom),
   (_get, set, filters: SetStateAction<Filters>) => {
     set(storedFiltersAtom, filters);
-    set(pageAtom, 1);
+    set(pageAtom, undefined);
   }
 );
 

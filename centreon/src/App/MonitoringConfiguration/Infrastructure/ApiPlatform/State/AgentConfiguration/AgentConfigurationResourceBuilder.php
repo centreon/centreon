@@ -113,7 +113,7 @@ final readonly class AgentConfigurationResourceBuilder
                 fn (array $host): AgentHostOutput => $this->host($host, $hostNames),
                 $configuration->hostsWithin($scope),
             ),
-            hiddenHostsCount: count($configuration->hostsOutOf($scope)),
+            hiddenHostsCount: count($configuration->hostsOutOf($scope, array_keys($hostNames))),
         );
     }
 

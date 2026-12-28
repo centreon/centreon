@@ -81,7 +81,10 @@ export const getTokensEndpoint = (parameters: ListingParameters): string => {
 };
 
 export const getHostsEndpoint = (parameters: ListingParameters): string => {
-  const condition = parameters?.search?.conditions?.[1];
+  // The typed text only: the field also excludes the selected host.
+  const condition = parameters?.search?.conditions?.find(
+    ({ values }) => values?.$lk
+  );
 
   return buildListingEndpoint({
     baseEndpoint: hostsConfigurationEndpoint,
