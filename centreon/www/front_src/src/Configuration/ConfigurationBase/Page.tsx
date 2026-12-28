@@ -80,7 +80,9 @@ const Page = <TFilters,>({
   navbar,
   formVariant = 'modal',
   formPanelWidth,
-  getRowId
+  getRowId,
+  subItems,
+  ToolbarActions
 }: Pick<
   ConfigurationBase<TFilters>,
   | 'columns'
@@ -96,6 +98,8 @@ const Page = <TFilters,>({
   | 'formVariant'
   | 'formPanelWidth'
   | 'getRowId'
+  | 'subItems'
+  | 'ToolbarActions'
 >): JSX.Element => {
   const [, setSearchParams] = useSearchParams();
 
@@ -147,6 +151,8 @@ const Page = <TFilters,>({
           hasWriteAccess={!!actions?.edit}
           isLoading={isLoading}
           selectedColumnIdsAtom={selectedColumnIdsAtom}
+          subItems={subItems}
+          ToolbarActions={ToolbarActions}
         />
       )}
     </DataTable>

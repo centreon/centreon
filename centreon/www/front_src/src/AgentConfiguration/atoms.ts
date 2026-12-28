@@ -1,97 +1,45 @@
-import { SelectEntry } from '@centreon/ui';
-
 import { atom } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
-import { equals, findIndex, isNotNil, remove } from 'ramda';
+import type { SetStateAction } from 'react';
 
-import { AgentType } from './models';
+import { pageAtom } from '../Configuration/ConfigurationBase/Listing/atoms';
+import type { Filters, NamedEntity } from './models';
 import {
-  baseKey,
+  columnsAtomKey,
   defaultSelectedColumnIds,
+  filtersAtomKey,
   filtersInitialValues
 } from './utils';
 
-export const pageAtom = atom(0);
-export const limitAtom = atom(10);
+const storedFiltersAtom = atomWithStorage<Filters>(
+  filtersAtomKey,
+  filtersInitialValues
+);
 
-export const sortOrderAtom = atom('asc');
-export const sortFieldAtom = atom('name');
-
-export const itemToDeleteAtom = atom<{
-  agent: SelectEntry;
-  poller?: SelectEntry;
-} | null>(null);
-export const agentTypeFormAtom = atom<AgentType | null>(null);
-export const openFormModalAtom = atom<number | 'add' | null>(null);
-export const isEditingAtom = atom<boolean>((get) => {
-  const modal = get(openFormModalAtom);
-
-  return isNotNil(modal) && !equals(modal, 'add');
-});
-export const askBeforeCloseFormModalAtom = atom(false);
-
-export const pollerToGenerateCommandAtom = atom<{
-  id?: number;
-  name?: string;
-} | null>(null);
-
-export const changeSortAtom = atom(
-  null,
-  (_get, set, { sortOrder, sortField }) => {
-    set(sortOrderAtom, sortOrder);
-    set(sortFieldAtom, sortField);
+// A filter that changes brings the listing back to its first page: the page
+// it was on may not exist in the new result.
+export const filtersAtom = atom(
+  (get) => get(storedFiltersAtom),
+  (_get, set, filters: SetStateAction<Filters>) => {
+    set(storedFiltersAtom, filters);
+    set(pageAtom, 1);
   }
 );
 
-interface ChangeFilterProps {
-  field: string;
-  newEntries: Array<SelectEntry> | string;
-}
-
-export const changeFilterAtom = atom(
-  null,
-  (get, set, { field, newEntries }: ChangeFilterProps) => {
-    set(filtersAtom, {
-      ...get(filtersAtom),
-      [field]: newEntries
-    });
-    set(pageAtom, 0);
-  }
-);
-
-interface DeleteFilterProps {
-  field: string;
-  entryToDelete: SelectEntry;
-}
-
-export const deleteFilterEntryAtom = atom(
-  null,
-  (get, set, { field, entryToDelete }: DeleteFilterProps) => {
-    const fieldEntries = (
-      get(filtersAtom) as unknown as Record<string, unknown>
-    )[field] as Array<SelectEntry>;
-
-    const entryToDeleteIndex = findIndex(
-      ({ id }: SelectEntry) => equals(entryToDelete.id, id),
-      fieldEntries
-    );
-
-    set(filtersAtom, {
-      ...get(filtersAtom),
-      [field]: remove(entryToDeleteIndex, 1, fieldEntries)
-    });
-    set(pageAtom, 0);
-  }
+export const selectedColumnIdsAtom = atomWithStorage<Array<string>>(
+  columnsAtomKey,
+  defaultSelectedColumnIds
 );
 
 export const isWelcomePageDisplayedAtom = atom<boolean>(true);
 
-export const filtersAtom = atomWithStorage(
-  `${baseKey}_filters`,
-  filtersInitialValues
+// The poller the installation command is generated for. `null` keeps the modal
+// closed, an empty object opens it on no poller.
+export const pollerToGenerateCommandAtom = atom<Partial<NamedEntity> | null>(
+  null
 );
 
-export const selectedColumnIdsAtom = atomWithStorage(
-  `${baseKey}_column-ids`,
-  defaultSelectedColumnIds
-);
+export const pollerLinkToDeleteAtom = atom<{
+  agent: NamedEntity;
+  poller: NamedEntity;
+} | null>(null);

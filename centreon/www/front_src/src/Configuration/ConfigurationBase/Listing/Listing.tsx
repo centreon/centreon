@@ -4,9 +4,9 @@ import { Column, MemoizedListing } from '@centreon/ui';
 
 import type { PrimitiveAtom } from 'jotai';
 import { useAtom } from 'jotai';
-import { JSX } from 'react';
+import { ComponentType, JSX } from 'react';
 
-import { Actions } from '../../models';
+import { Actions, SubItems, ToolbarActionsProps } from '../../models';
 import ActionsBar from './ActionsBar';
 import { selectedRowsAtom } from './atoms';
 import useColumns from './Columns/useColumns';
@@ -22,6 +22,8 @@ interface Props<TFilters> {
   data;
   selectedColumnIdsAtom: PrimitiveAtom<Array<string>>;
   getRowId?: (row) => number | string;
+  subItems?: SubItems;
+  ToolbarActions?: ComponentType<ToolbarActionsProps>;
 }
 
 const Listing = <TFilters,>({
@@ -33,7 +35,9 @@ const Listing = <TFilters,>({
   selectedColumnIdsAtom,
   filtersAtom,
   filtersAtomKey,
-  getRowId
+  getRowId,
+  subItems,
+  ToolbarActions
 }: Props<TFilters>): JSX.Element => {
   const [selectedRows, setSelectedRows] = useAtom(selectedRowsAtom);
 
@@ -62,6 +66,8 @@ const Listing = <TFilters,>({
           filtersAtomKey={filtersAtomKey}
           hasMassiveActions={!!actions?.massive}
           hasWriteAccess={hasWriteAccess}
+          rows={data?.result ?? []}
+          ToolbarActions={ToolbarActions}
         />
       }
       checkable={hasWriteAccess && !!actions?.massive}
@@ -92,6 +98,7 @@ const Listing = <TFilters,>({
       selectedRows={selectedRows}
       sortField={sortf}
       sortOrder={sorto}
+      subItems={subItems}
       totalRows={data?.meta.total}
     />
   );

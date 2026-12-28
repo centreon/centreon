@@ -76,8 +76,10 @@ When('the user clicks on the {string} button', (addBtnName: string) => {
 });
 
 Then('a pop-up form is displayed', () => {
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Add agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).contains(
+    'Add an agent configuration'
+  );
 });
 
 When('the user selects "CMA" as the agent type', () => {
@@ -144,7 +146,7 @@ When('the user fills in the mandatory fields', () => {
 });
 
 When('the user clicks "Save"', () => {
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
   cy.wait('@getAgentsPage');
 });
 
@@ -189,15 +191,18 @@ When('the user clicks on the first configured CMA agent', () => {
 
 Then('a pop-up with the agent details is displayed', () => {
   cy.contains('div', 'By poller').click();
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Update agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).should(
+    'contain',
+    agentsConfiguration.CMA1.name
+  );
   cy.get('#Name').should('contain.value', agentsConfiguration.CMA1.name);
   cy.get('#Agenttype').should('have.value', cmaTypeName);
   cy.get('#Encryptionlevel').should('have.value', 'No TLS');
   cy.contains('Poller-1').should('be.visible');
   cy.contains('Poller-2').should('be.visible');
   cy.get('#DNSIP').should('have.value', '10.0.0.0');
-  cy.get('#Port').should('have.value', '43170');
+  cy.get('#Port').should('have.value', '4317');
 });
 
 When('the user updates the CMA details', () => {
@@ -224,8 +229,11 @@ When('the user clicks on the second configured Telegraf agent', () => {
 });
 
 Then('a pop-up with the Telegraf agent details is displayed', () => {
-  cy.get('*[role="dialog"]').should('be.visible');
-  cy.get('*[role="dialog"]').contains('Update agent configuration');
+  cy.getByTestId({ testId: 'form-panel' }).should('be.visible');
+  cy.getByTestId({ testId: 'form-panel-header' }).should(
+    'contain',
+    agentsConfiguration.telegraf1.name
+  );
   cy.get('#Name').should('contain.value', agentsConfiguration.telegraf1.name);
   cy.get('#Agenttype').should('have.value', telegrafTypeName);
   cy.get('#Encryptionlevel').should('have.value', 'No TLS');

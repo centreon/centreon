@@ -1,185 +1,150 @@
-import { Box } from '@mui/material';
-
 import {
-  NumberField,
+  type SelectEntry,
   SingleConnectedAutocompleteField,
   TextField
 } from '@centreon/ui';
 
-import { or } from 'ramda';
-import { ReactElement } from 'react';
+import { useField, useFormikContext } from 'formik';
+import { equals } from 'ramda';
+import type { ChangeEvent, ReactElement, SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { listTokensDecoder } from '../../../api/decoders';
 import { getHostsEndpoint, getTokensEndpoint } from '../../../api/endpoints';
-import { HostConfiguration as HostConfigurationModel } from '../../../models';
+import {
+  type AgentConfigurationForm,
+  ConnectionMode,
+  type HostConfiguration as HostConfigurationModel
+} from '../../../models';
+import { hasCertificates } from '../../../options';
 import {
   labelCACommonName,
   labelCaCertificate,
   labelDNSIP,
-  labelPort,
   labelSelectExistingCMAToken,
   labelSelectHost
 } from '../../../translatedLabels';
+import { defaultCMAPort } from '../../defaultValues';
+import { portRegex } from '../../useValidationSchema';
+import CertificateField from '../CertificateField';
+import PortField from '../PortField';
 import RedirectToTokensPage from '../RedirectToTokensPage';
-import { useHostConfigurationsStyle } from './HostConfigurationsStyle';
-import { useHostConfiguration } from './useHostConfiguration';
 
 interface Props {
-  index: number;
   host: HostConfigurationModel;
+  index: number;
 }
 
-const HostConfiguration = ({ index, host }: Props): ReactElement => {
-  const { classes } = useHostConfigurationsStyle();
-
+const HostConfiguration = ({ host, index }: Props): ReactElement => {
   const { t } = useTranslation();
-  const {
-    selectHost,
-    changeAddress,
-    hostErrors,
-    hostTouched,
-    changePort,
-    isInsecureMode,
-    isSecureMode,
-    changeStringInput,
-    changeCMAToken,
-    token
-  } = useHostConfiguration({
-    index
-  });
+
+  const { values, setFieldTouched, setFieldValue } =
+    useFormikContext<AgentConfigurationForm>();
+
+  const hostName = `configuration.hosts.${index}`;
+  const [, addressMeta] = useField<string>(`${hostName}.address`);
+  const [, tokenMeta] = useField<HostConfigurationModel['token']>(
+    `${hostName}.token`
+  );
+
+  const touch = (field: string): void => {
+    setFieldTouched(`${hostName}.${field}`, true, false);
+  };
+
+  const selectHost = (
+    _: SyntheticEvent,
+    { address, id, name }: SelectEntry & { address: string }
+  ): void => {
+    touch('address');
+    touch('port');
+    setFieldValue(hostName, {
+      ...host,
+      address,
+      id,
+      name,
+      port: defaultCMAPort
+    });
+  };
+
+  // A pasted `address:port` fills in both fields.
+  const changeAddress = ({ target }: ChangeEvent<HTMLInputElement>): void => {
+    const port = target.value.match(portRegex)?.[0];
+
+    touch('address');
+
+    if (!port) {
+      setFieldValue(`${hostName}.address`, target.value);
+
+      return;
+    }
+
+    touch('port');
+    setFieldValue(hostName, {
+      ...host,
+      address: target.value.slice(0, -port.length),
+      port: Number(port.slice(1))
+    });
+  };
+
+  const changeToken = (
+    _: SyntheticEvent,
+    token: HostConfigurationModel['token']
+  ): void => {
+    touch('token');
+    setFieldValue(`${hostName}.token`, token);
+  };
 
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gap: 2,
-        gridTemplateColumns: 'repeat(3, 1fr)',
-        width: 'calc(100% - 24px)'
-      }}
-    >
+    <div className="grid flex-1 grid-cols-1 gap-4 @[600px]:grid-cols-2 @[1100px]:grid-cols-3">
       <SingleConnectedAutocompleteField
         field="name"
-        getEndpoint={getHostsEndpoint as unknown as (params: unknown) => string}
+        getEndpoint={getHostsEndpoint as never}
         label={t(labelSelectHost)}
-        onChange={
-          selectHost as unknown as Parameters<
-            typeof SingleConnectedAutocompleteField
-          >[0]['onChange']
-        }
+        onChange={selectHost as never}
         required
         value={{ id: host.id, name: host.name }}
       />
       <TextField
-        className={classes.input}
         dataTestId={labelDNSIP}
-        error={(hostTouched?.address && hostErrors?.address) || undefined}
+        error={addressMeta.touched ? addressMeta.error : undefined}
         fullWidth
         label={t(labelDNSIP)}
         onChange={changeAddress}
         required
         textFieldSlotsAndSlotProps={{
-          slotProps: {
-            htmlInput: {
-              'aria-label': labelDNSIP
-            }
-          }
+          slotProps: { htmlInput: { 'aria-label': t(labelDNSIP) } }
         }}
         value={host.address}
       />
-      <NumberField
-        className={classes.input}
-        dataTestId={labelPort}
-        error={
-          (hostTouched?.port &&
-            (hostErrors?.port ? String(hostErrors.port) : undefined)) ||
-          undefined
-        }
-        fullWidth
-        label={t(labelPort)}
-        onChange={changePort}
-        required
-        textFieldSlotsAndSlotProps={{
-          slotProps: {
-            htmlInput: {
-              'data-testid': 'portInput',
-              max: 65535,
-              min: 1
-            }
-          }
-        }}
-        value={host.port !== undefined ? host.port.toString() : ''}
-      />
-
-      <Box className="flex flex-col">
+      <PortField fieldName={`${hostName}.port`} />
+      <div>
         <SingleConnectedAutocompleteField
           dataTestId={labelSelectExistingCMAToken}
           decoder={listTokensDecoder}
           disableClearable={false}
-          error={
-            hostTouched?.token && hostErrors?.token
-              ? String(hostErrors.token)
-              : undefined
-          }
+          error={tokenMeta.touched ? tokenMeta.error : undefined}
           field="token_name"
-          getEndpoint={
-            getTokensEndpoint as unknown as (params: unknown) => string
-          }
+          getEndpoint={getTokensEndpoint as never}
           label={t(labelSelectExistingCMAToken)}
-          onChange={
-            changeCMAToken as unknown as Parameters<
-              typeof SingleConnectedAutocompleteField
-            >[0]['onChange']
-          }
+          onChange={changeToken as never}
           required
-          value={token || null}
+          value={(host.token ?? null) as SelectEntry | null}
         />
         <RedirectToTokensPage />
-      </Box>
-
-      {or(isInsecureMode, isSecureMode) && (
-        <TextField
-          className={classes.input}
-          dataTestId={labelCaCertificate}
-          error={
-            (hostTouched?.pollerCaCertificate &&
-              hostErrors?.pollerCaCertificate) ||
-            undefined
-          }
-          fullWidth
-          label={t(labelCaCertificate)}
-          onChange={changeStringInput('pollerCaCertificate')}
-          textFieldSlotsAndSlotProps={{
-            slotProps: {
-              htmlInput: {
-                'aria-label': labelCaCertificate
-              }
-            }
-          }}
-          value={host?.pollerCaCertificate || ''}
+      </div>
+      {hasCertificates(values.connectionMode) && (
+        <CertificateField
+          fieldName={`${hostName}.pollerCaCertificate`}
+          label={labelCaCertificate}
         />
       )}
-      {isInsecureMode && (
-        <TextField
-          className={classes.input}
-          dataTestId={labelCACommonName}
-          error={
-            (hostTouched?.pollerCaName && hostErrors?.pollerCaName) || undefined
-          }
-          fullWidth
-          label={t(labelCACommonName)}
-          onChange={changeStringInput('pollerCaName')}
-          textFieldSlotsAndSlotProps={{
-            slotProps: {
-              htmlInput: {
-                'aria-label': labelCACommonName
-              }
-            }
-          }}
-          value={host?.pollerCaName || ''}
+      {equals(values.connectionMode?.id, ConnectionMode.insecure) && (
+        <CertificateField
+          fieldName={`${hostName}.pollerCaName`}
+          label={labelCACommonName}
         />
       )}
-    </Box>
+    </div>
   );
 };
 

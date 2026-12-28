@@ -1,6 +1,7 @@
 import { PrimitiveAtom } from 'jotai';
-import { JSX } from 'react';
+import { ComponentType, JSX } from 'react';
 
+import type { ResourceRow, ToolbarActionsProps } from '../../../models';
 import Filters from '../../Filters';
 import { useActionsStyles } from './Actions.styles';
 import AddHostGroups from './AddAction';
@@ -11,13 +12,17 @@ interface Props<TFilters> {
   hasMassiveActions: boolean;
   filtersAtomKey: string;
   filtersAtom: PrimitiveAtom<TFilters>;
+  rows: Array<ResourceRow>;
+  ToolbarActions?: ComponentType<ToolbarActionsProps>;
 }
 
 const ActionsBar = <TFilters,>({
   hasWriteAccess,
   hasMassiveActions,
   filtersAtom,
-  filtersAtomKey
+  filtersAtomKey,
+  rows,
+  ToolbarActions
 }: Props<TFilters>): JSX.Element => {
   const { classes } = useActionsStyles();
 
@@ -26,6 +31,7 @@ const ActionsBar = <TFilters,>({
       {hasWriteAccess && (
         <div className={classes.actions}>
           <AddHostGroups />
+          {ToolbarActions && <ToolbarActions rows={rows} />}
           {hasMassiveActions && <MassiveActions />}
         </div>
       )}

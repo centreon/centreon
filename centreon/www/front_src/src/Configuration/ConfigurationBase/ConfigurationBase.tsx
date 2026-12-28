@@ -33,7 +33,9 @@ const Base = <TFilters,>({
   formVariant,
   formPanelWidth,
   defaultSortField,
-  getRowId
+  getRowId,
+  subItems,
+  ToolbarActions
 }: ConfigurationBase<TFilters>): JSX.Element => {
   const [configuration, setConfiguration] = useAtom(configurationAtom);
   const [filters, setFilters] = useAtom(filtersAtom);
@@ -109,6 +111,8 @@ const Base = <TFilters,>({
       navbar={navbar}
       resourceType={resourceType}
       selectedColumnIdsAtom={selectedColumnIdsAtom}
+      subItems={subItems}
+      ToolbarActions={ToolbarActions}
     />
   );
 };

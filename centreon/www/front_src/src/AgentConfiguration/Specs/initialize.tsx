@@ -1,194 +1,187 @@
-import { Method, SnackbarProvider, TestQueryProvider } from '@centreon/ui';
-import { platformFeaturesAtom, userAtom } from '@centreon/ui-context';
+import { SnackbarProvider } from '@centreon/ui';
+import {
+  defaultLimitPerPageAtom,
+  type PlatformFeatures,
+  platformFeaturesAtom,
+  type User,
+  userAtom
+} from '@centreon/ui-context';
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { interceptAPIRequest, Method } from '@test-setup/api';
+import { render } from '@test-setup/render';
 import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
 import { initReactI18next } from 'react-i18next';
 import { BrowserRouter as Router } from 'react-router';
 
 import {
-  agentConfigurationPollersEndpoint,
+  agentConfigurationsEndpoint,
   getAgentConfigurationEndpoint,
-  getAgentConfigurationsEndpoint,
   getInstallationCommandEndpoint,
-  getPollerAgentEndpoint,
+  getPollerLinkEndpoint,
   hostsConfigurationEndpoint,
   listTokensEndpoint,
   pollersEndpoint
 } from '../api/endpoints';
 import AgentConfigurationPage from '../Page';
+import {
+  agents,
+  cmaAgent,
+  getListingResponse,
+  hostsResponse,
+  installationCommandResponse,
+  pollersResponse,
+  telegrafAgent,
+  tokensResponse
+} from './utils';
 
-export const windowsCommandLine =
-  'installcma.ps /FINGERPRINT=wwwww  /COMPONENTS=agent,plugins /HOST=host_1 /ENDPOINT=https://central/centreon:4318';
-export const linuxCommandLine =
-  'installcma.ps /FINGERPRINT=lllllll  /COMPONENTS=agent,plugins /HOST=host_1 /ENDPOINT=https://central/centreon:4317';
+interface Props {
+  isAdmin?: boolean;
+  isCloudPlatform?: boolean;
+  isListingEmpty?: boolean;
+  listing?: Array<object>;
+  // The server refuses to remove a poller from an agent.
+  refusesPollerRemoval?: boolean;
+  search?: string;
+}
 
-const mockRequest = (isListingEmpty): void => {
-  if (isListingEmpty) {
-    cy.interceptAPIRequest({
-      alias: 'getEmptyAgentConfigurations',
-      method: Method.GET,
-      path: `./api/latest${getAgentConfigurationsEndpoint}**`,
-      response: { meta: { limit: 10, page: 1, total: 0 }, result: [] }
-    });
-  } else {
-    cy.fixture('AgentConfigurations/listing.json').then((listing): void => {
-      cy.interceptAPIRequest({
-        alias: 'getAgentConfigurations',
-        method: Method.GET,
-        path: `./api/latest${getAgentConfigurationsEndpoint}?page=1**`,
-        response: listing
-      });
-    });
-  }
-
-  cy.fixture('ACC/pollers-vmware.json').then((listing): void => {
-    cy.interceptAPIRequest({
-      alias: 'getFilterPollers',
-      method: Method.GET,
-      path: `./api/latest${pollersEndpoint}**`,
-      response: listing
-    });
+const mockRequests = ({
+  isListingEmpty,
+  listing = agents,
+  refusesPollerRemoval
+}: Props): void => {
+  interceptAPIRequest({
+    alias: 'getAgentConfigurations',
+    method: Method.GET,
+    path: `**${agentConfigurationsEndpoint}?**`,
+    response: isListingEmpty
+      ? getListingResponse([])
+      : getListingResponse(listing, 20)
   });
 
-  cy.fixture('ACC/pollers-vmware.json').then((listing): void => {
-    cy.interceptAPIRequest({
-      alias: 'getPollers',
-      method: Method.GET,
-      path: `./api/latest${agentConfigurationPollersEndpoint}**`,
-      response: listing
-    });
-  });
-
-  cy.interceptAPIRequest({
-    alias: 'deleteAgent',
-    method: Method.DELETE,
-    path: `./api/latest${getPollerAgentEndpoint({ agentId: 0 })}`
-  });
-
-  cy.interceptAPIRequest({
-    alias: 'deletePoller',
-    method: Method.DELETE,
-    path: `./api/latest${getPollerAgentEndpoint({ agentId: 0, pollerId: 1 })}`
-  });
-
-  cy.interceptAPIRequest({
+  interceptAPIRequest({
     alias: 'postAgentConfiguration',
     method: Method.POST,
-    path: `./api/latest${getAgentConfigurationsEndpoint}`
+    path: `**${agentConfigurationsEndpoint}`,
+    response: { id: 10 },
+    statusCode: 201
   });
 
-  cy.interceptAPIRequest({
-    alias: 'patchAgentConfiguration',
-    method: Method.PUT,
-    path: `./api/latest${getAgentConfigurationEndpoint(1)}`
+  [telegrafAgent, cmaAgent].forEach((agent) => {
+    interceptAPIRequest({
+      alias: `getAgentConfiguration${agent.id}`,
+      method: Method.GET,
+      path: `**${getAgentConfigurationEndpoint(agent)}`,
+      response: agent
+    });
+    interceptAPIRequest({
+      alias: `putAgentConfiguration${agent.id}`,
+      method: Method.PUT,
+      path: `**${getAgentConfigurationEndpoint(agent)}`,
+      response: {}
+    });
   });
 
-  cy.interceptAPIRequest({
-    alias: 'getAgentConfiguration',
+  // Every agent, so a removal sent to another than the one asked shows in the
+  // calls.
+  agents.forEach(({ id }) => {
+    interceptAPIRequest({
+      alias: `deleteAgent${id}`,
+      method: Method.DELETE,
+      path: `**${getAgentConfigurationEndpoint({ id })}`,
+      response: {}
+    });
+    interceptAPIRequest({
+      alias: `deletePollerOfAgent${id}`,
+      method: Method.DELETE,
+      path: `**${getPollerLinkEndpoint({ agentId: id, pollerId: 1 })}`,
+      ...(refusesPollerRemoval
+        ? {
+            response: { code: 403, message: 'You cannot remove this poller' },
+            statusCode: 403
+          }
+        : { response: {} })
+    });
+  });
+
+  interceptAPIRequest({
+    alias: 'getPollers',
     method: Method.GET,
-    path: `./api/latest${getAgentConfigurationEndpoint(1)}`,
-    response: {
-      configuration: {
-        conf_certificate: '/sub/test.crt',
-        conf_private_key: 'test.key',
-        conf_server_port: 9090,
-        otel_ca_certificate: 'test.crt',
-        otel_private_key: 'test.key',
-        otel_public_certificate: 'test.cer',
-        otel_server_address: '127.0.0.1',
-        otel_server_port: 8080,
-        tokens: [
-          { creator_id: 1, name: 'token 1' },
-          { creator_id: 2, name: 'token 2' }
-        ]
-      },
-      connection_mode: 'secure',
-      id: 1,
-      name: 'agent',
-      pollers: [
-        {
-          id: 1,
-          name: 'poller 1'
-        },
-        {
-          id: 2,
-          name: 'poller 2'
-        }
-      ],
-      type: 'telegraf'
-    }
+    path: `**${pollersEndpoint}?**`,
+    response: pollersResponse
   });
-  cy.interceptAPIRequest({
+
+  interceptAPIRequest({
     alias: 'getHosts',
     method: Method.GET,
-    path: `./api/latest${hostsConfigurationEndpoint}**`,
-    response: {
-      meta: { limit: 10, page: 1, total: 1 },
-      result: [{ address: '127.0.0.2', id: 1, name: 'central' }]
-    }
+    path: `**${hostsConfigurationEndpoint}?**`,
+    response: hostsResponse
   });
 
-  cy.interceptAPIRequest({
+  interceptAPIRequest({
     alias: 'getTokens',
     method: Method.GET,
-    path: `*${listTokensEndpoint}**`,
-    response: {
-      meta: { limit: 10, page: 1, total: 2 },
-      result: [
-        { creator: { id: 1, name: 'Admin' }, name: 'token 1' },
-        { creator: { id: 1, name: 'Admin' }, name: 'token 2' }
-      ]
-    }
+    path: `**${listTokensEndpoint}?**`,
+    response: tokensResponse
   });
 
-  cy.fixture('AgentConfigurations/installation-command.json').then(
-    (response): void => {
-      cy.interceptAPIRequest({
-        alias: 'getCommandDetails',
-        method: Method.GET,
-        path: `./api/latest${getInstallationCommandEndpoint(1)}`,
-        response
-      });
-    }
-  );
+  interceptAPIRequest({
+    alias: 'getCommandDetails',
+    method: Method.GET,
+    path: `**${getInstallationCommandEndpoint(1)}`,
+    response: installationCommandResponse
+  });
 };
 
-const initialize = ({ isListingEmpty = false }) => {
-  const store = createStore();
-
-  store.set(userAtom, {
-    is_admin: true,
-    locale: 'en',
-    timezone: 'Europe/Paris'
-  });
-  store.set(platformFeaturesAtom, {
-    featureFlags: {},
-    isCloudPlatform: false
-  });
-
+const initialize = ({
+  isAdmin = true,
+  isCloudPlatform = false,
+  search = '',
+  ...requests
+}: Props = {}): void => {
   i18next.use(initReactI18next).init({
     lng: 'en',
     resources: {}
   });
 
-  mockRequest(isListingEmpty);
+  // The page is not reloaded between tests: neither the URL that drives the
+  // form nor the stored filters may leak into the next one.
+  window.history.pushState({}, '', `${window.location.pathname}${search}`);
+  window.localStorage.clear();
 
-  cy.mount({
-    Component: (
-      <TestQueryProvider>
-        <Provider store={store}>
-          <Router>
-            <SnackbarProvider>
-              <div style={{ display: 'grid', height: '100vh' }}>
-                <AgentConfigurationPage />
-              </div>
-            </SnackbarProvider>
-          </Router>
-        </Provider>
-      </TestQueryProvider>
-    )
+  const store = createStore();
+
+  store.set(userAtom, {
+    isAdmin,
+    locale: 'en',
+    timezone: 'Europe/Paris'
+  } as User);
+  store.set(defaultLimitPerPageAtom, 10);
+  store.set(platformFeaturesAtom, {
+    featureFlags: {},
+    isCloudPlatform
+  } as unknown as PlatformFeatures);
+
+  mockRequests(requests);
+
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: 0, retry: false } }
   });
+
+  render(
+    <Router>
+      <SnackbarProvider>
+        <QueryClientProvider client={queryClient}>
+          <Provider store={store}>
+            <div className="h-screen">
+              <AgentConfigurationPage />
+            </div>
+          </Provider>
+        </QueryClientProvider>
+      </SnackbarProvider>
+    </Router>
+  );
 };
 
 export default initialize;

@@ -1,116 +1,93 @@
-import { LoadingSkeleton } from '@centreon/ui';
-import { DataTable, PageHeader, PageLayout } from '@centreon/ui/components';
-
-import { useAtom, useSetAtom } from 'jotai';
-import { isNil, isNotEmpty } from 'ramda';
-import { useLayoutEffect } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { isWelcomePageDisplayedAtom, openFormModalAtom } from './atoms';
-import AddModal from './Form/AddModal';
-import UpdateModal from './Form/UpdateModal';
-import { useGetAgentConfigurations } from './hooks/useGetAgentConfigurations';
-import useCountChangedFilters from './Listing/Actions/useCountChangedFilters';
-import ACListing from './Listing/Listing';
+import ConfigurationBase from '../Configuration/ConfigurationBase';
+import { ResourceType, type SubItems } from '../Configuration/models';
+import {
+  filtersAtom,
+  isWelcomePageDisplayedAtom,
+  selectedColumnIdsAtom
+} from './atoms';
+import { useColumns } from './Columns/useColumns';
+import DeletePollerLink from './Dialogs/DeletePollerLink';
+import { getDefaultValues } from './Form/defaultValues';
+import { useFormInputs } from './Form/useFormInputs';
+import { useValidationSchema } from './Form/useValidationSchema';
+import InstallationCommandButton from './Listing/InstallationCommandButton';
+import InstallationCommandModal from './Listing/InstallationCommandModal';
+import type { Filters } from './models';
 import {
   labelAddAgentConfiguration,
   labelAgents,
+  labelCollapse,
+  labelExpand,
   labelWelcomeDescription,
   labelWelcomeToTheAgentsConfigurationPage
 } from './translatedLabels';
+import { useActions } from './useActions';
+import { useAgentConfigurations } from './useAgentConfigurations';
+import {
+  columnsAtomKey,
+  defaultSelectedColumnIds,
+  filtersAtomKey,
+  filtersInitialValues
+} from './utils';
 
-interface WelcomePageProps {
-  labels: {
-    actions: { create: string };
-    description: string;
-    title: string;
-  };
-  dataTestId: string;
-  onCreate: () => void;
-}
-
-const WelcomePage = ({ labels, dataTestId, onCreate }: WelcomePageProps) => {
-  const { isLoading, data } = useGetAgentConfigurations();
-
-  const setIsWelcomePageDisplayed = useSetAtom(isWelcomePageDisplayedAtom);
-
-  const { isClear } = useCountChangedFilters();
-
-  useLayoutEffect(() => {
-    if (!isLoading && (!isClear || (isClear && isNotEmpty(data?.result)))) {
-      setIsWelcomePageDisplayed(false);
-    }
-  }, [isLoading, isClear, data]);
-
-  if (isLoading && isNil(data)) {
-    return <LoadingSkeleton />;
-  }
-
-  return (
-    <DataTable.EmptyState
-      aria-label="create"
-      data-testid={dataTestId}
-      labels={labels}
-      onCreate={onCreate}
-    />
-  );
-};
-
-const AgentConfigurationPage = (): JSX.Element => {
+const AgentConfigurationPage = (): ReactElement => {
   const { t } = useTranslation();
 
-  const [isWelcomePageDisplayed, setIsWelcomePageDisplayed] = useAtom(
-    isWelcomePageDisplayedAtom
+  const actions = useActions();
+  const columns = useColumns();
+  const { api, filtersConfiguration } = useAgentConfigurations();
+  const { groups, inputs } = useFormInputs();
+  const validationSchema = useValidationSchema();
+  const defaultValues = useMemo(() => getDefaultValues(t), [t]);
+
+  const subItems: SubItems = useMemo(
+    () => ({
+      canCheckSubItems: false,
+      enable: true,
+      getRowProperty: () => 'pollers',
+      labelCollapse: t(labelCollapse),
+      labelExpand: t(labelExpand)
+    }),
+    [t]
   );
 
-  const { isLoading, data } = useGetAgentConfigurations();
-
-  const setOpenFormModal = useSetAtom(openFormModalAtom);
-
-  const openCreatetModal = (): void => {
-    setOpenFormModal('add');
-
-    setIsWelcomePageDisplayed(false);
-  };
-
   return (
-    <PageLayout>
-      <PageLayout.Header>
-        <PageHeader>
-          <PageHeader.Main>
-            <PageHeader.Title title={t(labelAgents)} />
-          </PageHeader.Main>
-        </PageHeader>
-      </PageLayout.Header>
-      <PageLayout.Body>
-        <DataTable
-          isEmpty={isWelcomePageDisplayed}
-          variant={isWelcomePageDisplayed ? 'grid' : 'listing'}
-        >
-          {isWelcomePageDisplayed ? (
-            <WelcomePage
-              dataTestId="create-agent-configuration"
-              labels={{
-                actions: {
-                  create: t(labelAddAgentConfiguration)
-                },
-                description: t(labelWelcomeDescription),
-                title: t(labelWelcomeToTheAgentsConfigurationPage)
-              }}
-              onCreate={openCreatetModal}
-            />
-          ) : (
-            <ACListing
-              isLoading={isLoading}
-              rows={data?.result ?? []}
-              total={data?.meta.total ?? 0}
-            />
-          )}
-        </DataTable>
-      </PageLayout.Body>
-      <AddModal />
-      <UpdateModal />
-    </PageLayout>
+    <>
+      <ConfigurationBase<Filters>
+        actions={actions}
+        api={api}
+        columns={columns}
+        columnsAtomKey={columnsAtomKey}
+        defaultSelectedColumnIds={defaultSelectedColumnIds}
+        filtersAtom={filtersAtom}
+        filtersAtomKey={filtersAtomKey}
+        filtersConfiguration={filtersConfiguration}
+        filtersInitialValues={filtersInitialValues}
+        filtersPanelWidth="full"
+        form={{ defaultValues, groups, inputs, validationSchema }}
+        formVariant="panel"
+        isWelcomePageDisplayedAtom={isWelcomePageDisplayedAtom}
+        labels={{
+          title: t(labelAgents),
+          welcomePage: {
+            actions: {
+              create: t(labelAddAgentConfiguration)
+            },
+            description: t(labelWelcomeDescription),
+            title: t(labelWelcomeToTheAgentsConfigurationPage)
+          }
+        }}
+        resourceType={ResourceType.AgentConfiguration}
+        selectedColumnIdsAtom={selectedColumnIdsAtom}
+        subItems={subItems}
+        ToolbarActions={InstallationCommandButton}
+      />
+      <DeletePollerLink />
+      <InstallationCommandModal />
+    </>
   );
 };
 

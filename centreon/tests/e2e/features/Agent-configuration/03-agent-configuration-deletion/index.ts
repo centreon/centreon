@@ -47,7 +47,7 @@ Given('a non-admin user is in the Agents Configuration page', () => {
 });
 
 Given('an already existing agent configuration', () => {
-  cy.getByTestId({ tag: 'button', testId: 'add-agent-configuration' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'add-resource' }).click();
   cy.addTelegrafAgent({
     ...agentsConfiguration.telegraf1,
     certificateFileName: agentsConfiguration.telegraf1.certfFileName,
@@ -55,12 +55,12 @@ Given('an already existing agent configuration', () => {
     publicCertificationFileName:
       agentsConfiguration.telegraf1.publicCertfFileName
   });
-  cy.getByTestId({ testId: 'submit' }).click();
+  cy.getByTestId({ tag: 'button', testId: 'form-panel-save' }).click();
   cy.wait('@addAgents');
 });
 
 When('the user deletes the agent configuration', () => {
-  cy.getByTestId({ testId: 'Delete' }).eq(1).click();
+  cy.get('button[data-testid^="listing-action-delete_"]').eq(1).click();
 });
 
 When('the user confirms on the pop-up', () => {

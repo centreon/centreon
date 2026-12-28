@@ -1,4 +1,4 @@
-import { SelectEntry } from '@centreon/ui';
+import type { SelectEntry } from '@centreon/ui';
 
 export enum AgentType {
   Telegraf = 'telegraf',
@@ -11,16 +11,31 @@ export enum ConnectionMode {
   insecure = 'insecure'
 }
 
-export interface AgentConfigurationListing {
+export interface NamedEntity {
   id: number;
   name: string;
-  type: AgentType | null;
+}
+
+export interface Poller extends NamedEntity {
+  isCentral?: boolean;
+}
+
+export interface AgentConfigurationListing extends NamedEntity {
   isAgentInitiated?: boolean;
-  pollers: Array<{
-    id: number;
-    name: string;
-    isCentral?: boolean;
-  }>;
+  pollers: Array<Poller>;
+  type: AgentType;
+}
+
+// A poller the listing nests under its agent, with what `Listing` adds to it.
+export interface PollerRow extends Poller {
+  internalListingParentId: number;
+  internalListingParentRow: AgentConfigurationListing;
+}
+
+export interface Filters {
+  name: string;
+  'poller.id': Array<SelectEntry>;
+  type: Array<SelectEntry>;
 }
 
 export interface TelegrafConfiguration {
@@ -39,18 +54,13 @@ export interface HostConfiguration {
   port: number;
   pollerCaCertificate: string | null;
   pollerCaName: string | null;
-  token?: {
-    id: string;
-    name: string;
-    creatorId?: number;
-    token_name?: string;
-  } | null;
+  token?: Token | null;
 }
 
 export interface Token {
-  id: number;
-  name: string;
   creatorId: number;
+  id: string;
+  name: string;
 }
 
 export interface CMAConfiguration {
@@ -95,31 +105,29 @@ export interface CMAConfigurationAPI {
   create_host_auto?: boolean;
 }
 
-export interface AgentConfiguration
-  extends Omit<AgentConfigurationListing, 'id' | 'type'> {
+export interface AgentConfiguration extends NamedEntity {
   configuration: TelegrafConfiguration | CMAConfiguration;
-  type: AgentType;
   connectionMode: ConnectionMode;
+  pollers: Array<Poller>;
+  type: AgentType;
 }
 
-export interface AgentConfigurationForm
-  extends Omit<AgentConfigurationListing, 'id' | 'type'> {
+export interface AgentConfigurationForm {
   configuration: TelegrafConfiguration | CMAConfiguration;
-  type: SelectEntry | null;
   connectionMode: { id: ConnectionMode; name: string };
+  // Set on an agent being edited only.
+  id?: number;
+  name: string;
+  pollers: Array<Poller>;
+  type: { id: AgentType; name: string } | null;
 }
 
-export interface AgentConfigurationAPI
-  extends Omit<AgentConfigurationListing, 'id' | 'pollers' | 'type'> {
-  type?: AgentType;
+export interface AgentConfigurationAPI {
   configuration: TelegrafConfigurationAPI | CMAConfigurationAPI;
-  connection_mode?: string;
+  connection_mode: ConnectionMode;
+  name: string;
   poller_ids: Array<number>;
-}
-
-export enum FormVariant {
-  Add = 0,
-  Update = 1
+  type?: AgentType;
 }
 
 export interface InstallationCommand {

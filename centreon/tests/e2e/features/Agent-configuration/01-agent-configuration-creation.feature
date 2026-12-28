@@ -65,7 +65,7 @@ Feature: Create a new Agent Configuration
     When the user clicks on Add
     Then a pop-up menu with the form is displayed
     When the user fills in the needed information
-    And the user clicks on the Cancel button of the creation form
+    And the user clicks on the Close button of the creation form
     Then a pop-up appears to confirm cancellation
     And the user confirms the cancellation
     Then the creation form is closed
@@ -79,7 +79,7 @@ Feature: Create a new Agent Configuration
     When the user clicks on Add
     Then a pop-up menu with the form is displayed
     When the user fills in the needed information
-    And the user clicks on the Cancel button of the creation form
+    And the user clicks on the Close button of the creation form
     Then a pop-up appears to confirm cancellation
     And the user clicks on Save in the cancellation pop-up
     Then the creation form is closed
@@ -88,38 +88,34 @@ Feature: Create a new Agent Configuration
     Then the form fields are empty
 
   @MON-152745
-  Scenario Outline: Verification of the pop-up displayed when user '<action>' a PAC form creation with '<agent_type>' type and all mandatory informations
+  Scenario Outline: Verification of the pop-up displayed when the user closes a PAC form creation with '<agent_type>' type and all mandatory informations
     Given a non-admin user is in the Agents Configuration page
     When the user clicks on Add
     Then a pop-up menu with the form is displayed
     When the user selects the '<agent_type>' type
     And the user fills in the '<agent_type>' mandatory fields
-    And the user '<action>' the form
+    And the user closes the form
     Then a pop-up is displayed
     And the title of this pop-up is '<popup_title>'
     And the message body of this pop-up is '<popup_message>'
     Examples:
-      | action           | agent_type | popup_title                    | popup_message                                                             |
-      | clicks on cancel | Centreon Monitoring Agent | Do you want to save the changes? | If you click on Discard, your changes will not be saved. |
-      | clicks on cancel | Telegraf | Do you want to save the changes? | If you click on Discard, your changes will not be saved. |
-      | clicks outside | Centreon Monitoring Agent | Do you want to save the changes? | If you click on Discard, your changes will not be saved. |
-      | clicks outside | Telegraf | Do you want to save the changes? | If you click on Discard, your changes will not be saved. |
+      | agent_type | popup_title                    | popup_message                                                             |
+      | Centreon Monitoring Agent | Do you want to save the changes? | If you click on Discard, your changes will not be saved. |
+      | Telegraf | Do you want to save the changes? | If you click on Discard, your changes will not be saved. |
 
   @MON-152759
-  Scenario Outline: Verification of the pop-up displayed when user '<action>' a PAC form creation with '<agent_type>' type and missing mandatory informations
+  Scenario Outline: Verification of the pop-up displayed when the user closes a PAC form creation with '<agent_type>' type and missing mandatory informations
     Given a non-admin user is in the Agents Configuration page
     When the user clicks on Add
     Then a pop-up menu with the form is displayed
     When the user selects the '<agent_type>' type
     And the user doesn't fill some '<agent_type>' mandatory fields
-    And the user '<action>' the form
+    And the user closes the form
     Then a pop-up is displayed
     And the title of this pop-up is '<popup_title>'
     And the message body of this pop-up is '<popup_message>'
     And this pop-up contains two buttons "Leave" and "Stay"
     Examples:
-      | action           | agent_type | popup_title                    | popup_message                                                             |
-      | clicks on cancel | Centreon Monitoring Agent | Do you want to leave this page? | Your changes will not be saved if you leave this page. |
-      | clicks on cancel | Telegraf | Do you want to leave this page? | Your changes will not be saved if you leave this page. |
-      | clicks outside | Centreon Monitoring Agent | Do you want to leave this page? | Your changes will not be saved if you leave this page. |
-      | clicks outside | Telegraf | Do you want to leave this page? | Your changes will not be saved if you leave this page. |
+      | agent_type | popup_title                    | popup_message                                                             |
+      | Centreon Monitoring Agent | Do you want to leave this page? | Your changes will not be saved if you leave this page. |
+      | Telegraf | Do you want to leave this page? | Your changes will not be saved if you leave this page. |

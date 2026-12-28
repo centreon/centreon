@@ -1,23 +1,35 @@
 import { buildListingDecoder } from '@centreon/ui';
 
+import type { TFunction } from 'i18next';
 import { JsonDecoder } from 'ts.data.json';
 
+import { adaptAPIToForm } from '../adapters';
 import {
   AgentConfiguration,
+  AgentConfigurationForm,
   AgentConfigurationListing,
   AgentType,
   CMAConfiguration,
   ConnectionMode,
   HostConfiguration,
   InstallationCommand,
+  Poller,
   TelegrafConfiguration
 } from '../models';
 
-interface PollerEntry {
-  id: number;
-  isCentral?: boolean;
-  name: string;
-}
+const pollerDecoder = JsonDecoder.object<Poller>(
+  {
+    id: JsonDecoder.number,
+    isCentral: JsonDecoder.optional(JsonDecoder.boolean),
+    name: JsonDecoder.string
+  },
+  'poller',
+  {
+    isCentral: 'is_central'
+  }
+);
+
+const pollersDecoder = JsonDecoder.array(pollerDecoder, 'pollers');
 
 export const agentConfigurationsListingDecoder = buildListingDecoder({
   entityDecoder: JsonDecoder.object<AgentConfigurationListing>(
@@ -27,20 +39,7 @@ export const agentConfigurationsListingDecoder = buildListingDecoder({
         JsonDecoder.boolean
       ) as JsonDecoder.Decoder<boolean>,
       name: JsonDecoder.string,
-      pollers: JsonDecoder.array(
-        JsonDecoder.object<PollerEntry>(
-          {
-            id: JsonDecoder.number,
-            isCentral: JsonDecoder.optional(JsonDecoder.boolean),
-            name: JsonDecoder.string
-          },
-          'poller',
-          {
-            isCentral: 'is_central'
-          }
-        ),
-        'pollers'
-      ),
+      pollers: pollersDecoder,
       type: JsonDecoder.enumeration<AgentType>(AgentType, 'Agent type')
     },
     'Agent configuration',
@@ -72,11 +71,26 @@ const telegrafConfigurationDecoder = JsonDecoder.object<TelegrafConfiguration>(
   }
 );
 
-interface TokenShape {
-  id: number;
+// Tokens carry no id of their own: a name is unique per creator.
+const getTokenId = ({
+  creatorId,
+  name
+}: {
   creatorId: number;
   name: string;
-}
+}): string => `${name}_${creatorId}`;
+
+const tokenReferenceDecoder = JsonDecoder.object<{
+  creatorId: number;
+  name: string;
+}>(
+  {
+    creatorId: JsonDecoder.number,
+    name: JsonDecoder.string
+  },
+  'token',
+  { creatorId: 'creator_id' }
+).map((token) => ({ ...token, id: getTokenId(token) }));
 
 const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
   {
@@ -96,15 +110,7 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
           pollerCaName: JsonDecoder.nullable(JsonDecoder.string),
           port: JsonDecoder.number,
           token: JsonDecoder.optional(
-            JsonDecoder.object<{ id: string; name: string; creatorId: number }>(
-              {
-                creatorId: JsonDecoder.number,
-                id: JsonDecoder.succeed as JsonDecoder.Decoder<string>,
-                name: JsonDecoder.string
-              },
-              'token',
-              { creatorId: 'creator_id' }
-            )
+            JsonDecoder.nullable(tokenReferenceDecoder)
           )
         },
         'Host configuration',
@@ -121,20 +127,7 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
     pollerInitiated: JsonDecoder.boolean,
     port: JsonDecoder.optional(JsonDecoder.nullable(JsonDecoder.number)),
     tokens: JsonDecoder.optional(
-      JsonDecoder.array(
-        JsonDecoder.object<TokenShape>(
-          {
-            creatorId: JsonDecoder.number,
-            id: JsonDecoder.optional(
-              JsonDecoder.number
-            ) as JsonDecoder.Decoder<number>,
-            name: JsonDecoder.string
-          },
-          'token',
-          { creatorId: 'creator_id' }
-        ),
-        'tokens'
-      )
+      JsonDecoder.array(tokenReferenceDecoder, 'tokens')
     )
   },
   'CMA configuration',
@@ -148,7 +141,7 @@ const cmaConfigurationDecoder = JsonDecoder.object<CMAConfiguration>(
   }
 );
 
-export const agentConfigurationDecoder = JsonDecoder.object<AgentConfiguration>(
+const agentConfigurationDecoder = JsonDecoder.object<AgentConfiguration>(
   {
     configuration: JsonDecoder.oneOf<TelegrafConfiguration | CMAConfiguration>(
       [telegrafConfigurationDecoder, cmaConfigurationDecoder],
@@ -158,27 +151,14 @@ export const agentConfigurationDecoder = JsonDecoder.object<AgentConfiguration>(
       ConnectionMode,
       'Connection mode'
     ),
-    isAgentInitiated: JsonDecoder.optional(
-      JsonDecoder.boolean
-    ) as JsonDecoder.Decoder<boolean>,
+    id: JsonDecoder.number,
     name: JsonDecoder.string,
-    pollers: JsonDecoder.array(
-      JsonDecoder.object<{ id: number; name: string; isCentral?: boolean }>(
-        {
-          id: JsonDecoder.number,
-          isCentral: JsonDecoder.optional(JsonDecoder.boolean),
-          name: JsonDecoder.string
-        },
-        'poller'
-      ),
-      'pollers'
-    ),
+    pollers: pollersDecoder,
     type: JsonDecoder.enumeration<AgentType>(AgentType, 'Agent type')
   },
   'Agent configuration',
   {
-    connectionMode: 'connection_mode',
-    isAgentInitiated: 'is_agent_initiated'
+    connectionMode: 'connection_mode'
   }
 );
 
@@ -210,7 +190,7 @@ export const tokenDecoder = JsonDecoder.object(
 ).map(({ name, creator }) => {
   return {
     creatorId: creator.id,
-    id: `${name}_${creator?.id}`,
+    id: getTokenId({ creatorId: creator.id, name }),
     name,
     token_name: name
   };
@@ -221,3 +201,8 @@ export const listTokensDecoder = buildListingDecoder({
   entityDecoderName: 'Tokens',
   listingDecoderName: 'listTokens'
 });
+
+export const getAgentConfigurationFormDecoder = (
+  t: TFunction
+): JsonDecoder.Decoder<AgentConfigurationForm> =>
+  agentConfigurationDecoder.map(adaptAPIToForm(t));

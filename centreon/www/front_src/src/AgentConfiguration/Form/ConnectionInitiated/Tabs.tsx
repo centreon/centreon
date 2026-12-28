@@ -1,45 +1,30 @@
 import { TabContext } from '@mui/lab';
-import { Tabs as MuiTabs, Tab, TabsProps } from '@mui/material';
+import { Tabs as MuiTabs, Tab, type TabsProps } from '@mui/material';
 
-import { JSX, useCallback, useState } from 'react';
+import { type ReactElement, type SyntheticEvent, useState } from 'react';
 
-import { useStyles } from './ConnectionInitiated.styles';
-
-type Props = {
-  children: Array<JSX.Element>;
+interface Props {
+  children: Array<ReactElement>;
   defaultTab: string;
   tabList?: TabsProps;
   tabs: Array<{
-    label: string | JSX.Element;
+    ariaLabel?: string;
+    label: string | ReactElement;
     value: string;
-    ariaLabel: string;
   }>;
-};
+}
 
-export const Tabs = ({
-  children,
-  defaultTab,
-  tabs,
-  tabList
-}: Props): JSX.Element => {
-  const { classes } = useStyles();
-
+const Tabs = ({ children, defaultTab, tabList, tabs }: Props): ReactElement => {
   const [selectedTab, setSelectedTab] = useState(defaultTab);
 
-  const changeTab = useCallback(
-    (_: React.SyntheticEvent, newValue: string): void => {
-      setSelectedTab(newValue);
-    },
-    []
-  );
+  const changeTab = (_: SyntheticEvent, newTab: string): void =>
+    setSelectedTab(newTab);
 
   return (
     <TabContext value={selectedTab}>
       <MuiTabs
-        classes={{
-          indicator: classes.indicator,
-          root: classes.tabs
-        }}
+        classes={{ indicator: 'top-0 bottom-auto' }}
+        className="w-full rounded-sm"
         onChange={changeTab}
         value={selectedTab}
         variant="fullWidth"
@@ -48,7 +33,7 @@ export const Tabs = ({
         {tabs.map(({ value, label, ariaLabel }) => (
           <Tab
             aria-label={ariaLabel}
-            className={classes.tab}
+            className="min-h-11 font-bold text-text-primary aria-selected:bg-background-default"
             key={value}
             label={label}
             value={value}
@@ -59,3 +44,5 @@ export const Tabs = ({
     </TabContext>
   );
 };
+
+export default Tabs;

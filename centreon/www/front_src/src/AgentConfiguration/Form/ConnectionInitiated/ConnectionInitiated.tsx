@@ -1,16 +1,13 @@
-import DoneIcon from '@mui/icons-material/Done';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { TabPanel } from '@mui/lab';
 import { FormControlLabel } from '@mui/material';
 
-import { Switch, Tooltip } from '@centreon/ui/components';
+import { Switch } from '@centreon/ui/components';
 
 import { useFormikContext } from 'formik';
-import { equals } from 'ramda';
-import { JSX } from 'react';
+import type { ChangeEvent, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AgentConfigurationForm, CMAConfiguration } from '../../models';
+import type { AgentConfigurationForm, CMAConfiguration } from '../../models';
 import {
   labelByAgent,
   labelByAgentTooltip,
@@ -18,153 +15,91 @@ import {
   labelByPollerTooltip,
   labelEnable
 } from '../../translatedLabels';
+import { emptyHost } from '../defaultValues';
 import AgentInitiated from './AgentInitiated';
-import { useStyles } from './ConnectionInitiated.styles';
+import ConnectionTab from './ConnectionTab';
 import HostConfigurations from './HostConfigurations/HostConfigurations';
-import { Tabs } from './Tabs';
+import Tabs from './Tabs';
 
-interface TabContentProps {
-  label: string;
-  tooltipLabel?: string;
-  name: string;
-}
-
-const TabContent = ({ label, tooltipLabel, name }: TabContentProps) => {
-  const { t } = useTranslation();
-  const { classes } = useStyles();
-
-  const { values } = useFormikContext<AgentConfigurationForm>();
-
-  return (
-    <div className={classes.tabContent}>
-      {(values.configuration as CMAConfiguration)[
-        name as keyof CMAConfiguration
-      ] && (
-        <DoneIcon
-          className={classes.doneIcon}
-          data-testid={`${label} selected`}
-        />
-      )}
-      <div>{t(label)}</div>
-      {tooltipLabel && (
-        <Tooltip label={t(tooltipLabel)}>
-          <InfoOutlinedIcon className={classes.InfoIcon} color="primary" />
-        </Tooltip>
-      )}
-    </div>
-  );
-};
-
-const tabs = [
+const connections = [
   {
-    ariaLabel: labelByAgent,
-    label: (
-      <TabContent
-        label={labelByAgent}
-        name="agentInitiated"
-        tooltipLabel={labelByAgentTooltip}
-      />
-    ),
+    Content: AgentInitiated,
+    label: labelByAgent,
+    name: 'agentInitiated',
+    tooltipLabel: labelByAgentTooltip,
     value: 'agent'
   },
   {
-    ariaLabel: labelByPoller,
-    label: (
-      <TabContent
-        label={labelByPoller}
-        name="pollerInitiated"
-        tooltipLabel={labelByPollerTooltip}
-      />
-    ),
+    Content: HostConfigurations,
+    label: labelByPoller,
+    name: 'pollerInitiated',
+    tooltipLabel: labelByPollerTooltip,
     value: 'poller'
   }
-];
+] as const;
 
-const ConnectionInitiated = (): JSX.Element => {
-  const { classes } = useStyles();
+const ConnectionInitiated = (): ReactElement => {
   const { t } = useTranslation();
 
-  const { values, setFieldValue, validateForm } =
-    useFormikContext<AgentConfigurationForm>();
+  const { setFieldValue, values } = useFormikContext<AgentConfigurationForm>();
 
-  const cmaConfiguration = values.configuration as CMAConfiguration;
+  const configuration = values.configuration as CMAConfiguration;
 
-  const handleChange =
-    (name: string) =>
-    (event: React.ChangeEvent<HTMLInputElement>): void => {
-      const checked = event.target.checked;
+  const toggleConnection =
+    (name: (typeof connections)[number]['name']) =>
+    ({ target }: ChangeEvent<HTMLInputElement>): void => {
+      const isEnabled = target.checked;
 
-      if (equals(name, 'pollerInitiated') && checked) {
-        setFieldValue('configuration.hosts', [
-          {
-            address: '',
-            pollerCaCertificate: '',
-            pollerCaName: '',
-            port: '',
-            token: null
-          }
-        ]);
-      }
-
-      if (equals(name, 'pollerInitiated') && !checked) {
-        setFieldValue('configuration.hosts', []);
-      }
-
-      setFieldValue(`configuration.${name}`, checked);
-
-      setTimeout(() => {
-        validateForm();
-      }, 0);
+      // The hosts only exist for the poller to connect to: one to fill in to
+      // start with, none once it no longer does. A single update, so the form
+      // is validated on the configuration as a whole.
+      setFieldValue('configuration', {
+        ...configuration,
+        ...(name === 'pollerInitiated' && {
+          hosts: isEnabled ? [emptyHost] : []
+        }),
+        [name]: isEnabled
+      });
     };
 
   return (
-    <Tabs defaultTab="agent" tabs={tabs}>
-      <TabPanel className={classes.tabPanel} value="agent">
-        <FormControlLabel
-          control={
-            <Switch
-              checked={cmaConfiguration.agentInitiated}
-              color="success"
-              data-testid="enable_agent"
-              onChange={handleChange('agentInitiated')}
-              size="small"
-            />
-          }
-          label={t(labelEnable)}
-          labelPlacement="start"
-          sx={{
-            '& .MuiFormControlLabel-label': {
-              marginRight: 2
-            },
-            marginBottom: 2,
-            marginLeft: 0
-          }}
-        />
-        {cmaConfiguration.agentInitiated && <AgentInitiated />}
-      </TabPanel>
-      <TabPanel className={classes.tabPanel} value="poller">
-        <FormControlLabel
-          control={
-            <Switch
-              checked={cmaConfiguration.pollerInitiated}
-              color="success"
-              data-testid="enable_poller"
-              onChange={handleChange('pollerInitiated')}
-              size="small"
-            />
-          }
-          label={t(labelEnable)}
-          labelPlacement="start"
-          sx={{
-            '& .MuiFormControlLabel-label': {
-              marginRight: 2
-            },
-            marginBottom: 2,
-            marginLeft: 0
-          }}
-        />
-        {cmaConfiguration.pollerInitiated && <HostConfigurations />}
-      </TabPanel>
+    <Tabs
+      defaultTab="agent"
+      tabs={connections.map(({ label, name, tooltipLabel, value }) => ({
+        ariaLabel: t(label),
+        label: (
+          <ConnectionTab
+            isEnabled={configuration[name]}
+            label={label}
+            tooltipLabel={tooltipLabel}
+          />
+        ),
+        value
+      }))}
+    >
+      {connections.map(({ Content, name, value }) => (
+        <TabPanel
+          className="bg-background-default p-4"
+          key={value}
+          value={value}
+        >
+          <FormControlLabel
+            className="mb-4 ml-0 gap-4"
+            control={
+              <Switch
+                checked={configuration[name]}
+                color="success"
+                data-testid={`enable_${value}`}
+                onChange={toggleConnection(name)}
+                size="small"
+              />
+            }
+            label={t(labelEnable)}
+            labelPlacement="start"
+          />
+          {configuration[name] && <Content />}
+        </TabPanel>
+      ))}
     </Tabs>
   );
 };
