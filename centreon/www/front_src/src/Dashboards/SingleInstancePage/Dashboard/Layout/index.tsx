@@ -11,6 +11,7 @@ import { AddEditWidgetModal } from '../AddEditWidget';
 import { dashboardAtom, isEditingAtom, refreshCountsAtom } from '../atoms';
 import { useCanEditProperties } from '../hooks/useCanEditDashboard';
 import type { Panel } from '../models';
+import { dashboardGridPadding } from './constants';
 import PanelsLayout from './Layout';
 
 const addWidgetId = 'add_widget_panel';
@@ -92,15 +93,19 @@ const DashboardPageLayout = (): JSX.Element => {
 
   return (
     <>
-      <PanelsLayout
-        canEdit={canEdit}
-        changeLayout={changeLayout}
-        displayMoreActions
-        isEditing={isEditing}
-        isStatic={!isEditing || showDefaultLayout}
-        panels={panels}
-        setRefreshCount={setRefreshCount}
-      />
+      {/* Aligns the widgets, inside the grid padding, with the page. */}
+      <div className="-mx-1 mt-2 grid min-h-0 overflow-hidden">
+        <PanelsLayout
+          canEdit={canEdit}
+          changeLayout={changeLayout}
+          containerPadding={dashboardGridPadding}
+          displayMoreActions
+          isEditing={isEditing}
+          isStatic={!isEditing || showDefaultLayout}
+          panels={panels}
+          setRefreshCount={setRefreshCount}
+        />
+      </div>
       <AddEditWidgetModal />
     </>
   );

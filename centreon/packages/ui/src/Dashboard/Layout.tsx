@@ -14,6 +14,8 @@ interface DashboardLayoutProps<T> {
   additionalMemoProps?: Array<unknown>;
   changeLayout?: (newLayout: Layout) => void;
   children: Array<ReactElement>;
+  // Space between the grid edges, outlined while editing, and the items.
+  containerPadding?: number;
   displayGrid?: boolean;
   isStatic?: boolean;
   layout: Array<T>;
@@ -35,9 +37,11 @@ const DashboardLayout = <T extends LayoutItem>({
   changeLayout,
   layout,
   isStatic = false,
+  containerPadding = 12,
+  displayGrid = false,
   additionalMemoProps = []
 }: DashboardLayoutProps<T>): ReactElement => {
-  const { classes } = useDashboardLayoutStyles(isStatic);
+  const { classes, cx } = useDashboardLayoutStyles(isStatic);
 
   const [columns, setColumns] = useState(getColumnsFromScreenSize());
 
@@ -70,12 +74,26 @@ const DashboardLayout = <T extends LayoutItem>({
 
   return useMemoComponent({
     Component: (
-      <Box sx={{ overflowX: 'hidden', overflowY: 'auto' }}>
+      <Box
+        // An outline takes no room: toggling edition does not move the items.
+        className={cx(
+          'overflow-y-auto overflow-x-hidden rounded-lg outline outline-dashed -outline-offset-1 transition-[outline-color] ease-out',
+          displayGrid ? 'outline-primary-main' : 'outline-transparent'
+        )}
+        data-editing={displayGrid}
+      >
         <ParentSize>
           {({ width }): ReactElement => (
             <Box className={classes.container}>
               <ReactGridLayout
-                gridConfig={{ cols: columns, margin: [12, 12], rowHeight }}
+                // A drag starts from the handle only, with any pointer.
+                dragConfig={{ handle: '.cf-widget-drag-handle' }}
+                gridConfig={{
+                  cols: columns,
+                  containerPadding: [containerPadding, containerPadding],
+                  margin: [12, 12],
+                  rowHeight
+                }}
                 layout={currentLayout}
                 onLayoutChange={changeLayout}
                 onResizeStart={startResize}
@@ -93,7 +111,14 @@ const DashboardLayout = <T extends LayoutItem>({
         </ParentSize>
       </Box>
     ),
-    memoProps: [columns, currentLayout, isStatic, ...additionalMemoProps]
+    memoProps: [
+      columns,
+      currentLayout,
+      isStatic,
+      displayGrid,
+      containerPadding,
+      ...additionalMemoProps
+    ]
   });
 };
 

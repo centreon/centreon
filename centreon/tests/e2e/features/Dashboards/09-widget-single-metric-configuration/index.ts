@@ -152,8 +152,8 @@ Given('a dashboard featuring a single Single Metric widget', () => {
 When(
   'the dashboard administrator user duplicates the Single Metric widget',
   () => {
-    cy.getByTestId({ testId: 'More actions' }).click();
     cy.getByTestId({ testId: 'refresh' }).click();
+    cy.getByTestId({ testId: 'edit_dashboard' }).click();
     cy.getByTestId({ testId: 'More actions' }).click();
     cy.getByTestId({ testId: 'Duplicate' }).click();
   }

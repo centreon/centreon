@@ -385,7 +385,6 @@ When(
     }
 
     if (eqIndex !== undefined) {
-      cy.getByTestId({ testId: 'edit_dashboard' }).click();
       cy.get('a[data-testid="See more on the Resources Status page"]')
         .eq(eqIndex)
         .invoke('attr', 'href')
