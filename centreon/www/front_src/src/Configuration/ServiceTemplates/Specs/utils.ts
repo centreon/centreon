@@ -166,8 +166,34 @@ const getRelationsDetail = (id: number): Detail => {
     : {};
 };
 
-// Monitoring engine / Scheduling options.
-const getSchedulingDetail = (_id: number): Detail => ({});
+// Monitoring engine / Scheduling options: 1 every field set, a retry interval
+// left out; 3 (locked) a few; 2 and 4 none (`skip_null_values`). Never
+// geographic coordinates.
+const schedulingDetails: Record<number, Detail> = {
+  1: {
+    monitoring_engine: {
+      action_url: 'https://example.com/actions/generic',
+      active_check_enabled: 'false',
+      alt_icon: 'Generic',
+      check_period: { id: 21, name: 'workhours' },
+      icon: { id: 12, name: 'cpu.png', url: serviceTemplateIcon },
+      is_volatile: 'true',
+      max_check_attempts: 3,
+      normal_check_interval: 5,
+      note: 'Generic service',
+      passive_check_enabled: 'use_default'
+    }
+  },
+  3: {
+    monitoring_engine: {
+      check_period: { id: 20, name: '24x7' },
+      normal_check_interval: 3,
+      note: 'CPU load'
+    }
+  }
+};
+
+const getSchedulingDetail = (id: number): Detail => schedulingDetails[id] ?? {};
 
 // Notifications.
 const getNotificationsDetail = (_id: number): Detail => ({});
@@ -207,9 +233,10 @@ export const getFormSelectorResponses = (): Record<string, Detail> => ({
     { id: 8, name: 'check-centreon-ping' },
     { id: 9, name: 'check-centreon-cpu' }
   ]),
-  [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse(),
-  // The route leaves the edited template and its descendants out: the
-  // mock answers the same whatever it is given.
+  [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse([
+    { id: 20, name: '24x7' },
+    { id: 21, name: 'workhours' }
+  ]),
   [serviceTemplateFormServiceTemplatesEndpoint]: getSelectorResponse([
     { id: 2, name: 'generic-service' },
     { id: 4, name: 'OS-Linux-SNMP-cpu' }
@@ -238,7 +265,10 @@ export const getFormSelectorResponses = (): Record<string, Detail> => ({
   ]),
   [serviceTemplateFormContactsEndpoint]: getSelectorResponse(),
   [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormMediasEndpoint]: getSelectorResponse()
+  [serviceTemplateFormMediasEndpoint]: getSelectorResponse([
+    { id: 12, name: 'cpu.png', url: serviceTemplateIcon },
+    { id: 13, name: 'disk.png', url: serviceTemplateIcon }
+  ])
 });
 
 // What parent template 2 lends: its own macros, one it inherits and one of its
