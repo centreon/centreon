@@ -27,6 +27,12 @@ use App\Upgrade\Infrastructure\Doctrine\MigrationStepLogger;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
+use Doctrine\Migrations\Event\MigrationsVersionEventArgs;
+use Doctrine\Migrations\Metadata\MigrationPlan;
+use Doctrine\Migrations\MigratorConfiguration;
+use Doctrine\Migrations\Version\Direction;
+use Doctrine\Migrations\Version\ExecutionResult;
+use Doctrine\Migrations\Version\Version;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
@@ -44,7 +50,7 @@ final class MigrationStepLoggerTest extends TestCase
     }
 
     #[DataProvider('directions')]
-    public function testGivesTheLineEndingAMigrationTheContextOfACompletedUpgradeStep(string $direction): void
+    public function testKeepsTheLineEndingAMigrationRunningUntilItsCommit(string $direction): void
     {
         $logger = new RecordingLogger();
 
@@ -61,6 +67,44 @@ final class MigrationStepLoggerTest extends TestCase
                     'memory' => '2M',
                     'direction' => $direction,
                     'migration_version' => 'Centreon\Migrations\Realtime\Version20261201000000',
+                    'duration_ms' => 13,
+                    'event' => 'upgrade.migration',
+                    'status' => 'running',
+                    'version' => '26.12.0',
+                    'step' => 'migrations:realtime',
+                ],
+            ],
+            $logger->lastRecord(),
+        );
+    }
+
+    #[DataProvider('directions')]
+    public function testMarksAMigrationCompletedOnceDoctrineCommittedIt(string $direction): void
+    {
+        $logger = new RecordingLogger();
+        $stepLogger = new MigrationStepLogger($logger, '26.12.0', 'migrations:realtime');
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $migration = new class ($connection, $stepLogger) extends AbstractMigration {
+            public function up(Schema $schema): void
+            {
+            }
+        };
+        $version = new Version('Centreon\Migrations\Realtime\Version20261201000000');
+        $plan = new MigrationPlan($version, $migration, $direction === 'migrated' ? Direction::UP : Direction::DOWN);
+        $result = new ExecutionResult($version);
+        $result->setTime(0.0125);
+
+        $plan->markAsExecuted($result);
+
+        $stepLogger->onMigrationsVersionExecuted(new MigrationsVersionEventArgs($connection, $plan, new MigratorConfiguration()));
+
+        self::assertSame(
+            [
+                'level' => 'info',
+                'message' => 'Migration Centreon\Migrations\Realtime\Version20261201000000 ' . $direction . ': committed',
+                'context' => [
+                    'migration_version' => 'Centreon\Migrations\Realtime\Version20261201000000',
+                    'direction' => $direction,
                     'duration_ms' => 13,
                     'event' => 'upgrade.migration',
                     'status' => 'completed',

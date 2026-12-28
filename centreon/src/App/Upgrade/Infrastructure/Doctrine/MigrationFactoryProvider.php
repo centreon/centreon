@@ -28,12 +28,15 @@ use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Infrastructure\Logging\FailSafeLogger;
 use App\Upgrade\Infrastructure\Migration\DdlMigration;
 use App\Upgrade\Infrastructure\Migration\DmlMigration;
+use Doctrine\Common\EventManager;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
 use Doctrine\Migrations\Configuration\Migration\ConfigurationArray;
 use Doctrine\Migrations\DependencyFactory;
+use Doctrine\Migrations\EventDispatcher;
+use Doctrine\Migrations\Events;
 use Doctrine\Migrations\Metadata\ExecutedMigration;
 use Doctrine\Migrations\Provider\DBALSchemaDiffProvider;
 use Doctrine\Migrations\Provider\LazySchemaDiffProvider;
@@ -171,13 +174,21 @@ final readonly class MigrationFactoryProvider
         }
 
         // The logger is given at construction time: the factory freezes on its first getter call.
+        $stepLogger = new MigrationStepLogger($this->logger, $this->platformVersion, $step);
         $factory = DependencyFactory::fromConnection(
             new ConfigurationArray([
                 'migrations_paths' => [$configuration->namespace => $configuration->directory],
                 'table_storage' => ['table_name' => $configuration->table],
             ]),
             new ExistingConnection($connection),
-            new MigrationStepLogger($this->logger, $this->platformVersion, $step),
+            $stepLogger,
+        );
+        $eventManager = new EventManager();
+        $eventManager->addEventListener(Events::onMigrationsVersionExecuted, $stepLogger);
+
+        $factory->setDefinition(
+            EventDispatcher::class,
+            static fn (DependencyFactory $factory): EventDispatcher => new EventDispatcher($factory->getConnection(), $eventManager),
         );
         $factory->setDefinition(
             MigrationFactory::class,

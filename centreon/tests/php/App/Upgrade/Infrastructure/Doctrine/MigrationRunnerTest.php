@@ -41,6 +41,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Filesystem\Filesystem;
+use Tests\App\Shared\Infrastructure\Legacy\Double\RecordingLogger;
 use Tests\App\Upgrade\Infrastructure\Double\NonDbalConnectionRegistry;
 use Tests\App\Upgrade\Infrastructure\Double\SingleConnectionRegistry;
 use Tests\App\Upgrade\Infrastructure\Double\TrackingConnection;
@@ -118,6 +119,32 @@ final class MigrationRunnerTest extends TestCase
             $this->runner->status(MigrationSet::module(self::ATOMICITY))->executed,
         );
         self::assertSame([\Atomicity\Migrations\Version20260101000003::class], $this->runner->status(MigrationSet::module(self::ATOMICITY))->pending);
+    }
+
+    public function testLogsEachCommittedMigrationAsCompleted(): void
+    {
+        $logger = new RecordingLogger();
+        $runner = new MigrationRunner(
+            new MigrationSetRegistry('/nonexistent', __DIR__ . '/Fixtures/modules', new NullLogger()),
+            new MigrationFactoryProvider(new SingleConnectionRegistry($this->connection), $logger, '26.12.0'),
+        );
+
+        $set = MigrationSet::module(self::ROLLBACK);
+        $runner->migrate($set);
+        $runner->rollback($set, 'prev', $runner->planRollback($set, 'prev'));
+
+        $completed = array_values(array_map(
+            static fn (array $record): array => [$record['context']['migration_version'] ?? null, $record['context']['direction'] ?? null, str_ends_with($record['message'], ': committed')],
+            array_filter($logger->records(), static fn (array $record): bool => ($record['context']['status'] ?? null) === 'completed'),
+        ));
+        self::assertSame(
+            [
+                [\Rollback\Migrations\Version20260101000001::class, 'migrated', true],
+                [\Rollback\Migrations\Version20260101000002::class, 'migrated', true],
+                [\Rollback\Migrations\Version20260101000002::class, 'reverted', true],
+            ],
+            $completed,
+        );
     }
 
     public function testAFailingDdlMigrationStopsTheRunAndStaysPending(): void

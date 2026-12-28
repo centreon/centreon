@@ -24,12 +24,15 @@ declare(strict_types=1);
 namespace App\Upgrade\Infrastructure\Doctrine;
 
 use Doctrine\Migrations\AbstractMigration;
+use Doctrine\Migrations\Event\MigrationsVersionEventArgs;
+use Doctrine\Migrations\Version\Direction;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 
 /**
- * Adds the upgrade step keys to Doctrine log lines and keeps the skip reasons and the warnings of the migrations.
+ * Adds the upgrade step keys to Doctrine log lines, logs each migration completed once Doctrine committed it,
+ * and keeps the skip reasons and the warnings of the migrations.
  */
 final class MigrationStepLogger extends AbstractLogger
 {
@@ -92,17 +95,31 @@ final class MigrationStepLogger extends AbstractLogger
             }
         }
 
-        // Only the line ending a migration names its direction.
-        $status = match (true) {
-            $skipped || in_array($level, self::FAILURE_LEVELS, true) => 'failure',
-            array_key_exists('direction', $context) => 'completed',
-            default => 'running',
-        };
+        $status = $skipped || in_array($level, self::FAILURE_LEVELS, true) ? 'failure' : 'running';
 
         $this->logger->log($level, strtr((string) $message, $replacements), [
             ...$context,
             'event' => 'upgrade.migration',
             'status' => $status,
+            'version' => $this->platformVersion,
+            'step' => $this->step,
+        ]);
+    }
+
+    /**
+     * Doctrine dispatches it once it has recorded the version and committed the migration's transaction, and only then.
+     */
+    public function onMigrationsVersionExecuted(MigrationsVersionEventArgs $event): void
+    {
+        $plan = $event->getPlan();
+        $version = (string) $plan->getVersion();
+        $direction = $plan->getDirection() === Direction::UP ? 'migrated' : 'reverted';
+        $this->logger->info(sprintf('Migration %s %s: committed', $version, $direction), [
+            'migration_version' => $version,
+            'direction' => $direction,
+            'duration_ms' => (int) round(($plan->getResult()?->getTime() ?? 0.0) * 1000),
+            'event' => 'upgrade.migration',
+            'status' => 'completed',
             'version' => $this->platformVersion,
             'step' => $this->step,
         ]);
