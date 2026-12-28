@@ -1,4 +1,6 @@
 export const labelAgents = 'Agents';
+export const labelAgentsDescription =
+  'Configure how the monitoring agents connect to your pollers';
 export const labelWelcomeToTheAgentsConfigurationPage =
   'Welcome to the agent configuration page';
 export const labelName = 'Name';

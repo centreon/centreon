@@ -24068,5 +24068,9 @@ msgid "Hosts not displayed because you do not have access to them: {{ count }}. 
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Configure how the monitoring agents connect to your pollers"
+msgstr "Configure a forma como os agentes de monitorização se ligam aos seus pollers"
+
+#: centreon/www/install/front_translate.php
 msgid "Add at least one host to connect to, or disable this connection."
 msgstr ""

@@ -16,6 +16,7 @@ import { ResourceType } from '../../Configuration/models';
 import {
   labelAddAgentConfiguration,
   labelAgents,
+  labelAgentsDescription,
   labelAgentType,
   labelCancel,
   labelCMA,
@@ -120,6 +121,7 @@ describe('Agent configurations', () => {
       await screen.findByText(labelWelcomeToTheAgentsConfigurationPage)
     ).toBeVisible();
     expect(screen.getByText(labelAgents)).toBeVisible();
+    expect(screen.getByText(labelAgentsDescription)).toBeVisible();
     expect(screen.getByText(labelAddAgentConfiguration)).toBeVisible();
   });
 

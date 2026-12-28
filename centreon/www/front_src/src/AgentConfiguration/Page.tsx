@@ -19,6 +19,7 @@ import type { Filters } from './models';
 import {
   labelAddAgentConfiguration,
   labelAgents,
+  labelAgentsDescription,
   labelCollapse,
   labelExpand,
   labelWelcomeDescription,
@@ -71,6 +72,7 @@ const AgentConfigurationPage = (): ReactElement => {
         formVariant="panel"
         isWelcomePageDisplayedAtom={isWelcomePageDisplayedAtom}
         labels={{
+          description: t(labelAgentsDescription),
           title: t(labelAgents),
           welcomePage: {
             actions: {
