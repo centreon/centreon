@@ -147,6 +147,30 @@ final class MigrationRunnerTest extends TestCase
         );
     }
 
+    public function testDoesNotLogAMigrationCompletedWhenItsVersionCannotBeRecorded(): void
+    {
+        $logger = new RecordingLogger();
+        $runner = new MigrationRunner(
+            new MigrationSetRegistry('/nonexistent', __DIR__ . '/Fixtures/modules', new NullLogger()),
+            new MigrationFactoryProvider(new SingleConnectionRegistry($this->connection), $logger, '26.12.0'),
+        );
+
+        try {
+            $runner->migrate(MigrationSet::module('history-loss'));
+            self::fail('Expected the version record to fail');
+        } catch (MigrationFailedException $exception) {
+            self::assertSame(\HistoryLoss\Migrations\Version20260101000002::class, $exception->version);
+        }
+
+        self::assertSame(
+            [\HistoryLoss\Migrations\Version20260101000001::class],
+            array_values(array_map(
+                static fn (array $record): mixed => $record['context']['migration_version'] ?? null,
+                array_filter($logger->records(), static fn (array $record): bool => ($record['context']['status'] ?? null) === 'completed'),
+            )),
+        );
+    }
+
     public function testAFailingDdlMigrationStopsTheRunAndStaysPending(): void
     {
         try {
