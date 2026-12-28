@@ -1200,13 +1200,10 @@ msgid "Agent configuration updated"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "Agent configurations"
-msgstr ""
-
-#: centreon/www/install/front_translate.php
 msgid "Agent type"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
 #: centreon/www/install/menu_translation.php
 msgid "Agents"
 msgstr ""

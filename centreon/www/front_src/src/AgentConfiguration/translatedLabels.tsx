@@ -1,4 +1,4 @@
-export const labelAgentsConfigurations = 'Agent configurations';
+export const labelAgents = 'Agents';
 export const labelWelcomeToTheAgentsConfigurationPage =
   'Welcome to the agent configuration page';
 export const labelCreate = 'Create';
