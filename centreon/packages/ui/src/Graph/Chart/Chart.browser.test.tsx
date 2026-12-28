@@ -487,6 +487,31 @@ describe('Line chart', () => {
       ).toHaveLength(3);
     });
 
+    it('keeps a long right axis unit inside the chart', async () => {
+      const longUnit = 'requests per interval';
+      initialize({
+        data: {
+          ...dataLastDay,
+          metrics: dataLastDay.metrics.map((metric) =>
+            equals(metric.metric, 'hitratio')
+              ? { ...metric, unit: longUnit }
+              : metric
+          )
+        }
+      });
+
+      await waitFor(() => {
+        const unitLabel = Array.from(document.querySelectorAll('text')).find(
+          (text) => equals(text.textContent, longUnit)
+        ) as SVGTextElement;
+        const chart = unitLabel.ownerSVGElement as SVGSVGElement;
+
+        expect(unitLabel.getBoundingClientRect().right).toBeLessThanOrEqual(
+          chart.getBoundingClientRect().right
+        );
+      });
+    });
+
     it('does not display axis borders when the prop is set', async () => {
       initialize({ axis: { showBorder: false } });
 
