@@ -350,6 +350,9 @@ class CentreonModuleWebserviceTest extends TestCase
     public function testRefusesAChangeWhoseIdOrTypeIsNotAString(string $action, array $query): void
     {
         $_GET = $query;
+        // Taking the lock would fail: the message proves it is not tried.
+        $this->lockFactory = new LockFactory($this->failingLockStore());
+        $this->webservice->setDi($this->container($this->cacheClearer));
         $this->moduleService->expects($this->never())->method($this->anything());
 
         $response = $this->webservice->{$action}()->jsonSerialize();
@@ -358,7 +361,6 @@ class CentreonModuleWebserviceTest extends TestCase
         $result = $response['result'];
         $message = $result instanceof UpdateAction ? $result->jsonSerialize()['message'] : $result;
         $this->assertSame('The "id" and "type" parameters must be strings', $message);
-        $this->assertTrue($this->lockFactory->createLock('update-centreon')->acquire(), 'The update lock is not taken');
     }
 
     public function testLogsAChangeRefusedWhileAnotherUpdateRuns(): void

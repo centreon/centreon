@@ -48,6 +48,7 @@ final readonly class DbalWidgetRepository implements WidgetRepository
         $installedWidgets = $this->getInstalledWidgetVersions();
         $codeWidgets = $this->loadWidgetConfigurations();
         $failures = [];
+        $firstFailure = null;
 
         foreach ($installedWidgets as $directory => $widgetInfo) {
             if (! isset($codeWidgets[$directory])) {
@@ -69,19 +70,18 @@ final readonly class DbalWidgetRepository implements WidgetRepository
             ]);
 
             try {
-                $this->upgradeWidgetConfiguration($codeWidgets[$directory]);
-                $this->upgradeWidgetPreferences(
-                    (int) $widgetInfo['widget_model_id'],
-                    $codeWidgets[$directory],
-                );
+                $this->configConnection->transactional(function () use ($codeWidgets, $directory, $widgetInfo): void {
+                    $this->upgradeWidgetConfiguration($codeWidgets[$directory]);
+                    $this->upgradeWidgetPreferences((int) $widgetInfo['widget_model_id'], $codeWidgets[$directory]);
+                });
             } catch (\Throwable $exception) {
-                $this->logger->error('Upgrading widget failed', ['directory' => $directory, 'exception' => $exception]);
+                $firstFailure ??= $exception;
                 $failures[] = sprintf('%s: %s', $directory, $exception->getMessage());
             }
         }
 
         if ($failures !== []) {
-            throw new \RuntimeException('The update of the widgets failed: ' . implode('; ', $failures));
+            throw new \RuntimeException('The update of the widgets failed: ' . implode('; ', $failures), 0, $firstFailure);
         }
     }
 

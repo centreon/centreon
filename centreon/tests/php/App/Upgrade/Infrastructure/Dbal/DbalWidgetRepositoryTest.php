@@ -38,11 +38,28 @@ final class DbalWidgetRepositoryTest extends TestCase
 
     private string $widgetsDir;
 
+    /** @var list<string> */
+    private array $transactions = [];
+
     private DbalWidgetRepository $repository;
 
     protected function setUp(): void
     {
         $this->configConnection = $this->createMock(Connection::class);
+        $this->configConnection
+            ->method('transactional')
+            ->willReturnCallback(function (\Closure $writes): mixed {
+                try {
+                    $result = $writes($this->configConnection);
+                } catch (\Throwable $exception) {
+                    $this->transactions[] = 'rollback';
+
+                    throw $exception;
+                }
+                $this->transactions[] = 'commit';
+
+                return $result;
+            });
         $this->filesystem = new Filesystem();
 
         $baseTmpDir = sys_get_temp_dir() . '/centreon-widget-test-' . uniqid();
@@ -151,23 +168,44 @@ final class DbalWidgetRepositoryTest extends TestCase
             self::fail('Expected the failed widget to be reported');
         } catch (\RuntimeException $exception) {
             self::assertSame('The update of the widgets failed: broken: Deadlock', $exception->getMessage());
+            self::assertSame('Deadlock', $exception->getPrevious()?->getMessage());
         }
 
         self::assertSame(['broken', 'engine-status'], array_column(array_filter($statements->getArrayCopy(), is_array(...)), 'directory'));
+        self::assertSame(['rollback', 'commit'], $this->transactions, 'Each widget is written in its own transaction');
+    }
+
+    public function testUpdateAllUpdatesAnExistingPreferenceInPlace(): void
+    {
+        $this->createWidgetConfigFile('engine-status', null, '<preferences><preference label="New title" name="title" defaultValue="" type="text"/></preferences>');
+        $statements = $this->fakeDatabase(
+            [['widget_model_id' => '1', 'directory' => 'engine-status', 'version' => '']],
+            existingParameters: [['parameter_id' => '7', 'parameter_code_name' => 'title']],
+        );
+
+        $this->repository->updateAll();
+
+        $queries = array_filter($statements->getArrayCopy(), is_string(...));
+        self::assertTrue($this->containsQuery($queries, 'UPDATE `widget_parameters`'));
+        self::assertContains('New title', array_column(array_filter($statements->getArrayCopy(), is_array(...)), 'parameter_name'));
+        self::assertFalse($this->containsQuery($queries, 'INSERT INTO `widget_parameters`'), 'Reinserting it would cascade-delete the saved values');
+        self::assertFalse($this->containsQuery($queries, 'DELETE FROM `widget_parameters`'), 'Reinserting it would cascade-delete the saved values');
     }
 
     /**
      * @param list<array{widget_model_id: string, directory: string, version: string}> $installedWidgets
+     * @param list<array{parameter_id: string, parameter_code_name: string}> $existingParameters
      *
      * @return \ArrayObject<int, string|array<string, mixed>> the statements run, each followed by its parameters
      */
-    private function fakeDatabase(array $installedWidgets, ?string $failingDirectory = null): \ArrayObject
+    private function fakeDatabase(array $installedWidgets, ?string $failingDirectory = null, array $existingParameters = []): \ArrayObject
     {
         $this->configConnection
             ->method('fetchAllAssociative')
             ->willReturnCallback(static fn (string $sql): array => match (true) {
                 str_contains($sql, 'FROM `widget_models`') => $installedWidgets,
                 str_contains($sql, 'FROM `widget_parameters_field_type`') => [['field_type_id' => '1', 'ft_typename' => 'text']],
+                str_contains($sql, 'FROM `widget_parameters` WHERE') => $existingParameters,
                 default => [],
             });
         $this->configConnection->method('fetchOne')->willReturn('1');
