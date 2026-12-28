@@ -89,12 +89,7 @@ try {
      * @var CentreonModuleService
      */
     $moduleService = Centreon\LegacyContainer::getInstance()[ServiceProvider::CENTREON_MODULE];
-    $widgets = $moduleService->getList(null, false, null, ['widget']);
-    foreach ($widgets['widget'] as $widget) {
-        if ($widget->isInternal()) {
-            $moduleService->install($widget->getId(), 'widget');
-        }
-    }
+    $moduleService->installInternalWidgets();
 } catch (Exception $e) {
     $return['msg'] = $e->getMessage();
     echo json_encode($return);

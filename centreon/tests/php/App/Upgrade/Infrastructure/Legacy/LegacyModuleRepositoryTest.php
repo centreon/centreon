@@ -23,12 +23,15 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
 use App\Upgrade\Domain\Model\MigrationSet;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Infrastructure\Doctrine\MigrationFactoryProvider;
 use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use App\Upgrade\Infrastructure\Legacy\LegacyModuleRepository;
 use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
+use CentreonModule\Infrastructure\Service\UpdatesFailedException;
 use CentreonModule\ServiceProvider;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
@@ -87,13 +90,17 @@ final class LegacyModuleRepositoryTest extends KernelTestCase
     {
         $cacheClearer = new RecordingLegacyCacheClearer();
         $moduleService = new FakeCentreonModuleService($cacheClearer);
-        $moduleService->failure = new \RuntimeException('Some updates failed. bam: upgrade.sql failed');
+        $moduleService->failure = new UpdatesFailedException(['bam' => 'upgrade.sql failed', '123' => 'conf.php unreadable']);
 
         try {
             $this->repository($moduleService, $cacheClearer)->updateAll();
             self::fail('The failure must reach the modules_update step');
-        } catch (\RuntimeException $exception) {
-            self::assertSame('Some updates failed. bam: upgrade.sql failed', $exception->getMessage());
+        } catch (ModuleUpdatesFailedException $exception) {
+            self::assertEquals(
+                [new ModuleUpdateFailure('bam', 'upgrade.sql failed'), new ModuleUpdateFailure('123', 'conf.php unreadable')],
+                $exception->failures->toArray(),
+            );
+            self::assertInstanceOf(UpdatesFailedException::class, $exception->getPrevious());
         }
 
         self::assertSame([], $cacheClearer->commands);
