@@ -165,6 +165,9 @@ tags:
   -
     name: ServiceGroup
     description: "Resource 'ServiceGroup' operations."
+  -
+    name: AgentConfiguration
+    description: "Resource 'AgentConfiguration' operations."
 security:
   -
     Token: []
@@ -7692,6 +7695,354 @@ paths:
           name: id
           in: path
           description: 'ServiceGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  /api/configuration/agent-configurations:
+    get:
+      operationId: api_configurationagent-configurations_get_collection
+      tags:
+        - AgentConfiguration
+      responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list agent configurations'
+        '200':
+          description: 'AgentConfiguration collection'
+          content:
+            application/ld+json:
+              schema:
+                type: object
+                description: 'AgentConfiguration.AgentConfigurationCollectionOutput.jsonld collection.'
+                allOf:
+                  - { $ref: '#/components/schemas/HydraCollectionBaseSchema' }
+                  - { type: object, required: [member], properties: { member: { type: array, items: { $ref: '#/components/schemas/AgentConfiguration.AgentConfigurationCollectionOutput.jsonld' } } } }
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentConfiguration.AgentConfigurationCollectionOutput'
+      summary: 'List agent configurations'
+      description: 'Only the configurations whose pollers are all accessible to the user.'
+      parameters:
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Keeps the configurations whose name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'type[]'
+          in: query
+          description: 'Keeps the configurations of one of these types'
+          required: false
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - telegraf
+                - centreon-agent
+          style: form
+          explode: true
+        -
+          name: 'poller_id[]'
+          in: query
+          description: 'Keeps the configurations linked to one of these pollers'
+          required: false
+          deprecated: false
+          schema:
+            type: array
+            items:
+              type: integer
+          style: form
+          explode: true
+        -
+          name: 'sort[name]'
+          in: query
+          description: 'Sort by name (default: name ascending)'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[type]'
+          in: query
+          description: 'Sort by type'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: page
+          in: query
+          description: 'The collection page number'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          style: form
+          explode: true
+        -
+          name: itemsPerPage
+          in: query
+          description: 'The number of items per page. Values above 100 are capped to 100. Defaults to the "Limit per page" platform setting, or to 30 when it is not set or invalid.'
+          required: false
+          deprecated: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          style: form
+          explode: true
+    post:
+      operationId: api_configurationagent-configurations_post
+      tags:
+        - AgentConfiguration
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create agent configurations, or it is linked to the central server of a Cloud platform'
+        '409':
+          description: 'An agent configuration took this name while the request was processed'
+        '422':
+          description: 'Invalid value, a name or a poller already used, or a reference that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'AgentConfiguration resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AgentConfiguration.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConfiguration'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create an agent configuration'
+      description: 'The engine of the pollers is set to load the module receiving the data of the agents.'
+      parameters: []
+      requestBody:
+        description: 'The new AgentConfiguration resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/AgentConfiguration.CreateAgentConfigurationInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentConfiguration.CreateAgentConfigurationInput'
+        required: true
+  '/api/configuration/agent-configurations/{id}':
+    get:
+      operationId: api_configurationagent-configurations_id_get
+      tags:
+        - AgentConfiguration
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view agent configurations'
+        '404':
+          description: 'Agent configuration not found'
+        '200':
+          description: 'AgentConfiguration resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AgentConfiguration.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConfiguration'
+      summary: 'Get an agent configuration'
+      description: 'Get an agent configuration'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AgentConfiguration identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+    put:
+      operationId: api_configurationagent-configurations_id_put
+      tags:
+        - AgentConfiguration
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update agent configurations, or it is linked to the central server of a Cloud platform'
+        '404':
+          description: 'Agent configuration not found'
+        '409':
+          description: 'Another agent configuration already uses this name'
+        '422':
+          description: 'Invalid value, another type, a poller already used, or a reference that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '200':
+          description: 'AgentConfiguration resource updated'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AgentConfiguration.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConfiguration'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Replace an agent configuration'
+      description: 'Replace an agent configuration'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AgentConfiguration identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated AgentConfiguration resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/AgentConfiguration.UpdateAgentConfigurationInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentConfiguration.UpdateAgentConfigurationInput'
+        required: true
+    delete:
+      operationId: api_configurationagent-configurations_id_delete
+      tags:
+        - AgentConfiguration
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to delete agent configurations, or it is linked to the central server of a Cloud platform'
+        '404':
+          description: 'Agent configuration not found'
+        '204':
+          description: 'AgentConfiguration resource deleted'
+      summary: 'Delete an agent configuration'
+      description: 'Delete an agent configuration'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AgentConfiguration identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  '/api/configuration/agent-configurations/{id}/pollers/{pollerId}':
+    delete:
+      operationId: api_configurationagent-configurations_idpollers_pollerId_delete
+      tags:
+        - AgentConfiguration
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update agent configurations, or it is linked to the central server of a Cloud platform'
+        '404':
+          description: 'Agent configuration not found, or not linked to this poller'
+        '409':
+          description: 'The last poller of an agent configuration cannot be removed'
+        '204':
+          description: 'AgentConfiguration resource deleted'
+      summary: 'Remove a poller from an agent configuration'
+      description: 'Remove a poller from an agent configuration'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'AgentConfiguration identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+        -
+          name: pollerId
+          in: path
+          description: 'AgentPollerOutput identifier'
           required: true
           deprecated: false
           schema:
@@ -17896,4 +18247,529 @@ components:
           exclusiveMinimum: 0
           type:
             - integer
+            - 'null'
+    AgentConfiguration:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+            - telegraf
+            - centreon-agent
+        connection_mode:
+          type: string
+          enum:
+            - secure
+            - no-tls
+            - insecure
+        pollers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentPollerOutput'
+        telegraf:
+          description: 'The parameters of a Telegraf agent, absent for another type.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/TelegrafConfigurationOutput'
+            -
+              type: 'null'
+        centreon_agent:
+          description: 'The parameters of a Centreon Monitoring Agent, absent for another type.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/CentreonAgentConfigurationOutput'
+            -
+              type: 'null'
+    AgentConfiguration.AgentConfigurationCollectionOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+            - telegraf
+            - centreon-agent
+        is_agent_initiated:
+          description: 'Whether the agents connect to the poller.'
+          type: boolean
+        pollers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentPollerOutput'
+    AgentConfiguration.AgentConfigurationCollectionOutput.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            type:
+              type: string
+              enum:
+                - telegraf
+                - centreon-agent
+            is_agent_initiated:
+              description: 'Whether the agents connect to the poller.'
+              type: boolean
+            pollers:
+              type: array
+              items:
+                $ref: '#/components/schemas/AgentPollerOutput.jsonld'
+    AgentConfiguration.CreateAgentConfigurationInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 255
+          description: 'Trimmed. Unique among agent configurations, case-insensitively.'
+          type:
+            - string
+            - 'null'
+        connection_mode:
+          type: string
+          enum:
+            - secure
+            - no-tls
+            - insecure
+        poller_ids:
+          minItems: 1
+          description: 'A poller belongs to one agent configuration at most.'
+          type: array
+          items:
+            type: integer
+        telegraf:
+          description: 'The parameters of a Telegraf agent.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/TelegrafConfigurationInput'
+            -
+              type: 'null'
+        centreon_agent:
+          description: 'The parameters of a Centreon Monitoring Agent.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/CentreonAgentConfigurationInput'
+            -
+              type: 'null'
+    AgentConfiguration.UpdateAgentConfigurationInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          maxLength: 255
+          description: 'Trimmed. Unique among agent configurations, case-insensitively.'
+          type:
+            - string
+            - 'null'
+        connection_mode:
+          type: string
+          enum:
+            - secure
+            - no-tls
+            - insecure
+        poller_ids:
+          minItems: 1
+          description: 'A poller belongs to one agent configuration at most.'
+          type: array
+          items:
+            type: integer
+        telegraf:
+          description: 'The parameters of a Telegraf agent.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/TelegrafConfigurationInput'
+            -
+              type: 'null'
+        centreon_agent:
+          description: 'The parameters of a Centreon Monitoring Agent.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/CentreonAgentConfigurationInput'
+            -
+              type: 'null'
+    AgentConfiguration.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            type:
+              type: string
+              enum:
+                - telegraf
+                - centreon-agent
+            connection_mode:
+              type: string
+              enum:
+                - secure
+                - no-tls
+                - insecure
+            pollers:
+              type: array
+              items:
+                $ref: '#/components/schemas/AgentPollerOutput.jsonld'
+            telegraf:
+              description: 'The parameters of a Telegraf agent, absent for another type.'
+              anyOf:
+                -
+                  $ref: '#/components/schemas/TelegrafConfigurationOutput.jsonld'
+                -
+                  type: 'null'
+            centreon_agent:
+              description: 'The parameters of a Centreon Monitoring Agent, absent for another type.'
+              anyOf:
+                -
+                  $ref: '#/components/schemas/CentreonAgentConfigurationOutput.jsonld'
+                -
+                  type: 'null'
+    AgentHostInput:
+      type: object
+      required:
+        - id
+        - address
+        - port
+        - token
+      properties:
+        id:
+          minimum: 0
+          exclusiveMinimum: 0
+          type:
+            - integer
+            - 'null'
+        address:
+          type:
+            - string
+            - 'null'
+        port:
+          minimum: 1
+          maximum: 65535
+          type:
+            - integer
+            - 'null'
+        token:
+          anyOf:
+            -
+              $ref: '#/components/schemas/AgentTokenInput'
+            -
+              type: 'null'
+        poller_ca_certificate:
+          type:
+            - string
+            - 'null'
+        poller_ca_name:
+          maxLength: 255
+          type:
+            - string
+            - 'null'
+    AgentHostOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: 'null once the host is deleted'
+          type:
+            - string
+            - 'null'
+        address:
+          type: string
+        port:
+          type: integer
+        token:
+          anyOf:
+            -
+              $ref: '#/components/schemas/AgentTokenOutput'
+            -
+              type: 'null'
+        poller_ca_certificate:
+          type:
+            - string
+            - 'null'
+        poller_ca_name:
+          type:
+            - string
+            - 'null'
+    AgentHostOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          description: 'null once the host is deleted'
+          type:
+            - string
+            - 'null'
+        address:
+          type: string
+        port:
+          type: integer
+        token:
+          anyOf:
+            -
+              $ref: '#/components/schemas/AgentTokenOutput.jsonld'
+            -
+              type: 'null'
+        poller_ca_certificate:
+          type:
+            - string
+            - 'null'
+        poller_ca_name:
+          type:
+            - string
+            - 'null'
+    AgentPollerOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_central:
+          description: 'Whether it is the central server.'
+          type: boolean
+    AgentPollerOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_central:
+          description: 'Whether it is the central server.'
+          type: boolean
+    AgentTokenInput:
+      type: object
+      required:
+        - name
+        - creator_id
+      properties:
+        name:
+          type:
+            - string
+            - 'null'
+        creator_id:
+          minimum: 0
+          exclusiveMinimum: 0
+          description: 'The user who created the token.'
+          type:
+            - integer
+            - 'null'
+    AgentTokenOutput:
+      type: object
+      properties:
+        name:
+          type: string
+        creator_id:
+          type: integer
+    AgentTokenOutput.jsonld:
+      type: object
+      properties:
+        name:
+          type: string
+        creator_id:
+          type: integer
+    CentreonAgentConfigurationInput:
+      type: object
+      properties:
+        agent_initiated:
+          description: 'The agent connects to the poller.'
+          type: boolean
+        poller_initiated:
+          description: 'The poller connects to the agent.'
+          type: boolean
+        port:
+          minimum: 1
+          maximum: 65535
+          description: 'Mandatory when the agent connects to the poller.'
+          type:
+            - integer
+            - 'null'
+        otel_public_certificate:
+          type:
+            - string
+            - 'null'
+        otel_ca_certificate:
+          type:
+            - string
+            - 'null'
+        otel_private_key:
+          type:
+            - string
+            - 'null'
+        tokens:
+          description: 'Mandatory when the agent connects to the poller.'
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentTokenInput'
+        create_host_auto:
+          description: 'Creates the host of an agent the first time it connects.'
+          type: boolean
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentHostInput'
+    CentreonAgentConfigurationOutput:
+      type: object
+      properties:
+        agent_initiated:
+          type: boolean
+        poller_initiated:
+          type: boolean
+        port:
+          type:
+            - integer
+            - 'null'
+        otel_public_certificate:
+          type:
+            - string
+            - 'null'
+        otel_ca_certificate:
+          type:
+            - string
+            - 'null'
+        otel_private_key:
+          type:
+            - string
+            - 'null'
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentTokenOutput'
+        create_host_auto:
+          type: boolean
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentHostOutput'
+    CentreonAgentConfigurationOutput.jsonld:
+      type: object
+      properties:
+        agent_initiated:
+          type: boolean
+        poller_initiated:
+          type: boolean
+        port:
+          type:
+            - integer
+            - 'null'
+        otel_public_certificate:
+          type:
+            - string
+            - 'null'
+        otel_ca_certificate:
+          type:
+            - string
+            - 'null'
+        otel_private_key:
+          type:
+            - string
+            - 'null'
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentTokenOutput.jsonld'
+        create_host_auto:
+          type: boolean
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentHostOutput.jsonld'
+    TelegrafConfigurationInput:
+      type: object
+      required:
+        - conf_server_port
+      properties:
+        conf_server_port:
+          minimum: 1
+          maximum: 65535
+          type:
+            - integer
+            - 'null'
+        conf_certificate:
+          type:
+            - string
+            - 'null'
+        conf_private_key:
+          type:
+            - string
+            - 'null'
+        otel_public_certificate:
+          type:
+            - string
+            - 'null'
+        otel_ca_certificate:
+          type:
+            - string
+            - 'null'
+        otel_private_key:
+          type:
+            - string
+            - 'null'
+    TelegrafConfigurationOutput:
+      type: object
+      properties:
+        conf_server_port:
+          type: integer
+        conf_certificate:
+          type:
+            - string
+            - 'null'
+        conf_private_key:
+          type:
+            - string
+            - 'null'
+        otel_public_certificate:
+          type:
+            - string
+            - 'null'
+        otel_ca_certificate:
+          type:
+            - string
+            - 'null'
+        otel_private_key:
+          type:
+            - string
+            - 'null'
+    TelegrafConfigurationOutput.jsonld:
+      type: object
+      properties:
+        conf_server_port:
+          type: integer
+        conf_certificate:
+          type:
+            - string
+            - 'null'
+        conf_private_key:
+          type:
+            - string
+            - 'null'
+        otel_public_certificate:
+          type:
+            - string
+            - 'null'
+        otel_ca_certificate:
+          type:
+            - string
+            - 'null'
+        otel_private_key:
+          type:
+            - string
             - 'null'

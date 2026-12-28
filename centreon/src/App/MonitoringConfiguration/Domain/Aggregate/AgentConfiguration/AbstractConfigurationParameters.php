@@ -23,6 +23,9 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Aggregate\AgentConfiguration;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\MonitoringConfiguration\Domain\Model\AgentConfiguration\AgentTokenReference;
+use App\Shared\Domain\Collection;
 use Webmozart\Assert\Assert;
 
 abstract class AbstractConfigurationParameters
@@ -49,6 +52,48 @@ abstract class AbstractConfigurationParameters
 
     abstract public function getBrokerDirective(): ?string;
 
+    abstract public function type(): AgentConfigurationTypeEnum;
+
+    /**
+     * The path as it is stored, null when there is none.
+     *
+     * @param string $field name of the configuration parameter, used as a label in validation error messages
+     *
+     * @throws \InvalidArgumentException when a certificate or a key cannot be read from there
+     */
+    public static function normalizeCertificatePath(?string $path, string $field): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+
+        self::assertPathSecurity($path, $field);
+        $normalizedPath = self::prependPrefix($path);
+        Assert::maxLength($normalizedPath, self::MAX_LENGTH, $field);
+
+        return $normalizedPath;
+    }
+
+    /**
+     * The hosts the poller connects to.
+     *
+     * @return Collection<HostId>
+     */
+    public function hostIds(): Collection
+    {
+        return new Collection([], HostId::class);
+    }
+
+    /**
+     * Every token the configuration refers to, once each.
+     *
+     * @return Collection<AgentTokenReference>
+     */
+    public function tokens(): Collection
+    {
+        return new Collection([], AgentTokenReference::class);
+    }
+
     /**
      * Reads $this->parameters[$key], validates it as a certificate path and writes the normalised value back.
      *
@@ -70,18 +115,10 @@ abstract class AbstractConfigurationParameters
      */
     protected function validateCertificatePath(?string $path, string $field): ?string
     {
-        if ($path === null || $path === '') {
-            return null;
-        }
-
-        $this->assertPathSecurity($path, $field);
-        $normalizedPath = $this->prependPrefix($path);
-        Assert::maxLength($normalizedPath, self::MAX_LENGTH, $field);
-
-        return $normalizedPath;
+        return self::normalizeCertificatePath($path, $field);
     }
 
-    protected function prependPrefix(string $path): string
+    private static function prependPrefix(string $path): string
     {
         if (str_starts_with($path, '/')) {
             return $path;
@@ -95,7 +132,7 @@ abstract class AbstractConfigurationParameters
      *                      used as a label in validation error messages.
      * @throws \InvalidArgumentException
      */
-    protected function assertPathSecurity(string $path, string $field): void
+    private static function assertPathSecurity(string $path, string $field): void
     {
         // Reject relative path patterns
         Assert::false(
@@ -115,7 +152,7 @@ abstract class AbstractConfigurationParameters
         );
 
         // Reject forbidden directories
-        foreach (static::FORBIDDEN_DIRECTORIES as $forbiddenDirectory) {
+        foreach (self::FORBIDDEN_DIRECTORIES as $forbiddenDirectory) {
             Assert::false(
                 str_starts_with($path, $forbiddenDirectory . '/') || $path === $forbiddenDirectory,
                 sprintf('[%s] The path "%s" cannot be in directory %s', $field, $path, $forbiddenDirectory)

@@ -107,6 +107,8 @@ final readonly class CredentialTransformer implements TransformerInterface
     private const LEGACY_ROLE_MAP = [
         // pollers
         'create_edit_poller_cfg' => PollerPermissionEnum::CanCreateEdit->value,
+        // tokens
+        'manage_tokens' => AgentConfigurationPermissionEnum::CanUseEveryToken->value,
         // commands
         'see_check_commands' => CommandPermissionEnum::CanReadChecks->value,
         'manage_check_commands' => CommandPermissionEnum::CanReadAndWriteChecks->value,

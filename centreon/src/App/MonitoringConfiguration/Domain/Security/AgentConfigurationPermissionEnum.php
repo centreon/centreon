@@ -26,4 +26,10 @@ namespace App\MonitoringConfiguration\Domain\Security;
 enum AgentConfigurationPermissionEnum: string
 {
     case CanReadAndWrite = 'installation_command_read_write';
+
+    // On a Cloud platform, an agent linked to the central server is left to the administrators.
+    case CanManageCentral = 'can_manage_central_agent_configuration';
+
+    // Otherwise a user only refers to the tokens they created.
+    case CanUseEveryToken = 'can_use_every_agent_token';
 }

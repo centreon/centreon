@@ -125,6 +125,10 @@ final class PollerCreatedEngineConfigurationTest extends KernelTestCase
                 {
                     throw new \RuntimeException('Simulated engine configuration failure');
                 }
+
+                public function addMissingBrokerModule(string $module, Collection $pollerIds): void
+                {
+                }
             },
         );
 

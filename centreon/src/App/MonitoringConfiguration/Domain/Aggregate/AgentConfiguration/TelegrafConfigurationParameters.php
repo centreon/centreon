@@ -57,4 +57,9 @@ class TelegrafConfigurationParameters extends AbstractConfigurationParameters
     {
         return self::BROKER_DIRECTIVE;
     }
+
+    public function type(): AgentConfigurationTypeEnum
+    {
+        return AgentConfigurationTypeEnum::TELEGRAF;
+    }
 }

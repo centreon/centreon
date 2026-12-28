@@ -25,7 +25,9 @@ namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\EngineConfiguration;
 use App\MonitoringConfiguration\Domain\Aggregate\EngineConfiguration\EngineConfigurationId;
+use App\MonitoringConfiguration\Domain\Exception\EngineConfigurationNotFoundException;
 use App\MonitoringConfiguration\Domain\Repository\EngineConfigurationRepository;
+use App\Shared\Domain\Collection;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -45,6 +47,38 @@ final readonly class DbalEngineConfigurationRepository extends DbalRepository im
             $this->insertCfgNagiosLogger($engineConfiguration);
             $this->insertCfgNagiosBrokerModule($engineConfiguration);
         });
+    }
+
+    public function addMissingBrokerModule(string $module, Collection $pollerIds): void
+    {
+        foreach ($pollerIds as $pollerId) {
+            /** @var array{nagios_id: int, is_loaded: int}|false $row */
+            $row = $this->connection->fetchAssociative(
+                <<<'SQL'
+                    SELECT cn.nagios_id, EXISTS (
+                        SELECT 1
+                        FROM cfg_nagios_broker_module cnbm
+                        INNER JOIN cfg_nagios loading ON loading.nagios_id = cnbm.cfg_nagios_id
+                        WHERE loading.nagios_server_id = cn.nagios_server_id AND cnbm.broker_module = :module
+                    ) AS is_loaded
+                    FROM cfg_nagios cn
+                    WHERE cn.nagios_server_id = :poller_id
+                    ORDER BY cn.nagios_id
+                    LIMIT 1
+                    SQL,
+                ['module' => $module, 'poller_id' => $pollerId->value],
+            );
+            if ($row === false) {
+                throw EngineConfigurationNotFoundException::forPoller($pollerId);
+            }
+
+            if (! (bool) $row['is_loaded']) {
+                $this->connection->insert('cfg_nagios_broker_module', [
+                    'cfg_nagios_id' => $row['nagios_id'],
+                    'broker_module' => $module,
+                ]);
+            }
+        }
     }
 
     private function insertCfgNagios(EngineConfiguration $cfg): void
