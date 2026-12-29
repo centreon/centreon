@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Centreon web\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-17 10:34+0000\n"
+"PO-Revision-Date: 2026-12-30 09:55+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-help-26-10/es/>\n"
 "Language: es_ES\n"
@@ -15,7 +15,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.1\n"
+"X-Generator: Weblate 2026.12.2\n"
 
 #: centreon/www/include/configuration/configObject/host/help.php
 msgid "A host or host template inherits properties from its templates, unless the properties are defined directly on the host or host template itself. A host or host template can inherit from multiple templates. The properties of the first template in the list prevail over the properties of the second one, and so on."
@@ -3167,15 +3167,7 @@ msgstr ""
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "This option determines whether or not Monitoring Engine will try and detect hosts and services that are \"flapping\". Flapping occurs when a host or service changes between states too frequently, resulting in a barrage of notifications being sent out. When Monitoring Engine detects that a host or service is flapping, it will temporarily suppress notifications for that host/service until it stops flapping. Flap detection is very experimental at this point, so use this feature with caution! More information on how flap detection and handling works can be found here. Note: If you have state retention enabled, Monitoring Engine will ignore this setting when it (re)starts and use the last known setting for this option (as stored in the state retention file), unless you disable the use_retained_program_state option. This option is disabled by default."
-msgstr ""
-"Esta opción determina si el motor de monitoreo intentará detectar hosts y servicios que están \"tambaleándose\". \n"
-"La oscilación es cuando un host o servicio cambia de estado con demasiada frecuencia, lo que provoca una gran cantidad de notificaciones enviadas. \n"
-"Cuando el motor de administración detecta que un host o servicio se está tambaleando, elimina temporalmente las notificaciones de ese host / servicio hasta que deja de escanear. \n"
-"La detección de oscilaciones es muy experimental en este punto, ¡así que use esta función con cuidado! \n"
-"Para obtener más información sobre la detección de swing y las acciones, consulte la documentación del motor de supervisión. \n"
-"Nota: Si la retención de estado está activa, el motor de administración ignorará este parámetro al (re) iniciar y usará su último valor conocido para esta opción (tal como está almacenado en el archivo de retención de estado). \n"
-"a menos que deshabilite la opción use_retained_program_state. \n"
-"Esta opción está deshabilitada por defecto."
+msgstr "Esta opción determina si el motor de monitoreo intentará detectar hosts y servicios que están \"fluctuando\". La fluctuación es cuando un host o servicio cambia de estado con demasiada frecuencia, lo que provoca una gran cantidad de notificaciones enviadas. Cuando el motor de administración detecta que un host o servicio está fluctuando, elimina temporalmente las notificaciones de ese host/servicio hasta que deja de fluctuar. La detección de fluctuaciones es muy experimental en este punto, ¡así que use esta función con cuidado! Para obtener más información sobre la detección de fluctuación y las acciones, consulte la documentación del motor de supervisión. Nota: Si la retención de estado está activa, el motor de administración ignorará este parámetro al (re) iniciar y usará su último valor conocido para esta opción (tal como está almacenado en el archivo de retención de estado) a menos que deshabilite la opción use_retained_program_state. Esta opción está deshabilitada por defecto."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "This option determines whether or not Monitoring Engine will use soft state information when checking host and service dependencies. Normally Monitoring Engine will only use the latest hard host or service state when checking dependencies. If you want it to use the latest state (regardless of whether its a soft or hard state type), enable this option."
@@ -3236,21 +3228,15 @@ msgstr ""
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "This option is used to set the high threshold for detection of host flapping. For more information read the Monitoring Engine section about flapping."
-msgstr ""
-"Esta opción le permite especificar el umbral superior para detectar la oscilación de un host. \n"
-"Para obtener más información, lea la sección Gestión de la oscilación de la documentación del motor de supervisión."
+msgstr "Esta opción le permite especificar el umbral superior para detectar la fluctuación de un host. Para obtener más información, lea la sección de fluctuación de la documentación del motor de supervisión."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "This option is used to set the high threshold for detection of service flapping. For more information read the Monitoring Engine section about flapping."
-msgstr ""
-"Esta opción le permite especificar el umbral superior para detectar la oscilación de un servicio. \n"
-"Para obtener más información, lea la sección Gestión de la oscilación de la documentación del motor de supervisión."
+msgstr "Esta opción le permite especificar el umbral superior para detectar la fluctuación de un servicio. Para obtener más información, lea la sección de fluctuación en la documentación del motor de supervisión."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "This option is used to set the low threshold for detection of host flapping. For more information read the Monitoring Engine section about flapping."
-msgstr ""
-"Esta opción le permite especificar el umbral inferior para detectar la oscilación de un host. \n"
-"Para obtener más información, lea la sección Gestión de la oscilación de la documentación del motor de supervisión."
+msgstr "Esta opción le permite especificar el umbral inferior para detectar la fluctuación de un host. Para obtener más información, lea la sección de fluctuación en la documentación del motor de supervisión."
 
 #: centreon/www/include/configuration/configNagios/help.php
 msgid "This option is used to set the low threshold for detection of service flapping. For more information read the Monitoring Engine section about flapping."
