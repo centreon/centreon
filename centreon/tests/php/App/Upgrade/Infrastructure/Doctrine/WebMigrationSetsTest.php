@@ -32,6 +32,7 @@ use App\Upgrade\Infrastructure\Doctrine\MigrationRunner;
 use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Filesystem\Filesystem;
@@ -152,6 +153,7 @@ final class WebMigrationSetsTest extends TestCase
             self::fail('Expected the duplicate key to fail the migration');
         } catch (MigrationFailedException $exception) {
             self::assertSame(\RealtimeFailure\Migrations\Version20260101000002::class, $exception->version);
+            self::assertInstanceOf(UniqueConstraintViolationException::class, $exception->getPrevious());
         }
 
         self::assertSame([], $this->realtime->fetchFirstColumn('SELECT id FROM fx_module_realtime_failure'));
