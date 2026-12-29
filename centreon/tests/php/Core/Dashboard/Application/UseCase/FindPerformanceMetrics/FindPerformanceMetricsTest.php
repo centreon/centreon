@@ -95,7 +95,7 @@ it('should present a FindPerformanceMetricsResponse when metrics are found', fun
             'Centreon-Server',
             3,
             [
-                new PerformanceMetric(1, 'pl', '%', 400.3, null, null, null, null, null, null),
+                new PerformanceMetric(1, 'pl', '%', 400.3, null, null, null, 12.5, 0, 100),
                 new PerformanceMetric(2, 'rta', 'ms', 20, 50, null, null, null, null, null),
                 new PerformanceMetric(3, 'rtmax', 'ms', null, null, null, null, null, null, null),
                 new PerformanceMetric(4, 'rtmin', 'ms', null, null, null, null, null, null, null),
@@ -143,6 +143,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found', fun
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => 12.5,
+                    'min' => 0.0,
+                    'max' => 100.0,
                 ],
                 [
                     'id' => 2,
@@ -152,6 +155,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found', fun
                     'critical_high_threshold' => 50.0,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
                 [
                     'id' => 3,
@@ -161,6 +167,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found', fun
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
                 [
                     'id' => 4,
@@ -170,6 +179,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found', fun
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
             ]
         )
@@ -188,6 +200,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found', fun
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
                 [
                     'id' => 6,
@@ -197,6 +212,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found', fun
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
             ]
         );
@@ -219,7 +237,7 @@ it('should present a FindPerformanceMetricsResponse when metrics are found as no
             'Centreon-Server',
             3,
             [
-                new PerformanceMetric(1, 'pl', '%', 400.3, null, null, null, null, null, null),
+                new PerformanceMetric(1, 'pl', '%', 400.3, null, null, null, 12.5, 0, 100),
                 new PerformanceMetric(2, 'rta', 'ms', 20, 50, null, null, null, null, null),
                 new PerformanceMetric(3, 'rtmax', 'ms', null, null, null, null, null, null, null),
                 new PerformanceMetric(4, 'rtmin', 'ms', null, null, null, null, null, null, null),
@@ -267,6 +285,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found as no
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => 12.5,
+                    'min' => 0.0,
+                    'max' => 100.0,
                 ],
                 [
                     'id' => 2,
@@ -276,6 +297,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found as no
                     'critical_high_threshold' => 50.0,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
                 [
                     'id' => 3,
@@ -285,6 +309,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found as no
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
                 [
                     'id' => 4,
@@ -294,6 +321,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found as no
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
             ]
         )
@@ -312,6 +342,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found as no
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
                 [
                     'id' => 6,
@@ -321,6 +354,9 @@ it('should present a FindPerformanceMetricsResponse when metrics are found as no
                     'critical_high_threshold' => null,
                     'warning_low_threshold' => null,
                     'critical_low_threshold' => null,
+                    'current_value' => null,
+                    'min' => null,
+                    'max' => null,
                 ],
             ]
         );
