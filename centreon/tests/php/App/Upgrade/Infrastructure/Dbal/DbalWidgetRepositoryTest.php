@@ -175,6 +175,30 @@ final class DbalWidgetRepositoryTest extends TestCase
         self::assertSame(['rollback', 'commit'], $this->transactions, 'Each widget is written in its own transaction');
     }
 
+    public function testUpdateAllRollsBackAWidgetConfigurationWhenItsPreferencesFail(): void
+    {
+        $preferences = '<preferences><preference label="Title" name="title" defaultValue="" type="text"/></preferences>';
+        $this->createWidgetConfigFile('broken', null, $preferences);
+        $this->createWidgetConfigFile('engine-status', null, $preferences);
+        $statements = $this->fakeDatabase(
+            [
+                ['widget_model_id' => '1', 'directory' => 'broken', 'version' => ''],
+                ['widget_model_id' => '2', 'directory' => 'engine-status', 'version' => ''],
+            ],
+            failingPreferencesOf: 1,
+        );
+
+        try {
+            $this->repository->updateAll();
+            self::fail('Expected the failed widget to be reported');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('The update of the widgets failed: broken: Deadlock', $exception->getMessage());
+        }
+
+        self::assertContains('broken', array_column(array_filter($statements->getArrayCopy(), is_array(...)), 'directory'), 'Its configuration was written first');
+        self::assertSame(['rollback', 'commit'], $this->transactions, 'The configuration and the preferences of a widget roll back together');
+    }
+
     public function testUpdateAllUpdatesAnExistingPreferenceInPlace(): void
     {
         $this->createWidgetConfigFile('engine-status', null, '<preferences><preference label="New title" name="title" defaultValue="" type="text"/></preferences>');
@@ -195,10 +219,11 @@ final class DbalWidgetRepositoryTest extends TestCase
     /**
      * @param list<array{widget_model_id: string, directory: string, version: string}> $installedWidgets
      * @param list<array{parameter_id: string, parameter_code_name: string}> $existingParameters
+     * @param int|null $failingPreferencesOf the widget model whose preference insert fails
      *
      * @return \ArrayObject<int, string|array<string, mixed>> the statements run, each followed by its parameters
      */
-    private function fakeDatabase(array $installedWidgets, ?string $failingDirectory = null, array $existingParameters = []): \ArrayObject
+    private function fakeDatabase(array $installedWidgets, ?string $failingDirectory = null, array $existingParameters = [], ?int $failingPreferencesOf = null): \ArrayObject
     {
         $this->configConnection
             ->method('fetchAllAssociative')
@@ -213,10 +238,13 @@ final class DbalWidgetRepositoryTest extends TestCase
         $statements = new \ArrayObject();
         $this->configConnection
             ->method('executeStatement')
-            ->willReturnCallback(static function (string $sql, array $params = []) use ($statements, $failingDirectory): int {
+            ->willReturnCallback(static function (string $sql, array $params = []) use ($statements, $failingDirectory, $failingPreferencesOf): int {
                 $statements->append($sql);
                 $statements->append($params);
                 if ($failingDirectory !== null && ($params['directory'] ?? null) === $failingDirectory) {
+                    throw new \RuntimeException('Deadlock');
+                }
+                if ($failingPreferencesOf !== null && str_contains($sql, 'INSERT INTO `widget_parameters`') && ($params['widget_model_id'] ?? null) === $failingPreferencesOf) {
                     throw new \RuntimeException('Deadlock');
                 }
 

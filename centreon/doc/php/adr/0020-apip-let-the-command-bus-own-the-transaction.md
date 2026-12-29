@@ -37,6 +37,7 @@ Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **o
 - The rule is enforced in review. An existing repository that manages its own transaction is handled by who calls it:
   - reached only through `command.bus`, its transaction is redundant and only opens a savepoint (`DbalCommandRepository`, `DbalBrokerConfigurationRepository`, `DbalEngineConfigurationRepository`): it is migrated when touched;
   - called outside the bus, its transaction is the only thing keeping its writes atomic and stays (`DbalTokenRepository::update`, called from `TokenAuthenticator` and `OpenIdIdp`).
+  - reached through a `NonTransactionalCommand`, no transaction surrounds it either, so its own stays (`DbalWidgetRepository::updateAll`, one per widget, from `UpdatePlatformCommand`).
 
 ## When to Amend
 
