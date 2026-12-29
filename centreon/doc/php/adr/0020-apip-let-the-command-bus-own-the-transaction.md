@@ -21,7 +21,7 @@ Settled in [#12302](https://github.com/centreon/centreon/pull/12302).
 
 ## Decision
 
-A command handler **does not manage transactions**. It writes through its repositories and lets the result stand or throw; the `command.bus` middleware opens, commits and rolls back the surrounding transaction. Do **not** call `beginTransaction()`, `commit()`, `rollBack()` or `transactional()` from a `src/App` handler, or from a repository reached through `command.bus`, and do not inject the connection to do so. A repository lets an infrastructure failure propagate: it may translate a DBAL exception into a domain exception, keeping it as `previous`, but never catches it to return a fallback. Code outside `src/App` is not dispatched through `command.bus` and is out of scope of this ADR.
+A command handler **does not manage transactions**. It writes through its repositories and lets the result stand or throw; the `command.bus` middleware opens, commits and rolls back the surrounding transaction. Do **not** call `beginTransaction()`, `commit()`, `rollBack()` or `transactional()` from a `src/App` handler, or from a repository reached through `command.bus` inside its transaction, and do not inject the connection to do so. A repository lets an infrastructure failure propagate: it may translate a DBAL exception into a domain exception, keeping it as `previous`, but never catches it to return a fallback. Code outside `src/App` is not dispatched through `command.bus` and is out of scope of this ADR.
 
 An event handler delivered after the commit (`DeliveredAfterCommitInterface`) runs outside any transaction: when it must write to the database, it dispatches a command through `command.bus`, which owns that write's transaction, as `DeployHostServicesEventHandler` does.
 
@@ -36,8 +36,8 @@ Mark a command with `App\Shared\Application\Command\NonTransactionalCommand` **o
 - This complements [ADR-0014](0014-apip-one-aggregate-per-command.md): one command changes one aggregate in one transaction.
 - The rule is enforced in review. An existing repository that manages its own transaction is handled by who calls it:
   - reached only through `command.bus`, its transaction is redundant and only opens a savepoint (`DbalCommandRepository`, `DbalBrokerConfigurationRepository`, `DbalEngineConfigurationRepository`): it is migrated when touched;
-  - called outside the bus, its transaction is the only thing keeping its writes atomic and stays (`DbalTokenRepository::update`, called from `TokenAuthenticator` and `OpenIdIdp`).
-  - reached through a `NonTransactionalCommand`, no transaction surrounds it either, so its own stays (`DbalWidgetRepository::updateAll`, one per widget, from `UpdatePlatformCommand`).
+  - called outside the bus, its transaction is the only thing keeping its writes atomic and stays (`DbalTokenRepository::update`, called from `TokenAuthenticator` and `OpenIdIdp`);
+  - reached through a `NonTransactionalCommand`, no transaction surrounds it either: when its writes must be atomic, it opens its own (`DbalWidgetRepository::updateAll`, one per widget, from `UpdatePlatformCommand`).
 
 ## When to Amend
 

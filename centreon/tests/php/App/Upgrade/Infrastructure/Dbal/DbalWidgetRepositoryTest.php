@@ -103,6 +103,8 @@ final class DbalWidgetRepositoryTest extends TestCase
         $this->configConnection->expects(self::never())->method('executeStatement');
 
         $this->repository->updateAll();
+
+        self::assertSame([], $this->transactions);
     }
 
     public function testUpdateAllUpgradesOutdatedWidget(): void
@@ -160,7 +162,7 @@ final class DbalWidgetRepositoryTest extends TestCase
                 ['widget_model_id' => '1', 'directory' => 'broken', 'version' => ''],
                 ['widget_model_id' => '2', 'directory' => 'engine-status', 'version' => ''],
             ],
-            failingDirectory: 'broken',
+            failingDirectories: ['broken' => 'Deadlock'],
         );
 
         try {
@@ -173,6 +175,27 @@ final class DbalWidgetRepositoryTest extends TestCase
 
         self::assertSame(['broken', 'engine-status'], array_column(array_filter($statements->getArrayCopy(), is_array(...)), 'directory'));
         self::assertSame(['rollback', 'commit'], $this->transactions, 'Each widget is written in its own transaction');
+    }
+
+    public function testUpdateAllReportsEveryFailedWidgetAndChainsTheFirstFailure(): void
+    {
+        $this->createWidgetConfigFile('broken', null);
+        $this->createWidgetConfigFile('locked', null);
+        $this->fakeDatabase(
+            [
+                ['widget_model_id' => '1', 'directory' => 'broken', 'version' => ''],
+                ['widget_model_id' => '2', 'directory' => 'locked', 'version' => ''],
+            ],
+            failingDirectories: ['broken' => 'Deadlock', 'locked' => 'Lock wait timeout'],
+        );
+
+        try {
+            $this->repository->updateAll();
+            self::fail('Expected the failed widgets to be reported');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('The update of the widgets failed: broken: Deadlock; locked: Lock wait timeout', $exception->getMessage());
+            self::assertSame('Deadlock', $exception->getPrevious()?->getMessage());
+        }
     }
 
     public function testUpdateAllRollsBackAWidgetConfigurationWhenItsPreferencesFail(): void
@@ -218,12 +241,13 @@ final class DbalWidgetRepositoryTest extends TestCase
 
     /**
      * @param list<array{widget_model_id: string, directory: string, version: string}> $installedWidgets
+     * @param array<string, string> $failingDirectories the error each widget directory fails its configuration write with
      * @param list<array{parameter_id: string, parameter_code_name: string}> $existingParameters
      * @param int|null $failingPreferencesOf the widget model whose preference insert fails
      *
      * @return \ArrayObject<int, string|array<string, mixed>> the statements run, each followed by its parameters
      */
-    private function fakeDatabase(array $installedWidgets, ?string $failingDirectory = null, array $existingParameters = [], ?int $failingPreferencesOf = null): \ArrayObject
+    private function fakeDatabase(array $installedWidgets, array $failingDirectories = [], array $existingParameters = [], ?int $failingPreferencesOf = null): \ArrayObject
     {
         $this->configConnection
             ->method('fetchAllAssociative')
@@ -238,11 +262,13 @@ final class DbalWidgetRepositoryTest extends TestCase
         $statements = new \ArrayObject();
         $this->configConnection
             ->method('executeStatement')
-            ->willReturnCallback(static function (string $sql, array $params = []) use ($statements, $failingDirectory, $failingPreferencesOf): int {
+            ->willReturnCallback(static function (string $sql, array $params = []) use ($statements, $failingDirectories, $failingPreferencesOf): int {
                 $statements->append($sql);
                 $statements->append($params);
-                if ($failingDirectory !== null && ($params['directory'] ?? null) === $failingDirectory) {
-                    throw new \RuntimeException('Deadlock');
+
+                $directory = $params['directory'] ?? null;
+                if (is_string($directory) && isset($failingDirectories[$directory])) {
+                    throw new \RuntimeException($failingDirectories[$directory]);
                 }
                 if ($failingPreferencesOf !== null && str_contains($sql, 'INSERT INTO `widget_parameters`') && ($params['widget_model_id'] ?? null) === $failingPreferencesOf) {
                     throw new \RuntimeException('Deadlock');
