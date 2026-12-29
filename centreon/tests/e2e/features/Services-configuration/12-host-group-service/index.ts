@@ -52,6 +52,11 @@ Given('a user is logged in a Centreon server', () => {
 });
 
 Given('some service groups are configured', () => {
+  // The containers are kept on a retry, and so are the objects of the first attempt.
+  if (Cypress.currentRetry > 0) {
+    return;
+  }
+
   cy.addHost({
     hostGroup: 'Linux-Servers',
     name: services.serviceOk.host,
@@ -92,6 +97,11 @@ Given('some service groups are configured', () => {
 });
 
 Given('some service categories are configured', () => {
+  // The containers are kept on a retry, and so are the objects of the first attempt.
+  if (Cypress.currentRetry > 0) {
+    return;
+  }
+
   cy.addSubjectViaApiV2(
     serviceCategories.default,
     '/centreon/api/latest/configuration/services/categories'
