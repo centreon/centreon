@@ -25,7 +25,7 @@ namespace Tests\App\Upgrade\Infrastructure\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Post;
 use App\Shared\Domain\Collection;
-use App\Upgrade\Application\Command\UpdateCommand;
+use App\Upgrade\Application\Command\UpdatePlatformCommand;
 use App\Upgrade\Domain\Model\ModuleUpdateFailure;
 use App\Upgrade\Infrastructure\ApiPlatform\Resource\UpdateResource;
 use App\Upgrade\Infrastructure\ApiPlatform\State\UpdateProcessor;
@@ -44,7 +44,7 @@ final class UpdateProcessorTest extends TestCase
 
         self::assertInstanceOf(Response::class, $response);
         self::assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
-        self::assertEquals([new UpdateCommand()], $commandBus->executed);
+        self::assertEquals([new UpdatePlatformCommand()], $commandBus->executed);
     }
 
     public function testListsTheModulesLeftOutdated(): void
