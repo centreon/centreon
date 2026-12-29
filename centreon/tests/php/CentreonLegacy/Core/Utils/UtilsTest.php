@@ -176,6 +176,35 @@ class UtilsTest extends TestCase
         $this->assertSame([], $warnings);
     }
 
+    public function testXmlIntoArrayOfAFileThatCannotBeReadGivesTheReasonWithoutWarning(): void
+    {
+        if (posix_geteuid() === 0) {
+            self::markTestSkipped('root reads any file');
+        }
+        $file = tempnam(sys_get_temp_dir(), 'configs');
+        file_put_contents($file, '<configs><title>Grid map</title></configs>');
+        chmod($file, 0000);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        $reason = null;
+        try {
+            $this->service->xmlIntoArray($file);
+        } catch (UnreadableXmlFileException $exception) {
+            $reason = $exception->getMessage();
+        } finally {
+            restore_error_handler();
+            unlink($file);
+        }
+
+        $this->assertSame('permission denied', $reason);
+        $this->assertSame([], $warnings);
+    }
+
     /**
      * @return iterable<string, array{bool}>
      */

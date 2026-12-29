@@ -188,6 +188,9 @@ class Utils
         if (! is_file($path)) {
             throw new UnreadableXmlFileException('not a file');
         }
+        if (! is_readable($path)) {
+            throw new UnreadableXmlFileException('permission denied');
+        }
 
         $useInternalErrors = libxml_use_internal_errors(true);
         libxml_clear_errors();
