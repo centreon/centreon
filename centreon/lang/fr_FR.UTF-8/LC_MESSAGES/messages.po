@@ -24822,8 +24822,8 @@ msgid "Linked host templates"
 msgstr "Modèles d'hôte liés"
 
 #: unknown
-msgid "Lists set to Replace will overwrite the corresponding lists of all selected service templates. If you leave a list set to Replace blank, its existing entries will be deleted from all selected service templates. Entries you don't have access to are unaffected."
-msgstr "Les listes en mode Remplacer écraseront les listes correspondantes de tous les modèles de service sélectionnés. Si vous laissez vide une liste en mode Remplacer, ses entrées existantes seront supprimées de tous les modèles de service sélectionnés. Les entrées auxquelles vous n'avez pas accès ne sont pas modifiées."
+msgid "Lists set to Replace will overwrite existing entries. For those left blank, entries will be deleted. Entries you don't have access to won't be affected."
+msgstr "Les listes en mode Remplacer écraseront les entrées existantes. Pour celles laissées vides, les entrées seront supprimées. Les entrées auxquelles vous n'avez pas accès ne seront pas modifiées."
 
 #: unknown
 msgid "\"None\" can't be combined with other options. Set this list to Replace, or service templates with other options won't be updated."

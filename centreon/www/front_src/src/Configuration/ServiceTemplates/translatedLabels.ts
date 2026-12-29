@@ -59,6 +59,6 @@ export { labelMustBeIntegerBetweenZeroAndOneHundred } from '../Services/translat
 
 // Mass change
 export const labelReplacementOverwritesLists =
-  "Lists set to Replace will overwrite the corresponding lists of all selected service templates. If you leave a list set to Replace blank, its existing entries will be deleted from all selected service templates. Entries you don't have access to are unaffected.";
+  "Lists set to Replace will overwrite existing entries. For those left blank, entries will be deleted. Entries you don't have access to won't be affected.";
 export const labelNoneNeedsReplacement =
   '"None" can\'t be combined with other options. Set this list to Replace, or service templates with other options won\'t be updated.';
