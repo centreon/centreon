@@ -990,16 +990,32 @@ Then('the failing migration should leave no trace in the database', () => {
   });
 });
 
-When('the failing migration is removed', () => {
-  cy.execInContainer({
-    command: `rm -f ${configurationMigrationsDirectory}/${failingMigration}.php`,
-    name: 'web'
+When('the failing migration is fixed', () => {
+  cy.copyToContainer({
+    destination: `${configurationMigrationsDirectory}/${failingMigration}.php`,
+    source: `./fixtures/migrations/fixed/${failingMigration}.php`,
+    type: CopyToContainerContentType.File
   });
 });
 
 When('administrator resumes the update procedure', () => {
   cy.get('#refresh').click();
   finishUpdateProcedure();
+});
+
+Then('the fixed migration should be executed', () => {
+  cy.execInContainer({
+    command: centreonQueryCommand(failingMigrationWritesQuery),
+    name: 'web'
+  }).then(({ output }) => {
+    expect(Number(getQueryResult(output))).to.equal(1);
+  });
+  cy.execInContainer({
+    command: centreonQueryCommand(failingMigrationRecordsQuery),
+    name: 'web'
+  }).then(({ output }) => {
+    expect(Number(getQueryResult(output))).to.equal(1);
+  });
 });
 
 Then('the outdated module should be upgraded', () => {
