@@ -213,6 +213,9 @@ export default () => {
         '/api/configuration/service_templates/commands'
       );
       expect(commandsRequest.url.pathname).not.toContain('/api/latest');
+      // Every active command, whatever its type.
+      expect(commandsRequest.url.searchParams.get('is_activated')).toBe('true');
+      expect(commandsRequest.url.searchParams.getAll('type[]')).toEqual([]);
       await waitFor(() => expect(getPopper()).not.toBeNull());
       await userEvent.click(
         await within(getPopper()).findByText('restart-httpd')
