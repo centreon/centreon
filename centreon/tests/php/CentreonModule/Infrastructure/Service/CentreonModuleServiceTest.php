@@ -100,6 +100,50 @@ class CentreonModuleServiceTest extends TestCase
         }
     }
 
+    public function testUpdateAllDropsTheFailureOfAModuleALaterOneUpdatedAsItsDependency(): void
+    {
+        $source = $this->createMock(ModuleSource::class);
+        $source->method('getList')->willReturn([$this->module('license-manager', updated: false), $this->module('bam', updated: false)]);
+        $licenseManagerUpdated = false;
+        $source->method('getDetail')->willReturnCallback(function (string $id) use (&$licenseManagerUpdated): Module {
+            return $this->module($id, updated: $id === 'license-manager' && $licenseManagerUpdated);
+        });
+        $source->method('update')->willReturnCallback(function (string $id) use (&$licenseManagerUpdated): Module {
+            if ($id === 'license-manager') {
+                throw new \Exception('locked table');
+            }
+            // Updating bam brought its license-manager dependency up to date.
+            $licenseManagerUpdated = true;
+
+            return $this->module($id, updated: true);
+        });
+
+        $updated = $this->service($source)->updateAll(ModuleSource::TYPE);
+
+        $this->assertSame(['bam'], array_map(static fn (Module $module): string => $module->getId(), $updated));
+    }
+
+    public function testUpdateAllKeepsTheFailureOfAModuleRemovedMeanwhile(): void
+    {
+        $source = $this->createMock(ModuleSource::class);
+        $source->method('getList')->willReturn([$this->module('bam', updated: false), $this->module('map', updated: false)]);
+        $source->method('getDetail')->willReturnCallback(fn (string $id): ?Module => $id === 'bam' ? null : $this->module($id, updated: false));
+        $source->method('update')->willReturnCallback(function (string $id): Module {
+            if ($id === 'bam') {
+                throw new \Exception('upgrade.sql failed');
+            }
+
+            return $this->module($id, updated: true);
+        });
+
+        try {
+            $this->service($source)->updateAll(ModuleSource::TYPE);
+            $this->fail('The failure must be reported');
+        } catch (UpdatesFailedException $exception) {
+            $this->assertSame(['bam' => 'upgrade.sql failed'], $exception->failures);
+        }
+    }
+
     public function testUpdateAllReadsAModuleAgainOnlyOnceAnotherWasAttempted(): void
     {
         $source = $this->createMock(ModuleSource::class);
