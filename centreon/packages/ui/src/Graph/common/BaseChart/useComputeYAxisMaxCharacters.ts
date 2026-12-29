@@ -64,7 +64,11 @@ export const useComputeYAxisMaxCharacters = ({
     }
 
     const ticks = getTicks(rightScale, axisRight.numTicks);
-    const formattedTicks = ticks.map(axisRight.tickFormat);
+    // The unit label is written from the right axis outwards, like the ticks.
+    const formattedTicks = [
+      ...ticks.map(axisRight.tickFormat),
+      ...(axisRight.displayUnit && axisRight.unit ? [axisRight.unit] : [])
+    ];
 
     return isEmpty(formattedTicks)
       ? 2
