@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Centreon web 2.x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-17 10:34+0000\n"
+"PO-Revision-Date: 2026-12-30 09:55+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/24-10/web-messages-24-10/es/>\n"
 "Language: es_ES\n"
@@ -13,7 +13,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.1\n"
+"X-Generator: Weblate 2026.12.2\n"
 
 #: centreon/www/install/smarty_translate.php
 msgid " + Add a new entry"
@@ -207,7 +207,7 @@ msgstr "Nombre de l`ACL"
 
 #: centreon/www/install/smarty_translate.php
 msgid "ACL Group"
-msgstr "Grupo de control de acceso"
+msgstr "Grupo de ACL"
 
 #: centreon/www/install/smarty_translate.php
 msgid "ACL Menu"
@@ -373,7 +373,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Acknowledged"
-msgstr "absueltos"
+msgstr "Reconocido"
 
 #: centreon/www/install/front_translate.php
 msgid "Acknowledged by"
@@ -463,7 +463,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Action not permitted"
-msgstr ""
+msgstr "Acción no permitida"
 
 #: centreon/src/Core/Broker/Application/Exception/BrokerException.php
 #, php-format
@@ -2069,7 +2069,7 @@ msgstr "Tipo de calculo"
 
 #: centreon/www/install/front_translate.php
 msgid "Calculation method"
-msgstr ""
+msgstr "Método de cálculo"
 
 #: centreon/src/Centreon/Domain/MetaServiceConfiguration/Model/MetaServiceConfiguration.php
 #: centreon/tests/php/Centreon/Domain/MetaServiceConfiguration/Model/MetaServiceConfigurationTest.php
@@ -6806,7 +6806,7 @@ msgstr "Nueva carpeta o carpeta existente"
 
 #: centreon/www/install/front_translate.php
 msgid "Exit"
-msgstr ""
+msgstr "Salir"
 
 #: centreon/www/install/front_translate.php
 msgid "Exit edition mode"
@@ -8539,7 +8539,7 @@ msgstr "GMT está habilitado en su sistema. No se generarán excepciones."
 
 #: centreon/www/install/front_translate.php
 msgid "Gauge"
-msgstr ""
+msgstr "Medidor"
 
 #: centreon/www/include/configuration/configCentreonBroker/formCentreonBroker.php
 msgid "General"
@@ -8631,7 +8631,7 @@ msgstr ""
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 #: centreon/www/include/configuration/configObject/servicegroup/formServiceGroup.php
 msgid "Geo coordinates"
-msgstr "Coordenadas geograficas"
+msgstr "Coordenadas geográficas"
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/hostgroup/formHostGroup.php
@@ -9206,7 +9206,7 @@ msgstr "Dependencia del grupo de hosts"
 
 #: centreon/www/install/front_translate.php
 msgid "Host groups"
-msgstr ""
+msgstr "Grupos de hosts"
 
 #: centreon/src/Centreon/Application/Controller/Monitoring/TimelineController.php
 #, php-format
@@ -9617,7 +9617,7 @@ msgstr "Dirección IP o nombre de host"
 #: centreon/www/include/configuration/configObject/service_categories/formServiceCategories.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
 msgid "Icon"
-msgstr "icono"
+msgstr "Icono"
 
 #: centreon/src/Centreon/Domain/Configuration/Icon/IconException.php
 #, php-format
@@ -9778,7 +9778,7 @@ msgstr "¿Dejar de planificar en progreso?"
 
 #: centreon/www/install/front_translate.php
 msgid "In downtime"
-msgstr ""
+msgstr "En tiempo de inactividad"
 
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
 msgid "Include all hostgroups"
@@ -10400,7 +10400,7 @@ msgstr "Cambio de ultimo estado"
 #: centreon/www/include/monitoring/status/Services/xml/makeXMLForOneHost.php
 #: centreon/www/include/monitoring/status/Services/xml/makeXMLForOneService.php
 msgid "Last Status Change"
-msgstr "Último cambio de estado"
+msgstr "Último cambio de status"
 
 #: centreon/www/include/configuration/configServers/listServers.php
 #: centreon/www/include/monitoring/objectDetails/hostDetails.php
@@ -10726,7 +10726,7 @@ msgstr "cargado"
 
 #: centreon/www/install/front_translate.php
 msgid "Loading..."
-msgstr ""
+msgstr "Cargando..."
 
 #: centreon/src/Core/Security/ProviderConfiguration/Domain/Local/ConfigurationException.php
 msgid "Local provider configuration not found"
@@ -11223,7 +11223,7 @@ msgstr "Cambio en masa"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Max"
-msgstr "Máximo"
+msgstr "Máx"
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
@@ -11297,7 +11297,7 @@ msgstr "Tiempo significativo"
 #: centreon/www/install/menu_translation.php
 #: centreon/www/install/smarty_translate.php
 msgid "Media"
-msgstr "medios de comunicación"
+msgstr "Multimedia"
 
 #: centreon/www/include/options/media/images/syncDir.php
 msgid "Media Detection"
@@ -11386,7 +11386,7 @@ msgstr ""
 #: centreon/www/include/monitoring/status/Services/xml/makeXMLForOneService.php
 #: centreon/www/install/front_translate.php
 msgid "Meta service"
-msgstr ""
+msgstr "Metaservicio"
 
 #: centreon/src/Centreon/Application/Controller/Monitoring/CommentController.php
 #: centreon/src/Centreon/Application/Controller/Monitoring/TimelineController.php
@@ -11430,7 +11430,7 @@ msgstr "método"
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 #: centreon/www/install/front_translate.php
 msgid "Metric"
-msgstr "métrico"
+msgstr "Métrica"
 
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
 #: centreon/www/install/smarty_translate.php
@@ -11482,7 +11482,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Min"
-msgstr "Mínimo"
+msgstr "Mín"
 
 #: centreon/www/install/front_translate.php
 msgid "Mini Centreon Logo"
@@ -11644,7 +11644,7 @@ msgstr "Tipo de modificación"
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
 msgid "Modify"
-msgstr "Editar"
+msgstr "Modificar"
 
 #: centreon/www/include/Administration/parameters/api/api.php
 msgid "Modify Centcore options"
@@ -12458,7 +12458,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "No results found"
-msgstr "No se encontraron resultados"
+msgstr "No se encontró ningún resultado"
 
 #: centreon/www/install/front_translate.php
 msgid "No service found"
@@ -13134,7 +13134,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Output"
-msgstr "Estado detallado"
+msgstr "Salida"
 
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 #: centreon/www/include/configuration/configObject/traps/listTraps.php
@@ -13880,7 +13880,7 @@ msgstr "dificultades"
 
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Process"
-msgstr ""
+msgstr "Proceso"
 
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/service_template_model/formServiceTemplateModel.php
@@ -14141,7 +14141,7 @@ msgstr "Actualizar propiedades"
 
 #: centreon/www/install/front_translate.php
 msgid "Refresh interval"
-msgstr ""
+msgstr "Intervalo de actualización"
 
 #: centreon/www/include/Administration/parameters/engine/form.php
 msgid "Refresh interval must be numeric"
@@ -14239,7 +14239,7 @@ msgstr "usuarios"
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
 #: centreon/www/include/options/accessLists/resourcesACL/formResourcesAccess.php
 msgid "Remove"
-msgstr "eliminar"
+msgstr "Eliminar"
 
 #: centreon/www/widgets/host-monitoring/src/toolbar.php
 msgid "Remove Acknowledgement"
@@ -14502,7 +14502,7 @@ msgstr "Resolver"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Resource"
-msgstr "recurso"
+msgstr "Recurso"
 
 #: centreon/www/include/configuration/configObject/hostgroup/formHostGroup.php
 msgid "Resource Access"
@@ -14667,7 +14667,7 @@ msgstr "Tiempos de retención"
 
 #: centreon/www/include/eventLogs/xml/data.php
 msgid "Retry"
-msgstr "reanimar"
+msgstr "Intentar de nuevo"
 
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
@@ -15139,7 +15139,7 @@ msgstr "Invitados secundarios"
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 #: centreon/www/install/front_translate.php
 msgid "Seconds"
-msgstr "segundo"
+msgstr "Segundos"
 
 #: centreon/www/install/front_translate.php
 msgid "Secret ID"
@@ -15302,7 +15302,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Select type"
-msgstr ""
+msgstr "Seleccionar tipo"
 
 #: centreon/www/install/front_translate.php
 msgid "Select users"
@@ -15604,7 +15604,7 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Service group"
-msgstr ""
+msgstr "Grupo de servicios"
 
 #: centreon/www/include/Administration/configChangelog/viewLogs.php
 msgid "Service group dependency"
@@ -15618,7 +15618,7 @@ msgstr "Estado del grupo de servicio"
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 #: centreon/www/install/front_translate.php
 msgid "Service groups"
-msgstr "Grupos de servicio"
+msgstr "Grupos de servicios"
 
 #: centreon/src/Centreon/Domain/Monitoring/Exception/MonitoringServiceException.php
 msgid "Service id cannot be null"
@@ -16638,7 +16638,7 @@ msgstr ""
 #: centreon/www/include/home/customViews/index.php
 #: centreon/www/install/front_translate.php
 msgid "Submit"
-msgstr "presentar"
+msgstr "Enviar"
 
 #: centreon/www/install/front_translate.php
 msgid "Submit a status"
@@ -16797,7 +16797,7 @@ msgstr "Prueba de conexión a Internet"
 
 #: centreon/www/install/front_translate.php
 msgid "Text"
-msgstr ""
+msgstr "Texto"
 
 #: centreon/src/Core/AdditionalConnectorConfiguration/Application/Exception/AccException.php
 #: centreon/src/Core/AgentConfiguration/Application/Exception/AgentConfigurationException.php
@@ -17695,7 +17695,7 @@ msgstr "Los períodos de tiempo están superpuestos."
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Timezone"
-msgstr "Huso horario"
+msgstr "Zona horaria"
 
 #: centreon/www/include/Administration/myAccount/formMyAccount.php
 #: centreon/www/include/configuration/configNagios/formNagios.php
@@ -18058,7 +18058,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "Unit"
-msgstr "unidad"
+msgstr "Unidad"
 
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 #: centreon/www/include/configuration/configObject/contact_template_model/formContactTemplateModel.php
