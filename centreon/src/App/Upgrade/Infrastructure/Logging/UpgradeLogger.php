@@ -49,15 +49,26 @@ final readonly class UpgradeLogger implements UpgradeLoggerInterface
         ]);
     }
 
-    public function success(string $fromVersion, string $toVersion, int $durationMs): void
+    public function success(string $fromVersion, string $toVersion, int $durationMs, array $failedModules = []): void
     {
-        $this->upgradeLogger->log(LogLevel::INFO, sprintf('Upgrade from %s to %s completed successfully', $fromVersion, $toVersion), [
+        $context = [
             'event' => 'upgrade.success',
             'status' => 'success',
             'from_version' => $fromVersion,
             'to_version' => $toVersion,
             'duration_ms' => $durationMs,
-        ]);
+        ];
+        if ($failedModules === []) {
+            $this->upgradeLogger->log(LogLevel::INFO, sprintf('Upgrade from %s to %s completed successfully', $fromVersion, $toVersion), $context);
+
+            return;
+        }
+
+        $this->upgradeLogger->log(
+            LogLevel::WARNING,
+            sprintf('Upgrade from %s to %s completed, but these modules still need an update: %s', $fromVersion, $toVersion, implode(', ', $failedModules)),
+            [...$context, 'status' => 'partial', 'failed_modules' => $failedModules],
+        );
     }
 
     public function failure(?string $fromVersion, ?string $toVersion, string $message, ?\Throwable $exception = null): void

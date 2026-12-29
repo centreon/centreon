@@ -27,7 +27,10 @@ interface UpgradeLoggerInterface
 {
     public function start(string $fromVersion, string $toVersion): void;
 
-    public function success(string $fromVersion, string $toVersion, int $durationMs): void;
+    /**
+     * @param list<string> $failedModules the modules left outdated: the update is then partial
+     */
+    public function success(string $fromVersion, string $toVersion, int $durationMs, array $failedModules = []): void;
 
     public function failure(?string $fromVersion, ?string $toVersion, string $message, ?\Throwable $exception = null): void;
 

@@ -134,7 +134,12 @@ final readonly class UpdatePlatformCommandHandler
                 }
 
                 $durationMs = (int) ((microtime(true) - $startedAt) * 1000);
-                $this->logger->success($currentVersion, $targetVersion, $durationMs);
+                $this->logger->success(
+                    $currentVersion,
+                    $targetVersion,
+                    $durationMs,
+                    array_values(array_map(static fn (ModuleUpdateFailure $failure): string => $failure->module, $moduleFailures->toArray())),
+                );
 
                 return $moduleFailures;
             } finally {
