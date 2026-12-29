@@ -26,6 +26,7 @@ use Centreon\Test\Mock\DependencyInjector\ConfigurationDBProvider;
 use Centreon\Test\Mock\DependencyInjector\FilesystemProvider;
 use Centreon\Test\Mock\DependencyInjector\FinderProvider;
 use Centreon\Test\Mock\DependencyInjector\ServiceContainer;
+use CentreonLegacy\Core\Utils\UnreadableXmlFileException;
 use Pimple\Psr11\Container;
 
 class InformationTest extends \PHPUnit\Framework\TestCase
@@ -264,5 +265,99 @@ class InformationTest extends \PHPUnit\Framework\TestCase
         $list = $information->getList();
 
         $this->assertEquals($list, $expectedResult);
+    }
+
+    public function testGetConfigurationOfAnUnreadableConfigurationFile(): void
+    {
+        $this->givenWidgets(['broken-widget' => '']);
+        $information = new Information(new Container($this->container), $this->utils);
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Configuration file of widget "broken-widget" cannot be read');
+
+        $information->getConfiguration('broken-widget');
+    }
+
+    public function testGetConfigurationGivesTheReasonTheConfigurationFileCannotBeRead(): void
+    {
+        $this->givenWidgets(['broken-widget' => new UnreadableXmlFileException("expected '>'")]);
+        $information = new Information(new Container($this->container), $this->utils);
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Configuration file of widget "broken-widget" cannot be read: expected \'>\'');
+
+        $information->getConfiguration('broken-widget');
+    }
+
+    public function testGetAvailableListKeepsTheOtherWidgetsWhenOneCannotBeRead(): void
+    {
+        $missingTitle = $this->configuration;
+        unset($missingTitle['title']);
+        $this->givenWidgets([
+            'broken-widget' => new UnreadableXmlFileException("expected '>'"),
+            'empty-widget' => '',
+            'my-widget' => $this->configuration,
+            'no-title' => $missingTitle,
+        ]);
+        $information = new Information(new Container($this->container), $this->utils);
+
+        $this->assertSame(['my-widget'], array_keys($information->getAvailableList()));
+    }
+
+    public function testGetListKeepsAnInstalledWidgetWhoseConfigurationCannotBeReadInstalled(): void
+    {
+        $this->db->addResultSet('SELECT * FROM widget_models ', [
+            ['widget_model_id' => 7, 'title' => 'Broken', 'version' => '1.0.0', 'is_internal' => 1, 'directory' => 'broken-widget'],
+        ]);
+        $this->container->registerProvider(new ConfigurationDBProvider($this->db));
+        $this->givenWidgets(['broken-widget' => new UnreadableXmlFileException("expected '>'"), 'my-widget' => $this->configuration]);
+        $information = new Information(new Container($this->container), $this->utils);
+
+        $list = $information->getList();
+
+        $this->assertTrue($list['broken-widget']['is_installed']);
+        $this->assertFalse($list['broken-widget']['upgradeable']);
+        $this->assertFalse($list['broken-widget']['source_available']);
+        $this->assertSame('1.0.0', $list['broken-widget']['installed_version']);
+        $this->assertSame(['my-widget'], array_keys($information->getInstallableList()));
+        $this->assertSame([], $information->getUpgradeableList());
+        $this->assertTrue($information->hasWidgetsForInstallation());
+    }
+
+    /**
+     * @param array<string, array<string, mixed>|string|UnreadableXmlFileException> $configurations what xmlIntoArray returns or throws per widget
+     */
+    private function givenWidgets(array $configurations): void
+    {
+        $finder = $this->getMockBuilder(\Symfony\Component\Finder\Finder::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['directories', 'depth', 'in', 'getIterator'])
+            ->getMock();
+        $finder->method('directories')->willReturn($finder);
+        $finder->method('depth')->willReturn($finder);
+        $finder->method('in')->willReturn($finder);
+        $finder->method('getIterator')->willReturn(new \ArrayIterator(
+            array_map(static fn (string $widget): \SplFileInfo => new \SplFileInfo($widget), array_keys($configurations))
+        ));
+        $this->container->registerProvider(new FinderProvider($finder));
+
+        $filesystem = $this->getMockBuilder(\Symfony\Component\Filesystem\Filesystem::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['exists'])
+            ->getMock();
+        $filesystem->method('exists')->willReturn(true);
+        $this->container->registerProvider(new FilesystemProvider($filesystem));
+
+        $this->utils->method('buildPath')->willReturnCallback(static fn (string $path): string => '/www' . $path);
+        $this->utils->method('xmlIntoArray')->willReturnCallback(
+            static function (string $file) use ($configurations): array|string {
+                $configuration = $configurations[basename(dirname($file))];
+                if ($configuration instanceof UnreadableXmlFileException) {
+                    throw $configuration;
+                }
+
+                return $configuration;
+            }
+        );
     }
 }
