@@ -5803,6 +5803,66 @@ paths:
             maximum: 100
           style: form
           explode: true
+    post:
+      operationId: api_configurationhost_categories_post
+      tags:
+        - HostCategory
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to create host categories'
+        '409':
+          description: 'A host category or severity took this name while the request was processed'
+        '422':
+          description: 'Invalid value, a name already used, or a host or host template that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '201':
+          description: 'HostCategory resource created'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/HostCategory.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostCategory'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Create a host category'
+      description: 'Answers with the detail of the created category.'
+      parameters: []
+      requestBody:
+        description: 'The new HostCategory resource'
+        content:
+          application/ld+json:
+            schema:
+              $ref: '#/components/schemas/HostCategory.CreateHostCategoryInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostCategory.CreateHostCategoryInput'
+        required: true
   /api/configuration/contacts:
     get:
       operationId: api_configurationcontacts_get_collection
@@ -18070,3 +18130,38 @@ components:
                 - 'null'
             activated:
               type: boolean
+    HostCategory.CreateHostCategoryInput:
+      type: object
+      required:
+        - name
+        - alias
+      properties:
+        name:
+          maxLength: 200
+          description: 'Trailing backslashes are dropped, then the value is trimmed and its spaces become underscores. Unique among host categories and severities, case-insensitively.'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 200
+          description: 'Trailing backslashes are dropped, then the value is trimmed.'
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 65535
+          description: 'At most 65535 bytes. Empty or null leaves it unset.'
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
+        host_ids:
+          description: 'Hosts the user can see.'
+          type: array
+          items:
+            type: integer
+        host_template_ids:
+          type: array
+          items:
+            type: integer
