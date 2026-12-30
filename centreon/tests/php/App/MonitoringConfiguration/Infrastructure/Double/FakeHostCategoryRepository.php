@@ -30,6 +30,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\LinkedHostCounts;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostCategoryRepository;
 use App\Security\Domain\Aggregate\ActingUser;
+use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
 
 final class FakeHostCategoryRepository implements HostCategoryRepository
@@ -39,6 +40,14 @@ final class FakeHostCategoryRepository implements HostCategoryRepository
 
     /** @var array<int, LinkedHostCounts> indexed by category id */
     public array $linkedHostCounts = [];
+
+    /** @var list<string> names of the host severities, which share the table */
+    public array $severityNames = [];
+
+    /** @var list<HostCategory> */
+    public array $added = [];
+
+    public int $nextId = 1;
 
     public function findNamesByIds(Collection $ids): Collection
     {
@@ -70,5 +79,24 @@ final class FakeHostCategoryRepository implements HostCategoryRepository
         }
 
         return new Collection($counts, LinkedHostCounts::class);
+    }
+
+    public function isNameUsed(HostCategoryName $name): bool
+    {
+        $names = [
+            ...$this->severityNames,
+            ...array_map(
+                static fn (HostCategory $category): string => $category->name->value,
+                [...array_values($this->hostCategories), ...$this->added],
+            ),
+        ];
+
+        return in_array(mb_strtolower($name->value), array_map(mb_strtolower(...), $names), true);
+    }
+
+    public function add(HostCategory $hostCategory): void
+    {
+        new \ReflectionProperty(AggregateRoot::class, 'id')->setValue($hostCategory, new HostCategoryId($this->nextId++));
+        $this->added[] = $hostCategory;
     }
 }

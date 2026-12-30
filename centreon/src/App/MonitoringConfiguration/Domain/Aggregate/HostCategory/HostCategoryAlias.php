@@ -26,7 +26,7 @@ namespace App\MonitoringConfiguration\Domain\Aggregate\HostCategory;
 use Webmozart\Assert\Assert;
 
 /**
- * Raw value, never trimmed nor rewritten. Bounds follow the `hostcategories.hc_alias` column.
+ * Bounds follow the `hostcategories.hc_alias` column.
  */
 final readonly class HostCategoryAlias
 {
@@ -37,5 +37,18 @@ final readonly class HostCategoryAlias
         public string $value,
     ) {
         Assert::lengthBetween($value, self::MIN_LENGTH, self::MAX_LENGTH);
+    }
+
+    public static function fromUserInput(string $value): self
+    {
+        return new self(self::normalize($value));
+    }
+
+    /**
+     * As the legacy form: trailing backslashes dropped, then trimmed.
+     */
+    public static function normalize(string $value): string
+    {
+        return trim(rtrim($value, '\\'));
     }
 }
