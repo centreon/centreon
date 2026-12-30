@@ -1,32 +1,28 @@
 name: get-docker-from-image-version
 description: |
-  Resolves the Docker image tag to use as FROM in a dockerize job.
-  Resolution order:
-    1. current_tag if it exists in the registry
-    2. major_version on a maintenance branch (dev-XX.YY.x)
-    3. otherwise probe the base branch tag (develop-<major> cloud, dev-<major>.x on-prem)
-    4. fallback: develop (cloud) or major_version (on-prem)
-  Each resolved tag has tag_suffix appended (e.g. -alma9) when provided.
+  Resolves the Docker image tag to use as FROM, or to pull, when another workflow builds the image.
+  Rule: centreon/delivery-tooling docs/ci-containers/from-image-lookup.md. The first tag found wins:
+    1. current_tag (testing tag, PR head branch, or the branch's own tag);
+    2. <major>-latest, only for a release ref: a testing tag, or a PR into release-/hotfix-XX.YY-next;
+    3. dev-<major>.x, then develop-<major>.
+  No match is an error: never fall back to another major. This file is identical in centreon and
+  centreon-modules.
 
 inputs:
   from_image:
-    description: "Image name to check (e.g. centreon-web-dependencies-collect)"
+    description: "Image name to check (e.g. centreon-web-alma9)"
     required: true
   current_tag:
-    description: "Primary tag to check first (output of compute-image-tag)"
+    description: "Primary tag to check first (the tag this run publishes)"
     required: true
   major_version:
     description: "Major version (e.g. 26.10)"
     required: true
-  is_cloud:
-    description: "Whether the build context is cloud ('true') or on-prem ('false'). Drives the default/fallback FROM tag."
-    required: false
-    default: "true"
   registry_url:
     description: "Docker registry URL (e.g. harbor.example.com)"
     required: true
   tag_suffix:
-    description: "Optional suffix appended to every resolved tag (e.g. -alma9)"
+    description: "Optional suffix appended to every candidate tag (e.g. -alma9)"
     required: false
     default: ""
 
@@ -45,36 +41,78 @@ runs:
         FROM_IMAGE: ${{ inputs.from_image }}
         CURRENT_TAG: ${{ inputs.current_tag }}
         MAJOR_VERSION: ${{ inputs.major_version }}
-        IS_CLOUD: ${{ inputs.is_cloud }}
         REGISTRY: ${{ inputs.registry_url }}
         TAG_SUFFIX: ${{ inputs.tag_suffix }}
-        BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+        REF_TYPE: ${{ github.ref_type }}
+        REF_NAME: ${{ github.ref_name }}
+        BASE_REF: ${{ github.base_ref }}
+        SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
       run: |
-        # Fallback tag: develop for cloud, major_version (e.g. 26.05) for on-prem.
-        if [[ "$IS_CLOUD" == "true" ]]; then
-          FROM_IMAGE_VERSION="develop${TAG_SUFFIX}"
+        # Retry so that a transient registry error is not mistaken for a missing tag;
+        # a "not found" answer is definitive and is not retried (1); 2 = registry unreachable.
+        tag_exists() {
+          local image="${REGISTRY}/${FROM_IMAGE}:$1" attempt err
+          for attempt in 1 2 3 4 5; do
+            if err=$(docker manifest inspect -- "$image" 2>&1 >/dev/null); then
+              return 0
+            fi
+            if grep -qiE 'not found|manifest unknown|no such manifest' <<< "$err"; then
+              echo "${image} does not exist in the registry"
+              return 1
+            fi
+            echo "::warning::docker manifest inspect ${image} failed (attempt ${attempt}/5): ${err}"
+            if (( attempt < 5 )); then
+              sleep $(( 2 ** (attempt - 1) ))
+            fi
+          done
+          return 2
+        }
+
+        release_ref=false
+        if [[ "$REF_TYPE" == "tag" && "$REF_NAME" == testing-* ]] \
+          || [[ "$BASE_REF" =~ ^(release|hotfix)-[0-9]{2}\.[0-9]{2}-next$ ]]; then
+          release_ref=true
+        fi
+
+        # A centreon-web branch tag outlives its branch: once the centreon branch is merged
+        # and deleted, nothing rebuilds the image. Use it only while centreon still has that
+        # branch (2 = no such branch; any other failure keeps it). Tag runs are not branches.
+        candidates=()
+        ls_remote_rc=0
+        if [[ "$FROM_IMAGE" == centreon-web-* && "$REF_TYPE" != "tag" ]]; then
+          git ls-remote --exit-code --heads https://github.com/centreon/centreon "refs/heads/${SOURCE_BRANCH}" > /dev/null || ls_remote_rc=$?
+        fi
+        if (( ls_remote_rc == 2 )); then
+          echo "::notice::Skipping ${FROM_IMAGE}:${CURRENT_TAG}${TAG_SUFFIX}: centreon has no ${SOURCE_BRANCH} branch any more, so that image is stale."
         else
-          FROM_IMAGE_VERSION="${MAJOR_VERSION}${TAG_SUFFIX}"
+          candidates+=("${CURRENT_TAG}")
         fi
+        if [[ "$release_ref" == true ]]; then
+          candidates+=("${MAJOR_VERSION}-latest")
+        fi
+        candidates+=("dev-${MAJOR_VERSION}.x" "develop-${MAJOR_VERSION}")
 
-        IMAGE_TAG_EXISTS=$(docker manifest inspect ${REGISTRY}/${FROM_IMAGE}:${CURRENT_TAG}${TAG_SUFFIX} >/dev/null 2>&1 && echo yes || echo no)
-        if [[ "$IMAGE_TAG_EXISTS" == "yes" ]]; then
-          FROM_IMAGE_VERSION="${CURRENT_TAG}${TAG_SUFFIX}"
-        elif [[ "$BRANCH_NAME" =~ ^dev-[0-9]+\.[0-9]+\.x$ ]]; then
-          FROM_IMAGE_VERSION="${MAJOR_VERSION}${TAG_SUFFIX}"
-        elif [[ "$BRANCH_NAME" != "develop" ]]; then
-          # Probe the base maintenance branch tag (dev-<major>.x on-prem,
-          # develop-<major> cloud) and use it only if it exists.
-          if [[ "$IS_CLOUD" == "true" ]]; then
-            CANDIDATE_TAG="develop-${MAJOR_VERSION}${TAG_SUFFIX}"
+        tried=() registry_error=false
+        for tag in "${candidates[@]}"; do
+          tag="${tag}${TAG_SUFFIX}"
+          [[ " ${tried[*]} " == *" ${tag} "* ]] && continue
+          tried+=("$tag")
+          if tag_exists "$tag"; then
+            FROM_IMAGE_VERSION="$tag"
+            break
+          elif (( $? == 2 )); then
+            registry_error=true
+          fi
+        done
+
+        if [[ -z "${FROM_IMAGE_VERSION:-}" ]]; then
+          if [[ "$registry_error" == true ]]; then
+            echo "::error::Could not resolve ${FROM_IMAGE} for major ${MAJOR_VERSION}: registry errors (tried: ${tried[*]}). Rerun the job."
           else
-            CANDIDATE_TAG="dev-${MAJOR_VERSION}.x${TAG_SUFFIX}"
+            echo "::error::No ${FROM_IMAGE} image for major ${MAJOR_VERSION} (tried: ${tried[*]}). The repository that builds ${FROM_IMAGE} must publish one of these tags, then rerun."
           fi
-          IMAGE_TAG_EXISTS=$(docker manifest inspect ${REGISTRY}/${FROM_IMAGE}:${CANDIDATE_TAG} >/dev/null 2>&1 && echo yes || echo no)
-          if [[ "$IMAGE_TAG_EXISTS" == "yes" ]]; then
-            FROM_IMAGE_VERSION="${CANDIDATE_TAG}"
-          fi
+          exit 1
         fi
+        echo "::notice::FROM image ${FROM_IMAGE}:${FROM_IMAGE_VERSION} will be used (tried: ${tried[*]}; release ref: ${release_ref})."
 
-        echo "::notice::FROM image ${FROM_IMAGE}:${FROM_IMAGE_VERSION} will be used."
-        echo "from_image_version=${FROM_IMAGE_VERSION}" >> $GITHUB_OUTPUT
+        echo "from_image_version=${FROM_IMAGE_VERSION}" >> "$GITHUB_OUTPUT"

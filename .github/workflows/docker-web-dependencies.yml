@@ -110,8 +110,9 @@ jobs:
             # Keep major_version tag so dev-XX.YY.x E2E tests can still resolve their FROM image
             echo "major_version_tag=${MAJOR_VERSION}" >> $GITHUB_OUTPUT
           elif [[ "$REF" =~ ^dev-[0-9]+\.[0-9]+\.x$ ]]; then
+            # dev-XX.YY.x is the dev-branch tag of the FROM lookup rule; XX.YY stays for older lines
             echo "tag=${MAJOR_VERSION}" >> $GITHUB_OUTPUT
-            echo "additional_tag=" >> $GITHUB_OUTPUT
+            echo "additional_tag=${REF}" >> $GITHUB_OUTPUT
             echo "major_version_tag=" >> $GITHUB_OUTPUT
           else
             echo "tag=${REF//\//-}" >> $GITHUB_OUTPUT
