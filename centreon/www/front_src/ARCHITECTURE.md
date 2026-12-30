@@ -18,26 +18,8 @@ Other tools: run Biome after each edit.
 | `packages/js-config`  | `@centreon/js-config`: shared Biome, TS, Jest, Cypress, Rspack configs                                                      |
 | `test-setup/`         | Shared test helpers (`@test-setup/api`, `@test-setup/render`, MSW worker)                                                   |
 
-## Commands
-
-Run from `centreon/` (pnpm workspace root; CI uses pnpm 10 and Node 24):
-
-| Command                                         | Does                                                                                                        |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `pnpm build`                                    | rspack production build                                                                                     |
-| `pnpm build:dev` / `pnpm centreon:watch`        | rspack dev server                                                                                           |
-| `pnpm lint` / `pnpm lint:fix`                   | Biome on `www/front_src`                                                                                    |
-| `pnpm type-check`                               | `tsc` on app and browser tests (runs in CI)                                                                 |
-| `pnpm test`                                     | Jest                                                                                                        |
-| `pnpm rstest:run <path>`                        | rstest browser tests (`-t '<name>'` for one)                                                                |
-| `pnpm rstest:ui <path>`                         | the same in a visible browser, to debug                                                                     |
-| `pnpm cypress:run --spec <path>`                | legacy Cypress component tests                                                                              |
-| `pnpm cypress:run:updateSnapshot --spec <path>` | update one legacy spec's snapshots, after reviewing its diff (`packages/ui`: `cypress:run:updateSnapshots`) |
-
-First rstest run: `pnpm rstest:install` (headless Chromium). `pnpm rstest:ui` also needs
-`pnpm exec playwright install chromium` once.
-
-`packages/ui` has `lint`, `type-check`, `test`, `rstest:*`, `cypress:*` and `storybook`; run them from that directory.
+Install, run, build, lint and test commands: [README](README.md). Those of `packages/ui`, Storybook included:
+[its README](../../packages/ui/README.md).
 
 ## Feature
 
@@ -108,7 +90,7 @@ Rules specific to the published package; the rest of this file applies too.
 - Entry points: what a consumer may use is re-exported by name from an entry point `package.json` declares in
   `exports` (`src/index.ts`, `src/components/index.ts`), custom hooks included; the rest is private. A consumer
   never imports a file path. Enforced in review only.
-- Tests: run from `packages/ui`, with the same commands. The chart specs (`packages/ui/src/Graph/` except
+- Tests: run from `packages/ui`, with [its own commands](../../packages/ui/README.md#test). The chart specs (`packages/ui/src/Graph/` except
   `Chart` and `BarChart`, `packages/ui/src/components/Zoom`) stay on Cypress ([ADR-0029](../../doc/front/adr/0029-ui-write-new-component-tests-with-rstest.md)).
 - A published component stays overridable by its consumer's utilities: no `!`
   ([styling guide](../../doc/front/guide/styling.md#published-components)).

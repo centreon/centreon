@@ -1,6 +1,6 @@
 # Testing
 
-How to write a frontend test: which runner, where it goes, how to find elements, what to assert. How to run the tests: [Commands](../../../www/front_src/ARCHITECTURE.md#commands). Translating a Cypress spec: [`MIGRATING_FROM_CYPRESS.md`](../../../test-setup/MIGRATING_FROM_CYPRESS.md).
+How to write a frontend test: which runner, where it goes, how to find elements, what to assert. How to run the tests: [Commands](../../../www/front_src/README.md#test). Translating a Cypress spec: [`MIGRATING_FROM_CYPRESS.md`](../../../test-setup/MIGRATING_FROM_CYPRESS.md).
 
 ## Rules
 

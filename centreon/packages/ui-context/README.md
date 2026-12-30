@@ -1,13 +1,9 @@
-# centreon-ui-context
+# @centreon/ui-context
 
-A repository containing the shared context for the Centreon front-end (using the [React Context](https://reactjs.org/docs/context.html))
+The state Centreon Web shares with the module frontends: user, permissions, platform features, refresh intervals. Despite its name, the package exports [Jotai](https://jotai.org) atoms, not a React Context.
 
-## Linting
+```ts
+import { userAtom } from "@centreon/ui-context";
+```
 
-To lint the code with ESlint, run:
-
-`npm run eslint`
-
-You can also fix fixable linter errors by running:
-
-`npm run eslint:fix`
+[`src/index.ts`](src/index.ts) lists every atom and type it exports. Lint it from `packages/ui-context` with `pnpm lint` or `pnpm lint:fix`.
