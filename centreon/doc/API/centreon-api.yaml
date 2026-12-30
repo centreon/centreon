@@ -5689,6 +5689,12 @@ paths:
       tags:
         - HostCategory
       responses:
+        '400':
+          description: 'Invalid filter, sort or pagination parameter'
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to list host categories'
         '200':
           description: 'HostCategory collection'
           content:
@@ -5704,30 +5710,73 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/HostCategory.HostCategoryCollectionOutput'
-        '403':
-          description: Forbidden
-          content:
-            application/ld+json:
-              schema:
-                $ref: '#/components/schemas/Error.jsonld'
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Error'
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          links: {}
-      summary: 'Retrieves the collection of HostCategory resources.'
-      description: 'Retrieves the collection of HostCategory resources.'
+      summary: 'List host categories'
+      description: 'Host severities are listed apart. The host counts leave out host templates and the hosts the user cannot see.'
       parameters:
         -
-          name: 'name[lk]'
+          name: search
           in: query
-          description: 'Filter by host category name using "like" operator'
+          description: 'Plain text: keeps the host categories whose name or alias contains it'
           required: false
           deprecated: false
           schema:
             type: string
+          style: form
+          explode: true
+        -
+          name: 'name[lk]'
+          in: query
+          description: 'Keeps the host categories whose name contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: 'alias[lk]'
+          in: query
+          description: 'Keeps the host categories whose alias contains the value'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+          style: form
+          explode: true
+        -
+          name: activated
+          in: query
+          description: 'Keeps the enabled (true) or the disabled (false) host categories'
+          required: false
+          deprecated: false
+          schema:
+            type: boolean
+          style: form
+          explode: true
+        -
+          name: 'sort[name]'
+          in: query
+          description: 'Sort by name (default: name ascending)'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          style: form
+          explode: true
+        -
+          name: 'sort[activated]'
+          in: query
+          description: 'Sort by status'
+          required: false
+          deprecated: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
           style: form
           explode: true
         -
@@ -7692,6 +7741,40 @@ paths:
           name: id
           in: path
           description: 'ServiceGroup identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+  '/api/configuration/host_categories/{id}':
+    get:
+      operationId: api_configurationhost_categories_id_get
+      tags:
+        - HostCategory
+      responses:
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to view host categories'
+        '404':
+          description: 'Host category not found'
+        '200':
+          description: 'HostCategory resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/HostCategory.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostCategory'
+      summary: 'Get a host category'
+      description: '`hosts` and the host counts list only the hosts the user can see.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'HostCategory identifier'
           required: true
           deprecated: false
           schema:
@@ -13126,10 +13209,22 @@ components:
     HostCategory.HostCategoryCollectionOutput:
       type: object
       properties:
+        enabled_hosts_count:
+          default: 0
+          type: integer
+        disabled_hosts_count:
+          default: 0
+          type: integer
         id:
           type: integer
         name:
           type: string
+        alias:
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
     HostCategory.HostCategoryCollectionOutput.jsonld:
       allOf:
         -
@@ -13137,10 +13232,22 @@ components:
         -
           type: object
           properties:
+            enabled_hosts_count:
+              default: 0
+              type: integer
+            disabled_hosts_count:
+              default: 0
+              type: integer
             id:
               type: integer
             name:
               type: string
+            alias:
+              type:
+                - string
+                - 'null'
+            activated:
+              type: boolean
     Host:
       type: object
       properties:
@@ -17897,3 +18004,69 @@ components:
           type:
             - integer
             - 'null'
+    HostCategory:
+      type: object
+      properties:
+        enabled_hosts_count:
+          default: 0
+          type: integer
+        disabled_hosts_count:
+          default: 0
+          type: integer
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/RelatedHostOutput'
+        host_templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostTemplateOutput'
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type:
+            - string
+            - 'null'
+        comment:
+          type:
+            - string
+            - 'null'
+        activated:
+          type: boolean
+    HostCategory.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            enabled_hosts_count:
+              default: 0
+              type: integer
+            disabled_hosts_count:
+              default: 0
+              type: integer
+            hosts:
+              type: array
+              items:
+                $ref: '#/components/schemas/RelatedHostOutput.jsonld'
+            host_templates:
+              type: array
+              items:
+                $ref: '#/components/schemas/HostTemplateOutput.jsonld'
+            id:
+              type: integer
+            name:
+              type: string
+            alias:
+              type:
+                - string
+                - 'null'
+            comment:
+              type:
+                - string
+                - 'null'
+            activated:
+              type: boolean
