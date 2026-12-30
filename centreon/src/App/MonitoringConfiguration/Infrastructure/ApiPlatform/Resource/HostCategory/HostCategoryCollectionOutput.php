@@ -27,11 +27,19 @@ use ApiPlatform\Metadata\ApiProperty;
 
 final class HostCategoryCollectionOutput
 {
+    public int $enabledHostsCount = 0;
+
+    public int $disabledHostsCount = 0;
+
     public function __construct(
         #[ApiProperty(identifier: true)]
         public int $id,
 
         public string $name,
+
+        public ?string $alias,
+
+        public bool $activated,
     ) {
     }
 }
