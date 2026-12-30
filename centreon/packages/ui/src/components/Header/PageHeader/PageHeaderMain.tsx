@@ -1,17 +1,11 @@
 import type { ReactElement, ReactNode } from 'react';
 
-import { useStyles } from './PageHeader.styles';
-
 type PageHeaderMainProps = {
   children?: ReactNode;
 };
 
-const PageHeaderMain = ({ children }: PageHeaderMainProps): ReactElement => {
-  const { classes, cx } = useStyles();
-
-  return (
-    <div className={cx(classes.pageHeaderMain, 'min-w-0')}>{children}</div>
-  );
-};
+const PageHeaderMain = ({ children }: PageHeaderMainProps): ReactElement => (
+  <div className="flex min-w-0 grow items-center gap-2">{children}</div>
+);
 
 export { PageHeaderMain };

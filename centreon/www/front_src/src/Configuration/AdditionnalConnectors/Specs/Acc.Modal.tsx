@@ -532,11 +532,11 @@ export default (): void => {
         cy.findByLabelText('Leave').click();
       });
 
-      it('validates that vcenter url must be a valid URL or an IP address', () => {
-        cy.waitForRequest('@getConnectors');
-        cy.get(`[data-testid="add-resource"]`).click();
+      ['abc', '170.600.12', 'http://exa_mple.com'].forEach((url, index) => {
+        it(`validates that vcenter url must be a valid URL or an IP address: ${url} is invalid`, () => {
+          cy.waitForRequest('@getConnectors');
+          cy.get(`[data-testid="add-resource"]`).click();
 
-        ['abc', '170.600.12', 'http://exa_mple.com'].forEach((url, index) => {
           cy.get('input[data-testid="URL_value"').clear().type(url);
 
           clickOutideTheField();
@@ -544,10 +544,18 @@ export default (): void => {
           cy.contains(labelMustBeAvalidURL).should('be.visible');
 
           cy.matchImageSnapshot(`invalide_url_${index}`);
-        });
 
-        ['192.110.0.1/sdk', '170.12.12.1', 'http://example.com'].forEach(
-          (url, index) => {
+          cy.findByLabelText('close').click();
+          cy.contains('Leave').click();
+        });
+      });
+
+      ['192.110.0.1/sdk', '170.12.12.1', 'http://example.com'].forEach(
+        (url, index) => {
+          it(`validates that vcenter url must be a valid URL or an IP address: ${url} is valid`, () => {
+            cy.waitForRequest('@getConnectors');
+            cy.get(`[data-testid="add-resource"]`).click();
+
             cy.get('input[data-testid="URL_value"').clear().type(url);
 
             clickOutideTheField();
@@ -555,12 +563,12 @@ export default (): void => {
             cy.contains(labelMustBeAvalidURL).should('not.exist');
 
             cy.matchImageSnapshot(`valide_url_${index}`);
-          }
-        );
 
-        cy.findByLabelText('close').click();
-        cy.contains('Leave').click();
-      });
+            cy.findByLabelText('close').click();
+            cy.contains('Leave').click();
+          });
+        }
+      );
     });
 
     describe('API requests', () => {

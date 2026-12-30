@@ -53,11 +53,9 @@ export default (): void => {
         expect(JSON.parse(request.url.searchParams.get('page'))).to.equal(2);
       });
     });
-    it('executes a listing request with sort parameter when a sortable column is clicked`', () => {
-      columnToSort.forEach(({ label, id }) => {
+    columnToSort.forEach(({ label, id }) => {
+      it(`executes a listing request with sort parameter when the ${label} column is clicked`, () => {
         cy.waitForRequest('@getConnectors');
-
-        const sortBy = id;
 
         cy.contains('VMWare1');
         cy.contains('VMWare2');
@@ -68,7 +66,7 @@ export default (): void => {
           const sortParam = JSON.parse(request.url.searchParams.get('sort_by'));
 
           expect(sortParam).to.deep.equal({
-            [sortBy]: 'desc'
+            [id]: 'desc'
           });
         });
 
