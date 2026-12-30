@@ -34,4 +34,5 @@ Settled in [#12148](https://github.com/centreon/centreon/pull/12148).
 
 ## Relates to
 
+- [Testing guide — Rules](../guide/testing.md#rules)
 - [MIGRATING_FROM_CYPRESS.md — Commands](../../../test-setup/MIGRATING_FROM_CYPRESS.md#commands)

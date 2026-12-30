@@ -34,7 +34,8 @@ Run from `centreon/` (pnpm workspace root; CI uses pnpm 10 and Node 24):
 | `pnpm cypress:run --spec <path>`                | legacy Cypress component tests                                                                              |
 | `pnpm cypress:run:updateSnapshot --spec <path>` | update one legacy spec's snapshots, after reviewing its diff (`packages/ui`: `cypress:run:updateSnapshots`) |
 
-First rstest run: `pnpm rstest:install` (Playwright Chromium).
+First rstest run: `pnpm rstest:install` (headless Chromium). `pnpm rstest:ui` also needs
+`pnpm exec playwright install chromium` once.
 
 `packages/ui` has `lint`, `type-check`, `test`, `rstest:*`, `cypress:*` and `storybook`; run them from that directory.
 
@@ -78,6 +79,7 @@ Utilities override MUI by design (`packages/ui/src/ThemeProvider/index.tsx` orde
 
 ## Guides
 
+- [Testing](../../doc/front/guide/testing.md): which runner, finding elements, API mocks, assertions.
 - [`test-setup/MIGRATING_FROM_CYPRESS.md`](../../test-setup/MIGRATING_FROM_CYPRESS.md): migrating a Cypress
   component spec to rstest.
 
@@ -89,27 +91,17 @@ Utilities override MUI by design (`packages/ui/src/ThemeProvider/index.tsx` orde
 | Components          | rstest (Chromium, Testing Library, MSW) | `*.browser.test.tsx` |
 | Components (legacy) | Cypress, being migrated to rstest       | `*.cypress.spec.tsx` |
 
-Every new component test is an rstest browser test, never a Cypress spec ([ADR-0028](../../doc/front/adr/0028-web-write-new-component-tests-with-rstest.md), [ADR-0029](../../doc/front/adr/0029-ui-write-new-component-tests-with-rstest.md)). In `packages/ui`,
-the chart specs (`packages/ui/src/Graph/` except `Chart` and `BarChart`, `packages/ui/src/components/Zoom`) are on Cypress; its
-other components are tested with rstest, run from `packages/ui` with the same commands.
+How to write one: [testing guide](../../doc/front/guide/testing.md). Copy the shape of
+`www/front_src/src/Configuration/Hosts/Specs/`.
 
-Copy the shape of `www/front_src/src/Configuration/Hosts/Specs/`:
+## `packages/ui`
 
-- `initialize.tsx`: sets up i18n, a Jotai store (permissions, feature flags), mocks every API call
-  with `interceptAPIRequest` from `@test-setup/api` (with an `alias`), and renders with `render` from
-  `@test-setup/render`. Mock responses go in `utils.ts`.
-- `<Feature>.<Area>.tsx` files export `describe` blocks; `<Feature>*.browser.test.tsx` entries
-  compose them and calls `expect.hasAssertions()` in a `beforeEach`.
-- In a test: await every `userEvent.*`, `findBy*`, `waitFor` and `waitForRequest('@alias')`. There
-  are no implicit retries like Cypress `should`: anything that appears after an async step needs
-  `findBy*` or `waitFor`, not a plain `getBy*` + `expect`. Find elements by the labels from
-  `translatedLabels.ts`; assert sent payloads with `const { request } = await waitForRequest('@alias')`.
-  No whole-page snapshots: assert what matters explicitly ([ADR-0032](../../doc/front/adr/0032-web-make-every-test-assert.md), [ADR-0036](../../doc/front/adr/0036-web-query-elements-by-label-role-or-text.md), [ADR-0040](../../doc/front/adr/0040-web-mock-every-api-call-and-assert-the-sent-request.md)).
-- Never update snapshots wholesale to make a test pass. Run the one test file, inspect the diff,
-  update only intended changes ([ADR-0038](../../doc/front/adr/0038-web-snapshot-one-region-and-review-every-snapshot-diff.md)).
+Rules specific to the published package; the rest of this file applies too.
 
-Migrating a Cypress spec: test for test, nothing dropped ([ADR-0034](../../doc/front/adr/0034-web-migrate-a-cypress-spec-test-for-test.md), [ADR-0035](../../doc/front/adr/0035-ui-migrate-a-cypress-spec-test-for-test.md)); the guide above maps
-each command.
+- Tests: run from `packages/ui`, with the same commands. The chart specs (`packages/ui/src/Graph/` except
+  `Chart` and `BarChart`, `packages/ui/src/components/Zoom`) stay on Cypress ([ADR-0029](../../doc/front/adr/0029-ui-write-new-component-tests-with-rstest.md)).
+- A `data-testid` the package renders is public API: a consumer's test may select on it
+  ([ADR-0042](../../doc/front/adr/0042-ui-keep-centreon-ui-backward-compatible-for-the-module-frontends.md)).
 
 ## Definition of done
 
