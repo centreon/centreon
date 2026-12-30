@@ -25,6 +25,7 @@ namespace App\Security\Infrastructure\EventHandler;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
+use App\MonitoringConfiguration\Domain\Event\HostCategoryCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\MonitoringConfiguration\Domain\Event\ServiceUpdated;
@@ -69,6 +70,9 @@ use Webmozart\Assert\Assert;
  *
  * A service group created on-premise by a non-admin joins every active ACL resource of the creator's active Access
  * Groups; on a Cloud platform, its resource access rules alone give access to it.
+ *
+ * A host category is not ACL-scoped here: as in legacy, a non-admin creating one only flags their own active Access
+ * Groups, and an admin flags nothing.
  */
 #[AsEventHandler]
 final readonly class ReloadAclEventHandler
@@ -90,6 +94,12 @@ final readonly class ReloadAclEventHandler
     {
         if ($event instanceof ServiceGroupCreated) {
             $this->reloadForServiceGroup($event);
+
+            return;
+        }
+
+        if ($event instanceof HostCategoryCreated) {
+            $this->flagTheActorGroupsUnlessUnrestricted();
 
             return;
         }
@@ -124,6 +134,21 @@ final readonly class ReloadAclEventHandler
         $groupIdsToFlag = $this->withGroupsGrantingTheService($accessGroupIds, $event);
         if (count($groupIdsToFlag) > 0) {
             $this->accessGroupRepository->flagGroupsAsChanged($groupIdsToFlag);
+        }
+    }
+
+    private function flagTheActorGroupsUnlessUnrestricted(): void
+    {
+        $credentialUser = $this->security->getUser();
+        Assert::isInstanceOf($credentialUser, CredentialUser::class);
+
+        if ($credentialUser->credential->hasUnrestrictedResourceAccess()) {
+            return;
+        }
+
+        $accessGroupIds = $this->accessGroupRepository->findActiveGroupIdsForUser($credentialUser->credential->userId);
+        if (count($accessGroupIds) > 0) {
+            $this->accessGroupRepository->flagGroupsAsChanged($accessGroupIds);
         }
     }
 
