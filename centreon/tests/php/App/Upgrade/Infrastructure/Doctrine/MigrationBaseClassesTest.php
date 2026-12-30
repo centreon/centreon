@@ -66,6 +66,33 @@ final class MigrationBaseClassesTest extends TestCase
         }
     }
 
+    public function testAMigrationChecksTheRealtimeDatabaseOnlyOnce(): void
+    {
+        $migration = $this->dmlMigration([]);
+        $migration->setRealtimeDatabase('centreon_storage');
+        (fn (): string => $this->realtimeTable('logs'))->call($migration);
+
+        $this->connection->delete('information_schema.SCHEMATA', ['SCHEMA_NAME' => 'centreon_storage']);
+
+        self::assertSame('"centreon_storage"."hosts"', (fn (): string => $this->realtimeTable('hosts'))->call($migration));
+    }
+
+    public function testAnUnreachableRealtimeDatabaseLeavesTheTransactionOfADmlMigrationOpen(): void
+    {
+        $migration = $this->dmlMigration([]);
+        $migration->setRealtimeDatabase('centreon_storage_elsewhere');
+
+        try {
+            (fn (): string => $this->realtimeTable('logs'))->call($migration);
+            self::fail('Expected the real-time database to be refused');
+        } catch (\LogicException $exception) {
+            self::assertStringContainsString('the real-time and configuration databases must share a server', $exception->getMessage());
+        }
+
+        self::assertTrue($this->connection->isTransactionActive());
+        self::assertSame([], $migration->getSql());
+    }
+
     public function testAMigrationRunOutsideTheEngineHasNoRealtimeDatabase(): void
     {
         $this->expectException(\LogicException::class);

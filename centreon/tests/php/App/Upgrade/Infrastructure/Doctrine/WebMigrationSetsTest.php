@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Doctrine;
 
+use App\Upgrade\Domain\Exception\MigrationFailedException;
 use App\Upgrade\Domain\Model\MigrationOutcome;
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Model\WebMigrationSetEnum;
@@ -150,8 +151,9 @@ final class WebMigrationSetsTest extends TestCase
         try {
             $runner->migrate($set);
             self::fail('Expected the migration to be refused');
-        } catch (\Throwable $exception) {
-            self::assertStringContainsString('the real-time and configuration databases must share a server', $exception->getMessage());
+        } catch (MigrationFailedException $exception) {
+            self::assertInstanceOf(\LogicException::class, $exception->getPrevious());
+            self::assertStringContainsString('the real-time and configuration databases must share a server', $exception->getPrevious()->getMessage());
         }
 
         self::assertSame([], $runner->status($set)->executed);

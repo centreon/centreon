@@ -49,7 +49,7 @@ trait RealtimeDatabaseTrait
     {
         $database = $this->realtimeDatabase ?? throw new \LogicException(sprintf('The migration "%s" was not given the real-time database: only the migration engine runs it.', static::class));
 
-        // A qualified name does not cross servers: refused before any statement of the migration runs.
+        // A qualified name does not cross servers.
         if (! $this->realtimeDatabaseReachable) {
             if ($this->connection->fetchOne('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [$database]) === false) {
                 throw new \LogicException(sprintf(
