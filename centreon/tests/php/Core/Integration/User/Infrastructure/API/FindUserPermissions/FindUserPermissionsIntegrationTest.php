@@ -33,6 +33,9 @@ final class FindUserPermissionsIntegrationTest extends CoreApiTestCase
     // topology ids of Configuration > Services > Service Groups (www/install/insertTopology.sql)
     private const SERVICE_GROUPS_TOPOLOGY_IDS = [6, 65, 75];
 
+    // topology ids of Configuration > Hosts > Categories (www/install/insertTopology.sql)
+    private const HOST_CATEGORIES_TOPOLOGY_IDS = [6, 64, 192];
+
     public function testTheReadWriteServiceGroupsPageGrantsTheServiceGroupWritePermission(): void
     {
         self::assertTrue($this->permissions('test-perm-sg-rw')['configuration_service_group_write'] ?? null);
@@ -43,22 +46,36 @@ final class FindUserPermissionsIntegrationTest extends CoreApiTestCase
         self::assertArrayNotHasKey('configuration_service_group_write', $this->permissions('test-perm-sg-r'));
     }
 
+    public function testTheReadWriteHostCategoriesPageGrantsTheHostCategoryWritePermission(): void
+    {
+        self::assertTrue($this->permissions('test-perm-hc-rw')['configuration_host_category_write'] ?? null);
+    }
+
+    public function testTheReadOnlyHostCategoriesPageDoesNotGrantIt(): void
+    {
+        self::assertArrayNotHasKey('configuration_host_category_write', $this->permissions('test-perm-hc-r'));
+    }
+
     protected static function apiUsers(): array
     {
         return [
-            ['identifier' => 'test-perm-sg-rw', 'admin' => false, 'topologyPages' => self::serviceGroupsPages(accessRight: 1)],
-            ['identifier' => 'test-perm-sg-r', 'admin' => false, 'topologyPages' => self::serviceGroupsPages(accessRight: 2)],
+            ['identifier' => 'test-perm-sg-rw', 'admin' => false, 'topologyPages' => self::pages(self::SERVICE_GROUPS_TOPOLOGY_IDS, accessRight: 1)],
+            ['identifier' => 'test-perm-sg-r', 'admin' => false, 'topologyPages' => self::pages(self::SERVICE_GROUPS_TOPOLOGY_IDS, accessRight: 2)],
+            ['identifier' => 'test-perm-hc-rw', 'admin' => false, 'topologyPages' => self::pages(self::HOST_CATEGORIES_TOPOLOGY_IDS, accessRight: 1)],
+            ['identifier' => 'test-perm-hc-r', 'admin' => false, 'topologyPages' => self::pages(self::HOST_CATEGORIES_TOPOLOGY_IDS, accessRight: 2)],
         ];
     }
 
     /**
+     * @param list<int> $topologyIds
+     *
      * @return array<array{id: int, access_right: int}>
      */
-    private static function serviceGroupsPages(int $accessRight): array
+    private static function pages(array $topologyIds, int $accessRight): array
     {
         return array_map(
             static fn (int $id): array => ['id' => $id, 'access_right' => $accessRight],
-            self::SERVICE_GROUPS_TOPOLOGY_IDS,
+            $topologyIds,
         );
     }
 
