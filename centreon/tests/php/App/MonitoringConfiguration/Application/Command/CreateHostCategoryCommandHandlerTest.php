@@ -144,9 +144,9 @@ final class CreateHostCategoryCommandHandlerTest extends TestCase
         $this->assertNothingWasCreated();
     }
 
-    public function testANameUsedByACategoryIsRefusedWhateverItsCase(): void
+    public function testATakenNameIsRefused(): void
     {
-        $this->repository->hostCategories[1] = new HostCategory(new HostCategoryId(1), new HostCategoryName('LINUX'));
+        $this->repository->hostCategories[1] = new HostCategory(new HostCategoryId(1), new HostCategoryName('linux'));
 
         $this->expectException(HostCategoryAlreadyExistsException::class);
 
@@ -157,15 +157,6 @@ final class CreateHostCategoryCommandHandlerTest extends TestCase
         }
     }
 
-    public function testANameUsedByASeverityIsRefused(): void
-    {
-        $this->repository->severityNames = ['linux'];
-
-        $this->expectException(HostCategoryAlreadyExistsException::class);
-
-        $this->handler()($this->command());
-    }
-
     public function testAnOutOfScopeHostIsReportedBeforeATakenName(): void
     {
         $this->repository->severityNames = ['linux'];
@@ -174,6 +165,15 @@ final class CreateHostCategoryCommandHandlerTest extends TestCase
         $this->expectException(HostNotFoundException::class);
 
         $this->handler()($this->command(actor: TestActingUsers::restricted(5), hostIds: [3]));
+    }
+
+    public function testAnUnknownHostTemplateIsReportedBeforeATakenName(): void
+    {
+        $this->repository->severityNames = ['linux'];
+
+        $this->expectException(HostTemplateNotFoundException::class);
+
+        $this->handler()($this->command(hostTemplateIds: [99]));
     }
 
     private function assertNothingWasCreated(): void

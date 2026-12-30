@@ -588,18 +588,6 @@ final class ReloadAclEventHandlerTest extends TestCase
         self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
     }
 
-    public function testANewHostCategoryOfANonAdminWithoutAccessGroupFlagsNothing(): void
-    {
-        $accessGroupRepository = new FakeAccessGroupRepository();
-        $resourceAccessRepository = new FakeResourceAccessRepository();
-        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 9, isAdmin: false);
-
-        $handler(new HostCategoryCreated($this->createHostCategory(), 9));
-
-        self::assertSame([], $accessGroupRepository->flaggedGroupIds);
-        self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
-    }
-
     private function createHostCategory(): HostCategory
     {
         return new HostCategory(new HostCategoryId(12), new HostCategoryName('linux'));

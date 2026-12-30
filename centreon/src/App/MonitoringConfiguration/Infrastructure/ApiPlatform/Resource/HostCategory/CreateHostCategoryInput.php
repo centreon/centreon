@@ -29,6 +29,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryCommen
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleHosts;
 use App\MonitoringConfiguration\Infrastructure\Validator\ExistingHostTemplates;
+use App\MonitoringConfiguration\Infrastructure\Validator\NoControlCharacters;
 use App\MonitoringConfiguration\Infrastructure\Validator\UniqueHostCategoryName;
 use App\Shared\Infrastructure\Validator\Constraints\IdList;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -44,6 +45,7 @@ final readonly class CreateHostCategoryInput
         #[Assert\Sequentially([
             new Assert\NotBlank(normalizer: [HostCategoryName::class, 'normalize']),
             new Assert\Length(max: HostCategoryName::MAX_LENGTH, normalizer: [HostCategoryName::class, 'normalize']),
+            new NoControlCharacters(),
             new UniqueHostCategoryName(),
         ])]
         public ?string $name = null,
@@ -52,6 +54,7 @@ final readonly class CreateHostCategoryInput
         #[Assert\Sequentially([
             new Assert\NotBlank(normalizer: [HostCategoryAlias::class, 'normalize']),
             new Assert\Length(max: HostCategoryAlias::MAX_LENGTH, normalizer: [HostCategoryAlias::class, 'normalize']),
+            new NoControlCharacters(),
         ])]
         public ?string $alias = null,
 

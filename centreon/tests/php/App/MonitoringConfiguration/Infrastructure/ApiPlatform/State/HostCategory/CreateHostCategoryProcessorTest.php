@@ -69,7 +69,7 @@ final class CreateHostCategoryProcessorTest extends ApiTestCase
             'comment' => 'Every distribution',
             'activated' => false,
             'host_ids' => [$hostId, $hostId],
-            'host_template_ids' => [$templateId],
+            'host_template_ids' => [$templateId, $templateId],
         ]);
 
         $id = $this->idOf($body);
@@ -182,6 +182,7 @@ final class CreateHostCategoryProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(422);
         $this->assertRefusedOn('host_ids', $response);
         self::assertFalse($this->connection->fetchOne('SELECT 1 FROM hostcategories WHERE hc_name = ?', ["cat-{$this->tag}"]));
+        self::assertSame(0, $this->intValue('SELECT acl_group_changed FROM acl_groups WHERE acl_group_id = ?', [$user['accessGroupId']]));
 
         $body = $this->create(['name' => "cat-{$this->tag}", 'alias' => 'cat', 'host_ids' => [$visibleHostId]]);
 
@@ -209,6 +210,7 @@ final class CreateHostCategoryProcessorTest extends ApiTestCase
         self::assertResponseStatusCodeSame(201, $response->getContent(false));
         $created = $response->toArray();
         Assert::isMap($created);
+        self::assertSame(self::URI . '/' . $this->idOf($created), $response->getHeaders()['location'][0] ?? null);
 
         return $created;
     }

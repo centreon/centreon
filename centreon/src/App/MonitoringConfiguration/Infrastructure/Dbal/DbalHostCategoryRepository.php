@@ -239,7 +239,6 @@ final readonly class DbalHostCategoryRepository extends DbalRepository implement
 
     public function isNameUsed(HostCategoryName $name): bool
     {
-        // The column collation makes the comparison case-insensitive. Host severities share the table.
         $qb = $this->connection->createQueryBuilder();
         $qb->select('1')
             ->from(self::TABLE_NAME, 'hc')

@@ -76,13 +76,17 @@ final class CreateHostCategoryInputTest extends TestCase
 
         yield 'a name left blank once normalized' => [self::input(name: ' \\'), ['name']];
 
-        yield 'a name too long once normalized' => [self::input(name: str_repeat('n', HostCategoryName::MAX_LENGTH + 1)), ['name']];
+        yield 'a name too long' => [self::input(name: str_repeat('n', HostCategoryName::MAX_LENGTH + 1)), ['name']];
+
+        yield 'a name with a control character' => [self::input(name: "linux\nservers"), ['name']];
 
         yield 'no alias' => [self::input(alias: null), ['alias']];
 
+        yield 'an alias with a control character' => [self::input(alias: "Linux\tservers"), ['alias']];
+
         yield 'an alias left blank once normalized' => [self::input(alias: '\\'), ['alias']];
 
-        yield 'an alias too long once normalized' => [self::input(alias: str_repeat('a', HostCategoryAlias::MAX_LENGTH + 1)), ['alias']];
+        yield 'an alias too long' => [self::input(alias: str_repeat('a', HostCategoryAlias::MAX_LENGTH + 1)), ['alias']];
 
         yield 'a comment one byte too long' => [self::input(comment: str_repeat('é', intdiv(HostCategoryComment::MAX_BYTES + 1, 2))), ['comment']];
 

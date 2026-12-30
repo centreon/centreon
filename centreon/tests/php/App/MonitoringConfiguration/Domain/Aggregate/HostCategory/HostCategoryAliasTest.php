@@ -78,6 +78,8 @@ final class HostCategoryAliasTest extends TestCase
 
         yield 'trailing backslashes dropped' => ['Linux\\\\', 'Linux'];
 
+        yield 'a backslash before a trailing space kept' => ['Linux\\ ', 'Linux\\'];
+
         yield 'inner backslash kept' => ['Lin\\ux', 'Lin\\ux'];
     }
 
