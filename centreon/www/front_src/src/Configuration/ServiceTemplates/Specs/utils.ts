@@ -108,7 +108,8 @@ const getGeneralInformationDetail = (id: number): Detail => ({
 // Service monitoring properties. 1 has a parent, its own command, arguments
 // and macros: its own, a stored password (no value sent back) and one
 // inherited from its parent. 2 is partial: no parent, no command, the keys
-// left out (`skip_null_values`). 3 inherits everything from its parent 4.
+// left out (`skip_null_values`). 3 inherits everything from its parent 4,
+// whose command is a Centreon Monitoring Agent one.
 const getMonitoringPropertiesDetail = (id: number): Detail => {
   if (id === 1) {
     return {
@@ -132,6 +133,18 @@ const getMonitoringPropertiesDetail = (id: number): Detail => {
         ]
       },
       template: { id: 2, name: 'generic-service' }
+    };
+  }
+
+  if (id === 4) {
+    return {
+      check_options: {
+        command: {
+          id: 8,
+          is_centreon_monitoring_agent: true,
+          name: 'check-centreon-ping'
+        }
+      }
     };
   }
 
@@ -230,8 +243,43 @@ export const untouchedNotificationsPayload = {
   timeperiod_id: null
 };
 
-// Advanced.
-const getAdvancedDetail = (_id: number): Detail => ({});
+// Advanced: 1 sets every field (`skip_null_values` drops the low flap
+// threshold), 2 none, 3 (locked) a few, 4 none.
+const advancedDetails: Record<number, Detail> = {
+  1: {
+    advanced: {
+      acknowledgment_timeout: 15,
+      check_freshness: 'true',
+      comment: 'Checked by the web team',
+      event_handler: { id: 7, name: 'restart-httpd' },
+      event_handler_args: ['80', 'graceful'],
+      event_handler_enabled: 'false',
+      flap_detection_enabled: 'true',
+      freshness_threshold: 120,
+      high_flap_threshold: 50,
+      obsess_over_service: 'false',
+      retain_non_status_information: 'use_default',
+      retain_status_information: 'true',
+      stalking_options: ['warning', 'critical']
+    }
+  },
+  3: {
+    advanced: {
+      comment: 'Shipped with the plugin pack',
+      event_handler: { id: 7, name: 'restart-httpd' },
+      event_handler_enabled: 'true',
+      stalking_options: ['ok']
+    }
+  }
+};
+
+const getAdvancedDetail = (id: number): Detail => advancedDetails[id] ?? {};
+
+// The commands the event handler selector offers.
+export const advancedCommands = [
+  { id: 7, name: 'restart-httpd' },
+  { id: 10, name: 'notify-by-email' }
+];
 
 export const getServiceTemplateResponse = (id: number): Detail =>
   [
@@ -261,9 +309,11 @@ const getSelectorResponse = (
 // What each selector of the form answers, by endpoint. Each section fills in
 // its own lines.
 export const getFormSelectorResponses = (): Record<string, Detail> => ({
+  // One list for the check command and the event handler selectors.
   [serviceTemplateFormCommandsEndpoint]: getSelectorResponse([
     { id: 8, name: 'check-centreon-ping' },
-    { id: 9, name: 'check-centreon-cpu' }
+    { id: 9, name: 'check-centreon-cpu' },
+    ...advancedCommands
   ]),
   [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse([
     { id: 20, name: '24x7' },

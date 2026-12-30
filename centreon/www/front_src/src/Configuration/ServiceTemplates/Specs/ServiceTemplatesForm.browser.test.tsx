@@ -1,4 +1,5 @@
 import Form from './ServiceTemplates.Form';
+import FormAdvanced from './ServiceTemplates.Form.Advanced';
 import MonitoringProperties from './ServiceTemplates.Form.MonitoringProperties';
 import Notifications from './ServiceTemplates.Form.Notifications';
 import Relations from './ServiceTemplates.Form.Relations';
@@ -12,6 +13,7 @@ describe('Service templates configuration: ', () => {
   });
 
   describe('Form: ', Form);
+  describe('Form: ', FormAdvanced);
   describe('Form: Notifications: ', Notifications);
   describe('Form: ', Scheduling);
   describe('Form: ', MonitoringProperties);
