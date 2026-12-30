@@ -30,6 +30,8 @@ trait RealtimeDatabaseTrait
 {
     private ?string $realtimeDatabase = null;
 
+    private bool $realtimeDatabaseReachable = false;
+
     /**
      * @internal set by the engine when it instantiates the migration
      */
@@ -45,7 +47,21 @@ trait RealtimeDatabaseTrait
      */
     final protected function realtimeDatabase(): string
     {
-        return $this->realtimeDatabase ?? throw new \LogicException(sprintf('The migration "%s" was not given the real-time database: only the migration engine runs it.', static::class));
+        $database = $this->realtimeDatabase ?? throw new \LogicException(sprintf('The migration "%s" was not given the real-time database: only the migration engine runs it.', static::class));
+
+        // A qualified name does not cross servers: refused before any statement of the migration runs.
+        if (! $this->realtimeDatabaseReachable) {
+            if ($this->connection->fetchOne('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [$database]) === false) {
+                throw new \LogicException(sprintf(
+                    'The migration "%s" changes the real-time database "%s", which its connection cannot reach: the real-time and configuration databases must share a server.',
+                    static::class,
+                    $database,
+                ));
+            }
+            $this->realtimeDatabaseReachable = true;
+        }
+
+        return $database;
     }
 
     /**

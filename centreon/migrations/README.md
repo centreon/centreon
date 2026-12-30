@@ -64,7 +64,8 @@ A module set runs on `centreon`. A module owning tables in `centreon_storage` ch
 qualified names: `$this->realtimeTable('mod_bam_reporting')` gives `` `centreon_storage`.`mod_bam_reporting` `` with
 the actual database name, and `$this->realtimeDatabase()` the bare name, e.g. to read `information_schema`. Both
 databases are on the same server, as everywhere in Centreon: a `DmlMigration` changing both stays all or nothing on
-InnoDB tables.
+InnoDB tables. A migration calling either fails before running any statement when its connection cannot reach
+`centreon_storage`.
 
 In both, never skip (`skipIf()`, `SkipMigration`): a skipped migration fails the run, as Doctrine would not record it.
 Describe the change in `getDescription()`, pass one statement per `addSql()` call, and implement `revert()`,

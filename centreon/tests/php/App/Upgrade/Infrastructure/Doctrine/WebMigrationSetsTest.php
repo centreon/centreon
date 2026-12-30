@@ -134,6 +134,30 @@ final class WebMigrationSetsTest extends TestCase
         self::assertSame([], $runner->status($set)->executed);
     }
 
+    public function testAModuleSetRefusesARealtimeDatabaseOnAnotherServer(): void
+    {
+        $elsewhere = DriverManager::getConnection([...$this->realtime->getParams(), 'dbname' => 'centreon_storage_on_another_server']);
+        $runner = new MigrationRunner(
+            new MigrationSetRegistry('/nonexistent', __DIR__ . '/Fixtures/modules', new NullLogger()),
+            new MigrationFactoryProvider(
+                new NamedConnectionRegistry(['default' => $this->configuration, 'realtime' => $elsewhere]),
+                new NullLogger(),
+                '26.12.0',
+            ),
+        );
+        $set = MigrationSet::module('realtime-tables');
+
+        try {
+            $runner->migrate($set);
+            self::fail('Expected the migration to be refused');
+        } catch (\Throwable $exception) {
+            self::assertStringContainsString('the real-time and configuration databases must share a server', $exception->getMessage());
+        }
+
+        self::assertSame([], $runner->status($set)->executed);
+        self::assertFalse($this->configuration->createSchemaManager()->tablesExist(['fx_module_realtime']));
+    }
+
     public function testEmptyMigrationDirectoriesAsShippedRunNothing(): void
     {
         $root = sys_get_temp_dir() . '/' . uniqid('empty_sets_', true);

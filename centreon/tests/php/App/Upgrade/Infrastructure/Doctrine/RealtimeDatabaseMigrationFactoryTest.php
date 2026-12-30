@@ -28,13 +28,14 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Tests\App\Upgrade\Infrastructure\Double\SqliteConnection;
 
 final class RealtimeDatabaseMigrationFactoryTest extends TestCase
 {
     public function testTheMigrationsItCreatesKnowTheRealtimeDatabase(): void
     {
         require_once __DIR__ . '/Fixtures/modules/realtime-tables/migrations/Version20260101000001.php';
-        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection = SqliteConnection::reaching('centreon_storage');
 
         $migration = (new RealtimeDatabaseMigrationFactory($connection, new NullLogger(), 'centreon_storage'))
             ->createVersion(\RealtimeTables\Migrations\Version20260101000001::class);
@@ -44,6 +45,25 @@ final class RealtimeDatabaseMigrationFactoryTest extends TestCase
             ['CREATE TABLE IF NOT EXISTS "centreon_storage"."fx_module_realtime" (id INT PRIMARY KEY)'],
             array_map(static fn ($query): string => $query->getStatement(), $migration->getSql()),
         );
+    }
+
+    public function testRefusesARealtimeDatabaseItsConnectionCannotReach(): void
+    {
+        require_once __DIR__ . '/Fixtures/modules/realtime-tables/migrations/Version20260101000001.php';
+        $migration = (new RealtimeDatabaseMigrationFactory(SqliteConnection::reaching('centreon'), new NullLogger(), 'centreon_storage'))
+            ->createVersion(\RealtimeTables\Migrations\Version20260101000001::class);
+
+        try {
+            $migration->up(new Schema());
+            self::fail('Expected the migration to be refused');
+        } catch (\LogicException $exception) {
+            self::assertSame(
+                'The migration "RealtimeTables\\Migrations\\Version20260101000001" changes the real-time database "centreon_storage", '
+                . 'which its connection cannot reach: the real-time and configuration databases must share a server.',
+                $exception->getMessage(),
+            );
+        }
+        self::assertSame([], $migration->getSql());
     }
 
     public function testRefusesAMigrationWithoutABaseClassOfTheEngine(): void

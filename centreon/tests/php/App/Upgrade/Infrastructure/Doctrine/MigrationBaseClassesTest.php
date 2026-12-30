@@ -32,6 +32,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Tests\App\Upgrade\Infrastructure\Double\NonPdoConnection;
+use Tests\App\Upgrade\Infrastructure\Double\SqliteConnection;
 
 final class MigrationBaseClassesTest extends TestCase
 {
@@ -39,7 +40,7 @@ final class MigrationBaseClassesTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->connection = SqliteConnection::reaching('centreon_storage');
         // As in Doctrine, which opens the transaction of a DML migration before calling it.
         $this->connection->beginTransaction();
     }
