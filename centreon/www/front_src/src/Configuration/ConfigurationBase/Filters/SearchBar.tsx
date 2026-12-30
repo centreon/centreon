@@ -24,9 +24,10 @@ const Filters = <TFilters,>({
   const { t } = useTranslation();
   const searchFieldRef = useRef<HTMLDivElement>(null);
 
-  const { filters, onChange, areAdvancedFiltersVisible } = useSearch<TFilters>({
-    filtersAtom
-  });
+  const { filters, onChange, areAdvancedFiltersVisible, searchField } =
+    useSearch<TFilters>({
+      filtersAtom
+    });
 
   const EndAdornment = useMemo(
     () => () => (
@@ -49,7 +50,7 @@ const Filters = <TFilters,>({
         fullWidth
         onChange={onChange}
         placeholder={t(labelSearch)}
-        value={filters.name}
+        value={filters[searchField]}
       />
     </div>
   );

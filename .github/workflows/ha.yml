@@ -26,8 +26,6 @@ on:
       - ".version"
       - ".version.centreon-ha"
       - "centreon-ha/**"
-    tags:
-      - "centreon-ha-*"
 
 env:
   module: ha

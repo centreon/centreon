@@ -38,4 +38,9 @@ final readonly class ServiceGroupName
     ) {
         Assert::lengthBetween($value, self::MIN_LENGTH, self::MAX_LENGTH);
     }
+
+    public static function fromUserInput(string $value): self
+    {
+        return new self(str_replace(' ', '_', trim($value)));
+    }
 }

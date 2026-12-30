@@ -327,8 +327,10 @@ const defaultActionUrl: ActionUrlValues = { actionUrl: '' };
 
 // A link to act on the resource, for a form that places nothing on a map.
 export const getActionUrlBlock = ({
+  apiGroup = defaultApiGroup,
   resource: { idPrefix }
 }: {
+  apiGroup?: string;
   resource: ResourceOptions;
 }): FieldBlock<ExtendedInfosDetail<ActionUrlValues>> => ({
   defaultValues: { extendedInfos: defaultActionUrl },
@@ -337,7 +339,7 @@ export const getActionUrlBlock = ({
     defaultValues: defaultActionUrl,
     keyMap: { actionUrl: 'action_url' }
   }),
-  detailKeyMap: getDetailKeyMap(defaultApiGroup),
+  detailKeyMap: getDetailKeyMap(apiGroup),
   getInputs: ({ t }) => ({
     actionUrl: getBlock({
       columns: [
@@ -357,7 +359,7 @@ export const getActionUrlBlock = ({
     })
   }),
   toPayload: (values) => ({
-    extended_informations: {
+    [apiGroup]: {
       action_url: toApiText(
         getExtendedInfos(values, defaultActionUrl).actionUrl
       )

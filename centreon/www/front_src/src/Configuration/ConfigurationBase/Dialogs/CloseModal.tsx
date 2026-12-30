@@ -12,16 +12,18 @@ import {
   isCloseConfirmationDialogOpenAtom,
   isMassChangeConfirmationDialogOpenAtom
 } from '../atoms';
+import { isFormInUrl, toSearchParams } from '../useSyncFormStateWithUrl';
 
 const CloseModal = (): JSX.Element => {
   const { isValid, dirty, isSubmitting, submitForm } = useFormikContext();
 
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [isDialogOpen, setIsDialogOpen] = useAtom(
     isCloseConfirmationDialogOpenAtom
   );
   const setFormState = useSetAtom(formStateAtom);
-  const { mode } = useAtomValue(formStateAtom);
+  const formState = useAtomValue(formStateAtom);
+  const { mode } = formState;
   const [formStateOnDiscard, setFormStateOnDiscard] = useAtom(
     formStateOnDiscardAtom
   );
@@ -34,10 +36,10 @@ const CloseModal = (): JSX.Element => {
     setFormStateOnDiscard(null);
 
     if (formStateOnDiscard) {
-      setSearchParams({
-        id: String(formStateOnDiscard.id),
-        mode: formStateOnDiscard.mode
-      });
+      // Back or Forward already put the URL on the form to open.
+      if (!isFormInUrl(searchParams, formStateOnDiscard)) {
+        setSearchParams(toSearchParams(formStateOnDiscard));
+      }
       setFormState(formStateOnDiscard);
 
       return;
@@ -48,6 +50,7 @@ const CloseModal = (): JSX.Element => {
     setFormState((formState) => ({ ...formState, isOpen: false }));
   }, [
     formStateOnDiscard,
+    searchParams,
     setFormState,
     setFormStateOnDiscard,
     setIsDialogOpen,
@@ -82,7 +85,19 @@ const CloseModal = (): JSX.Element => {
   const closeDialog = useCallback(() => {
     setIsDialogOpen(false);
     setFormStateOnDiscard(null);
-  }, [setFormStateOnDiscard, setIsDialogOpen]);
+
+    // Back or Forward moved the URL away from the form kept open: a new
+    // entry puts it back, leaving the one it moved to reachable by Back.
+    if (!isFormInUrl(searchParams, formState)) {
+      setSearchParams(toSearchParams(formState));
+    }
+  }, [
+    formState,
+    searchParams,
+    setFormStateOnDiscard,
+    setIsDialogOpen,
+    setSearchParams
+  ]);
 
   return (
     <UnsavedChangesDialog

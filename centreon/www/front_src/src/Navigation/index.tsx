@@ -3,7 +3,6 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 
-import { useIsPageAllowed } from '../Configuration/useIsPageAllowed';
 import { NavigationMenu } from '../components/NavigationMenu';
 import routeMap from '../reactRoutes/routeMap';
 import { adaptNavigation } from './adaptNavigation';
@@ -27,8 +26,6 @@ const Navigation = (): JSX.Element => {
   const navigation = useAtomValue(navigationAtom);
   const [isOpen, setIsOpen] = useAtom(isSidebarOpenAtom);
   const setIsPopoverOpen = useSetAtom(isNavigationPopoverOpenAtom);
-  // Users whose ACL hides the About page would land on the not-allowed page.
-  const isAboutAllowed = useIsPageAllowed(routeMap.about);
 
   const openAbout = (): void => {
     navigate(routeMap.about);
@@ -66,10 +63,7 @@ const Navigation = (): JSX.Element => {
       }
       header={
         <div className="flex h-12 shrink-0 items-center">
-          <Logo
-            isMiniLogo={!isOpen}
-            onClick={isAboutAllowed ? openAbout : undefined}
-          />
+          <Logo isMiniLogo={!isOpen} onClick={openAbout} />
         </div>
       }
       isOpen={isOpen}

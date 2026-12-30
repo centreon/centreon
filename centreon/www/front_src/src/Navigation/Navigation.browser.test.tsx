@@ -30,38 +30,11 @@ const Location = (): ReactElement => {
   return <output data-testid="location">{`${pathname}${search}`}</output>;
 };
 
-// The menu of a user allowed to see the About page.
-const menuDataWithAbout = {
-  ...menuData,
-  result: [
-    ...menuData.result,
-    {
-      children: [
-        {
-          groups: [],
-          is_react: true,
-          label: 'About',
-          options: null,
-          page: '506',
-          show: true,
-          url: '/administration/about'
-        }
-      ],
-      is_react: false,
-      label: 'Administration',
-      page: '5',
-      show: true,
-      url: null
-    }
-  ]
-};
-
 const renderNavigation = (
-  location = '/monitoring/resources',
-  navigation: object = menuData
+  location = '/monitoring/resources'
 ): ReturnType<typeof createStore> & { unmount: () => void } => {
   const store = createStore();
-  store.set(navigationAtom, navigation as unknown as NavigationModel);
+  store.set(navigationAtom, menuData as unknown as NavigationModel);
 
   const { unmount } = render(
     <Provider store={store}>
@@ -135,8 +108,9 @@ describe('Navigation', () => {
     ).toHaveAttribute('href', '/monitoring/resources');
   });
 
+  // The About page is open to every user: no menu entry grants it.
   it('opens the About page when the logo is clicked', async () => {
-    renderNavigation('/monitoring/resources', menuDataWithAbout);
+    renderNavigation();
 
     await userEvent.click(
       screen.getByRole('button', { name: labelCentreonLogo })
@@ -145,15 +119,6 @@ describe('Navigation', () => {
     expect(await screen.findByTestId('location')).toHaveTextContent(
       routeMap.about
     );
-  });
-
-  it('shows the logo as an image when the About page is not allowed', () => {
-    renderNavigation();
-
-    expect(screen.getByRole('img', { name: labelCentreonLogo })).toBeVisible();
-    expect(
-      screen.queryByRole('button', { name: labelCentreonLogo })
-    ).not.toBeInTheDocument();
   });
 
   it('renders and toggles the menu when the browser blocks the storage', async () => {

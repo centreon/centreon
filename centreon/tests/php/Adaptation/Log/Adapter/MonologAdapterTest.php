@@ -28,6 +28,7 @@ use Adaptation\Log\Channel\ModuleLogChannel;
 use Adaptation\Log\Enum\LogChannelEnum;
 use App\Shared\Infrastructure\Logging\ExceptionFormatterProcessor;
 use App\Shared\Infrastructure\Logging\SanitizingProcessor;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Monolog\Handler\StreamHandler;
 use Monolog\Logger;
 use Monolog\Processor\UidProcessor;
@@ -78,6 +79,17 @@ final class MonologAdapterTest extends TestCase
         self::assertInstanceOf(Logger::class, $logger);
 
         self::assertContains(MonologAdapter::uidProcessor(), $logger->getProcessors());
+    }
+
+    public function testOnlyTheUpgradeChannelStampsTheRunOfTheUpdate(): void
+    {
+        $upgrade = (new \ReflectionProperty(MonologAdapter::class, 'logger'))->getValue(MonologAdapter::create(LogChannelEnum::UPGRADE));
+        $web = (new \ReflectionProperty(MonologAdapter::class, 'logger'))->getValue(MonologAdapter::create(LogChannelEnum::WEB));
+        self::assertInstanceOf(Logger::class, $upgrade);
+        self::assertInstanceOf(Logger::class, $web);
+
+        self::assertCount(1, array_filter($upgrade->getProcessors(), static fn (callable $processor): bool => $processor instanceof UpgradeRunIdProcessor));
+        self::assertCount(0, array_filter($web->getProcessors(), static fn (callable $processor): bool => $processor instanceof UpgradeRunIdProcessor));
     }
 
     public function testModuleChannelWritesToItsHistoricalFileWithPlatformProcessors(): void

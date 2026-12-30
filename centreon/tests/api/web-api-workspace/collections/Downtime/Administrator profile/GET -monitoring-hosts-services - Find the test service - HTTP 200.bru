@@ -1,0 +1,53 @@
+meta {
+  name: GET /monitoring/hosts/services - Find the test service - HTTP 200
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrlWeb}}/monitoring/hosts/{{Host1Id}}/services
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  // The engine reports the new service asynchronously: poll until it shows up
+  const timeoutMs = parseInt(bru.getEnvVar("monitoringWaitMs")) || 60000;
+  const url = bru.interpolate("{{baseUrlWeb}}/monitoring/hosts/{{Host1Id}}/services");
+  const isReady = (body) => (body.result || []).some((service) => service.id === parseInt(bru.getEnvVar("Service1Id")));
+  const start = Date.now();
+  let body = res.getBody();
+  while (!isReady(body) && Date.now() - start < timeoutMs) {
+    await bru.sleep(2000);
+    try {
+      const response = await bru.sendRequest({
+        method: "GET",
+        url,
+        headers: { "X-AUTH-TOKEN": bru.interpolate("{{authToken}}") },
+        timeout: 10000
+      });
+      body = response.data;
+    } catch (error) {
+      throw new Error(`Polling ${url} failed after ${Date.now() - start} ms: ${error.message}`);
+    }
+  }
+  res.setBody(body);
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("The test service is monitored", function () {
+    const body = res.getBody();
+    expect(body.result).to.be.an("array");
+    const ids = body.result.map((service) => service.id);
+    expect(ids).to.include(parseInt(bru.getEnvVar("Service1Id")));
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

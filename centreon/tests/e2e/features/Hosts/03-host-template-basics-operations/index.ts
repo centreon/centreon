@@ -113,7 +113,11 @@ When('the user changes the properties of the configured host template', () => {
 });
 
 Then('the properties are updated', () => {
-  cy.getIframeBody().contains(hostTemplates.hostTemplate.name).should('exist');
+  // Saving reloads the iframe on the listing: re-query it until the name shows.
+  cy.waitForElementInIframe(
+    '#main-content',
+    `:contains("${hostTemplates.hostTemplate.name}")`
+  );
   cy.getIframeBody().contains(hostTemplates.hostTemplate.name).click();
   cy.waitForElementInIframe('#main-content', 'input[name="host_name"]');
 

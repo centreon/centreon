@@ -51,6 +51,7 @@
     "smarty-gettext/smarty-gettext": "1.7.*",
     "smarty/smarty": "4.5.*",
     "symfony/asset": "8.1.*",
+    "symfony/clock": "8.1.*",
     "symfony/config": "8.1.*",
     "symfony/console": "8.1.*",
     "symfony/dependency-injection": "8.1.*",

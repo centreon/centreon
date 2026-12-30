@@ -3,10 +3,11 @@ ARG GLAUTH_VERSION=v2.4.0
 # Download stage — fetch the statically-linked glauth binary
 FROM debian:bookworm-slim AS downloader
 ARG GLAUTH_VERSION
+ARG TARGETARCH
 RUN apt-get update && \
     apt-get install -y --no-install-recommends curl ca-certificates && \
     curl -fsSL \
-        "https://github.com/glauth/glauth/releases/download/${GLAUTH_VERSION}/glauth-linux-amd64" \
+        "https://github.com/glauth/glauth/releases/download/${GLAUTH_VERSION}/glauth-linux-${TARGETARCH}" \
         -o /glauth && \
     chmod +x /glauth && \
     apt-get clean && rm -rf /var/lib/apt/lists/*

@@ -14,33 +14,15 @@ import type {
 } from '../../../ResourceForm/models';
 import { buildSelector } from '../../../ResourceForm/selector';
 import {
-  labelMustBeAtMostCharacters,
-  labelRequired
-} from '../../../ResourceForm/translatedLabels';
+  getServiceNameSchema,
+  normalizeServiceName
+} from '../../../ResourceForm/serviceName';
+import { labelRequired } from '../../../ResourceForm/translatedLabels';
 import {
   labelHost,
   labelName,
-  labelNameContainsForbiddenCharacters,
   labelServiceBasicInformation
 } from '../../translatedLabels';
-
-// Uniqueness on the host is left to the server, which alone sees the other
-// services of that host.
-const nameMaxLength = 200;
-// The set the legacy `illegal_object_name_chars` option strips.
-const forbiddenNameCharacters = /^[^~!$%^&*"|'<>?,()=]*$/;
-
-// Written as is on a line of the engine configuration: no control character.
-const hasControlCharacter = (value: string): boolean =>
-  [...value].some((character) => {
-    const code = character.charCodeAt(0);
-
-    return code < 32 || code === 127;
-  });
-
-// What the server stores: trimmed, inner runs of spaces collapsed.
-const normalizeName = (name: string | undefined): string =>
-  (name ?? '').trim().replace(/\s{2,}/g, ' ');
 
 interface ServiceIdentityDetail {
   host: NamedEntity | null;
@@ -54,25 +36,9 @@ const getServiceOwnSchema = (t: TFunction) => ({
   host: object({ id: number(), name: string() })
     .nullable()
     .required(t(labelRequired)),
-  // Trimmed as the server normalises it, so blanks report as missing.
-  name: string()
-    .trim()
-    // Measured on what the server stores.
-    .test(
-      'is-at-most-max-length',
-      t(labelMustBeAtMostCharacters, {
-        label: t(labelName),
-        max: nameMaxLength
-      }),
-      (value) => normalizeName(value).length <= nameMaxLength
-    )
-    .matches(forbiddenNameCharacters, t(labelNameContainsForbiddenCharacters))
-    .test(
-      'has-no-control-character',
-      t(labelNameContainsForbiddenCharacters),
-      (value) => !hasControlCharacter(value ?? '')
-    )
-    .required(t(labelRequired))
+  // Uniqueness on the host is left to the server, which alone sees the other
+  // services of that host.
+  name: getServiceNameSchema({ label: labelName, t })
 });
 
 // The name and host of one service. A mass change edits a selection, so it has
@@ -137,7 +103,7 @@ export const getServiceIdentityBlock = ({
     return {
       ...activation,
       host_id: host?.id ?? null,
-      name: normalizeName(name)
+      name: normalizeServiceName(name)
     };
   }
 });

@@ -37,7 +37,7 @@ Make listing criteria **fail closed by construction**: an actor-scoped criteria 
 - A listing that legacy never scoped must say so with `unscoped()`, which makes it visible in review.
 - `ActingUser` is a snapshot taken at authentication time. A change to a user's ACL during a request is not seen until the next request.
 - Exception: `ResourceAccessRepository::hasAccessToPoller()` and `hasAccessToAllPollers()` keep a `UserId` for `InstallationCommandVoter`, which doesn't let users with unrestricted access through. Changing it would change behaviour, so it is left to its own change.
-- Only the host write commands follow this rule yet. The poller, command and service category commands, and `DuplicateHostServicesCommand`, still carry a per-action actor id (`$creatorId`, `$updatedBy`, `$deletedBy`, `$duplicatedBy`). They move to `$actor` when they are next changed.
+- The host, host template, service and service group write commands follow this rule. The poller, command and service category commands, `DeleteHostTemplateServiceCommand` and `DuplicateHostServicesCommand`, still carry a per-action actor id (`$creatorId`, `$updatedBy`, `$deletedBy`, `$duplicatedBy`). They move to `$actor` when they are next changed.
 - MonitoringConfiguration and Security still depend on each other through `ResourceAccessRepository`.
 
 ## Amendment: services, scoped by Access Group in SQL
@@ -78,3 +78,7 @@ The repository resolves it from the acting user, as for any other scope: through
 - Access must be re-evaluated within a request (long-running or asynchronous commands), so a snapshot taken at authentication time is no longer enough.
 - Another resource needs a scope that is not a set of ids, such as a rule evaluated in SQL only. Services are the first such case (see the amendment above).
 - The configuration and real-time databases may live on different servers, which breaks the cross-database condition on `centreon_acl`.
+
+## Relates to
+
+- [permissions.md — Permissions — src/App](../guide/permissions.md)

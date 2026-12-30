@@ -6,8 +6,14 @@
          failOnRisky="true"
          failOnWarning="true">
     <testsuites>
+        <testsuite name="phpstan">
+            <directory>phpstan/tests</directory>
+        </testsuite>
         <testsuite name="rector">
             <directory>rector/tests</directory>
+        </testsuite>
+        <testsuite name="catalogue">
+            <directory>tests</directory>
         </testsuite>
     </testsuites>
 </phpunit>

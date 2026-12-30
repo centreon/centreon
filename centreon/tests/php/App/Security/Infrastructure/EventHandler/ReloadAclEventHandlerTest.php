@@ -60,11 +60,21 @@ use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\ErrorHandler\BufferingLogger;
+use Tests\App\MonitoringConfiguration\Domain\Event\ServiceGroupEvents;
 use Tests\App\Security\Infrastructure\Double\FakeAccessGroupRepository;
 use Tests\App\Security\Infrastructure\Double\FakeResourceAccessRepository;
+use Tests\App\Security\Infrastructure\Double\TestActingUsers;
 
 final class ReloadAclEventHandlerTest extends TestCase
 {
+    private BufferingLogger $logger;
+
+    protected function setUp(): void
+    {
+        $this->logger = new BufferingLogger();
+    }
+
     public function testItSeedsCentreonAclAndFlagsOnlyTheCreatorsGroupsForANonAdmin(): void
     {
         $accessGroupRepository = new FakeAccessGroupRepository();
@@ -467,6 +477,86 @@ final class ReloadAclEventHandlerTest extends TestCase
         self::assertSame([], $accessGroupRepository->flaggedGroupIds);
     }
 
+    public function testOnPremiseANonAdminsNewServiceGroupJoinsTheResourcesOfTheirGroupsWhichAreFlagged(): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[7] = [10, 20];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
+
+        $handler(ServiceGroupEvents::created(id: 12, actor: TestActingUsers::restricted(7)));
+
+        self::assertSame([['serviceGroupId' => 12, 'accessGroupIds' => [10, 20]]], $resourceAccessRepository->grantedServiceGroupAccess);
+        self::assertSame([10, 20], $accessGroupRepository->flaggedGroupIds);
+        self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+    }
+
+    public function testOnCloudANonAdminsNewServiceGroupOnlyFlagsTheirGroups(): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[7] = [10, 20];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false, isCloudPlatform: true);
+
+        $handler(ServiceGroupEvents::created(id: 12, actor: TestActingUsers::restricted(7), ruleIds: [30]));
+
+        self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
+        self::assertSame([10, 20], $accessGroupRepository->flaggedGroupIds);
+        self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+    }
+
+    public function testAnAdminsNewServiceGroupFlagsAllResourcesWithoutJoiningAny(): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[1] = [10];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 1, isAdmin: true);
+
+        $handler(ServiceGroupEvents::created(actor: TestActingUsers::unrestricted(1)));
+
+        self::assertTrue($resourceAccessRepository->allResourcesFlaggedAsChanged);
+        self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
+        self::assertSame([], $accessGroupRepository->flaggedGroupIds);
+    }
+
+    public function testANewServiceGroupOfANonAdminWithoutAccessGroupChangesNothing(): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 9, isAdmin: false);
+
+        $handler(ServiceGroupEvents::created(actor: TestActingUsers::restricted(9)));
+
+        self::assertSame([], $resourceAccessRepository->grantedServiceGroupAccess);
+        self::assertSame([], $accessGroupRepository->flaggedGroupIds);
+        self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+        self::assertSame([['warning', 'The new service group joined no ACL resource of its creator, who cannot see it.', ['service_group_id' => 12, 'user_id' => 9]]], $this->logger->cleanLogs());
+    }
+
+    public function testOnPremiseANonAdminWhoseGroupsHoldNoActiveResourceIsWarnedAbout(): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[7] = [10];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $resourceAccessRepository->serviceGroupJoinedResourceCount = 0;
+
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
+
+        $handler(ServiceGroupEvents::created(id: 12, actor: TestActingUsers::restricted(7)));
+
+        self::assertSame([10], $accessGroupRepository->flaggedGroupIds);
+        self::assertSame([['warning', 'The new service group joined no ACL resource of its creator, who cannot see it.', ['service_group_id' => 12, 'user_id' => 7]]], $this->logger->cleanLogs());
+    }
+
+    public function testOnCloudANonAdminWithoutAccessGroupIsNotWarnedAbout(): void
+    {
+        $handler = $this->createHandler(new FakeAccessGroupRepository(), new FakeResourceAccessRepository(), userId: 9, isAdmin: false, isCloudPlatform: true);
+
+        $handler(ServiceGroupEvents::created(actor: TestActingUsers::restricted(9), ruleIds: [30]));
+
+        self::assertSame([], $this->logger->cleanLogs());
+    }
+
     private function createService(): Service
     {
         return new Service(
@@ -483,6 +573,7 @@ final class ReloadAclEventHandlerTest extends TestCase
         FakeResourceAccessRepository $resourceAccessRepository,
         int $userId,
         bool $isAdmin,
+        bool $isCloudPlatform = false,
     ): ReloadAclEventHandler {
         $credential = new Credential(new CredentialIdentifier('user'), new UserId($userId), active: true);
         if ($isAdmin) {
@@ -492,7 +583,7 @@ final class ReloadAclEventHandlerTest extends TestCase
         $security = $this->createMock(Security::class);
         $security->method('getUser')->willReturn(new CredentialUser($credential));
 
-        return new ReloadAclEventHandler($security, $accessGroupRepository, $resourceAccessRepository);
+        return new ReloadAclEventHandler($security, $accessGroupRepository, $resourceAccessRepository, $this->logger, $isCloudPlatform);
     }
 
     private function createCommand(): Command

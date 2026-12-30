@@ -119,7 +119,8 @@ Then(
   (name: string) => {
     hostName = name;
     cy.exportConfig();
-    cy.getIframeBody().contains(hostName).should('exist');
+    // Saving reloads the iframe on the listing: re-query it until the name shows.
+    cy.waitForElementInIframe('#main-content', `:contains("${hostName}")`);
   }
 );
 

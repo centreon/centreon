@@ -68,6 +68,7 @@ use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\App\MonitoringConfiguration\Domain\Event\ServiceGroupEvents;
 use Tests\App\MonitoringConfiguration\Infrastructure\Double\FakePollerRepository;
 
 final class FlagPollerChangedEventHandlerTest extends TestCase
@@ -330,6 +331,17 @@ final class FlagPollerChangedEventHandlerTest extends TestCase
 
         self::assertSame([$service], $pollerRepository->flaggedResources);
         self::assertSame([], $pollerRepository->flaggedPollerIds);
+    }
+
+    public function testItFlagsEveryPollerOfACreatedServiceGroup(): void
+    {
+        $pollerRepository = new FakePollerRepository();
+        $handler = new FlagPollerChangedEventHandler($pollerRepository);
+
+        $handler(ServiceGroupEvents::created(pollerIds: [2, 5]));
+
+        self::assertSame([2, 5], $pollerRepository->flaggedPollerIds);
+        self::assertSame([], $pollerRepository->flaggedResources);
     }
 
     private function createService(bool $hostActivated): Service

@@ -55,7 +55,7 @@ final class LogServiceMassChangeEventHandlerTest extends TestCase
                 $lines[0]->action,
                 $lines[0]->target->id->value,
                 $lines[0]->target->name->value,
-                $lines[0]->actor->id->value,
+                $lines[0]->actor?->id->value,
                 $lines[0]->details['service_description'] ?? null,
                 $lines[0]->details['host_id'] ?? null,
             ],

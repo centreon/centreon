@@ -22,9 +22,26 @@
 require_once __DIR__ . '/../../../bootstrap.php';
 require_once __DIR__ . '/../../class/centreonAuth.class.php';
 
+use Adaptation\Log\LoggerUpgrade;
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Centreon\Domain\VersionHelper;
+use CentreonLegacy\Core\Migration\MigrationLauncher;
+use CentreonLegacy\Core\Process\PhpConsole;
+use Composer\InstalledVersions;
+use Symfony\Component\Process\Exception\ExceptionInterface as ProcessExceptionInterface;
+use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Yaml\Yaml;
+
+/**
+ * Logs this request of the upgrade wizard, and the processes it starts, under the run the wizard started.
+ */
+function adoptUpgradeRunId(): void
+{
+    if (isset($_SESSION['UPGRADE_RUN_ID']) && is_string($_SESSION['UPGRADE_RUN_ID'])) {
+        UpgradeRunIdProcessor::adopt($_SESSION['UPGRADE_RUN_ID']);
+    }
+}
 
 /**
  * Checks if line is sql comment
@@ -205,6 +222,58 @@ function exitProcess($id, $result, $msg)
 }
 
 /**
+ * @return string|null the error message, null on success
+ */
+function runDatabaseMigrations(): ?string
+{
+    try {
+        (new MigrationLauncher())->migrate();
+    } catch (Throwable $exception) {
+        // MigrationLauncher already logs the failures the console reports.
+        if (! $exception instanceof RuntimeException || $exception instanceof ProcessExceptionInterface) {
+            LoggerUpgrade::create()->error(
+                InstalledVersions::getRootPackage()['pretty_version'],
+                'Running the Centreon Web migrations failed',
+                $exception
+            );
+        }
+
+        return $exception->getMessage();
+    }
+
+    return null;
+}
+
+/**
+ * @return string the version the update reaches, falling back to $lastLegacyVersion
+ */
+function getUpgradeTargetVersion(string $lastLegacyVersion): string
+{
+    try {
+        $process = PhpConsole::process(['bin/console.new', 'centreon:upgrade:target-version']);
+        // First new-kernel call after the packages upgrade: a cold cache warmup, kept under Apache's ProxyTimeout (300 s).
+        $process->setTimeout(240);
+        $process->run();
+        $version = trim($process->getOutput());
+        if ($process->isSuccessful() && preg_match('/^\d+\.\d+\.\d+$/D', $version) === 1) {
+            return $version;
+        }
+        $failure = $process->isSuccessful()
+            ? new RuntimeException(sprintf('Unexpected target version output: "%s"', $process->getOutput()))
+            : new ProcessFailedException($process);
+    } catch (Throwable $exception) {
+        $failure = $exception;
+    }
+    LoggerUpgrade::create()->warning(
+        $lastLegacyVersion,
+        'The target version could not be read from the new kernel: the version of the legacy scripts is announced',
+        $failure
+    );
+
+    return $lastLegacyVersion;
+}
+
+/**
  * Exit upgrade process
  *
  * @param int $result | 0 = ok, 1 = nok
@@ -215,14 +284,10 @@ function exitProcess($id, $result, $msg)
  */
 function exitUpgradeProcess($result, $current, $next, $msg)
 {
-    $msg = str_replace('"', '\"', $msg);
-    $msg = str_replace('\\', '\\\\', $msg);
-    echo '{
-        "result" : "' . $result . '",
-        "current" : "' . $current . '",
-        "next" : "' . $next . '",
-        "msg" : "' . $msg . '"
-        }';
+    echo json_encode(
+        ['result' => (string) $result, 'current' => $current, 'next' => $next, 'msg' => $msg],
+        JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE,
+    );
 
     exit;
 }

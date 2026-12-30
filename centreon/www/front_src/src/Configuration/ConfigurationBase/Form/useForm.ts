@@ -17,6 +17,7 @@ import {
   useMassUpdate,
   useUpdate as useUpdateRequest
 } from '../api';
+import { isConflict } from '../api/conflict';
 import {
   configurationAtom,
   formStateAtom,
@@ -26,6 +27,7 @@ import {
 import { selectedRowsAtom } from '../Listing/atoms';
 import type { FormMode } from '../models';
 import {
+  labelAlreadyExists,
   labelFailedToUpdateResources,
   labelFailedToUpdateSomeResources,
   labelMassChange,
@@ -50,6 +52,9 @@ interface UseFormState {
   id: number;
   initialValues;
   isLoading: boolean;
+  // The detail of the record in edit has answered: `initialValues` describe
+  // it, not the creation defaults.
+  hasDetail: boolean;
 }
 
 interface Props {
@@ -80,6 +85,7 @@ const useForm = ({
 
   const resourceType = configuration?.resourceType;
   const adapter = configuration?.api?.adapter;
+  const conflictField = configuration?.api?.conflictField;
 
   const labelResourceType = capitalize(resourceType as string);
   const isAddMode = equals(formState.mode, 'add');
@@ -195,7 +201,7 @@ const useForm = ({
       });
   };
 
-  const submit = (values, { setSubmitting }): void => {
+  const submit = (values, { setFieldError, setSubmitting }): void => {
     if (isMassChangeMode) {
       submitMassChange(values, { setSubmitting });
 
@@ -215,7 +221,15 @@ const useForm = ({
       : updateMutation(formState.id as number);
 
     mutate(payload)
-      .then(handleApiSuccess)
+      .then((response) => {
+        if (isConflict({ conflictField, response })) {
+          setFieldError(conflictField, t(labelAlreadyExists));
+
+          return;
+        }
+
+        handleApiSuccess(response);
+      })
       .finally(() => {
         setSubmitting(false);
       });
@@ -232,6 +246,7 @@ const useForm = ({
 
   return {
     close,
+    hasDetail: !!data && equals(formState.mode, 'edit'),
     id: formState.id,
     initialValues,
     isLoading,

@@ -435,6 +435,16 @@ const scheduledWindowFor = (
   return { end: parsedEnd, start: parsedStart };
 };
 
+// The legacy downtime form raises a native alert() from its iframe while the
+// dates are typed, which window:alert does not catch and Chrome blocks on.
+const stubIframeAlert = (): void => {
+  cy.get<HTMLIFrameElement>('iframe#main-content')
+    .its('0.contentWindow')
+    .then((win) => {
+      cy.stub(win as Window, 'alert');
+    });
+};
+
 export {
   centralHost,
   downtimeLifecycleQuery,
@@ -447,5 +457,6 @@ export {
   realtimeCases,
   recurrentCases,
   scheduledWindowFor,
+  stubIframeAlert,
   transitionDay
 };

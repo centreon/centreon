@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Repository;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroup;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
@@ -57,4 +58,23 @@ interface ServiceGroupRepository
      * linking a service template on a host template: the other rows of the group are left out.
      */
     public function findOne(ServiceGroupId $id, ActingUser $actor): ?ServiceGroup;
+
+    /**
+     * Whether a service group already has this name, compared with the column's collation.
+     */
+    public function isNameUsed(ServiceGroupName $name): bool;
+
+    /**
+     * Persists a new group with its service and service template rows, and gives it its id.
+     */
+    public function add(ServiceGroup $serviceGroup): void;
+
+    /**
+     * The pollers whose configuration holds the group, none while it is disabled: those of the enabled hosts that carry
+     * its enabled services or the enabled services inheriting its enabled service templates, directly or through an
+     * enabled host group they belong to.
+     *
+     * @return Collection<PollerId>
+     */
+    public function findPollerIdsToFlag(ServiceGroupId $id): Collection;
 }

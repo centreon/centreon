@@ -41,7 +41,7 @@ export const labelFlapping = 'Flapping';
 export const labelDowntimeScheduled = 'Downtime Scheduled';
 
 // Form validation
-export const labelNameContainsForbiddenCharacters = 'Unauthorized value';
+export { labelNameContainsForbiddenCharacters } from '../ResourceForm/translatedLabels';
 export const labelMustBeIntegerBetweenZeroAndOneHundred =
   'Must be an integer between 0 and 100';
 

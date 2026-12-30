@@ -74,8 +74,8 @@ final readonly class HostTransformer implements TransformerInterface
     public function transform(mixed $from): Host
     {
         $alias = $from['alias'] !== null ? trim($from['alias']) : '';
-        $snmpVersion = $this->nullIfEmpty($from['snmp_version'] ?? null);
-        $snmpCommunity = $this->nullIfEmpty($from['snmp_community'] ?? null);
+        $snmpVersion = $this->nullIfBlank($from['snmp_version'] ?? null);
+        $snmpCommunity = $this->nullIfBlank($from['snmp_community'] ?? null);
 
         return new Host(
             id: new HostId((int) $from['id']),
@@ -174,6 +174,11 @@ final readonly class HostTransformer implements TransformerInterface
     private function nullIfEmpty(?string $value): ?string
     {
         return ($value ?? '') !== '' ? $value : null;
+    }
+
+    private function nullIfBlank(?string $value): ?string
+    {
+        return $value !== null && trim($value) !== '' ? $value : null;
     }
 
     /**

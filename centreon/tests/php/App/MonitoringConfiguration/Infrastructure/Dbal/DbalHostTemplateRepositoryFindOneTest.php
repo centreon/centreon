@@ -248,12 +248,21 @@ final class DbalHostTemplateRepositoryFindOneTest extends KernelTestCase
         $this->repository->findOne(new HostTemplateId($id));
     }
 
-    public function testItReadsBlankTextsAndAnUnknownSnmpVersionAsNoValue(): void
+    public function testATemplateWithAnUnknownSnmpVersionFailsToLoad(): void
+    {
+        $id = $this->insertTemplate(['host_snmp_version' => 'v9']);
+
+        $this->expectException(\ValueError::class);
+
+        $this->repository->findOne(new HostTemplateId($id));
+    }
+
+    public function testItReadsBlankTextsAsNoValue(): void
     {
         $id = $this->insertTemplate([
             'host_alias' => '  ',
             'host_snmp_community' => ' ',
-            'host_snmp_version' => 'v4',
+            'host_snmp_version' => ' ',
             'host_comment' => '',
             'host_location' => 0,
             'host_notification_options' => '',

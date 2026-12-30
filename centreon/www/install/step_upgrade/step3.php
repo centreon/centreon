@@ -23,6 +23,7 @@ DEFINE('STEP_NUMBER', 3);
 $_SESSION['step'] = STEP_NUMBER;
 
 require_once '../steps/functions.php';
+adoptUpgradeRunId();
 $template = getTemplate('templates');
 
 require_once __DIR__ . '/../../../config/centreon.config.php';
@@ -55,6 +56,8 @@ if ($handle = opendir('../php')) {
     }
     closedir($handle);
 }
+
+$next = getUpgradeTargetVersion($next !== '' ? $next : $current);
 
 $majors = preg_match('/^(\d+\.\d+)/', $next, $matches);
 if (! isset($matches[1])) {

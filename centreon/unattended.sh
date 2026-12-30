@@ -117,7 +117,8 @@ CENTREON_DOC_URL=
 ############### ALL INTERNAL FUNCTIONS ##################
 
 #========= begin of function usage()
-# display help usage
+# display help usage, then exit with $1 (default 1: usage shown after an argument error;
+# 'usage 0' for an explicit -h request)
 #
 function usage() {
 
@@ -141,7 +142,7 @@ function usage() {
 	echo " 0 == success, every required service is running"
 	echo " 1 == the run was aborted (see the error and the log file)"
 	echo " 2 == the run completed but some required services are not running (see the platform healthcheck)"
-	exit 1
+	exit "${1:-1}"
 }
 #======== end of function usage()
 
@@ -338,8 +339,7 @@ function parse_subcommand_options() {
 			;;
 
 		h)
-			usage
-			exit 0
+			usage 0
 			;;
 
 		:)
@@ -1513,8 +1513,9 @@ function api_curl() {
 # - $1 : session cookie
 # - $2 : wizard step php script
 # - $3 : request body (optional)
+# - $4 : file receiving the response body (optional, discarded by default)
 function install_wizard_post() {
-	api_curl "install wizard step ${2}" /dev/null \
+	api_curl "install wizard step ${2}" "${4:-/dev/null}" \
 		"http://${central_ip}/centreon/install/steps/process/${2}" \
 		--request POST \
 		--header 'Content-Type: application/x-www-form-urlencoded; charset=UTF-8' \
@@ -1609,6 +1610,17 @@ function play_install_wizard() {
 	fi
 	install_wizard_post ${sessionID} "insertBaseConf.php"
 	install_wizard_post ${sessionID} "partitionTables.php"
+	# 404: older releases lack this step. A failure still answers 200, with "result":1.
+	local migrations_response
+	migrations_response=$(mktemp)
+	API_EXTRA_OK="404" install_wizard_post ${sessionID} "migrateDatabases.php" "" "$migrations_response"
+	if [[ "${API_HTTP_CODE}" != "404" ]] && ! grep -q '"result":0' "$migrations_response"; then
+		local failure
+		failure=$(head -c 400 "$migrations_response" | tr -d '\n')
+		rm -f "$migrations_response"
+		error_and_exit "install wizard step migrateDatabases.php: database migrations failed (response: ${failure})"
+	fi
+	rm -f "$migrations_response"
 	install_wizard_post ${sessionID} "generationCache.php"
 	INSTALLED_EXTENSIONS='modules%5B%5D=centreon-license-manager&modules%5B%5D=centreon-pp-manager&modules%5B%5D=centreon-it-edition-extensions&modules%5B%5D=centreon-autodiscovery-server'
 	install_wizard_post ${sessionID} "process_step8.php" "$INSTALLED_EXTENSIONS"
@@ -1684,8 +1696,7 @@ function play_update_api () {
 
 	log "INFO" "Update Centreon using API"
 
-	local api_body message modules module widgets widget clear_line status status_message
-	local -a module_information widget_information
+	local api_body failed_modules failed_module has_upgrade_available
 	api_body=$(mktemp)
 
 	# APIv2 login -> token
@@ -1698,72 +1709,35 @@ function play_update_api () {
 	[ -n "${token}" ] || error_and_exit "Unable to extract the API token from the login response"
 	log "DEBUG" "APIv2 token: ${token}"
 
-	# Trigger the centreon-web update. 204 = done; 404 is tolerated (returned when there is
-	# nothing to update on this version).
-	API_EXTRA_OK="404"
+	# The platform update also updates the modules and widgets.
 	api_curl "Centreon Web update" "$api_body" \
 		"${central_ip}/centreon/api/latest/platform/updates" \
-		--request PATCH \
+		--request POST \
 		--header "X-AUTH-TOKEN: ${token}" \
 		--header 'Content-Type: application/json' \
+		--header 'Accept: application/json' \
 		--data '{"components":[{"name":"centreon-web"}]}'
-	API_EXTRA_OK=""
+	# 200 lists the modules left outdated: the platform itself is updated.
+	if [ "$API_HTTP_CODE" = "200" ]; then
+		failed_modules=$(jq -r '.failed_modules[]? | "\(.module): \(.reason | gsub("\\s*\\n\\s*"; " "))"' "$api_body") || error_and_exit "Failed to parse the failed modules from the API response (invalid JSON)"
+		while IFS= read -r failed_module; do
+			if [ -n "${failed_module}" ]; then
+				log "WARN" "Module update failed, retry it from the Extension Manager: ${failed_module//\\/\\\\}"
+				if [ -n "${LOG_FILE:-}" ]; then
+					printf 'WARN: Module update failed, retry it from the Extension Manager: %s\n' "${failed_module}" >&3
+				fi
+			fi
+		done <<< "${failed_modules}"
+	fi
+
+	api_curl "Centreon installation status" "$api_body" \
+		"${central_ip}/centreon/api/latest/platform/installation/status" \
+		--request GET
+	has_upgrade_available=$(jq -r '.has_upgrade_available' "$api_body") || error_and_exit "Centreon Web update: could not parse the installation status response (response: $(head -c 400 "$api_body" 2>/dev/null | tr -d '\n'))"
+	if [ "${has_upgrade_available}" != "false" ]; then
+		error_and_exit "Centreon Web update did not complete: an upgrade is still available (has_upgrade_available=${has_upgrade_available})"
+	fi
 	log "INFO" "Centreon Web update completed"
-
-	# APIv1 login -> tokenv1
-	api_curl "Centreon APIv1 login" "$api_body" \
-		"${central_ip}/centreon/api/index.php?action=authenticate" \
-		--request POST \
-		--data "username=admin&password=${centreon_admin_password}"
-	tokenv1=$(cut -f2 -d":" "$api_body" | sed -e "s/\"//g" -e "s/}//" -e 's|\\||g')
-	[ -n "${tokenv1}" ] || error_and_exit "Unable to extract the APIv1 token from the login response"
-	log "DEBUG" "APIv1 token: ${tokenv1}"
-
-	# Get the list of installed modules and widgets
-	api_curl "Centreon module/widget list" "$api_body" \
-		"${central_ip}/centreon/api/index.php?object=centreon_module&action=list" \
-		--request GET \
-		--header "centreon-auth-token: ${tokenv1}"
-	message=$(cat "$api_body")
-
-	# Update each module whose current version differs from the available one
-	# '[]?' tolerates a valid "no modules" response (empty/missing list); a jq parse error
-	# (malformed/non-JSON body) still exits non-zero and fails hard.
-	modules=$(echo "${message}" | jq '.result.module.entities[]? | "\(.id)|\(.version.current)|\(.version.available)"') || error_and_exit "Failed to parse the module list from the API response (invalid JSON)"
-	for module in ${modules}; do
-		clear_line=$(sed -e 's/^"//' -e 's/"$//' <<< "${module}")
-		IFS="|" read -a module_information <<< "${clear_line}"
-		if [ "${module_information[1]}" != "${module_information[2]}" ]; then
-			api_curl "update of ${module_information[0]} module" "$api_body" \
-				"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module_information[0]}&type=module" \
-				--request POST \
-				--header "centreon-auth-token: ${tokenv1}"
-			status=$(jq '.status' "$api_body") || true
-			status_message=$(jq '.result.message' "$api_body") || true
-			if [ "${status}" = "false" ]; then
-				log "WARN" "Error during update of ${module_information[0]} module: ${status_message}"
-			fi
-		fi
-	done
-
-	# Update each widget whose current version differs from the available one
-	# see the module list above: tolerate an empty list, fail hard on malformed JSON.
-	widgets=$(echo "${message}" | jq '.result.widget.entities[]? | "\(.id)|\(.version.current)|\(.version.available)"') || error_and_exit "Failed to parse the widget list from the API response (invalid JSON)"
-	for widget in ${widgets}; do
-		clear_line=$(sed -e 's/^"//' -e 's/"$//' <<< "${widget}")
-		IFS="|" read -a widget_information <<< "${clear_line}"
-		if [ "${widget_information[1]}" != "${widget_information[2]}" ]; then
-			api_curl "update of ${widget_information[0]} widget" "$api_body" \
-				"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${widget_information[0]}&type=widget" \
-				--request POST \
-				--header "centreon-auth-token: ${tokenv1}"
-			status=$(jq '.status' "$api_body") || true
-			status_message=$(jq '.result.message' "$api_body") || true
-			if [ "${status}" = "false" ]; then
-				log "WARN" "Error during update of ${widget_information[0]} widget: ${status_message}"
-			fi
-		fi
-	done
 
 	rm -f "$api_body"
 	return 0
@@ -2151,16 +2125,13 @@ function display_services_recap() {
 #####################################################
 ################ MAIN SCRIPT EXECUTION ##############
 
-if [ $EUID -ne 0 ]; then
-	error_and_exit "This script must be run as root"
-fi
-
 ## Process the provided arguments in line
+# Parsed before the root check so that '-h' shows the help to any user; parsing only
+# sets variables and never touches the system.
 case "$1" in
 
 -h)
-    usage
-	exit 0
+	usage 0
 	;;
 
 update)
@@ -2181,6 +2152,10 @@ install)
 	;;
 
 esac
+
+if [ $EUID -ne 0 ]; then
+	error_and_exit "This script must be run as root"
+fi
 
 # Keep a handle to the original console (fd 3) for the credentials recap and the
 # start/finish/failure notices, so they remain visible even when all other output

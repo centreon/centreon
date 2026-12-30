@@ -8,7 +8,11 @@ import { checkIfConfigurationIsExported, insertFixture } from '../../commons';
 const dateBeforeLogin = new Date();
 
 const localPackageDirectory = 'fixtures/packages';
+const outdatedModule = 'centreon-e2e-outdated';
 const containerPackageDirectory = '/tmp/packages-update-centreon';
+const failingMigration = 'Version20991231235959';
+const configurationMigrationsDirectory =
+  '/usr/share/centreon/migrations/configuration';
 
 const updateScriptDirectory = '../../www/install/php';
 
@@ -147,8 +151,19 @@ const getDatabaseClient = (): string =>
   getDatabaseEngine().type === 'mysql' ? 'mysql' : 'mariadb';
 
 // The database runs inside the web container installed by the scenario.
+const databaseQueryCommand = (database: string, query: string): string =>
+  `${getDatabaseClient()} -u root -pcentreon ${database} -N -e "${query}"`;
+
 const centreonQueryCommand = (query: string): string =>
-  `${getDatabaseClient()} -u root -pcentreon centreon -N -e "${query}"`;
+  databaseQueryCommand('centreon', query);
+
+// The client's password warning is merged into the command output.
+const getQueryResult = (output: string): string =>
+  output
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.includes('[Warning]'))
+    .join('\n');
 
 const setCentralBrokerDaemonCommand = (daemon: string): string =>
   centreonQueryCommand(
@@ -721,8 +736,22 @@ When('administrator updates packages to current version', () => {
   updatePlatformPackages();
 });
 
-When('administrator runs the update procedure', () => {
-  prepareUpdateFileForUpgrade().then(() => {
+When('a module is outdated', () => {
+  cy.copyToContainer({
+    destination: `/usr/share/centreon/www/modules/${outdatedModule}`,
+    source: `./fixtures/modules/${outdatedModule}`,
+    type: CopyToContainerContentType.Directory
+  });
+  cy.execInContainer({
+    command: centreonQueryCommand(
+      `INSERT INTO modules_informations (name, rname, mod_release, is_removeable, infos, author, svc_tools, host_tools) VALUES ('${outdatedModule}', 'E2E outdated module', '1.0.0', '1', '', 'Centreon', '0', '0')`
+    ),
+    name: 'web'
+  });
+});
+
+const startUpdateProcedure = (): Cypress.Chainable => {
+  return prepareUpdateFileForUpgrade().then(() => {
     cy.visit('/');
 
     cy.wait('@getStep1', { timeout: 60000 }).then(() => {
@@ -754,26 +783,32 @@ When('administrator runs the update procedure', () => {
 
     // button is disabled during 3s in order to read documentation
     cy.get('#next', { timeout: 15000 }).should('be.enabled').click();
-
-    cy.wait('@generatingCache')
-      .get('span[style]', { timeout: 15000 })
-      .each((span) => {
-        cy.wrap(span).should('have.text', 'OK');
-      });
-    cy.get('.btc.bt_info', { timeout: 15000 }).should('be.visible').click();
-
-    cy.wait('@getStep5');
-    cy.contains('Congratulations');
-
-    // disable statistics if checkbox is available (only on upgrade to new major version)
-    cy.get('body').then((body) => {
-      if (body.find('#send_statistics').length) {
-        cy.get('#send_statistics').uncheck({ force: true });
-      }
-    });
-
-    cy.get('.btc.bt_success').should('be.visible').click();
   });
+};
+
+const finishUpdateProcedure = (): void => {
+  cy.wait('@generatingCache')
+    .get('span[style]', { timeout: 15000 })
+    .each((span) => {
+      cy.wrap(span).should('have.text', 'OK');
+    });
+  cy.get('.btc.bt_info', { timeout: 15000 }).should('be.visible').click();
+
+  cy.wait('@getStep5');
+  cy.contains('Congratulations');
+
+  // disable statistics if checkbox is available (only on upgrade to new major version)
+  cy.get('body').then((body) => {
+    if (body.find('#send_statistics').length) {
+      cy.get('#send_statistics').uncheck({ force: true });
+    }
+  });
+
+  cy.get('.btc.bt_success').should('be.visible').click();
+};
+
+When('administrator runs the update procedure', () => {
+  startUpdateProcedure().then(finishUpdateProcedure);
 });
 
 Then(
@@ -836,6 +871,147 @@ Then(
     );
   }
 );
+
+Then('every database migration should be executed', () => {
+  const webUser = isAlma() ? 'apache' : 'www-data';
+
+  // Exits non-zero when a set cannot be read, is ignored or is refused.
+  cy.execInContainer({
+    command: `su ${webUser} -s /bin/bash -c "/usr/share/centreon/bin/console.new centreon:migrations:status"`,
+    name: 'web'
+  }).then(({ output }) => {
+    const pending = [...output.matchAll(/Pending\s+(\S+)/g)].map(
+      ([, value]) => value
+    );
+    // One Pending row per set: the core ones and those of the modules shipping migrations.
+    expect(pending).not.to.be.empty;
+    for (const value of pending) {
+      expect(value).to.equal('-');
+    }
+  });
+
+  [
+    { database: 'centreon_storage', set: 'realtime' },
+    { database: 'centreon', set: 'configuration' }
+  ].forEach(({ database, set }) => {
+    cy.execInContainer({
+      command: `find /usr/share/centreon/migrations/${set} -name 'Version*.php' | wc -l`,
+      name: 'web'
+    }).then(({ output: shipped }) => {
+      // The table is created by the wizard: a missing one means the migrations never ran.
+      cy.execInContainer({
+        command: databaseQueryCommand(
+          database,
+          'SELECT COUNT(*) FROM doctrine_migration_versions'
+        ),
+        name: 'web'
+      }).then(({ output: executed }) => {
+        expect(Number(getQueryResult(executed))).to.equal(
+          Number(shipped.trim())
+        );
+      });
+    });
+  });
+});
+
+// The query runs inside double quotes: its backticks are escaped for the shell.
+const platformVersionQuery =
+  "SELECT value FROM informations WHERE \\`key\\` = 'version'";
+
+const failingMigrationWritesQuery =
+  "SELECT COUNT(*) FROM options WHERE \\`key\\` = 'e2e_failing_migration'";
+
+const failingMigrationRecordsQuery = `SELECT COUNT(*) FROM doctrine_migration_versions WHERE version LIKE '%${failingMigration}'`;
+
+When('a database migration fails', () => {
+  cy.execInContainer({
+    command: `mkdir -p ${configurationMigrationsDirectory}`,
+    name: 'web'
+  });
+  cy.copyToContainer({
+    destination: `${configurationMigrationsDirectory}/${failingMigration}.php`,
+    source: `./fixtures/migrations/${failingMigration}.php`,
+    type: CopyToContainerContentType.File
+  });
+});
+
+When(
+  'administrator runs the update procedure up to the database migrations',
+  () => {
+    startUpdateProcedure();
+  }
+);
+
+Then('the update procedure should stop on the failing migration', () => {
+  cy.wait('@migrateDatabases', { timeout: 120000 });
+  cy.get('td[name="migrations"]')
+    .should('contain', failingMigration)
+    .and('contain', 'failed')
+    .and('contain', 'e2e_missing_table');
+  cy.get('#troubleshoot').should('be.visible');
+  cy.get('#refresh').should('be.visible');
+  cy.get('#next').should('be.hidden');
+});
+
+Then(
+  'the platform version should stay at the one of the legacy scripts',
+  () => {
+    // Each legacy script adds a "<from> to <to>" row: the last <to> is the version they reached.
+    cy.get('#step_contents td').then((cells) => {
+      const legacyVersions = cells
+        .toArray()
+        .map((cell) => cell.textContent?.match(/^(\S+) to (\S+)$/)?.[2])
+        .filter((version): version is string => version !== undefined);
+      const legacyVersion =
+        legacyVersions.pop() ?? Cypress.expose('installed_version');
+
+      cy.execInContainer({
+        command: centreonQueryCommand(platformVersionQuery),
+        name: 'web'
+      }).then(({ output }) => {
+        expect(getQueryResult(output)).to.equal(legacyVersion);
+      });
+    });
+  }
+);
+
+Then('the failing migration should leave no trace in the database', () => {
+  cy.execInContainer({
+    command: centreonQueryCommand(failingMigrationWritesQuery),
+    name: 'web'
+  }).then(({ output }) => {
+    expect(Number(getQueryResult(output))).to.equal(0);
+  });
+  cy.execInContainer({
+    command: centreonQueryCommand(failingMigrationRecordsQuery),
+    name: 'web'
+  }).then(({ output }) => {
+    expect(Number(getQueryResult(output))).to.equal(0);
+  });
+});
+
+When('the failing migration is removed', () => {
+  cy.execInContainer({
+    command: `rm -f ${configurationMigrationsDirectory}/${failingMigration}.php`,
+    name: 'web'
+  });
+});
+
+When('administrator resumes the update procedure', () => {
+  cy.get('#refresh').click();
+  finishUpdateProcedure();
+});
+
+Then('the outdated module should be upgraded', () => {
+  cy.execInContainer({
+    command: centreonQueryCommand(
+      `SELECT mod_release FROM modules_informations WHERE name = '${outdatedModule}'`
+    ),
+    name: 'web'
+  }).then(({ output }) => {
+    expect(getQueryResult(output)).to.equal('1.0.1');
+  });
+});
 
 Then('legacy services grid page should still work', () => {
   cy.visit(PAGES.configuration.servicesGridLegacy).wait('@getTimeZone');

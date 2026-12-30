@@ -69,7 +69,9 @@ Given(
       .clear()
       .type(wrongProxyPort);
     cy.getIframeBody().find('#submitGeneralOptionsForm').click();
-    cy.wait('@getTimeZone');
+    // Saving redirects to a read-only copy of the form; wait for it, or the
+    // next visit gets that copy instead of the editable form.
+    cy.waitForElementInIframe('#main-content', 'input[name="change"]');
   }
 );
 
