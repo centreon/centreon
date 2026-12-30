@@ -565,10 +565,6 @@ class DbReadResourceRepository extends DatabaseRepository implements ReadResourc
 
         $resourceType = self::RESOURCE_TYPE_HOST;
 
-        $hasStatusOrStateFilter = ($filter->getStatuses() !== [] && ! $this->areAllStatusesSelected($filter->getStatuses()))
-            || $filter->getStates() !== []
-            || $filter->getStatusTypes() !== [];
-
         if ($useTagExistsForFilters) {
             // Pre-join approach: for tag filters that require parent propagation (hostgroup, host category)
             // the OR EXISTS pattern causes MariaDB to scan all 960K resources with filesort.
@@ -588,13 +584,8 @@ class DbReadResourceRepository extends DatabaseRepository implements ReadResourc
                 $query = $this->buildAclCte($accessGroupIds);
                 $joinCtes = ' INNER JOIN acl_accessible ON resources.resource_id = acl_accessible.resource_id '
                     . $tagPreJoinClauses;
-                $sortIndexHint = ''; // No sort index: driving from small ACL/tag CTE
             } else {
                 $query = '';
-                // When status/state filters are active, force the status_filter_idx for tight seek.
-                // When only tag pre-join filters are active, no FORCE INDEX needed — MariaDB drives
-                // from the small pre-join derived tables via PK lookups.
-                $sortIndexHint = $hasStatusOrStateFilter ? 'FORCE INDEX (`resources_status_filter_idx`)' : '';
                 $joinCtes = $tagPreJoinClauses;
             }
         } else {
@@ -612,7 +603,6 @@ class DbReadResourceRepository extends DatabaseRepository implements ReadResourc
                     : '';
             }
             $tagExistsConditions = '';
-            $sortIndexHint = '';
         }
 
         $query .= <<<SQL
@@ -660,7 +650,7 @@ class DbReadResourceRepository extends DatabaseRepository implements ReadResourc
                 resources.severity_id,
                 resources.flapping,
                 resources.percent_state_change
-            FROM `:dbstg`.`resources` {$sortIndexHint}
+            FROM `:dbstg`.`resources`
             INNER JOIN `:dbstg`.`instances`
                 ON `instances`.instance_id = `resources`.poller_id
             {$joinCtes}
