@@ -1592,6 +1592,16 @@ function urlencode() {
 }
 #========= end of function urlencode()
 
+#========= begin of function api_login_body()
+# JSON body of the APIv2 admin login, with the password escaped as a JSON string
+#
+function api_login_body() {
+	local password="${centreon_admin_password//\\/\\\\}"
+	password="${password//\"/\\\"}"
+	printf '{"security": {"credentials": {"login": "admin","password": "%s"}}}' "$password"
+}
+#========= end of function api_login_body()
+
 #========= begin of function api_curl()
 # Single fail-hard entry point for every wizard/API curl call: aborts unless the HTTP
 # status is 200/201/204 (widen per-call with API_EXTRA_OK). Sets API_HTTP_CODE; writes
@@ -1742,7 +1752,7 @@ function test_api_connection () {
 		"${central_ip}/centreon/api/latest/login" \
 		--request POST \
 		--header 'Content-Type: application/json' \
-		--data "{\"security\": {\"credentials\": {\"login\": \"admin\",\"password\": \"${centreon_admin_password}\"}}}"
+		--data "$(api_login_body)"
 	token=$(sed 's/.*{"token":"\(.*\)"}}/\1/g' "$api_output")
 	rm -f "$api_output"
 	[ -n "${token}" ] || error_and_exit "Unable to extract the API token from the login response"
@@ -1768,7 +1778,7 @@ function export_central_configuration() {
 			"${scheme}://${central_ip}/centreon/api/latest/login" \
 			--request POST \
 			--header 'Content-Type: application/json' \
-			--data "{\"security\": {\"credentials\": {\"login\": \"admin\",\"password\": \"${centreon_admin_password}\"}}}") || http_code="000"
+			--data "$(api_login_body)") || http_code="000"
 		[ "$http_code" != "000" ] && break
 	done
 	if [ "$http_code" = "200" ]; then
@@ -1807,7 +1817,7 @@ function play_update_api () {
 		"${central_ip}/centreon/api/latest/login" \
 		--request POST \
 		--header 'Content-Type: application/json' \
-		--data "{\"security\": {\"credentials\": {\"login\": \"admin\",\"password\": \"${centreon_admin_password}\"}}}"
+		--data "$(api_login_body)"
 	token=$(sed 's/.*{"token":"\(.*\)"}}/\1/g' "$api_body")
 	[ -n "${token}" ] || error_and_exit "Unable to extract the API token from the login response"
 	log "DEBUG" "APIv2 token: ${token}"
