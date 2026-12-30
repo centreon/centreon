@@ -15,14 +15,9 @@ Decisions taken by the frontend team on the React code, by topic. The terms they
 
 ## Components
 
-| ADR                                                                    | Decision                                                                   | Scope | Status   |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----- | -------- |
-| [0009](0009-web-write-function-components-only.md)                     | Write `www/front_src` components as functions, error boundaries excepted   | Web   | Accepted |
-| [0011](0011-web-default-export-components-and-name-export-the-rest.md) | Default-export `www/front_src` components, and name-export everything else | Web   | Accepted |
-| [0013](0013-web-lazy-load-every-route.md)                              | Lazy-load every route of `www/front_src`                                   | Web   | Accepted |
-| [0014](0014-web-organise-code-by-feature-with-a-fixed-layout.md)       | Organise `www/front_src` code by feature, with a fixed layout              | Web   | Accepted |
-| [0010](0010-ui-write-function-components-only.md)                      | Write `packages/ui` components as functions, error boundaries excepted     | UI    | Accepted |
-| [0012](0012-ui-default-export-components-and-name-export-the-rest.md)  | Default-export `packages/ui` components, and name-export everything else   | UI    | Accepted |
+| ADR                                                              | Decision                                                      | Scope | Status   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------- | ----- | -------- |
+| [0014](0014-web-organise-code-by-feature-with-a-fixed-layout.md) | Organise `www/front_src` code by feature, with a fixed layout | Web   | Accepted |
 
 ## Data
 
@@ -57,9 +52,7 @@ Decisions taken by the frontend team on the React code, by topic. The terms they
 
 ## Tooling
 
-| ADR                                          | Decision                                                                 | Scope | Status   |
-| -------------------------------------------- | ------------------------------------------------------------------------ | ----- | -------- |
-| [0044](0044-web-let-biome-own-code-style.md) | Let Biome own `www/front_src` code style; no formatting rule in prose    | Web   | Accepted |
-| [0046](0046-web-use-ramda-and-dayjs.md)      | Use Ramda and dayjs in `www/front_src`, never lodash, moment or date-fns | Web   | Accepted |
-| [0045](0045-ui-let-biome-own-code-style.md)  | Let Biome own `packages/ui` code style; no formatting rule in prose      | UI    | Accepted |
-| [0047](0047-ui-use-ramda-and-dayjs.md)       | Use Ramda and dayjs in `packages/ui`, never lodash, moment or date-fns   | UI    | Accepted |
+| ADR                                     | Decision                                                                 | Scope | Status   |
+| --------------------------------------- | ------------------------------------------------------------------------ | ----- | -------- |
+| [0046](0046-web-use-ramda-and-dayjs.md) | Use Ramda and dayjs in `www/front_src`, never lodash, moment or date-fns | Web   | Accepted |
+| [0047](0047-ui-use-ramda-and-dayjs.md)  | Use Ramda and dayjs in `packages/ui`, never lodash, moment or date-fns   | UI    | Accepted |

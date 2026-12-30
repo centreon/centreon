@@ -46,18 +46,25 @@ One folder per feature in `www/front_src/src/`.
 - Reference: `www/front_src/src/Configuration/HostGroups` (built on `www/front_src/src/Configuration/ConfigurationBase`).
   Standalone page: `www/front_src/src/AgentConfiguration`.
 - Layout, inside each feature folder: `api/endpoints.ts`, `api/decoders.ts`; at the feature root `models.ts`, `atoms.ts`,
-  `translatedLabels.ts`.
-- Code style: Biome owns it (`biome.json`, extending `packages/js-config/biome/biome.json`). Do not
-  restate or fight it.
-- Components: function components only (error boundaries excepted). Components are default exports
-  (lazy routes and federated modules need them); hooks, atoms, models and labels are named exports.
-- Routing: routes are lazy-loaded (`www/front_src/src/reactRoutes/`).
+  `translatedLabels.ts`; `Form/` when it has one. A file the feature does not need is absent
+  ([ADR-0014](../../doc/front/adr/0014-web-organise-code-by-feature-with-a-fixed-layout.md)).
+- Code style: the Biome configuration is the code style (`biome.json`, extending `packages/js-config/biome/biome.json`).
+  No document restates a rule and no code works around one: a disagreement is a change to that shared
+  configuration, which the module frontends extend too.
+- Components: reuse one from `@centreon/ui` before writing a new one. Function components only; the only
+  class is an error boundary, whose fallback is a function component. Enforced in review only.
+- Exports: a component file default-exports its component (lazy routes and federated modules need it);
+  hooks, atoms, models, decoders, endpoints and labels are named exports. Enforced in review only.
+- Routing: every route is a `React.lazy` with a dynamic `import()` (`www/front_src/src/reactRoutes/`). The
+  build warns above 300 KB per asset: split the page further. Enforced in review only.
 - Modules and widgets: loaded at runtime through Module Federation (`www/front_src/src/federatedModules/`).
 - Data: `useFetchQuery` / `useMutationQuery` from `@centreon/ui`, with a decoder from the feature's
   `api/decoders.ts` ([data fetching guide](../../doc/front/guide/data-fetching.md)).
-- State: Jotai atoms in `atoms.ts`. No Redux, no new React Context.
-- Forms: `Form` from `@centreon/ui` with an inputs hook (`useFormInputs.tsx`, as in HostGroups) and
-  `useValidationSchema.ts` (Yup); submit through `useMutationQuery`.
+- State: Jotai atoms in `atoms.ts`. No Redux, no new React Context: not yet enforced by a tool
+  ([ADR-0020](../../doc/front/adr/0020-web-keep-client-state-in-jotai-atoms.md)).
+- Forms: `Form` from `@centreon/ui`, with `useFormInputs.tsx`, `useValidationSchema.ts` (Yup) and
+  `defaultValues.ts` in the feature's `Form/`; submit through `useMutationQuery`
+  ([ADR-0022](../../doc/front/adr/0022-web-build-forms-with-form-an-inputs-hook-and-a-yup-schema.md)).
 - Labels: English constants in `translatedLabels.ts`, the only argument `t()` takes
   ([translation guide](../../doc/front/guide/translation.md)).
 - Module- or feature-specific detail goes in an `ARCHITECTURE.md` inside that scope, not here.
@@ -98,6 +105,9 @@ How to write one: [testing guide](../../doc/front/guide/testing.md). Copy the sh
 
 Rules specific to the published package; the rest of this file applies too.
 
+- Entry points: what a consumer may use is re-exported by name from an entry point `package.json` declares in
+  `exports` (`src/index.ts`, `src/components/index.ts`), custom hooks included; the rest is private. A consumer
+  never imports a file path. Enforced in review only.
 - Tests: run from `packages/ui`, with the same commands. The chart specs (`packages/ui/src/Graph/` except
   `Chart` and `BarChart`, `packages/ui/src/components/Zoom`) stay on Cypress ([ADR-0029](../../doc/front/adr/0029-ui-write-new-component-tests-with-rstest.md)).
 - A published component stays overridable by its consumer's utilities: no `!`
