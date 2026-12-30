@@ -27,12 +27,14 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostTemplatePermissionEnum;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\HostTemplateOutput;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\RelatedHostOutput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\CreateHostCategoryProcessor;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\GetHostCategoryProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\ListHostCategoriesChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\ListHostCategoriesProvider;
@@ -138,6 +140,24 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\Li
                 is_granted("' . HostCategoryPermissionEnum::CanRead->value . '") or
                 is_granted("' . HostCategoryPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to view host categories',
+        ),
+        new Post(
+            uriTemplate: '/configuration/host_categories',
+            itemUriTemplate: '/configuration/host_categories/{id}',
+            input: CreateHostCategoryInput::class,
+            processor: CreateHostCategoryProcessor::class,
+            openapi: new Model\Operation(
+                summary: 'Create a host category',
+                description: 'Answers with the detail of the created category.',
+                responses: [
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to create host categories'),
+                    409 => new Model\Response('A host category or severity took this name while the request was processed'),
+                    422 => new Model\Response('Invalid value, a name already used, or a host or host template that does not exist or cannot be used'),
+                ],
+            ),
+            security: 'is_granted("' . HostCategoryPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to create host categories',
         ),
     ],
 )]
