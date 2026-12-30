@@ -6,7 +6,7 @@
 
 ## Context
 
-`packages/ui` defines the data hooks and some components that fetch on their own (connected autocomplete fields, listing filters): 10 files of the package use `JsonDecoder` from `ts.data.json` at the time of writing, and `src/api/buildListingDecoder.ts` builds the decoder of any paginated listing. A response typed with an `as` cast is checked by nobody at runtime, and in a published component the failure shows up in every consumer.
+`packages/ui` defines the data hooks and some components that fetch on their own (connected autocomplete fields, listing filters): 10 files of the package use `JsonDecoder` from `ts.data.json` at the time of writing. A response typed with an `as` cast is checked by nobody at runtime, and in a published component the failure shows up in every consumer.
 
 Two alternatives were weighed:
 
@@ -22,10 +22,13 @@ Settled in [#12098](https://github.com/centreon/centreon/pull/12098).
 ## Consequences
 
 - A response that does not match the decoder is an error the hook reports, not a value the component renders.
-- Exception: a `204 No Content` answer skips the decoder (`customFetch` returns `{ isError: false, message: '' }` before parsing), so it is never reported as a mismatch. A call to an endpoint that may answer 204 handles the empty result explicitly.
-- `buildListingDecoder` is the decoder of every listing; a feature decodes only the item.
 - The rule is enforced in review.
 
 ## When to Amend
 
 - The API ships a typed client generated from its OpenAPI documentation.
+
+## Relates to
+
+- [Data fetching guide — Rules](../guide/data-fetching.md#rules)
+- [Data fetching guide — Responses](../guide/data-fetching.md#responses)

@@ -28,3 +28,7 @@ A component or hook of the package fetches through **`useFetchQuery`** and mutat
 ## When to Amend
 
 - The package replaces its data hooks.
+
+## Relates to
+
+- [Data fetching guide — Rules](../guide/data-fetching.md#rules)

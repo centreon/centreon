@@ -6,7 +6,7 @@
 
 ## Context
 
-`@centreon/ui` wraps TanStack Query in two hooks, `useFetchQuery` for reads and `useMutationQuery` for writes (`packages/ui/src/api`). Both go through `customFetch`, built on the native `fetch` with an `AbortSignal`. They give every call the same caching, deduplication and error handling. A read is cancelled when the last component using it unmounts before the answer: `useFetchQuery` passes the TanStack Query signal to `customFetch`. A write is not: `useMutationQuery` passes no signal, so a mutation already sent runs to its end.
+`@centreon/ui` wraps TanStack Query in two hooks, `useFetchQuery` for reads and `useMutationQuery` for writes (`packages/ui/src/api`). Both go through `customFetch`, built on the native `fetch` with an `AbortSignal`. They give every call the same caching, deduplication, cancellation and error handling.
 
 Three older ways remain in `www/front_src`: the legacy `useRequest` hook (53 files at the time of writing), direct axios calls (21 files), and `useEffect` + `useState` fetching. An earlier shared rule still allowed axios "with cancel tokens"; it was dropped in [dotfiles#159](https://github.com/centreon/dotfiles/pull/159).
 
@@ -24,9 +24,14 @@ Fetch through **`useFetchQuery`** and mutate through **`useMutationQuery`** from
 ## Consequences
 
 - Every call shares the TanStack Query cache; a listing refetched after a mutation is a cache invalidation, not a second fetch mechanism.
-- A one-off call outside a component uses the same `customFetch`, never axios.
 - The rule is enforced in review.
 
 ## When to Amend
 
 - `@centreon/ui` replaces its data hooks.
+
+## Relates to
+
+- [Data fetching guide — Rules](../guide/data-fetching.md#rules)
+- [Data fetching guide — Cancellation](../guide/data-fetching.md#cancellation)
+- [Data fetching guide — Calls outside the hooks](../guide/data-fetching.md#calls-outside-the-hooks)

@@ -53,9 +53,8 @@ One folder per feature in `www/front_src/src/`.
   (lazy routes and federated modules need them); hooks, atoms, models and labels are named exports.
 - Routing: routes are lazy-loaded (`www/front_src/src/reactRoutes/`).
 - Modules and widgets: loaded at runtime through Module Federation (`www/front_src/src/federatedModules/`).
-- Data: `useFetchQuery` / `useMutationQuery` from `@centreon/ui` (TanStack Query over native `fetch`),
-  always with a `ts.data.json` decoder from the feature's `api/decoders.ts`. No new `useRequest`, axios or
-  `useEffect` fetching.
+- Data: `useFetchQuery` / `useMutationQuery` from `@centreon/ui`, with a decoder from the feature's
+  `api/decoders.ts` ([data fetching guide](../../doc/front/guide/data-fetching.md)).
 - State: Jotai atoms in `atoms.ts`. No Redux, no new React Context.
 - Forms: `Form` from `@centreon/ui` with an inputs hook (`useFormInputs.tsx`, as in HostGroups) and
   `useValidationSchema.ts` (Yup); submit through `useMutationQuery`.
@@ -79,6 +78,7 @@ How to write class lists and what to do when a utility does not apply: [styling 
 ## Guides
 
 - [Styling](../../doc/front/guide/styling.md): class lists, utilities that do not apply, what a published component keeps overridable.
+- [Data fetching](../../doc/front/guide/data-fetching.md): data hooks, query parameters, decoders, errors, cancellation.
 - [Testing](../../doc/front/guide/testing.md): which runner, finding elements, API mocks, assertions.
 - [`test-setup/MIGRATING_FROM_CYPRESS.md`](../../test-setup/MIGRATING_FROM_CYPRESS.md): migrating a Cypress
   component spec to rstest.
@@ -102,6 +102,8 @@ Rules specific to the published package; the rest of this file applies too.
   `Chart` and `BarChart`, `packages/ui/src/components/Zoom`) stay on Cypress ([ADR-0029](../../doc/front/adr/0029-ui-write-new-component-tests-with-rstest.md)).
 - A published component stays overridable by its consumer's utilities: no `!`
   ([styling guide](../../doc/front/guide/styling.md#published-components)).
+- A component that fetches takes its endpoint as a prop, and its decoder when the consumer owns the response
+  shape ([ADR-0016](../../doc/front/adr/0016-ui-fetch-through-use-fetch-query-and-use-mutation-query.md), [ADR-0018](../../doc/front/adr/0018-ui-decode-every-api-response-with-a-json-decoder.md)).
 - A `data-testid` the package renders is public API: a consumer's test may select on it
   ([ADR-0042](../../doc/front/adr/0042-ui-keep-centreon-ui-backward-compatible-for-the-module-frontends.md)).
 
