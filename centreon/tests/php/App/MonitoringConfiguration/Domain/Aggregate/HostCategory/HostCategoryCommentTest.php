@@ -34,7 +34,7 @@ final class HostCategoryCommentTest extends TestCase
     {
         $value = str_repeat('a', 65535);
 
-        self::assertSame($value, (new HostCategoryComment($value))->value);
+        self::assertSame($value, new HostCategoryComment($value)->value);
     }
 
     /**
@@ -60,6 +60,6 @@ final class HostCategoryCommentTest extends TestCase
 
     public function testItKeepsTheValueUntrimmed(): void
     {
-        self::assertSame(" a comment\n", (new HostCategoryComment(" a comment\n"))->value);
+        self::assertSame(" a comment\n", new HostCategoryComment(" a comment\n")->value);
     }
 }

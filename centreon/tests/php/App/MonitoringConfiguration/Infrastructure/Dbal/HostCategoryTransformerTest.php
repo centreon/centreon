@@ -33,7 +33,7 @@ final class HostCategoryTransformerTest extends TestCase
 {
     public function testItMapsEveryColumnAndRelation(): void
     {
-        $hostCategory = (new HostCategoryTransformer())->transform([
+        $hostCategory = new HostCategoryTransformer()->transform([
             'hc_id' => 4,
             'hc_name' => 'linux',
             'hc_alias' => 'Linux servers',
@@ -65,7 +65,7 @@ final class HostCategoryTransformerTest extends TestCase
     #[DataProvider('provideUnsetValues')]
     public function testAnEmptyOptionalColumnReadsAsUnset(?string $value): void
     {
-        $hostCategory = (new HostCategoryTransformer())->transform([
+        $hostCategory = new HostCategoryTransformer()->transform([
             'hc_id' => 4,
             'hc_name' => 'linux',
             'hc_alias' => $value,

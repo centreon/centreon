@@ -43,7 +43,7 @@ final class HostCategoryAliasTest extends TestCase
     #[DataProvider('provideBounds')]
     public function testItAcceptsTheBounds(string $value): void
     {
-        self::assertSame($value, (new HostCategoryAlias($value))->value);
+        self::assertSame($value, new HostCategoryAlias($value)->value);
     }
 
     /**
@@ -66,6 +66,6 @@ final class HostCategoryAliasTest extends TestCase
 
     public function testItKeepsTheValueUntrimmed(): void
     {
-        self::assertSame(' an alias ', (new HostCategoryAlias(' an alias '))->value);
+        self::assertSame(' an alias ', new HostCategoryAlias(' an alias ')->value);
     }
 }

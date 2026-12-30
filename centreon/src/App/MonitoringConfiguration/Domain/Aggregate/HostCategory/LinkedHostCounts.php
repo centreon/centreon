@@ -21,12 +21,12 @@
 
 declare(strict_types=1);
 
-namespace App\MonitoringConfiguration\Domain\Model;
+namespace App\MonitoringConfiguration\Domain\Aggregate\HostCategory;
 
 use Webmozart\Assert\Assert;
 
 /**
- * The hosts linked to a host category or severity, split by status. Host templates are not counted, nor a host whose
+ * The hosts linked to a host category, split by status. Host templates are not counted, nor a host whose
  * status is neither enabled nor disabled.
  */
 final readonly class LinkedHostCounts

@@ -80,6 +80,34 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         );
     }
 
+    public function testItGivesEachListedCategoryItsOwnHostCounts(): void
+    {
+        $twoEnabledId = $this->insertHostCategory("cnt-A-{$this->tag}");
+        $this->link($twoEnabledId, $this->insertHost("cnt-on-1-{$this->tag}", activate: '1'));
+        $this->link($twoEnabledId, $this->insertHost("cnt-on-2-{$this->tag}", activate: '1'));
+        $oneDisabledId = $this->insertHostCategory("cnt-B-{$this->tag}");
+        $this->link($oneDisabledId, $this->insertHost("cnt-off-{$this->tag}", activate: '0'));
+
+        $this->login();
+
+        $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['search' => "-{$this->tag}", 'name' => ['lk' => 'cnt-']]]);
+        self::assertResponseIsSuccessful();
+
+        /** @var list<array{name: string, enabled_hosts_count: int, disabled_hosts_count: int}> $members */
+        $members = $response->toArray()['member'];
+        self::assertSame(
+            [
+                "cnt-A-{$this->tag}" => [2, 0],
+                "cnt-B-{$this->tag}" => [0, 1],
+            ],
+            array_column(
+                array_map(static fn (array $member): array => [$member['name'], [$member['enabled_hosts_count'], $member['disabled_hosts_count']]], $members),
+                1,
+                0,
+            ),
+        );
+    }
+
     public function testItRequiresAuthentication(): void
     {
         $this->request('GET', self::BASE_ENDPOINT);
@@ -214,6 +242,14 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         $this->login();
 
         $this->request('GET', self::BASE_ENDPOINT, ['query' => ['activated' => 'maybe']]);
+        self::assertResponseStatusCodeSame(400);
+    }
+
+    public function testItRejectsAnUnknownSortField(): void
+    {
+        $this->login();
+
+        $this->request('GET', self::BASE_ENDPOINT, ['query' => ['sort' => ['alias' => 'asc']]]);
         self::assertResponseStatusCodeSame(400);
     }
 

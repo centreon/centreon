@@ -26,8 +26,8 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\LinkedHostCounts;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
-use App\MonitoringConfiguration\Domain\Model\LinkedHostCounts;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
 use App\MonitoringConfiguration\Infrastructure\Dbal\DbalHostCategoryRepository;
 use App\MonitoringConfiguration\Infrastructure\Dbal\HostCategoryTransformer;
@@ -40,6 +40,7 @@ use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
 use App\Shared\Domain\Repository\SortDirectionEnum;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
 use Tests\App\Security\Infrastructure\Double\TestActingUsers;
@@ -66,8 +67,6 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
         $realTimeConnection = self::getContainer()->get('doctrine.dbal.realtime_connection');
         $this->realTimeConnection = $realTimeConnection;
 
-        // The repository has no ApiPlatform consumer yet (that lands with the Provider), so the
-        // container would prune it; construct it directly from the always-public DBAL connection.
         $this->repository = new DbalHostCategoryRepository(
             $this->connection,
             new HostCategoryTransformer(),
@@ -206,16 +205,35 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
         $criteria = HostCategoryCriteria::unscoped()->withName('flt-')->withNameOrAlias($this->tag);
 
         self::assertSame(["flt-a-{$this->tag}"], $this->names($this->repository->findAll($criteria->withAlias("alias-x-{$this->tag}"))));
+        self::assertSame(["flt-a-{$this->tag}"], $this->names($this->repository->findAll($criteria->withActivated(true))));
         self::assertSame(["flt-b-{$this->tag}"], $this->names($this->repository->findAll($criteria->withActivated(false))));
         self::assertSame(["flt-a-{$this->tag}"], $this->names($this->repository->findAll(HostCategoryCriteria::unscoped()->withNameOrAlias("alias-x-{$this->tag}"))));
     }
 
-    public function testFindAllTakesLikeWildcardsLiterally(): void
+    #[DataProvider('provideLikeWildcards')]
+    public function testFindAllTakesLikeWildcardsLiterally(string $wildcard): void
     {
-        $this->insertHostCategory("wild_{$this->tag}");
-        $this->insertHostCategory("wildX{$this->tag}");
+        foreach (["wild{$wildcard}{$this->tag}", "wildX{$this->tag}", "wild{$this->tag}"] as $name) {
+            $this->insertHostCategory($name, alias: $name);
+        }
+        $value = "wild{$wildcard}{$this->tag}";
+        $criteria = HostCategoryCriteria::unscoped();
 
-        self::assertSame(["wild_{$this->tag}"], $this->names($this->repository->findAll(HostCategoryCriteria::unscoped()->withName("wild_{$this->tag}"))));
+        foreach ([$criteria->withName($value), $criteria->withAlias($value), $criteria->withNameOrAlias($value)] as $filtered) {
+            self::assertSame([$value], $this->names($this->repository->findAll($filtered)));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideLikeWildcards(): iterable
+    {
+        yield 'underscore' => ['_'];
+
+        yield 'percent' => ['%'];
+
+        yield 'backslash' => ['\\'];
     }
 
     public function testFindAllSortsByTheRequestedField(): void
@@ -228,6 +246,22 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
         ));
 
         self::assertSame(["srt-{$this->tag}-B", "srt-{$this->tag}-A"], $names);
+    }
+
+    public function testFindAllSortsByStatus(): void
+    {
+        $this->insertHostCategory("srt-st-{$this->tag}-A", activate: '1');
+        $this->insertHostCategory("srt-st-{$this->tag}-B", activate: '0');
+        $criteria = HostCategoryCriteria::unscoped()->withName("srt-st-{$this->tag}-");
+
+        self::assertSame(
+            ["srt-st-{$this->tag}-B", "srt-st-{$this->tag}-A"],
+            $this->names($this->repository->findAll($criteria->withSort('activated', SortDirectionEnum::ASC))),
+        );
+        self::assertSame(
+            ["srt-st-{$this->tag}-A", "srt-st-{$this->tag}-B"],
+            $this->names($this->repository->findAll($criteria->withSort('activated', SortDirectionEnum::DESC))),
+        );
     }
 
     public function testFindAllSkipsANamelessRow(): void
@@ -268,6 +302,8 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
         self::assertNull($this->repository->findOne(new HostCategoryId($severityId), TestActingUsers::unrestricted(1)));
         self::assertNull($this->repository->findOne(new HostCategoryId(PHP_INT_MAX), TestActingUsers::unrestricted(1)));
         self::assertNull($this->repository->findOne(new HostCategoryId($hiddenId), $actor));
+        $this->connection->insert('hostcategories', ['hc_name' => '', 'hc_activate' => '1']);
+        self::assertNull($this->repository->findOne(new HostCategoryId((int) $this->connection->lastInsertId()), TestActingUsers::unrestricted(1)));
         self::assertInstanceOf(HostCategory::class, $this->repository->findOne(new HostCategoryId($grantedId), $actor));
     }
 
@@ -276,8 +312,12 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
         $categoryId = $this->insertHostCategory("cnt-{$this->tag}");
         $emptyId = $this->insertHostCategory("cnt-empty-{$this->tag}");
         $this->link($categoryId, $this->insertHostRow("cnt-on-1-{$this->tag}", '1', '1'));
-        $this->link($categoryId, $this->insertHostRow("cnt-on-2-{$this->tag}", '1', '1'));
-        $this->link($categoryId, $this->insertHostRow("cnt-off-{$this->tag}", '1', '0'));
+        $enabledId = $this->insertHostRow("cnt-on-2-{$this->tag}", '1', '1');
+        $disabledId = $this->insertHostRow("cnt-off-{$this->tag}", '1', '0');
+        // the relation table has no unique key: a host linked twice is counted once
+        foreach ([$enabledId, $enabledId, $disabledId, $disabledId] as $hostId) {
+            $this->link($categoryId, $hostId);
+        }
         // neither counted, as in legacy: a template, and a host neither enabled nor disabled
         $this->link($categoryId, $this->insertHostRow("cnt-tpl-{$this->tag}", '0', '1'));
         $this->link($categoryId, $this->insertHostRow("cnt-other-{$this->tag}", '1', '2'));

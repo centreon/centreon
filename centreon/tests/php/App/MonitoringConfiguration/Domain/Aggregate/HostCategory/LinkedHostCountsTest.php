@@ -21,9 +21,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\MonitoringConfiguration\Domain\Model;
+namespace Tests\App\MonitoringConfiguration\Domain\Aggregate\HostCategory;
 
-use App\MonitoringConfiguration\Domain\Model\LinkedHostCounts;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\LinkedHostCounts;
 use PHPUnit\Framework\TestCase;
 
 final class LinkedHostCountsTest extends TestCase

@@ -34,7 +34,7 @@ final class HostCategoryCollectionTransformerTest extends TestCase
 {
     public function testItMapsTheOwnColumnsAndLeavesTheCountsAtZero(): void
     {
-        $output = (new HostCategoryCollectionTransformer())->transform(new HostCategory(
+        $output = new HostCategoryCollectionTransformer()->transform(new HostCategory(
             new HostCategoryId(4),
             new HostCategoryName('linux'),
             alias: new HostCategoryAlias('Linux servers'),

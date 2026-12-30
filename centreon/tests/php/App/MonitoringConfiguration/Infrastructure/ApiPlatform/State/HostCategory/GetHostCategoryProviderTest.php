@@ -115,6 +115,9 @@ final class GetHostCategoryProviderTest extends ApiTestCase
 
         $this->request('GET', $this->endpoint(2147483647));
         self::assertResponseStatusCodeSame(404);
+
+        $this->request('GET', $this->endpoint(0));
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testARestrictedUserGetsOnlyAGrantedCategoryWithTheHostsTheyCanSee(): void
@@ -125,7 +128,7 @@ final class GetHostCategoryProviderTest extends ApiTestCase
         $this->link($grantedId, $visibleHostId);
         $this->link($grantedId, $this->insertHost("host-out-{$this->tag}"));
 
-        $user = $this->loginAsHostCategoryEditor($this->connection, $this->tag);
+        $user = $this->loginAsHostCategoryReader($this->connection, $this->tag);
         $this->grantHostCategories($this->connection, $user['accessGroupId'], [$grantedId], $this->tag);
         $this->grantHosts($this->realTimeConnection, $user['accessGroupId'], [$visibleHostId]);
 
@@ -139,7 +142,7 @@ final class GetHostCategoryProviderTest extends ApiTestCase
     }
 
     /**
-     * The body without its JSON-LD keys (`@context`, `@id`, `@type`), at every level.
+     * The body without its JSON-LD keys (`@context`, `@id`, `@var`), at every level.
      *
      * @param array<array-key, mixed> $body
      *
