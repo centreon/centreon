@@ -354,6 +354,6 @@ class CentreonModuleService
             return false;
         }
 
-        return $current !== null && ! self::isOutdated($current);
+        return $current !== null && $current->getConfigurationError() === null && ! self::isOutdated($current);
     }
 }

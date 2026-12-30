@@ -144,6 +144,29 @@ class CentreonModuleServiceTest extends TestCase
         }
     }
 
+    public function testUpdateAllKeepsTheFailureOfAWidgetWhoseConfigurationCannotBeRead(): void
+    {
+        $unreadable = $this->module('grid-map', updated: true);
+        $unreadable->setConfigurationError('permission denied');
+        $source = $this->createMock(WidgetSource::class);
+        $source->method('getList')->willReturn([$this->module('grid-map', updated: false), $this->module('clock', updated: false)]);
+        $source->method('getDetail')->willReturnCallback(fn (string $id): Module => $id === 'grid-map' ? $unreadable : $this->module($id, updated: true));
+        $source->method('update')->willReturnCallback(function (string $id): Module {
+            if ($id === 'grid-map') {
+                throw new \Exception('permission denied');
+            }
+
+            return $this->module($id, updated: true);
+        });
+
+        try {
+            $this->service($source, WidgetSource::TYPE)->updateAll(WidgetSource::TYPE);
+            $this->fail('The failure must be reported');
+        } catch (UpdatesFailedException $exception) {
+            $this->assertSame(['grid-map' => 'permission denied'], $exception->failures);
+        }
+    }
+
     public function testUpdateAllReadsAModuleAgainOnlyOnceAnotherWasAttempted(): void
     {
         $source = $this->createMock(ModuleSource::class);
