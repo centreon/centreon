@@ -24,15 +24,21 @@ declare(strict_types=1);
 namespace Tests\App\MonitoringConfiguration\Infrastructure\Double;
 
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
+use App\MonitoringConfiguration\Domain\Model\LinkedHostCounts;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostCategoryRepository;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
 
 final class FakeHostCategoryRepository implements HostCategoryRepository
 {
     /** @var array<int, HostCategory> */
     public array $hostCategories = [];
+
+    /** @var array<int, LinkedHostCounts> indexed by category id */
+    public array $linkedHostCounts = [];
 
     public function findNamesByIds(Collection $ids): Collection
     {
@@ -49,5 +55,20 @@ final class FakeHostCategoryRepository implements HostCategoryRepository
     public function findAll(HostCategoryCriteria $criteria): \IteratorAggregate&\Countable
     {
         return new Collection(array_values($this->hostCategories), HostCategory::class);
+    }
+
+    public function findOne(HostCategoryId $id, ActingUser $actor): ?HostCategory
+    {
+        return $this->hostCategories[$id->value] ?? null;
+    }
+
+    public function findLinkedHostCounts(Collection $ids, ActingUser $actor): Collection
+    {
+        $counts = [];
+        foreach ($ids as $id) {
+            $counts[$id->value] = $this->linkedHostCounts[$id->value] ?? new LinkedHostCounts();
+        }
+
+        return new Collection($counts, LinkedHostCounts::class);
     }
 }

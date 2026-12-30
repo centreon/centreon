@@ -23,16 +23,30 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Aggregate\HostCategory;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\Shared\Domain\Aggregate\AggregateRoot;
+use App\Shared\Domain\Collection;
 
 /**
+ * A `hostcategories` row without a level: a row carrying one is a host severity.
+ *
  * @extends AggregateRoot<HostCategoryId>
  */
 final class HostCategory extends AggregateRoot
 {
+    /**
+     * @param Collection<HostId> $hostIds
+     * @param Collection<HostTemplateId> $hostTemplateIds
+     */
     public function __construct(
         ?HostCategoryId $id,
         public readonly HostCategoryName $name,
+        public readonly ?HostCategoryAlias $alias = null,
+        public readonly ?HostCategoryComment $comment = null,
+        public readonly bool $isActivated = true,
+        public readonly Collection $hostIds = new Collection([], HostId::class),
+        public readonly Collection $hostTemplateIds = new Collection([], HostTemplateId::class),
     ) {
         parent::__construct($id);
     }
