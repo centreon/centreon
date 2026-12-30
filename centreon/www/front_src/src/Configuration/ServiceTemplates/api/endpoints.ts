@@ -1,3 +1,9 @@
+import {
+  type BuildListingEndpointParameters,
+  buildListingEndpoint,
+  type SearchParameter
+} from '@centreon/ui';
+
 // Served by API Platform, which is not aliased under the default `./api/latest`.
 export const serviceTemplatesBaseEndpoint = './api';
 
@@ -47,3 +53,40 @@ export const getServiceTemplateMacrosEndpoint = ({
 }: {
   id: number | string;
 }): string => `${serviceTemplatesListEndpoint}/service_templates/${id}/macros`;
+
+// The parent template selector. Selectors take `name[lk]`, not the `search`
+// payload the autocomplete builds. Given the edited template, the route
+// leaves it and its descendants out: a template cannot inherit from them.
+export const getParentTemplateEndpoint =
+  (editedTemplateId: number | null) =>
+  ({ search, page }: { search?: SearchParameter; page?: number }): string => {
+    // Once a value is selected the autocomplete prepends a `$ni` condition
+    // excluding it, so the typed text is not necessarily the first one.
+    const searchedValue = search?.conditions
+      ?.map((condition) => condition?.values?.$lk)
+      .find((value): value is string => typeof value === 'string');
+
+    return buildListingEndpoint({
+      apiFormat: 'JSON-LD',
+      baseEndpoint: serviceTemplateFormServiceTemplatesEndpoint,
+      customQueryParameters: [
+        ...(searchedValue
+          ? [
+              {
+                name: 'name[lk]',
+                // The autocomplete wraps the typed text in `%`.
+                value: searchedValue.slice(1, -1)
+              }
+            ]
+          : []),
+        ...(editedTemplateId
+          ? [{ name: 'exclude_template_id', value: String(editedTemplateId) }]
+          : [])
+      ],
+      parameters: {
+        limit: 10,
+        page,
+        sort: { name: 'ASC' }
+      } as BuildListingEndpointParameters['parameters']
+    });
+  };

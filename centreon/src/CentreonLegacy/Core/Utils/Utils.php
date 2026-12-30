@@ -185,7 +185,24 @@ class Utils
 
     public function xmlIntoArray($path)
     {
-        $xml = simplexml_load_file($path);
+        if (! is_file($path)) {
+            throw new UnreadableXmlFileException('not a file');
+        }
+
+        $useInternalErrors = libxml_use_internal_errors(true);
+        libxml_clear_errors();
+        try {
+            $xml = simplexml_load_file($path);
+            $error = libxml_get_errors()[0] ?? null;
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($useInternalErrors);
+        }
+        if ($xml === false) {
+            throw new UnreadableXmlFileException(
+                $error !== null ? trim(str_replace($path, basename($path), $error->message)) : 'cannot be loaded'
+            );
+        }
 
         return $this->objectIntoArray($xml);
     }

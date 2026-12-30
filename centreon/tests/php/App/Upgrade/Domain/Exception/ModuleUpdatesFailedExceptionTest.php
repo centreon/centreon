@@ -21,29 +21,22 @@
 
 declare(strict_types=1);
 
-namespace Tools\PhpStan\CustomRules\Collectors;
+namespace Tests\App\Upgrade\Domain\Exception;
 
-use PhpParser\Node;
-use PHPStan\Analyser\Scope;
-use PHPStan\Collectors\Collector;
+use App\Shared\Domain\Collection;
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
+use PHPUnit\Framework\TestCase;
 
-/**
- * This class implements Collector interface to collect the information about
- * method calls in UseCases.
- *
- * @implements Collector<Node\Expr\MethodCall, string>
- */
-class MethodCallCollector implements Collector
+final class ModuleUpdatesFailedExceptionTest extends TestCase
 {
-    public function getNodeType(): string
+    public function testNamesEachFailedModule(): void
     {
-        return Node\Expr\MethodCall::class;
-    }
+        $exception = new ModuleUpdatesFailedException(new Collection([
+            new ModuleUpdateFailure('bam', 'upgrade.sql failed'),
+            new ModuleUpdateFailure('map', 'conf.php unreadable'),
+        ], ModuleUpdateFailure::class));
 
-    public function processNode(Node $node, Scope $scope): ?string
-    {
-        $name = $node->name->name ?? null;
-
-        return is_string($name) ? $name : null;
+        self::assertSame('Some module updates failed. bam: upgrade.sql failed map: conf.php unreadable', $exception->getMessage());
     }
 }

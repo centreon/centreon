@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-namespace App\Upgrade\Infrastructure\Log;
+namespace App\Upgrade\Infrastructure\Logging;
 
 use App\Upgrade\Application\UpgradeLoggerInterface;
 use Psr\Log\LoggerInterface;

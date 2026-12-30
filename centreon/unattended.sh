@@ -32,8 +32,109 @@ function on_error() {
 #========= end of function on_error()
 trap 'on_error "$?" "${LINENO}" "${BASH_COMMAND}"' ERR
 
-### Define all supported constants
+# Option grammar, shared by the help check done before sudo and by parse_subcommand_options.
 OPTIONS="hsDt:v:r:l:p:d:V:-:"
+
+#========= begin of function help_requested()
+# true when the arguments ask for the usage ('-h' first, or as an option of install/update),
+# so that it can be printed without privileges. '-h' given as the value of an option does not count.
+#
+function help_requested() {
+	local opt OPTARG
+	local OPTIND=2
+
+	[ "${1:-}" == "-h" ] && return 0
+	while getopts ":$OPTIONS" opt; do
+		case "$opt" in
+		h) return 0 ;;
+		# "--name value" consumes the next argument, as in parse_subcommand_options
+		-) [[ "$OPTARG" == *=* || "$OPTARG" == "no-logrotate" ]] || OPTIND=$((OPTIND + 1)) ;;
+		\? | :) return 1 ;;
+		esac
+	done
+	return 1
+}
+#========= end of function help_requested()
+
+#========= begin of function run_as_root()
+# Without root, run this script again through sudo so that a sudoer does not have to do it by hand:
+# everything below then runs as root, exactly like a direct root run. sudo logs its command line and
+# the variables it keeps, so the options and the ENV_*/proxy variables go through a private file.
+#
+function run_as_root() {
+	local self var
+	local rc=0
+
+	[ "$EUID" -eq 0 ] && return 0
+	help_requested "$@" && return 0
+
+	if ! command -v sudo >/dev/null 2>&1; then
+		echo "This script must be run as root (sudo is not available to restart it)" >&2
+		exit 1
+	fi
+	# A script read from a pipe (curl ... | bash) or a process substitution cannot be read again.
+	if [ "$0" != "${BASH_SOURCE[0]}" ] || [ ! -f "$0" ]; then
+		echo "This script must be run as root. It cannot restart itself through sudo when it is read from a pipe: use 'curl ... | sudo bash -s -- <options>' or download it first." >&2
+		exit 1
+	fi
+	self=$(readlink -f "$0")
+
+	# NUL-separated entries: "E<name>=<value>" for a variable, "A<value>" for an argument, in order.
+	if ! sudo_handoff_file=$(mktemp /tmp/unattended-handoff.XXXXXXXXXXXXXX); then
+		echo "Cannot create the file that hands the options over to the root run" >&2
+		exit 1
+	fi
+	# The file may hold passwords: remove it however this shell ends (error, signal, end of the root run).
+	trap 'rm -f "$sudo_handoff_file"' EXIT
+	trap 'exit 129' HUP
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	{
+		for var in $(compgen -e); do
+			case "$var" in
+			ENV_* | http_proxy | https_proxy | no_proxy | HTTP_PROXY | HTTPS_PROXY | NO_PROXY) printf 'E%s=%s\0' "$var" "${!var}" ;;
+			esac
+		done
+		if [ $# -gt 0 ]; then
+			printf 'A%s\0' "$@"
+		fi
+	} >"$sudo_handoff_file"
+
+	echo "Not running as root: restarting through sudo" >&2
+	sudo -u root bash "$self" --sudo-handoff "$sudo_handoff_file" || rc=$?
+	exit $rc
+}
+#========= end of function run_as_root()
+
+#========= begin of function load_sudo_handoff()
+# Root side of run_as_root: read the options (into handoff_args) and the variables written by the
+# calling user, then delete the file. Only a file owned by that user is accepted.
+#
+function load_sudo_handoff() {
+	local file="$1" entry
+
+	handoff_args=()
+	if [ "$EUID" -ne 0 ] || [ -z "${SUDO_UID:-}" ] || [ ! -f "$file" ] || [ -L "$file" ] || [ "$(stat -c %u "$file")" != "$SUDO_UID" ]; then
+		echo "--sudo-handoff is reserved to the restart of this script through sudo" >&2
+		exit 1
+	fi
+	while IFS= read -r -d '' entry; do
+		case "$entry" in
+		A*) handoff_args+=("${entry#A}") ;;
+		EENV_*=* | Ehttp_proxy=* | Ehttps_proxy=* | Eno_proxy=* | EHTTP_PROXY=* | EHTTPS_PROXY=* | ENO_PROXY=*) export "${entry#E}" ;;
+		esac
+	done <"$file"
+	rm -f "$file"
+}
+#========= end of function load_sudo_handoff()
+
+run_as_root "$@"
+if [ "${1:-}" == "--sudo-handoff" ]; then
+	load_sudo_handoff "${2:-}"
+	set -- "${handoff_args[@]}"
+fi
+
+### Define all supported constants
 declare -A SUPPORTED_LOG_LEVEL=([DEBUG]=0 [INFO]=1 [WARN]=2 [ERROR]=3)
 declare -A SUPPORTED_TOPOLOGY=([central]=1 [poller]=1)
 declare -A SUPPORTED_VERSION=([24.10]=1 [25.10]=1 [26.10]=1)
@@ -136,6 +237,8 @@ function usage() {
 	echo " $script_short_name install --no-logrotate == install without logrotate, when the logs are rotated by another tool"
 	echo
 	echo " $script_short_name install -V vault-example.com;8200;my_storage;my-role-id;my-secret-id == configuring a vault to store your application and database credentials"
+	echo
+	echo "Run it as root, or as a sudoer: the script then restarts itself through sudo. The options and the ENV_* and proxy variables are handed over through a private file, so they do not appear in the sudo log."
 	echo
 	echo "Exit codes:"
 	echo
@@ -1696,8 +1799,7 @@ function play_update_api () {
 
 	log "INFO" "Update Centreon using API"
 
-	local api_body message modules module widgets widget clear_line status status_message
-	local -a module_information widget_information
+	local api_body failed_modules failed_module has_upgrade_available
 	api_body=$(mktemp)
 
 	# APIv2 login -> token
@@ -1710,72 +1812,35 @@ function play_update_api () {
 	[ -n "${token}" ] || error_and_exit "Unable to extract the API token from the login response"
 	log "DEBUG" "APIv2 token: ${token}"
 
-	# Trigger the centreon-web update. 204 = done; 404 is tolerated (returned when there is
-	# nothing to update on this version).
-	API_EXTRA_OK="404"
+	# The platform update also updates the modules and widgets.
 	api_curl "Centreon Web update" "$api_body" \
 		"${central_ip}/centreon/api/latest/platform/updates" \
-		--request PATCH \
+		--request POST \
 		--header "X-AUTH-TOKEN: ${token}" \
 		--header 'Content-Type: application/json' \
+		--header 'Accept: application/json' \
 		--data '{"components":[{"name":"centreon-web"}]}'
-	API_EXTRA_OK=""
+	# 200 lists the modules left outdated: the platform itself is updated.
+	if [ "$API_HTTP_CODE" = "200" ]; then
+		failed_modules=$(jq -r '.failed_modules[]? | "\(.module): \(.reason | gsub("\\s*\\n\\s*"; " "))"' "$api_body") || error_and_exit "Failed to parse the failed modules from the API response (invalid JSON)"
+		while IFS= read -r failed_module; do
+			if [ -n "${failed_module}" ]; then
+				log "WARN" "Module update failed, retry it from the Extension Manager: ${failed_module//\\/\\\\}"
+				if [ -n "${LOG_FILE:-}" ]; then
+					printf 'WARN: Module update failed, retry it from the Extension Manager: %s\n' "${failed_module}" >&3
+				fi
+			fi
+		done <<< "${failed_modules}"
+	fi
+
+	api_curl "Centreon installation status" "$api_body" \
+		"${central_ip}/centreon/api/latest/platform/installation/status" \
+		--request GET
+	has_upgrade_available=$(jq -r '.has_upgrade_available' "$api_body") || error_and_exit "Centreon Web update: could not parse the installation status response (response: $(head -c 400 "$api_body" 2>/dev/null | tr -d '\n'))"
+	if [ "${has_upgrade_available}" != "false" ]; then
+		error_and_exit "Centreon Web update did not complete: an upgrade is still available (has_upgrade_available=${has_upgrade_available})"
+	fi
 	log "INFO" "Centreon Web update completed"
-
-	# APIv1 login -> tokenv1
-	api_curl "Centreon APIv1 login" "$api_body" \
-		"${central_ip}/centreon/api/index.php?action=authenticate" \
-		--request POST \
-		--data "username=admin&password=${centreon_admin_password}"
-	tokenv1=$(cut -f2 -d":" "$api_body" | sed -e "s/\"//g" -e "s/}//" -e 's|\\||g')
-	[ -n "${tokenv1}" ] || error_and_exit "Unable to extract the APIv1 token from the login response"
-	log "DEBUG" "APIv1 token: ${tokenv1}"
-
-	# Get the list of installed modules and widgets
-	api_curl "Centreon module/widget list" "$api_body" \
-		"${central_ip}/centreon/api/index.php?object=centreon_module&action=list" \
-		--request GET \
-		--header "centreon-auth-token: ${tokenv1}"
-	message=$(cat "$api_body")
-
-	# Update each module whose current version differs from the available one
-	# '[]?' tolerates a valid "no modules" response (empty/missing list); a jq parse error
-	# (malformed/non-JSON body) still exits non-zero and fails hard.
-	modules=$(echo "${message}" | jq '.result.module.entities[]? | "\(.id)|\(.version.current)|\(.version.available)"') || error_and_exit "Failed to parse the module list from the API response (invalid JSON)"
-	for module in ${modules}; do
-		clear_line=$(sed -e 's/^"//' -e 's/"$//' <<< "${module}")
-		IFS="|" read -a module_information <<< "${clear_line}"
-		if [ "${module_information[1]}" != "${module_information[2]}" ]; then
-			api_curl "update of ${module_information[0]} module" "$api_body" \
-				"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${module_information[0]}&type=module" \
-				--request POST \
-				--header "centreon-auth-token: ${tokenv1}"
-			status=$(jq '.status' "$api_body") || true
-			status_message=$(jq '.result.message' "$api_body") || true
-			if [ "${status}" = "false" ]; then
-				log "WARN" "Error during update of ${module_information[0]} module: ${status_message}"
-			fi
-		fi
-	done
-
-	# Update each widget whose current version differs from the available one
-	# see the module list above: tolerate an empty list, fail hard on malformed JSON.
-	widgets=$(echo "${message}" | jq '.result.widget.entities[]? | "\(.id)|\(.version.current)|\(.version.available)"') || error_and_exit "Failed to parse the widget list from the API response (invalid JSON)"
-	for widget in ${widgets}; do
-		clear_line=$(sed -e 's/^"//' -e 's/"$//' <<< "${widget}")
-		IFS="|" read -a widget_information <<< "${clear_line}"
-		if [ "${widget_information[1]}" != "${widget_information[2]}" ]; then
-			api_curl "update of ${widget_information[0]} widget" "$api_body" \
-				"${central_ip}/centreon/api/index.php?object=centreon_module&action=update&id=${widget_information[0]}&type=widget" \
-				--request POST \
-				--header "centreon-auth-token: ${tokenv1}"
-			status=$(jq '.status' "$api_body") || true
-			status_message=$(jq '.result.message' "$api_body") || true
-			if [ "${status}" = "false" ]; then
-				log "WARN" "Error during update of ${widget_information[0]} widget: ${status_message}"
-			fi
-		fi
-	done
 
 	rm -f "$api_body"
 	return 0

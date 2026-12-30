@@ -32,7 +32,8 @@ Every new schema or data change is a Doctrine migration: no new `Update-*.php`, 
 - The engine refuses a migration that breaks the conventions: wrong base class, namespace or file name, or an empty description, before creating any metadata table. `DmlMigration` and `DdlMigration` reject the statements they cannot run safely, and `addSql()` is final in both.
 - The upgrade log reads as one with the legacy scripts: the lines of a set carry `event`, `status`, `version` and `step`.
   - Each set runs as an upgrade step (`migrations:realtime`, `migrations_rollback:configuration`), logged through `UpgradeLoggerInterface` as `upgrade.step`, `upgrade.step_completed` (with `duration_ms`) or `upgrade.step_failure`.
-  - Each Doctrine log line becomes an `upgrade.migration` line of that step, the description and duration of a migration included.
+  - Each Doctrine log line becomes an `upgrade.migration` line of that step: the one ending a migration is `completed`, with its `duration_ms`.
+  - Every line of a run carries its `run_id`, which the upgrade wizard keeps across its steps and the processes a run starts inherit.
 - The engine runs on a dedicated connection, without `server_version` nor the primary/replica split: DBAL detects the actual server (MySQL or MariaDB), which the schema introspection relies on. The DoctrineBundle connections declare `DATABASE_SERVER_VERSION`, a MariaDB server by default.
 - A failed write to the upgrade log never fails an upgrade, as with `LoggerUpgrade`. The file is group-writable (`0664`).
 - The CI refuses a pull request adding an `Update-*.php`, `Update-DB-*.sql` or `Update-CSTG-*.sql`, unless labelled `skip-update-files-check`; a fix to an existing one passes.

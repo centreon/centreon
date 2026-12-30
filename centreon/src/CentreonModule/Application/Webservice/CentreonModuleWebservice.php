@@ -33,12 +33,15 @@ use CentreonModule\Application\DataRepresenter\UpdateAction;
 use CentreonModule\Infrastructure\Service\CentreonModuleService;
 use CentreonModule\Infrastructure\Service\ModuleChangeGuard;
 use CentreonModule\Infrastructure\Source\ModuleSource;
+use CentreonModule\Infrastructure\Source\WidgetSource;
 use CentreonModule\ServiceProvider;
 use Composer\InstalledVersions;
 use Symfony\Component\Lock\LockInterface;
 
 class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements Webservice\WebserviceAutorizeRestApiInterface
 {
+    private const array LOCKED_TYPES = [ModuleSource::TYPE, WidgetSource::TYPE];
+
     /**
      * Authorize to access to the action.
      *
@@ -148,13 +151,11 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        if ($type === ModuleSource::TYPE) {
-            try {
-                // Released on return.
-                $lock = $this->lockModuleChanges($id);
-            } catch (\RuntimeException $e) {
-                return new Response(new UpdateAction(null, $e->getMessage()), false);
-            }
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response(new UpdateAction(null, $e->getMessage()), false);
         }
 
         $status = false;
@@ -195,13 +196,11 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        if ($type === ModuleSource::TYPE) {
-            try {
-                // Released on return.
-                $lock = $this->lockModuleChanges($id);
-            } catch (\RuntimeException $e) {
-                return new Response(new UpdateAction(null, $e->getMessage()), false);
-            }
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response(new UpdateAction(null, $e->getMessage()), false);
         }
 
         $status = false;
@@ -312,13 +311,11 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
         $id = isset($request['id']) && $request['id'] ? $request['id'] : '';
         $type = $request['type'] ?? '';
 
-        if ($type === ModuleSource::TYPE) {
-            try {
-                // Released on return.
-                $lock = $this->lockModuleChanges($id);
-            } catch (\RuntimeException $e) {
-                return new Response($e->getMessage(), false);
-            }
+        try {
+            // Released on return.
+            $lock = $this->lockChanges($id, $type);
+        } catch (\RuntimeException $e) {
+            return new Response($e->getMessage(), false);
         }
 
         $status = false;
@@ -347,24 +344,29 @@ class CentreonModuleWebservice extends Webservice\WebServiceAbstract implements 
     }
 
     /**
-     * Concurrent changes of a module would replay its scripts or drop its migration history.
+     * Concurrent changes would replay a module's scripts, or duplicate a widget's parameters.
      *
      * @throws \RuntimeException with the reason the lock is not taken
+     *
+     * @return LockInterface|null null for a type that is not locked
      */
-    private function lockModuleChanges(string $module): LockInterface
+    private function lockChanges(string $id, string $type): ?LockInterface
     {
+        if (! in_array($type, self::LOCKED_TYPES, true)) {
+            return null;
+        }
+
+        $version = InstalledVersions::getRootPackage()['pretty_version'];
         try {
             $lock = $this->moduleChangeGuard()->lock();
         } catch (\Throwable $e) {
-            LoggerUpgrade::create()->error(
-                InstalledVersions::getRootPackage()['pretty_version'],
-                sprintf('Cannot take the update lock for the "%s" module', $module),
-                $e
-            );
+            LoggerUpgrade::create()->error($version, sprintf('Cannot take the update lock for the "%s" %s', $id, $type), $e);
 
             throw new \RuntimeException('Cannot take the update lock: ' . $e->getMessage(), 0, $e);
         }
         if ($lock === null) {
+            LoggerUpgrade::create()->warning($version, sprintf('Change of the "%s" %s refused: another update is running', $id, $type));
+
             throw new \RuntimeException('Another update is running: try again once it ends.');
         }
 

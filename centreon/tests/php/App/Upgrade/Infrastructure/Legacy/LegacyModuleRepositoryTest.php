@@ -23,87 +23,87 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Legacy;
 
+use App\Upgrade\Domain\Exception\ModuleUpdatesFailedException;
+use App\Upgrade\Domain\Model\MigrationSet;
+use App\Upgrade\Domain\Model\ModuleUpdateFailure;
+use App\Upgrade\Infrastructure\Doctrine\MigrationFactoryProvider;
+use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use App\Upgrade\Infrastructure\Legacy\LegacyModuleRepository;
 use CentreonLegacy\Core\Cache\CacheClearer;
 use CentreonLegacy\ServiceProvider as LegacyServiceProvider;
-use CentreonModule\Infrastructure\Service\CentreonModuleService;
+use CentreonModule\Infrastructure\Service\UpdatesFailedException;
 use CentreonModule\ServiceProvider;
+use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
+use Doctrine\Migrations\Version\Direction;
+use Doctrine\Migrations\Version\ExecutionResult;
+use Doctrine\Migrations\Version\Version;
+use Doctrine\Persistence\ConnectionRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Pimple\Container;
+use Psr\Log\NullLogger;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use Tests\App\Upgrade\Infrastructure\Double\FakeCentreonModuleService;
+use Tests\App\Upgrade\Infrastructure\Double\RecordingLegacyCacheClearer;
 
-final class LegacyModuleRepositoryTest extends TestCase
+final class LegacyModuleRepositoryTest extends KernelTestCase
 {
+    private const string FIXTURE_MODULE = 'centreon-launcher-fixture';
+    private const string FIXTURE_MODULES_DIR = __DIR__ . '/../Doctrine/Fixtures/modules';
+
+    private Connection $connection;
+
     private string $modulesDir;
+
+    private string $tag;
 
     protected function setUp(): void
     {
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $this->connection = $connection;
+
         $this->modulesDir = sys_get_temp_dir() . '/legacy-module-repository-' . bin2hex(random_bytes(4));
+        $this->tag = 'm' . bin2hex(random_bytes(4));
     }
 
     protected function tearDown(): void
     {
         (new Filesystem())->remove($this->modulesDir);
+
+        parent::tearDown();
     }
 
     public function testUpdatesTheOutdatedModulesWithoutClearingTheCaches(): void
     {
-        $cacheClearer = new class () extends CacheClearer {
-            /** @var list<string> */
-            public array $commands = [];
+        $cacheClearer = new RecordingLegacyCacheClearer();
+        $moduleService = new FakeCentreonModuleService($cacheClearer);
 
-            protected function run(array $command): void
-            {
-                $this->commands[] = implode(' ', $command);
-            }
-        };
-        $moduleService = $this->createMock(CentreonModuleService::class);
-        // Each module upgrader asks for a clear: the platform update does it once, at its end.
-        $moduleService->expects(self::once())->method('updateAll')->with('module')->willReturnCallback(
-            static function () use ($cacheClearer): array {
-                $cacheClearer->clear();
+        $this->repository($moduleService, $cacheClearer)->updateAll();
 
-                return [];
-            },
-        );
-
-        $container = new Container();
-        $container[ServiceProvider::CENTREON_MODULE] = $moduleService;
-        $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = $cacheClearer;
-
-        (new LegacyModuleRepository($container, DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]), $this->modulesDir))->updateAll();
-
+        self::assertSame(['module'], $moduleService->updatedTypes);
         self::assertSame([], $cacheClearer->commands);
     }
 
     public function testReportsTheFailedModuleUpdatesAndResumesTheCacheClears(): void
     {
-        $cacheClearer = new class () extends CacheClearer {
-            /** @var list<string> */
-            public array $commands = [];
-
-            protected function run(array $command): void
-            {
-                $this->commands[] = implode(' ', $command);
-            }
-        };
-        $moduleService = $this->createMock(CentreonModuleService::class);
-        $moduleService->method('updateAll')->willThrowException(new \RuntimeException('Some updates failed. bam: upgrade.sql failed'));
-
-        $container = new Container();
-        $container[ServiceProvider::CENTREON_MODULE] = $moduleService;
-        $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = $cacheClearer;
+        $cacheClearer = new RecordingLegacyCacheClearer();
+        $moduleService = new FakeCentreonModuleService($cacheClearer);
+        $moduleService->failure = new UpdatesFailedException(['bam' => 'upgrade.sql failed', '123' => 'conf.php unreadable']);
 
         try {
-            (new LegacyModuleRepository($container, DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]), $this->modulesDir))->updateAll();
+            $this->repository($moduleService, $cacheClearer)->updateAll();
             self::fail('The failure must reach the modules_update step');
-        } catch (\RuntimeException $exception) {
-            self::assertSame('Some updates failed. bam: upgrade.sql failed', $exception->getMessage());
+        } catch (ModuleUpdatesFailedException $exception) {
+            self::assertEquals(
+                [new ModuleUpdateFailure('bam', 'upgrade.sql failed'), new ModuleUpdateFailure('123', 'conf.php unreadable')],
+                $exception->failures->toArray(),
+            );
+            self::assertInstanceOf(UpdatesFailedException::class, $exception->getPrevious());
         }
 
+        self::assertSame([], $cacheClearer->commands);
         // The cache_clear step that follows must not be suspended.
         $cacheClearer->clear();
         self::assertSame(['bin/console cache:clear', 'bin/console.new cache:clear'], $cacheClearer->commands);
@@ -111,14 +111,10 @@ final class LegacyModuleRepositoryTest extends TestCase
 
     public function testAModuleIsInstalledWhenItHasARowInModulesInformations(): void
     {
-        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $connection->executeStatement('CREATE TABLE modules_informations (id INTEGER PRIMARY KEY, name VARCHAR(255))');
-        $connection->insert('modules_informations', ['name' => 'centreon-open-tickets']);
+        $this->install($this->module('installed'), '24.10.0');
 
-        $repository = new LegacyModuleRepository(new Container(), $connection, $this->modulesDir);
-
-        self::assertTrue($repository->isInstalled('centreon-open-tickets'));
-        self::assertFalse($repository->isInstalled('centreon-bam-server'));
+        self::assertTrue($this->repository()->isInstalled($this->module('installed')));
+        self::assertFalse($this->repository()->isInstalled($this->module('absent')));
     }
 
     /**
@@ -148,37 +144,44 @@ final class LegacyModuleRepositoryTest extends TestCase
         array $upgradeDirectories,
         bool $expected,
     ): void {
-        $this->writeModule('centreon-open-tickets', '24.10.1', $upgradeDirectories);
+        $module = $this->module('pending');
+        $this->writeModule($module, '24.10.1', $upgradeDirectories);
+        $this->install($module, $installedRelease);
 
-        self::assertSame($expected, $this->repository($this->connectionWith(['centreon-open-tickets' => $installedRelease]))->hasPendingLegacyUpgrade('centreon-open-tickets'));
+        self::assertSame($expected, $this->repository()->hasPendingLegacyUpgrade($module));
     }
 
     public function testNoUpgradeIsPendingForAModuleNotInstalled(): void
     {
-        $this->writeModule('centreon-open-tickets', '24.10.1', ['24.10.1']);
+        $module = $this->module('absent');
+        $this->writeModule($module, '24.10.1', ['24.10.1']);
 
-        self::assertFalse($this->repository($this->connectionWith([]))->hasPendingLegacyUpgrade('centreon-open-tickets'));
+        self::assertFalse($this->repository()->hasPendingLegacyUpgrade($module));
     }
 
     public function testFailsWhenTheCodeVersionOfAModuleWithUpgradeScriptsCannotBeRead(): void
     {
-        $this->writeModule('centreon-open-tickets', null, ['24.10.1']);
+        $module = $this->module('unversioned');
+        $this->writeModule($module, null, ['24.10.1']);
+        $this->install($module, '24.10.0');
 
         $this->expectException(\UnexpectedValueException::class);
-        $this->expectExceptionMessage('Cannot read the version of the "centreon-open-tickets" module');
+        $this->expectExceptionMessage(sprintf('Cannot read the version of the "%s" module', $module));
 
-        $this->repository($this->connectionWith(['centreon-open-tickets' => '24.10.0']))->hasPendingLegacyUpgrade('centreon-open-tickets');
+        $this->repository()->hasPendingLegacyUpgrade($module);
     }
 
     public function testFailsWhenTheConfigurationOfAModuleWithAPendingUpgradeIsMissing(): void
     {
-        $this->writeModule('centreon-open-tickets', '24.10.1', ['24.10.1']);
-        unlink($this->modulesDir . '/centreon-open-tickets/conf.php');
+        $module = $this->module('unconfigured');
+        $this->writeModule($module, '24.10.1', ['24.10.1']);
+        unlink($this->modulesDir . '/' . $module . '/conf.php');
+        $this->install($module, '24.10.0');
 
         $this->expectException(\UnexpectedValueException::class);
         $this->expectExceptionMessage('conf.php" is missing');
 
-        $this->repository($this->connectionWith(['centreon-open-tickets' => '24.10.0']))->hasPendingLegacyUpgrade('centreon-open-tickets');
+        $this->repository()->hasPendingLegacyUpgrade($module);
     }
 
     public function testFailsWhenTheUpgradeDirectoryOfAModuleCannotBeRead(): void
@@ -186,57 +189,105 @@ final class LegacyModuleRepositoryTest extends TestCase
         if (posix_geteuid() === 0) {
             self::markTestSkipped('root reads any directory');
         }
-        $this->writeModule('centreon-open-tickets', '24.10.1', ['24.10.1']);
-        $upgradeDirectory = $this->modulesDir . '/centreon-open-tickets/upgrade';
+        $module = $this->module('unreadable');
+        $this->writeModule($module, '24.10.1', ['24.10.1']);
+        $this->install($module, '24.10.0');
+        $upgradeDirectory = $this->modulesDir . '/' . $module . '/upgrade';
         chmod($upgradeDirectory, 0000);
 
         try {
             $this->expectException(\UnexpectedValueException::class);
-            $this->expectExceptionMessage('Cannot list the upgrade scripts of the "centreon-open-tickets" module');
+            $this->expectExceptionMessage(sprintf('Cannot list the upgrade scripts of the "%s" module', $module));
 
-            $this->repository($this->connectionWith(['centreon-open-tickets' => '24.10.0']))->hasPendingLegacyUpgrade('centreon-open-tickets');
+            $this->repository()->hasPendingLegacyUpgrade($module);
         } finally {
             chmod($upgradeDirectory, 0755);
         }
     }
 
-    public function testListsTheInstalledModules(): void
+    public function testListsTheInstalledModulesByName(): void
     {
-        $repository = $this->repository($this->connectionWith(['centreon-open-tickets' => '24.10.0', 'centreon-bam-server' => '24.10.0']));
+        $this->install($this->module('second'), '24.10.0');
+        $this->install($this->module('first'), '24.10.0');
 
-        self::assertSame(['centreon-bam-server', 'centreon-open-tickets'], $repository->findInstalledModules());
-    }
+        $installed = array_values(array_filter(
+            $this->repository()->findInstalledModules(),
+            fn (string $module): bool => str_starts_with($module, $this->tag),
+        ));
 
-    public function testCountsTheExecutedMigrationsOfAModuleAndNoneBeforeItsFirstRun(): void
-    {
-        $connection = $this->connectionWith([]);
-        $connection->executeStatement('CREATE TABLE doctrine_migration_versions_centreon_open_tickets (version VARCHAR(191) PRIMARY KEY)');
-        $connection->insert('doctrine_migration_versions_centreon_open_tickets', ['version' => 'CentreonOpenTickets\Migrations\Version20260101000001']);
-        $connection->insert('doctrine_migration_versions_centreon_open_tickets', ['version' => 'CentreonOpenTickets\Migrations\Version20260101000002']);
-
-        $repository = $this->repository($connection);
-
-        self::assertSame(2, $repository->countExecutedMigrations('centreon-open-tickets'));
-        self::assertSame(0, $repository->countExecutedMigrations('centreon-bam-server'));
-    }
-
-    private function repository(Connection $connection): LegacyModuleRepository
-    {
-        return new LegacyModuleRepository(new Container(), $connection, $this->modulesDir);
+        self::assertSame([$this->module('first'), $this->module('second')], $installed);
     }
 
     /**
-     * @param array<string, string> $installedReleases
+     * Without the DAMA transaction: its read would hold a metadata lock on the table until the next test, blocking the drop.
      */
-    private function connectionWith(array $installedReleases): Connection
+    #[SkipDatabaseRollback]
+    public function testCountsTheExecutedMigrationsOfAModuleAndNoneBeforeItsFirstRun(): void
     {
-        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $connection->executeStatement('CREATE TABLE modules_informations (id INTEGER PRIMARY KEY, name VARCHAR(255), mod_release VARCHAR(255))');
-        foreach ($installedReleases as $name => $release) {
-            $connection->insert('modules_informations', ['name' => $name, 'mod_release' => $release]);
+        try {
+            $this->recordExecutedMigrations(self::FIXTURE_MODULE, [
+                'CentreonLauncherFixture\Migrations\Version20260101000001',
+                'CentreonLauncherFixture\Migrations\Version20260101000002',
+            ]);
+            self::assertSame(2, $this->repository()->countExecutedMigrations(self::FIXTURE_MODULE));
+            self::assertSame(0, $this->repository()->countExecutedMigrations($this->module('never-run')));
+        } finally {
+            $this->dropMetadataTable(self::FIXTURE_MODULE);
+        }
+    }
+
+    private function repository(?FakeCentreonModuleService $moduleService = null, ?CacheClearer $cacheClearer = null): LegacyModuleRepository
+    {
+        $container = new Container();
+        if ($moduleService instanceof FakeCentreonModuleService) {
+            $container[ServiceProvider::CENTREON_MODULE] = $moduleService;
+        }
+        if ($cacheClearer instanceof CacheClearer) {
+            $container[LegacyServiceProvider::CENTREON_LEGACY_CACHE_CLEARER] = $cacheClearer;
         }
 
-        return $connection;
+        return new LegacyModuleRepository($container, $this->connection, $this->modulesDir);
+    }
+
+    private function module(string $name): string
+    {
+        return $this->tag . '-' . $name;
+    }
+
+    private function install(string $module, string $release): void
+    {
+        $this->connection->insert('modules_informations', ['name' => $module, 'rname' => $module, 'mod_release' => $release]);
+    }
+
+    /**
+     * Through the engine, on a connection of its own: the metadata table is created as a module first run does.
+     *
+     * @param list<string> $versions
+     */
+    private function recordExecutedMigrations(string $module, array $versions): void
+    {
+        $this->dropMetadataTable($module);
+        $connections = self::getContainer()->get('doctrine');
+        self::assertInstanceOf(ConnectionRegistry::class, $connections);
+        $set = MigrationSet::module($module);
+        $provider = new MigrationFactoryProvider($connections, new NullLogger(), '26.12.0');
+        $factory = $provider->create($set, (new MigrationSetRegistry('/nonexistent', self::FIXTURE_MODULES_DIR, new NullLogger()))->configuration($set), $set->migrationStep(), true);
+
+        try {
+            foreach ($versions as $version) {
+                $factory->getMetadataStorage()->complete(new ExecutionResult(new Version($version), Direction::UP, new \DateTimeImmutable()));
+            }
+        } finally {
+            $provider->release($factory);
+        }
+    }
+
+    /**
+     * Outside the engine: it refuses a table holding versions the module does not ship.
+     */
+    private function dropMetadataTable(string $module): void
+    {
+        $this->connection->executeStatement('DROP TABLE IF EXISTS ' . $this->connection->quoteSingleIdentifier(MigrationSet::module($module)->metadataTable()));
     }
 
     /**

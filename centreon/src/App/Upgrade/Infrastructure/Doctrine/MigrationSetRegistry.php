@@ -25,7 +25,7 @@ namespace App\Upgrade\Infrastructure\Doctrine;
 
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Model\WebMigrationSetEnum;
-use App\Upgrade\Infrastructure\Log\FailSafeLogger;
+use App\Upgrade\Infrastructure\Logging\FailSafeLogger;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 

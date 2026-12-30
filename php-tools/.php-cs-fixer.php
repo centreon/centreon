@@ -31,6 +31,7 @@ $finder = Finder::create()
         __DIR__ . '/php-cs-fixer/',
         __DIR__ . '/phpstan/',
         __DIR__ . '/rector/',
+        __DIR__ . '/tests/',
     ])
     ->append([
         __DIR__ . '/.php-cs-fixer.php',

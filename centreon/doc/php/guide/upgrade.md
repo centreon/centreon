@@ -39,7 +39,7 @@ in [`migrations/README.md`](../../../migrations/README.md).
 
 ## How a platform update runs
 
-The update API ([`UpdateCommandHandler`](../../../src/App/Upgrade/Application/Command/UpdateCommandHandler.php))
+The update API ([`UpdatePlatformCommandHandler`](../../../src/App/Upgrade/Application/Command/UpdatePlatformCommandHandler.php))
 runs, in order:
 
 1. For each pending version, the legacy steps: `monitoring_sql`, `php_script`, `configuration_sql`, `php_post_script`,
@@ -126,7 +126,7 @@ so that a failed run names the action that failed and can be repeated.
   ([README](../../../migrations/README.md#operating)).
 - **Console user.** Run the consoles as the web server user, or the cache and the upgrade log become unwritable for
   the wizard and the API ([README](../../../migrations/README.md#operating)).
-- **Concurrent upgrades.** Do not migrate a module with the console while the platform is being updated: a module set
-  takes only its own lock, not the update one the platform update holds. The Extension Manager takes the update lock and
-  refuses after a minute. The wizard takes it for the legacy scripts and for each module; its web sets take it in the
-  console they run in.
+- **Concurrent upgrades.** A module set takes the update lock as well as its own: the console refuses to migrate a
+  module while the platform is being updated, unless the module change holding that lock started it. The Extension
+  Manager takes the update lock and refuses after a minute. The wizard takes it for the legacy scripts and for each
+  module, and its web sets take it in the console they run in: it is released between two steps of the wizard.

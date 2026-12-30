@@ -1,5 +1,10 @@
-import { InputType, type SelectEntry } from '@centreon/ui';
+import {
+  type InputPropsWithoutGroup,
+  InputType,
+  type SelectEntry
+} from '@centreon/ui';
 
+import type { ComponentType } from 'react';
 import { number, object, string } from 'yup';
 
 import { optionalNamedEntityDecoder } from '../api/decoders';
@@ -23,12 +28,16 @@ const templateSchema = object({ id: number(), name: string() }).nullable();
 // host has a list). A mass change does not move it, so the block is left out
 // of one.
 export const getTemplateBlock = ({
+  Component,
   endpoint,
   isRequired = () => false,
   label,
   payloadKey,
   resource: { baseEndpoint, idPrefix }
 }: {
+  // Renders the field in place of the plain selector, given the same props,
+  // such as a selector that leaves the edited template out. Off by default.
+  Component?: ComponentType<InputPropsWithoutGroup>;
   // The selector of the templates to pick from.
   endpoint: string;
   // Where the API refuses a resource without one, such as a service on a
@@ -55,7 +64,9 @@ export const getTemplateBlock = ({
           fieldName: 'template',
           label: context.t(label),
           required: isRequired(context),
-          type: InputType.SingleConnectedAutocomplete
+          ...(Component
+            ? { custom: { Component }, type: InputType.Custom }
+            : { type: InputType.SingleConnectedAutocomplete })
         }
       ],
       idPrefix,

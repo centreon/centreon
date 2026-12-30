@@ -25,6 +25,6 @@ namespace App\Upgrade\Application\Command;
 
 use App\Shared\Application\Command\NonTransactionalCommand;
 
-final readonly class UpdateCommand implements NonTransactionalCommand
+final readonly class UpdatePlatformCommand implements NonTransactionalCommand
 {
 }

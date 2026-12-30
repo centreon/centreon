@@ -74,6 +74,7 @@ final readonly class MigrateCommandHandler
             return $this->migrationSetGuard->run(
                 $set,
                 fn (): MigrationOutcome => $set instanceof MigrationSet ? $this->migrationApplier->applySet($set) : $this->migrationApplier->applyWebSets(),
+                $command->updateLockHeldByCaller,
             );
         } catch (ModuleNotInstalledException|MigrationSetBusyException|LegacyUpdatesPendingException|ModuleUpgradePendingException|PlatformVersionUnknownException $refusal) {
             $this->upgradeLogger->warning($this->platformVersion, sprintf('Migration of the %s refused: %s', $this->label($set), $refusal->getMessage()));

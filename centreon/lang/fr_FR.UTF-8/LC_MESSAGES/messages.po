@@ -24817,6 +24817,10 @@ msgstr "Modèle de service créé"
 msgid "Service template updated"
 msgstr "Modèle de service mis à jour"
 
+#: unknown
+msgid "Linked host templates"
+msgstr "Modèles d'hôte liés"
+
 #: centreon/www/install/front_translate.php
 msgid "Close panel"
 msgstr "Fermer le panneau"

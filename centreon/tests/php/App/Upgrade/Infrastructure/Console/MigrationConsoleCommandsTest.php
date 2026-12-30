@@ -92,6 +92,25 @@ final class MigrationConsoleCommandsTest extends TestCase
         self::assertStringContainsString('No migration to execute.', $tester->getDisplay());
     }
 
+    public function testMigrateTrustsTheUpdateLockOfTheModuleChangeThatStartedIt(): void
+    {
+        $bus = $this->commandBus(new MigrationOutcome([]));
+        $tester = $this->tester(new MigrateConsoleCommand($bus), 'centreon:migrations:migrate');
+
+        putenv(MigrateConsoleCommand::UPDATE_LOCK_HELD_ENV . '=1');
+        try {
+            $tester->execute(['--module' => 'centreon-open-tickets']);
+        } finally {
+            putenv(MigrateConsoleCommand::UPDATE_LOCK_HELD_ENV);
+        }
+        $tester->execute(['--module' => 'centreon-open-tickets']);
+
+        self::assertEquals(
+            [new MigrateCommand(MigrationSet::module('centreon-open-tickets'), true), new MigrateCommand(MigrationSet::module('centreon-open-tickets'))],
+            $bus->executed,
+        );
+    }
+
     public function testMigrateShowsTheWarningsOfASuccessfulRun(): void
     {
         $bus = $this->commandBus(new MigrationOutcome([], ['Kept the platform version 26.09.1']));
