@@ -59,7 +59,7 @@ runs:
       with:
         working-dir: ${{ inputs.frontend_directory }}
         token: ${{ inputs.pat }}
-        version: 2.5.14
+        version: 2.6.12
 
     - uses: mongolyy/reviewdog-action-biome@ab2fed5c54d20c21319c5384cd8ea3b50e8d59d4 # v2.14.0
       with:
