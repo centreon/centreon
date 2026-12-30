@@ -3270,18 +3270,31 @@ exports[`Line chart > Line style > displays only one line with custom style when
           stroke="rgb(204, 153, 153)"
           stroke-width="2"
         />
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="13534"
-          fill="rgba(204, 153, 153, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(204, 153, 153)"
-          stroke-dasharray="5 4"
-          stroke-width="1"
-          unit="%"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(204, 153, 153, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-dasharray="5 4"
+            stroke-width="0"
+            unit="%"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="13534"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(204, 153, 153)"
+            stroke-dasharray="5 4"
+            stroke-linecap="round"
+            stroke-width="1"
+            unit="%"
+          />
+        </g>
       </g>
       <g>
         <path
@@ -3542,17 +3555,29 @@ exports[`Line chart > Line style > displays the curve in a step style when the p
         />
       </g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="2"
-          fill="rgba(243, 11, 35, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(243, 11, 35)"
-          stroke-width="2"
-          unit="%"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(243, 11, 35, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="%"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="2"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(243, 11, 35)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="%"
+          />
+        </g>
       </g>
       <g>
         <path
@@ -10671,43 +10696,79 @@ exports[`Line chart > Line style > shows the area when the prop is set 1`] = `
     </g>
     <g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="13536"
-          fill="rgba(102, 153, 204, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(102, 153, 204)"
-          stroke-width="2"
-          unit="s"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(102, 153, 204, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="s"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="13536"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(102, 153, 204)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="s"
+          />
+        </g>
       </g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="13534"
-          fill="rgba(204, 153, 153, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(204, 153, 153)"
-          stroke-width="2"
-          unit="%"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(204, 153, 153, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="%"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="13534"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(204, 153, 153)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="%"
+          />
+        </g>
       </g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="13535"
-          fill="rgba(0, 255, 204, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(0, 255, 204)"
-          stroke-width="2"
-          unit="s"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(0, 255, 204, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="s"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="13535"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(0, 255, 204)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="s"
+          />
+        </g>
       </g>
     </g>
     <g>
@@ -12604,17 +12665,29 @@ exports[`Lines and bars > displays additional lines when props are set 1`] = `
         />
       </g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="2"
-          fill="rgba(243, 11, 35, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(243, 11, 35)"
-          stroke-width="2"
-          unit="%"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(243, 11, 35, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="%"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="2"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(243, 11, 35)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="%"
+          />
+        </g>
       </g>
       <g>
         <path
@@ -12788,17 +12861,29 @@ exports[`Lines and bars > displays graph according to min and max boundaries 1`]
         />
       </g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="2"
-          fill="rgba(243, 11, 35, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(243, 11, 35)"
-          stroke-width="2"
-          unit="%"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(243, 11, 35, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="%"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="2"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(243, 11, 35)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="%"
+          />
+        </g>
       </g>
       <g>
         <path
@@ -12944,17 +13029,29 @@ exports[`Lines and bars > displays graph according to min and max boundaries for
         />
       </g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="2"
-          fill="rgba(243, 11, 35, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(243, 11, 35)"
-          stroke-width="2"
-          unit="%"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(243, 11, 35, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="%"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="2"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(243, 11, 35)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="%"
+          />
+        </g>
       </g>
       <g>
         <path
@@ -13293,17 +13390,29 @@ exports[`Lines and bars > displays lines and bars in the same chart 1`] = `
     </g>
     <g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="1"
-          fill="rgba(41, 175, 238, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(41, 175, 238)"
-          stroke-width="2"
-          unit="ms"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(41, 175, 238, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="ms"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="1"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(41, 175, 238)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="ms"
+          />
+        </g>
       </g>
       <g>
         <path
@@ -13655,17 +13764,29 @@ exports[`Lines and bars > displays lines and bars in the same chart centered in 
     </g>
     <g>
       <g>
-        <path
-          class="visx-area-closed"
-          d="MLZ"
-          data-metric="1"
-          fill="rgba(41, 175, 238, 0.19999999999999996)"
-          fill-rule="nonzero"
-          opacity="1"
-          stroke="rgb(41, 175, 238)"
-          stroke-width="2"
-          unit="ms"
-        />
+        <g>
+          <path
+            class="visx-area-closed"
+            d="MLZ"
+            fill="rgba(41, 175, 238, 0.19999999999999996)"
+            fill-rule="nonzero"
+            opacity="1"
+            stroke="none"
+            stroke-width="0"
+            unit="ms"
+          />
+          <path
+            class="visx-linepath"
+            d="ML"
+            data-metric="1"
+            fill="transparent"
+            opacity="1"
+            stroke="rgb(41, 175, 238)"
+            stroke-linecap="round"
+            stroke-width="2"
+            unit="ms"
+          />
+        </g>
       </g>
       <g>
         <path
