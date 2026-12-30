@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Infrastructure\Migration;
 
+use Webmozart\Assert\Assert;
+
 /**
  * The real-time database, on the server of every set: a module set reaches its tables by qualified names.
  */
@@ -44,6 +46,7 @@ trait RealtimeDatabaseTrait
      * Its unquoted name, e.g. to read information_schema.
      *
      * @throws \LogicException
+     * @throws \InvalidArgumentException
      */
     final protected function realtimeDatabase(): string
     {
@@ -51,13 +54,16 @@ trait RealtimeDatabaseTrait
 
         // A qualified name does not cross servers.
         if (! $this->realtimeDatabaseReachable) {
-            if ($this->connection->fetchOne('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [$database]) === false) {
-                throw new \LogicException(sprintf(
-                    'The migration "%s" changes the real-time database "%s", which its connection cannot reach: the real-time and configuration databases must share a server.',
-                    static::class,
-                    $database,
-                ));
-            }
+            $queryBuilder = $this->connection->createQueryBuilder();
+            $queryBuilder
+                ->select('1')
+                ->from('information_schema.SCHEMATA')
+                ->where($queryBuilder->expr()->eq('SCHEMA_NAME', $queryBuilder->createNamedParameter($database)));
+            Assert::notFalse($queryBuilder->fetchOne(), sprintf(
+                'The migration "%s" changes the real-time database "%s", which its connection cannot reach: the real-time and configuration databases must share a server.',
+                static::class,
+                $database,
+            ));
             $this->realtimeDatabaseReachable = true;
         }
 
