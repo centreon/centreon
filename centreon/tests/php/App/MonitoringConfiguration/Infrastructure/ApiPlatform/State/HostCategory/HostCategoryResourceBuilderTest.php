@@ -108,6 +108,20 @@ final class HostCategoryResourceBuilderTest extends TestCase
         self::assertEquals([new HostTemplateOutput(4, 'generic-tpl'), new HostTemplateOutput(3, 'linux-tpl')], $resource->hostTemplates);
     }
 
+    public function testItOrdersNumericLookingNamesAsText(): void
+    {
+        $this->addHost(1, '2');
+        $this->addHost(2, '10');
+        $this->addHost(3, '1a');
+
+        $resource = $this->builder()->build($this->category(hostIds: [1, 2, 3]), TestActingUsers::unrestricted());
+
+        self::assertEquals(
+            [new RelatedHostOutput(2, '10'), new RelatedHostOutput(3, '1a'), new RelatedHostOutput(1, '2')],
+            $resource->hosts,
+        );
+    }
+
     public function testItLeavesOutTheHostsARestrictedActorCannotSee(): void
     {
         $this->addHost(1, 'visible');

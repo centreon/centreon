@@ -127,8 +127,8 @@ final readonly class HostCategoryResourceBuilder
     {
         usort(
             $outputs,
-            static fn (RelatedHostOutput|HostTemplateOutput $left, RelatedHostOutput|HostTemplateOutput $right): int => [mb_strtolower($left->name), $left->id]
-                <=> [mb_strtolower($right->name), $right->id],
+            static fn (RelatedHostOutput|HostTemplateOutput $left, RelatedHostOutput|HostTemplateOutput $right): int => strcmp(mb_strtolower($left->name), mb_strtolower($right->name))
+                ?: $left->id <=> $right->id,
         );
 
         return $outputs;
