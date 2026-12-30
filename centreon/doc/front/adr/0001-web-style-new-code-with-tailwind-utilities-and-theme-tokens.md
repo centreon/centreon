@@ -23,7 +23,7 @@ Style new code with **Tailwind utilities in `className`**. Take every value from
 
 ## Consequences
 
-- Utilities override MUI styles through the CSS layers. When a utility seems not to apply, read the computed style in the browser before falling back to another mechanism: the cause is usually a more specific selector or a wrong token, not the layers.
+- Utilities override MUI styles through the CSS layers. When one seems not to apply, look for the cause before falling back to another mechanism.
 - Existing `makeStyles` code stays until it is touched.
 - The rule is enforced in review. Biome does not check class names.
 
@@ -31,3 +31,9 @@ Style new code with **Tailwind utilities in `className`**. Take every value from
 
 - The design system stops exposing its tokens as CSS custom properties, or the CSS layer order of `ThemeProvider` changes.
 - The team adopts another styling system.
+
+## Relates to
+
+- [Styling guide — Rules](../guide/styling.md#rules)
+- [Styling guide — Class lists](../guide/styling.md#class-lists)
+- [Styling guide — When a utility does not apply](../guide/styling.md#when-a-utility-does-not-apply)

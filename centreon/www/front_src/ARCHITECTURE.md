@@ -74,11 +74,11 @@ Styling moves from `tss-react` (`makeStyles` in `*.styles.ts`) to Tailwind v4. M
 - A change migrates the `makeStyles` rules it touches: [ADR-0003](../../doc/front/adr/0003-web-migrate-make-styles-to-tailwind-when-touched.md), [ADR-0004](../../doc/front/adr/0004-ui-migrate-make-styles-to-tailwind-when-touched.md).
 - Fallback for what Tailwind cannot express: [ADR-0005](../../doc/front/adr/0005-web-fall-back-to-mui-props-then-tss-react-never-mui-styles.md), [ADR-0006](../../doc/front/adr/0006-ui-fall-back-to-mui-props-then-tss-react-never-mui-styles.md).
 
-Utilities override MUI by design (`packages/ui/src/ThemeProvider/index.tsx` orders the CSS layers
-`…,mui,components,utilities`). If one seems not to apply, check the computed style before falling back.
+How to write class lists and what to do when a utility does not apply: [styling guide](../../doc/front/guide/styling.md).
 
 ## Guides
 
+- [Styling](../../doc/front/guide/styling.md): class lists, utilities that do not apply, what a published component keeps overridable.
 - [Testing](../../doc/front/guide/testing.md): which runner, finding elements, API mocks, assertions.
 - [`test-setup/MIGRATING_FROM_CYPRESS.md`](../../test-setup/MIGRATING_FROM_CYPRESS.md): migrating a Cypress
   component spec to rstest.
@@ -100,6 +100,8 @@ Rules specific to the published package; the rest of this file applies too.
 
 - Tests: run from `packages/ui`, with the same commands. The chart specs (`packages/ui/src/Graph/` except
   `Chart` and `BarChart`, `packages/ui/src/components/Zoom`) stay on Cypress ([ADR-0029](../../doc/front/adr/0029-ui-write-new-component-tests-with-rstest.md)).
+- A published component stays overridable by its consumer's utilities: no `!`
+  ([styling guide](../../doc/front/guide/styling.md#published-components)).
 - A `data-testid` the package renders is public API: a consumer's test may select on it
   ([ADR-0042](../../doc/front/adr/0042-ui-keep-centreon-ui-backward-compatible-for-the-module-frontends.md)).
 
