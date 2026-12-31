@@ -61,4 +61,15 @@ interface HostCategoryRepository
      * @return Collection<LinkedHostCounts> indexed by category id, one entry per requested id
      */
     public function findLinkedHostCounts(Collection $ids, ActingUser $actor): Collection;
+
+    /**
+     * Whether a host category or a host severity has this name, case-insensitively: both share the `hostcategories`
+     * table.
+     */
+    public function isNameUsed(HostCategoryName $name): bool;
+
+    /**
+     * Stores the category with its links to hosts and host templates, and assigns its id.
+     */
+    public function add(HostCategory $hostCategory): void;
 }

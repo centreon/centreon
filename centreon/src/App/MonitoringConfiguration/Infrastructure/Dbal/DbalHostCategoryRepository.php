@@ -23,10 +23,12 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 
+use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\LinkedHostCounts;
+use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostCategoryRepository;
 use App\Security\Domain\Aggregate\ActingUser;
@@ -233,6 +235,44 @@ final readonly class DbalHostCategoryRepository extends DbalRepository implement
         }
 
         return new Collection($counts, LinkedHostCounts::class);
+    }
+
+    public function isNameUsed(HostCategoryName $name): bool
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('1')
+            ->from(self::TABLE_NAME, 'hc')
+            ->where($qb->expr()->eq('hc.hc_name', $qb->createNamedParameter($name->value)))
+            ->setMaxResults(1);
+
+        return $qb->executeQuery()->fetchOne() !== false;
+    }
+
+    public function add(HostCategory $hostCategory): void
+    {
+        $this->connection->insert(self::TABLE_NAME, [
+            'hc_name' => $hostCategory->name->value,
+            'hc_alias' => $hostCategory->alias?->value,
+            'hc_comment' => $hostCategory->comment?->value,
+            'hc_activate' => $hostCategory->isActivated ? '1' : '0',
+        ]);
+
+        $id = (int) $this->connection->lastInsertId();
+        if ($id === 0) {
+            throw new \RuntimeException(sprintf('Unable to retrieve last insert ID for "%s".', self::TABLE_NAME));
+        }
+        $this->setId($hostCategory, new HostCategoryId($id));
+
+        $hostIdValues = array_map(
+            static fn (HostId|HostTemplateId $hostId): int => $hostId->value,
+            [...$hostCategory->hostIds->toArray(), ...$hostCategory->hostTemplateIds->toArray()],
+        );
+        foreach ($hostIdValues as $hostIdValue) {
+            $this->connection->insert('hostcategories_relation', [
+                'hostcategories_hc_id' => $id,
+                'host_host_id' => $hostIdValue,
+            ]);
+        }
     }
 
     private function createNamedCategoriesQuery(): QueryBuilder

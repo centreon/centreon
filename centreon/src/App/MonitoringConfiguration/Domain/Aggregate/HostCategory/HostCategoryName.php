@@ -23,8 +23,12 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Aggregate\HostCategory;
 
+use App\MonitoringConfiguration\Domain\Model\EngineConfigurationValue;
 use Webmozart\Assert\Assert;
 
+/**
+ * Bounds follow the `hostcategories.hc_name` column.
+ */
 final readonly class HostCategoryName
 {
     public const MIN_LENGTH = 1;
@@ -34,5 +38,20 @@ final readonly class HostCategoryName
         public string $value,
     ) {
         Assert::lengthBetween($value, self::MIN_LENGTH, self::MAX_LENGTH);
+    }
+
+    public static function fromUserInput(string $value): self
+    {
+        Assert::notRegex($value, EngineConfigurationValue::CONTROL_CHARACTERS_PATTERN, 'The host category name must not contain control characters.');
+
+        return new self(self::normalize($value));
+    }
+
+    /**
+     * As the legacy form: trailing backslashes dropped, trimmed, spaces turned into underscores.
+     */
+    public static function normalize(string $value): string
+    {
+        return str_replace(' ', '_', trim(rtrim($value, '\\')));
     }
 }

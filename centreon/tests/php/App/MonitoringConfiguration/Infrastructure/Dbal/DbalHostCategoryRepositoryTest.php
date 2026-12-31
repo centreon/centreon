@@ -25,7 +25,10 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\Dbal;
 
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryAlias;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryComment;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\LinkedHostCounts;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
@@ -348,6 +351,62 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
     public function testFindLinkedHostCountsReturnsNothingForAnEmptyInput(): void
     {
         self::assertCount(0, $this->repository->findLinkedHostCounts(new Collection([], HostCategoryId::class), TestActingUsers::unrestricted(1)));
+    }
+
+    public function testIsNameUsedMatchesACategoryOrASeverityWhateverTheCase(): void
+    {
+        $this->insertHostCategory("used-cat-{$this->tag}");
+        $this->insertHostCategory("used-sev-{$this->tag}", level: 1);
+
+        self::assertTrue($this->repository->isNameUsed(new HostCategoryName(mb_strtoupper("used-cat-{$this->tag}"))));
+        self::assertTrue($this->repository->isNameUsed(new HostCategoryName("used-sev-{$this->tag}")));
+        self::assertFalse($this->repository->isNameUsed(new HostCategoryName("unused-{$this->tag}")));
+    }
+
+    public function testAddStoresTheCategoryWithItsLinksAndAssignsItsId(): void
+    {
+        $hostId = $this->insertHostRow("add-host-{$this->tag}", '1');
+        $templateId = $this->insertHostRow("add-tpl-{$this->tag}", '0');
+        $category = new HostCategory(
+            id: null,
+            name: new HostCategoryName("add-{$this->tag}"),
+            alias: new HostCategoryAlias('An alias'),
+            comment: new HostCategoryComment('A comment'),
+            isActivated: false,
+            hostIds: new Collection([new HostId($hostId)], HostId::class),
+            hostTemplateIds: new Collection([new HostTemplateId($templateId)], HostTemplateId::class),
+        );
+
+        $this->repository->add($category);
+
+        self::assertSame(
+            ['hc_name' => "add-{$this->tag}", 'hc_alias' => 'An alias', 'hc_comment' => 'A comment', 'hc_activate' => '0', 'level' => null, 'icon_id' => null],
+            $this->connection->fetchAssociative(
+                'SELECT hc_name, hc_alias, hc_comment, hc_activate, level, icon_id FROM hostcategories WHERE hc_id = ?',
+                [$category->id()->value],
+            ),
+        );
+        $linkedIds = $this->connection->fetchFirstColumn(
+            'SELECT host_host_id FROM hostcategories_relation WHERE hostcategories_hc_id = ? ORDER BY host_host_id',
+            [$category->id()->value],
+        );
+        self::assertEquals([$hostId, $templateId], $linkedIds);
+    }
+
+    public function testAddLeavesTheOptionalColumnsEmpty(): void
+    {
+        $category = new HostCategory(id: null, name: new HostCategoryName("add-bare-{$this->tag}"));
+
+        $this->repository->add($category);
+
+        self::assertSame(
+            ['hc_alias' => null, 'hc_comment' => null, 'hc_activate' => '1'],
+            $this->connection->fetchAssociative('SELECT hc_alias, hc_comment, hc_activate FROM hostcategories WHERE hc_id = ?', [$category->id()->value]),
+        );
+        self::assertFalse($this->connection->fetchOne(
+            'SELECT 1 FROM hostcategories_relation WHERE hostcategories_hc_id = ?',
+            [$category->id()->value],
+        ));
     }
 
     /**

@@ -130,6 +130,16 @@ final class DbalActivityLogRepositoryTest extends KernelTestCase
         self::assertSame(TargetTypeEnum::Host, $this->repository->find($activityLog->id())?->target->type);
     }
 
+    public function testAStoredHostCategoryRowReadsBackAsAHostCategory(): void
+    {
+        $activityLog = $this->logFor(TargetTypeEnum::HostCategory, 'a_category');
+
+        $this->repository->add($activityLog);
+
+        self::assertSame('hostcategories', $this->storedObjectType($activityLog));
+        self::assertSame(TargetTypeEnum::HostCategory, $this->repository->find($activityLog->id())?->target->type);
+    }
+
     public function testServiceTargetIsStoredWithTheCanonicalSingularToken(): void
     {
         $activityLog = new ActivityLog(

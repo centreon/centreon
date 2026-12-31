@@ -68,4 +68,31 @@ final class HostCategoryAliasTest extends TestCase
     {
         self::assertSame(' an alias ', new HostCategoryAlias(' an alias ')->value);
     }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideUserInputs(): iterable
+    {
+        yield 'trimmed' => ['  Linux servers ', 'Linux servers'];
+
+        yield 'trailing backslashes dropped' => ['Linux\\\\', 'Linux'];
+
+        yield 'a backslash before a trailing space kept' => ['Linux\\ ', 'Linux\\'];
+
+        yield 'inner backslash kept' => ['Lin\\ux', 'Lin\\ux'];
+    }
+
+    #[DataProvider('provideUserInputs')]
+    public function testFromUserInputNormalizesAsTheLegacyForm(string $input, string $expected): void
+    {
+        self::assertSame($expected, HostCategoryAlias::fromUserInput($input)->value);
+    }
+
+    public function testFromUserInputRejectsAControlCharacter(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        HostCategoryAlias::fromUserInput("Linux\tservers");
+    }
 }
