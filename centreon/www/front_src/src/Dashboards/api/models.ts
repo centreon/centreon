@@ -182,3 +182,7 @@ export type UpdateAccessRightDto = CreateAccessRightDto;
 export type DeleteAccessRightDto = {
   dashboardId: NamedEntity['id'];
 } & Pick<NamedEntity, 'id'>;
+
+export interface License {
+  success: boolean;
+}

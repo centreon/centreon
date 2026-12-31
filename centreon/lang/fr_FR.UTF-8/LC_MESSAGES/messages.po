@@ -3964,6 +3964,9 @@ msgstr "Tableau de bord mis à jour"
 msgid "Dashboards"
 msgstr "Tableaux de bord"
 
+msgid "Playlists"
+msgstr "Listes de diffusion"
+
 #: centreon/www/install/dashboard_widgets.php
 msgid "Dashes"
 msgstr "Tirets"

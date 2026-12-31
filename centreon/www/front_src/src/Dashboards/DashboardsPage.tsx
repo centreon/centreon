@@ -7,8 +7,8 @@ import { DashboardAccessRightsModal } from './components/DashboardLibrary/Dashbo
 import { DashboardConfigModal } from './components/DashboardLibrary/DashboardConfig/DashboardConfigModal';
 import DeleteDashboardModal from './components/DashboardLibrary/DeleteDashboardModal';
 import DuplicateDashboardModal from './components/DashboardLibrary/DuplicateDashboardModal';
-import DashboardNavbar from './components/DashboardNavbar/DashboardNavbar';
 import DashboardPageLayout from './components/DashboardPageLayout';
+import PlaylistsButton from './components/DashboardsNavigation/PlaylistsButton';
 import { labelDashboards } from './translatedLabels';
 
 const DashboardsPage = (): ReactElement => {
@@ -21,9 +21,8 @@ const DashboardsPage = (): ReactElement => {
           <PageHeader.Main>
             <PageHeader.Title title={t(labelDashboards)} />
           </PageHeader.Main>
-          <PageHeader.Actions>
-            <DashboardNavbar />
-          </PageHeader.Actions>
+          {/* Not in PageHeader.Actions: its button styles would override this one */}
+          <PlaylistsButton />
         </PageHeader>
       </PageLayout.Header>
       <PageLayout.Body>
