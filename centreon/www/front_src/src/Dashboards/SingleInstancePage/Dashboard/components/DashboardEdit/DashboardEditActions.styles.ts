@@ -4,6 +4,6 @@ export const useDashboardEditActionsStyles = makeStyles()((theme) => ({
   root: {
     display: 'flex',
     flexDirection: 'row',
-    gap: theme.spacing(2)
+    gap: theme.spacing(1.5)
   }
 }));

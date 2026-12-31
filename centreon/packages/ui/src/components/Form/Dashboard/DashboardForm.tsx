@@ -19,6 +19,8 @@ import {
 
 export type DashboardFormProps = {
   labels: DashboardFormLabels;
+  // Hides the name and description, edited elsewhere.
+  hidePropertiesFields?: boolean;
   onSubmit?: FormProps<DashboardResource>['submit'];
   resource?: DashboardResource;
   showRefreshIntervalFields?: boolean;
@@ -36,6 +38,7 @@ const DashboardForm = ({
   labels,
   onSubmit,
   onCancel,
+  hidePropertiesFields = false,
   showRefreshIntervalFields
 }: DashboardFormProps): ReactElement => {
   const { classes } = useStyles();
@@ -48,6 +51,7 @@ const DashboardForm = ({
         {
           fieldName: 'name',
           group: 'main',
+          hideInput: () => hidePropertiesFields,
           label: labels?.entity?.name,
           required: true,
           type: InputType.Text
@@ -55,6 +59,7 @@ const DashboardForm = ({
         {
           fieldName: 'description',
           group: 'main',
+          hideInput: () => hidePropertiesFields,
           label: labels?.entity?.description || '',
           text: {
             multilineRows: 3
@@ -84,14 +89,6 @@ const DashboardForm = ({
       ],
       submit: (values, bag) => onSubmit?.(values, bag),
       validationSchema: object({
-        description: string()
-          .label(labels?.entity?.description || '')
-          .max(
-            180,
-            (p) =>
-              `${p.label} ${t(labelMustBeMost)} ${p.max} ${t(labelCharacters)}`
-          )
-          .nullable(),
         globalRefreshInterval: object({
           interval: number().when('type', ([type], schema) => {
             if (equals(type, 'manual')) {
@@ -104,14 +101,32 @@ const DashboardForm = ({
           }),
           type: string()
         }),
-        name: string()
-          .label(labels?.entity?.name)
-          .min(3, ({ min, label }) => t(labelMustBeAtLeast, { label, min }))
-          .max(50, ({ max, label }) => t(labelMustBeMost, { label, max }))
-          .required(t(labelRequired) as string)
+        // Hidden values are not validated: their error could not be seen.
+        ...(!hidePropertiesFields && {
+          description: string()
+            .label(labels?.entity?.description || '')
+            .max(
+              180,
+              (p) =>
+                `${p.label} ${t(labelMustBeMost)} ${p.max} ${t(labelCharacters)}`
+            )
+            .nullable(),
+          name: string()
+            .label(labels?.entity?.name)
+            .min(3, ({ min, label }) => t(labelMustBeAtLeast, { label, min }))
+            .max(50, ({ max, label }) => t(labelMustBeMost, { label, max }))
+            .required(t(labelRequired) as string)
+        })
       }) as unknown as Schema<DashboardResource>
     }),
-    [resource, labels, onSubmit, showRefreshIntervalFields, t]
+    [
+      resource,
+      labels,
+      onSubmit,
+      hidePropertiesFields,
+      showRefreshIntervalFields,
+      t
+    ]
   );
 
   const Actions = useCallback(

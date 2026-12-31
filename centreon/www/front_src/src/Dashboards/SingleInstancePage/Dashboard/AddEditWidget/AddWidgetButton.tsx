@@ -35,7 +35,6 @@ const AddWidgetButton = (): JSX.Element | null => {
       icon={<AddIcon />}
       iconVariant="start"
       onClick={() => openModal(null)}
-      size="small"
       variant="secondary"
     >
       {t(labelAddAWidget)}

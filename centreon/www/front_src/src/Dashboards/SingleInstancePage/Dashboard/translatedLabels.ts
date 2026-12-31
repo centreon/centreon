@@ -1,5 +1,5 @@
 export const labelSave = 'Save';
-export const labelEditDashboard = 'Edit dashboard';
+export const labelEditDashboard = 'Edit';
 export const labelAddWidget = 'Add widget';
 export const labelEditWidget = 'Edit widget';
 export const labelAddAWidget = 'Add a widget';
@@ -24,7 +24,11 @@ export const labelTheWidgetWillBeDeletedWithName =
 export const labelTheWidgetWillBeDeleted =
   'The widget will be permanently deleted.';
 export const labelTitle = 'Title';
+export const labelName = 'Name';
 export const labelDescription = 'Description';
+export const labelMustBeMost = '{{label}} can be at most {{max}} characters';
+export const labelMustBeAtLeast =
+  '{{label}} should be at least {{min}} characters long';
 export const labelWidgetProperties = 'Widget properties';
 export const labelCommonProperties = 'Common properties';
 export const labelRequired = 'Required';
@@ -108,6 +112,9 @@ export const labelStart = 'Start';
 export const labelEnd = 'End';
 export const labelBaseColor = 'Base color';
 export const labelRefresh = 'Refresh';
+export const labelSettings = 'Settings';
+export const labelEnterFullscreen = 'Enter fullscreen';
+export const labelExitFullscreen = 'Exit fullscreen';
 export const labelDuplicate = 'Duplicate';
 export const labelGlobalRefreshInterval = 'Global refresh interval';
 export const labelManualRefreshOnly = 'Manual refresh only';

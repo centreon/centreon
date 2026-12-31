@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 
 import { dashboardAtom } from '../atoms';
 import { Panel } from '../models';
+import useDashboardPropertiesDraft from './useDashboardPropertiesDraft';
 
 const filterByProps = map(
   pick(['h', 'i', 'minH', 'minW', 'options', 'w', 'x', 'y', 'data'])
@@ -14,10 +15,14 @@ const filterByProps = map(
 const useDashboardDirty = (initialPanels: Array<Panel>): boolean => {
   const { layout: panels } = useAtomValue(dashboardAtom);
 
-  return useMemo(
-    () => !equals(filterByProps(initialPanels), filterByProps(panels)),
+  const { isDirty: arePropertiesDirty } = useDashboardPropertiesDraft();
+
+  const areInitialPanels = useMemo(
+    () => equals(filterByProps(initialPanels), filterByProps(panels)),
     [initialPanels, panels]
   );
+
+  return arePropertiesDirty || !areInitialPanels;
 };
 
 export default useDashboardDirty;

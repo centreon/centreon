@@ -136,20 +136,9 @@ Then(
 );
 
 Then("the admin user is allowed to update the dashboard's properties", () => {
-  cy.getByLabel({ label: 'edit', tag: 'button' }).click();
-
-  cy.contains('div.MuiDialog-container', 'Update dashboard').within(() => {
-    cy.get('input[aria-label="Name"]').type(
-      `{selectall}{backspace}${dashboards.fromAdminUser.name}-edited`
-    );
-
-    cy.get('textarea[aria-label="Description"]').type(
-      `{selectall}{backspace}${dashboards.fromAdminUser.description}, edited by ${adminUser.login}`
-    );
-
-    cy.getByLabel({ label: 'Update', tag: 'button' })
-      .should('be.enabled')
-      .click();
+  cy.editDashboardProperties({
+    description: `${dashboards.fromAdminUser.description}, edited by ${adminUser.login}`,
+    name: `${dashboards.fromAdminUser.name}-edited`
   });
 
   cy.getByLabel({ label: 'page header title' })
@@ -303,18 +292,9 @@ Then(
 Then(
   "the dashboard administrator user is allowed to update the dashboard's properties",
   () => {
-    cy.getByLabel({ label: 'edit', tag: 'button' }).click();
-
-    cy.contains('div.MuiDialog-container', 'Update dashboard').within(() => {
-      cy.get('input[aria-label="Name"]').type(
-        `{selectall}{backspace}${dashboards.fromDashboardAdministratorUser.name}-edited`
-      );
-
-      cy.get('textarea[aria-label="Description"]').type(
-        `{selectall}{backspace}${dashboards.fromDashboardAdministratorUser.description}, edited by ${dashboardAdministratorUser.login}`
-      );
-
-      cy.get('button[aria-label="Update"]').should('be.enabled').click();
+    cy.editDashboardProperties({
+      description: `${dashboards.fromDashboardAdministratorUser.description}, edited by ${dashboardAdministratorUser.login}`,
+      name: `${dashboards.fromDashboardAdministratorUser.name}-edited`
     });
 
     cy.getByLabel({ label: 'page header title' })
@@ -479,18 +459,9 @@ Then(
 Then(
   "the dashboard editor user is allowed to update the dashboard's properties",
   () => {
-    cy.getByLabel({ label: 'edit', tag: 'button' }).click();
-
-    cy.contains('div.MuiDialog-container', 'Update dashboard').within(() => {
-      cy.get('input[aria-label="Name"]').type(
-        `{selectall}{backspace}${dashboards.fromDashboardCreatorUser.name}-edited`
-      );
-
-      cy.get('textarea[aria-label="Description"]').type(
-        `{selectall}{backspace}${dashboards.fromDashboardCreatorUser.description}, edited by ${dashboardCreatorUser.login}`
-      );
-
-      cy.get('button[aria-label="Update"]').should('be.enabled').click();
+    cy.editDashboardProperties({
+      description: `${dashboards.fromDashboardCreatorUser.description}, edited by ${dashboardCreatorUser.login}`,
+      name: `${dashboards.fromDashboardCreatorUser.name}-edited`
     });
 
     cy.getByLabel({ label: 'page header title' })
@@ -652,7 +623,7 @@ Then(
 Then(
   'the dashboard viewer user does not have access to any update or share-related options on a dashboard',
   () => {
-    cy.getByTestId({ testId: 'edit' }).should('not.exist');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('not.exist');
     cy.getByTestId({ testId: 'share' }).should('not.exist');
   }
 );

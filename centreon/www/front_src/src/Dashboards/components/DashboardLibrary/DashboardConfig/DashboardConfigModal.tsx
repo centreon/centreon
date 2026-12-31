@@ -13,7 +13,8 @@ import { useTranslation } from 'react-i18next';
 
 import {
   labelGlobalRefreshInterval,
-  labelManualRefreshOnly
+  labelManualRefreshOnly,
+  labelSettings
 } from '../../../SingleInstancePage/Dashboard/translatedLabels';
 import {
   labelCancel,
@@ -41,6 +42,10 @@ const DashboardConfigModal = ({
     useDashboardConfig();
 
   const { t } = useTranslation();
+
+  // On the page of a dashboard, its name and description are edited in the
+  // header.
+  const isSettings = !!showRefreshIntervalFields && equals(variant, 'update');
 
   const labels = useMemo(
     (): {
@@ -92,16 +97,17 @@ const DashboardConfigModal = ({
       onClose={closeDialog}
       open={isDialogOpen}
     >
-      <Modal.Header>{labels.modalTitle[variant]}</Modal.Header>
+      <Modal.Header>
+        {isSettings ? t(labelSettings) : labels.modalTitle[variant]}
+      </Modal.Header>
       <Modal.Body>
         <DashboardForm
+          hidePropertiesFields={isSettings}
           labels={labels.form}
           onCancel={closeDialog}
           onSubmit={submit}
           resource={(dashboard as DashboardResource) ?? undefined}
-          showRefreshIntervalFields={
-            showRefreshIntervalFields && equals(variant, 'update')
-          }
+          showRefreshIntervalFields={isSettings}
           variant={variant}
         />
       </Modal.Body>

@@ -178,7 +178,7 @@ Then(
   () => {
     cy.url().should('match', /\/dashboards\/library\/\d+$/);
 
-    cy.getByTestId({ testId: 'edit' }).should('not.exist');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('not.exist');
     cy.getByTestId({ testId: 'share' }).should('not.exist');
   }
 );
@@ -266,7 +266,7 @@ Then(
   () => {
     cy.url().should('match', /\/dashboards\/library\/\d+$/);
 
-    cy.getByTestId({ testId: 'edit' }).should('be.enabled');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('be.enabled');
     cy.getByTestId({ testId: 'share' }).should('be.enabled');
   }
 );
@@ -336,7 +336,7 @@ Then(
 
     cy.visitDashboard(dashboards.fromDashboardCreatorUser.name);
 
-    cy.getByTestId({ testId: 'edit' }).should('not.exist');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('not.exist');
     cy.getByTestId({ testId: 'share' }).should('not.exist');
     cy.logout();
     cy.getByLabel({ label: 'Alias', tag: 'input' }).should('exist');
@@ -348,7 +348,7 @@ Then(
 
     cy.visitDashboard(dashboards.fromDashboardCreatorUser.name);
 
-    cy.getByTestId({ testId: 'edit' }).should('not.exist');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('not.exist');
     cy.getByTestId({ testId: 'share' }).should('not.exist');
   }
 );
@@ -418,7 +418,7 @@ Then(
 
     cy.visitDashboard(dashboards.fromDashboardCreatorUser.name);
 
-    cy.getByTestId({ testId: 'edit' }).should('be.enabled');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('be.enabled');
     cy.getByTestId({ testId: 'share' }).should('be.enabled');
     cy.logout();
     cy.getByLabel({ label: 'Alias', tag: 'input' }).should('exist');
@@ -429,7 +429,7 @@ Then(
     });
     cy.visitDashboard(dashboards.fromDashboardCreatorUser.name);
 
-    cy.getByTestId({ testId: 'edit' }).should('be.enabled');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('be.enabled');
     cy.getByTestId({ testId: 'share' }).should('be.enabled');
   }
 );
@@ -509,7 +509,7 @@ Then(
 
     cy.visitDashboard(dashboards.fromDashboardCreatorUser.name);
 
-    cy.getByTestId({ testId: 'edit' }).should('be.enabled');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('be.enabled');
     cy.getByTestId({ testId: 'share' }).should('be.enabled');
   }
 );
@@ -527,7 +527,7 @@ Then(
 
     cy.visitDashboard(dashboards.fromDashboardCreatorUser.name);
 
-    cy.getByTestId({ testId: 'edit' }).should('not.exist');
+    cy.getByTestId({ testId: 'edit_dashboard' }).should('not.exist');
     cy.getByTestId({ testId: 'share' }).should('not.exist');
   }
 );

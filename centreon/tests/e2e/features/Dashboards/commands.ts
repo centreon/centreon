@@ -134,10 +134,7 @@ Cypress.Commands.add('visitDashboard', (name) => {
 Cypress.Commands.add('editDashboard', (name) => {
   cy.visitDashboard(name);
 
-  cy.getByLabel({
-    label: 'Edit dashboard',
-    tag: 'button'
-  }).click();
+  cy.getByTestId({ testId: 'edit_dashboard' }).click();
 
   cy.url().should('match', /\/home\/dashboards\/library\/\d+\?edit=true/);
 
@@ -146,6 +143,29 @@ Cypress.Commands.add('editDashboard', (name) => {
     tag: 'button'
   }).should('be.visible');
 });
+
+interface DashboardProperties {
+  description: string;
+  name: string;
+}
+
+// The name and the description are changed in the header, in edition mode.
+Cypress.Commands.add(
+  'editDashboardProperties',
+  ({ description, name }: DashboardProperties) => {
+    cy.getByTestId({ testId: 'edit_dashboard' }).click();
+
+    cy.getByTestId({ testId: 'dashboard-name-edit' }).click();
+    cy.get('input[aria-label="Name"]').type(`{selectall}${name}{enter}`);
+
+    cy.getByTestId({ testId: 'dashboard-description-edit' }).click();
+    cy.get('input[aria-label="Description"]').type(
+      `{selectall}${description}{enter}`
+    );
+
+    cy.getByTestId({ testId: 'save_dashboard' }).should('be.enabled').click();
+  }
+);
 
 Cypress.Commands.add('editWidget', (nameOrPosition) => {
   if (typeof nameOrPosition === 'string') {
@@ -623,6 +643,9 @@ declare global {
         serviceData?: Partial<ServiceDataType>
       ): Chainable<number>;
       applyAcl: () => Cypress.Chainable;
+      editDashboardProperties: (
+        props: DashboardProperties
+      ) => Cypress.Chainable;
       editDashboard: (name: string) => Cypress.Chainable;
       editWidget: (nameOrPosition: string | number) => Cypress.Chainable;
       enableDashboardFeature: () => Cypress.Chainable;
