@@ -303,6 +303,10 @@ Cypress.Commands.add(
       .eq(6)
       .type(body.checkcommand);
     cy.clickOnFieldInIframe(htmldata[7]);
+    // The refresh triggered by the template and the command removes the macros already added.
+    cy.get('iframe#main-content')
+      .its('0.contentWindow.jQuery.active')
+      .should('eq', 0);
     cy.getIframeBody().find('#macro_add').click();
     cy.waitForElementInIframe('#main-content', '#macroInput_0');
     cy.getIframeBody().find('#macroInput_0').clear().type(body.macroname);
