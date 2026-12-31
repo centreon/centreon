@@ -37,7 +37,7 @@ use App\Shared\Domain\Aggregate\AggregateRoot;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 /**
- * The fields of the legacy form, which the legacy listing of changes reads; enabling or disabling logs the bare action.
+ * The fields of the legacy form, which the legacy listing of changes reads.
  *
  * @implements ActivityLogFactoryInterface<HostCategory>
  */

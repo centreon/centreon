@@ -430,6 +430,8 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
         foreach ([$keptHostId, $droppedHostId, $droppedTemplateId, $metaHostId] as $hostId) {
             $this->link($categoryId, $hostId);
         }
+        $otherCategoryId = $this->insertHostCategory("other-{$this->tag}", alias: 'Other');
+        $this->link($otherCategoryId, $droppedHostId);
 
         $this->repository->update(new HostCategory(
             id: new HostCategoryId($categoryId),
@@ -450,6 +452,10 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
             [$categoryId],
         );
         self::assertEquals([$keptHostId, $newTemplateId, $metaHostId], $linkedIds);
+        self::assertEquals(
+            [$droppedHostId],
+            $this->connection->fetchFirstColumn('SELECT host_host_id FROM hostcategories_relation WHERE hostcategories_hc_id = ?', [$otherCategoryId]),
+        );
     }
 
     public function testUpdateActivationStatusChangesOnlyTheActivation(): void

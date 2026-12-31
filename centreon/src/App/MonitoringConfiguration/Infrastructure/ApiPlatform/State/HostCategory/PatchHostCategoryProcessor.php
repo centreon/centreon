@@ -111,9 +111,9 @@ final readonly class PatchHostCategoryProcessor implements ProcessorInterface
     private function listChange(RequestPayload $sent, string $key, array $replacement, array $addition, array $removal, \Closure $toValue): NoValue|ListChange
     {
         return match (true) {
-            $sent->has($key) => ListChange::replace(array_map($toValue, $replacement)),
-            $sent->has($key . '_to_add') => ListChange::add(array_map($toValue, $addition)),
-            $sent->has($key . '_to_remove') => ListChange::remove(array_map($toValue, $removal)),
+            $sent->has($key) => ListChange::replace(array_map($toValue, array_values($replacement))),
+            $sent->has($key . '_to_add') => ListChange::add(array_map($toValue, array_values($addition))),
+            $sent->has($key . '_to_remove') => ListChange::remove(array_map($toValue, array_values($removal))),
             default => new NoValue(),
         };
     }

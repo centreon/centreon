@@ -82,14 +82,13 @@ final class PatchHostCategoryProcessorTest extends ApiTestCase
             'id' => $id,
             'name' => "windows_servers_{$this->tag}",
             'alias' => 'Windows servers\\',
-            'comment' => null,
             'activated' => false,
             'enabled_hosts_count' => 1,
             'disabled_hosts_count' => 0,
             'hosts' => [['id' => $newHostId, 'name' => "new-{$this->tag}"]],
             'host_templates' => [
-                ['id' => $keptTemplateId, 'name' => "tpl-{$this->tag}"],
                 ['id' => $newTemplateId, 'name' => "new-tpl-{$this->tag}"],
+                ['id' => $keptTemplateId, 'name' => "tpl-{$this->tag}"],
             ],
         ], $this->get($id));
         self::assertSame(3, $this->intValue('SELECT COUNT(*) FROM hostcategories_relation WHERE hostcategories_hc_id = ?', [$id]));
@@ -98,6 +97,47 @@ final class PatchHostCategoryProcessorTest extends ApiTestCase
         self::assertSame('Windows servers\\', $details['hc_alias'] ?? null);
         self::assertSame('0', $details['hc_activate'] ?? null);
         self::assertSame((string) $newHostId, $details['hc_hosts'] ?? null);
+    }
+
+    public function testAKeyLeftOutKeepsItsValueAndAnEmptyCommentUnsetsIt(): void
+    {
+        $hostId = $this->insertHost("host-{$this->tag}");
+        $templateId = $this->insertHost("tpl-{$this->tag}", register: '0');
+        $id = $this->insertHostCategory("kept-{$this->tag}", comment: 'Kept');
+        $this->link($id, $hostId, $templateId);
+        $this->login();
+
+        $this->patch($id, ['activated' => false]);
+        self::assertResponseStatusCodeSame(204);
+        $category = $this->get($id);
+        self::assertSame('Kept', $category['comment']);
+        self::assertSame([['id' => $hostId, 'name' => "host-{$this->tag}"]], $category['hosts']);
+        self::assertSame([['id' => $templateId, 'name' => "tpl-{$this->tag}"]], $category['host_templates']);
+
+        $this->patch($id, ['comment' => 'Changed']);
+        self::assertSame('Changed', $this->get($id)['comment']);
+
+        $this->patch($id, ['comment' => '']);
+        self::assertResponseStatusCodeSame(204);
+        self::assertArrayNotHasKey('comment', $this->get($id));
+    }
+
+    public function testTheHostsCanBeRemovedAndTheHostTemplatesReplaced(): void
+    {
+        $removedHostId = $this->insertHost("removed-{$this->tag}");
+        $keptHostId = $this->insertHost("kept-{$this->tag}");
+        $oldTemplateId = $this->insertHost("old-tpl-{$this->tag}", register: '0');
+        $newTemplateId = $this->insertHost("new-tpl-{$this->tag}", register: '0');
+        $id = $this->insertHostCategory("cat-{$this->tag}");
+        $this->link($id, $removedHostId, $keptHostId, $oldTemplateId);
+        $this->login();
+
+        $this->patch($id, ['host_ids_to_remove' => [$removedHostId], 'host_template_ids' => [$newTemplateId]]);
+
+        self::assertResponseStatusCodeSame(204);
+        $category = $this->get($id);
+        self::assertSame([['id' => $keptHostId, 'name' => "kept-{$this->tag}"]], $category['hosts']);
+        self::assertSame([['id' => $newTemplateId, 'name' => "new-tpl-{$this->tag}"]], $category['host_templates']);
     }
 
     public function testDisablingThenEnablingLogsTheBareActions(): void

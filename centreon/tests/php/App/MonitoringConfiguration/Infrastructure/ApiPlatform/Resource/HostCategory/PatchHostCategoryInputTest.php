@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\HostCategory;
 
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryAlias;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryComment;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\HostCategory\PatchHostCategoryInput;
 use App\MonitoringConfiguration\Infrastructure\Validator\AccessibleHostsValidator;
@@ -77,6 +79,10 @@ final class PatchHostCategoryInputTest extends TestCase
         yield 'a null alias' => [['alias' => null], ['alias']];
 
         yield 'an alias left blank once normalized' => [['alias' => '\\'], ['alias']];
+
+        yield 'an alias too long' => [['alias' => str_repeat('a', HostCategoryAlias::MAX_LENGTH + 1)], ['alias']];
+
+        yield 'a comment one byte too long' => [['comment' => str_repeat('é', intdiv(HostCategoryComment::MAX_BYTES + 1, 2))], ['comment']];
 
         yield 'an alias with a control character' => [['alias' => "Linux\tservers"], ['alias']];
 

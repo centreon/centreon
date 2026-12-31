@@ -126,15 +126,22 @@ final class PatchHostCategoryCommandHandlerTest extends TestCase
 
     public function testAnActivationAloneIsStoredAndFiredOnItsOwn(): void
     {
-        $this->handler()(new PatchHostCategoryCommand(new HostCategoryId(12), TestActingUsers::restricted(5), activated: false));
+        $disabled = $this->handler()(new PatchHostCategoryCommand(new HostCategoryId(12), TestActingUsers::restricted(5), activated: false));
 
         self::assertSame([12 => false], $this->repository->activationUpdates);
-        self::assertCount(1, $this->eventBus->getDispatchedEvents(HostCategoryDisabled::class));
+        $events = $this->eventBus->getDispatchedEvents(HostCategoryDisabled::class);
+        self::assertCount(1, $events);
+        self::assertSame($disabled, $events[0]->aggregate);
+        self::assertFalse($events[0]->aggregate->isActivated);
+        self::assertSame(5, $events[0]->creatorId);
 
-        $this->handler()(new PatchHostCategoryCommand(new HostCategoryId(12), TestActingUsers::restricted(5), activated: true));
+        $enabled = $this->handler()(new PatchHostCategoryCommand(new HostCategoryId(12), TestActingUsers::restricted(5), activated: true));
 
         self::assertSame([12 => true], $this->repository->activationUpdates);
-        self::assertCount(1, $this->eventBus->getDispatchedEvents(HostCategoryEnabled::class));
+        $events = $this->eventBus->getDispatchedEvents(HostCategoryEnabled::class);
+        self::assertCount(1, $events);
+        self::assertSame($enabled, $events[0]->aggregate);
+        self::assertSame(5, $events[0]->creatorId);
         self::assertSame([], $this->repository->updated);
         self::assertTrue($this->eventBus->shouldNotHaveDispatched(HostCategoryUpdated::class));
     }

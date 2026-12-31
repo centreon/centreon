@@ -18251,7 +18251,7 @@ components:
             - string
             - 'null'
         activated:
-          description: 'Sent alone, enables or disables the category.'
+          description: 'Enables or disables the category.'
           type:
             - boolean
             - 'null'

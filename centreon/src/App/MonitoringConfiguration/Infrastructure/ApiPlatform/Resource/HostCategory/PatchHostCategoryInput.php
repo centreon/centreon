@@ -78,7 +78,7 @@ final readonly class PatchHostCategoryInput
         #[Assert\Length(max: HostCategoryComment::MAX_BYTES, countUnit: Assert\Length::COUNT_BYTES)]
         public ?string $comment = null,
 
-        #[ApiProperty(description: 'Sent alone, enables or disables the category.')]
+        #[ApiProperty(description: 'Enables or disables the category.')]
         #[NotNullWhenProvided]
         public ?bool $activated = null,
 
