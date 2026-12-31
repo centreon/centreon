@@ -60,7 +60,9 @@ describe('isChunkLoadError', () => {
     [
       'a missing module entry file',
       Object.assign(
-        new Error('Loading script failed.\n(missing: https://centreon/entry.js)'),
+        new Error(
+          'Loading script failed.\n(missing: https://centreon/entry.js)'
+        ),
         { name: 'ScriptExternalLoadError' }
       )
     ],
