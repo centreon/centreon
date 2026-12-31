@@ -178,7 +178,8 @@ const getCentralBrokerDaemonCommand = (): string =>
 const getAlmaMajorVersion = (): number =>
   Number(Cypress.expose('WEB_IMAGE_OS').replace('alma', ''));
 
-const mysqlRootGrant = `mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`;
+// On Debian, root uses auth_socket, which IDENTIFIED BY alone would keep.
+const mysqlRootGrant = `mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`;
 const mariadbRootGrant = `mariadb -e "GRANT ALL ON *.* to 'root'@'localhost' IDENTIFIED BY 'centreon' WITH GRANT OPTION"`;
 
 const rootGrantCommand = (engine: DatabaseEngine): string =>
@@ -246,7 +247,11 @@ const installDatabase = (): void => {
         'dnf install -y --setopt=install_weak_deps=False mysql-community-server'
       ];
     } else if (isAlma()) {
-      command = ['dnf install -y mysql-server mysql'];
+      command = [
+        'dnf install -y mysql-server mysql',
+        // The container lacks CAP_SYS_NICE, so mysqld cannot run with this file capability.
+        '[ -z "$(getcap /usr/libexec/mysqld)" ] || setcap -r /usr/libexec/mysqld'
+      ];
     } else {
       command = [
         'curl -fsSLO https://dev.mysql.com/get/mysql-apt-config_0.8.34-1_all.deb',
