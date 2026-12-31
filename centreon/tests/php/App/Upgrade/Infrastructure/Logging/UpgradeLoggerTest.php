@@ -67,6 +67,16 @@ final class UpgradeLoggerTest extends TestCase
         );
     }
 
+    public function testMarksAnUpdateThatLeftModulesOutdatedAsPartial(): void
+    {
+        $this->upgradeLogger->success('26.10.0', '26.12.0', 42, ['bam', 'map']);
+
+        self::assertSame(
+            ['level' => 'warning', 'message' => 'Upgrade from 26.10.0 to 26.12.0 completed, but these modules still need an update: bam, map', 'context' => ['event' => 'upgrade.success', 'status' => 'partial', 'from_version' => '26.10.0', 'to_version' => '26.12.0', 'duration_ms' => 42, 'failed_modules' => ['bam', 'map']]],
+            $this->logger->lastRecord(),
+        );
+    }
+
     public function testLeavesTheExceptionOutWhenThereIsNone(): void
     {
         $this->upgradeLogger->error('26.12.0', 'Refused');

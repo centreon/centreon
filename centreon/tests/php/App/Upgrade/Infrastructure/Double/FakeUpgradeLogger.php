@@ -33,6 +33,7 @@ final class FakeUpgradeLogger implements UpgradeLoggerInterface
      *     fromVersion?: ?string,
      *     toVersion?: ?string,
      *     durationMs?: int,
+     *     failedModules?: list<string>,
      *     message?: string,
      *     exception?: ?\Throwable,
      *     version?: string,
@@ -46,13 +47,14 @@ final class FakeUpgradeLogger implements UpgradeLoggerInterface
         $this->calls[] = ['method' => 'start', 'fromVersion' => $fromVersion, 'toVersion' => $toVersion];
     }
 
-    public function success(string $fromVersion, string $toVersion, int $durationMs): void
+    public function success(string $fromVersion, string $toVersion, int $durationMs, array $failedModules = []): void
     {
         $this->calls[] = [
             'method' => 'success',
             'fromVersion' => $fromVersion,
             'toVersion' => $toVersion,
             'durationMs' => $durationMs,
+            'failedModules' => $failedModules,
         ];
     }
 

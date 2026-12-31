@@ -417,13 +417,14 @@ final class UpdatePlatformCommandHandlerTest extends TestCase
         self::assertSame(1, $this->cacheClearer->clears);
         self::assertTrue($this->locker->unlockCalled);
         self::assertContains('stepFailure', $this->loggedMethods());
-        self::assertContains('success', $this->loggedMethods());
+        self::assertSame(['bam', 'map'], $this->callFor('success')['failedModules'], 'The update is logged as partial');
         self::assertNotContains('failure', $this->loggedMethods());
     }
 
     public function testAnUpdateWithoutFailureReturnsNoFailedModule(): void
     {
         self::assertSame([], ($this->handler)(new UpdatePlatformCommand())->toArray());
+        self::assertSame([], $this->callFor('success')['failedModules']);
     }
 
     public function testAModulesUpdateStepThatCannotRunFailsTheUpdate(): void
