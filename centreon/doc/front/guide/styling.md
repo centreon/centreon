@@ -17,8 +17,7 @@ How to style a component: which utilities to write, what to do when one does not
 Re-read each `className` and remove what does not change the result:
 
 - no class that restates a default (`items-stretch`, `static`), or what the MUI component already styles;
-- no variant (`sm:`, `dark:`, `hover:`) the design does not ask for;
-- no `!` important: read the computed style and fix the cause.
+- no variant (`sm:`, `dark:`, `hover:`) the design does not ask for.
 
 There is no limit on the number of classes: a complex layout may need many. A long or repeated list is a signal to simplify the markup or extract a component. A list repeated across features is a candidate for `packages/ui`.
 
