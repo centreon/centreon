@@ -18,6 +18,12 @@ const moduleFile = './modules/centreon-map/static/moduleFederation.json';
 const widgetFile =
   './widgets/centreon-widget-text/static/moduleFederation.json';
 
+// The script of the application, as in the built page. Its type keeps the browser
+// from running it.
+const loadedScript = document.createElement('script');
+loadedScript.type = 'text/plain';
+loadedScript.setAttribute('src', './static/main.old.js');
+
 const reload = rs.fn();
 let queryClient: QueryClient;
 let served: Record<string, string>;
@@ -97,6 +103,7 @@ describe('New version of the platform', () => {
     expect.hasAssertions();
     reload.mockReset();
     queryClient = new QueryClient();
+    document.head.append(loadedScript);
     const entry = JSON.stringify({ remoteEntry: 'remoteEntry.old.js' });
     served = {
       './index.html': document.documentElement.outerHTML,
@@ -110,6 +117,10 @@ describe('New version of the platform', () => {
             status: 404
           })
     );
+  });
+
+  afterEach(() => {
+    loadedScript.remove();
   });
 
   it.each([

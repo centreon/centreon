@@ -115,11 +115,7 @@ const useSaveDashboard = (): UseSaveDashboardState => {
     method: Method.POST
   });
 
-  const save = (): Promise<void> => {
-    const formData = new FormData();
-
-    dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
-
+  const save = (formData: FormData): Promise<void> => {
     const node = document.querySelector('.react-grid-layout') as HTMLElement;
 
     return toBlob(node, {
@@ -147,9 +143,16 @@ const useSaveDashboard = (): UseSaveDashboardState => {
 
   // The thumbnail is part of the save: until both are done, a change of page
   // must not reload the application.
-  const { mutate } = useMutation({ mutationFn: save });
+  const { mutate } = useMutation({ mutationFn: save, networkMode: 'always' });
 
-  return { saveDashboard: () => mutate() };
+  const saveDashboard = (): void => {
+    const formData = new FormData();
+
+    dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
+    mutate(formData);
+  };
+
+  return { saveDashboard };
 };
 
 export default useSaveDashboard;
