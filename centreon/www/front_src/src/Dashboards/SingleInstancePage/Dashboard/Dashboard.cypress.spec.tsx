@@ -234,7 +234,7 @@ const waitWidgetData = ({ widgetName, isExpanded }: WaitWidgetData) => {
     cy.waitForRequest(`@${widgetName}`);
     cy.fixture(fixturePath).then(({ resources }) => {
       checkElement({
-        content: `${resources[0].parent_name}_${resources[0].name}`,
+        content: `${resources[0].parent_name} · ${resources[0].name}`,
         isExpanded
       });
     });

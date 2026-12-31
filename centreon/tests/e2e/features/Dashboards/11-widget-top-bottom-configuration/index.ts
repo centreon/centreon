@@ -268,7 +268,7 @@ Then(
   () => {
     cy.getByTestId({ testId: 'warning-line-200-tooltip' }).should('exist');
     cy.getByTestId({ testId: 'critical-line-400-tooltip' }).should('exist');
-    cy.contains('#1 Centreon-Server_Ping').should('exist');
+    cy.contains('Centreon-Server · Ping').should('exist');
   }
 );
 
@@ -421,7 +421,7 @@ Then(
   'the value labels for all hosts in the Top Bottom widget are hidden in view mode',
   () => {
     cy.getByTestId({ testId: 'confirm' }).click();
-    cy.get('.visx-group text:first-child').should('not.exist');
+    cy.getByTestId({ testId: 'ranked-metric-value' }).should('not.exist');
   }
 );
 
@@ -450,7 +450,8 @@ Then(
     cy.waitUntil(
       () =>
         cy
-          .get('.visx-group text:first-child')
+          .getByTestId({ testId: 'ranked-metric-value' })
+          .first()
           .invoke('text')
           .should((text) => {
             const metricRegex = /\d+\.\d{3,}/;
@@ -522,7 +523,7 @@ Given('a dashboard with a Top bottom widget', () => {
     '/widgets/topbottom'
   );
   cy.editDashboard(dashboards.default.name);
-  cy.contains('Centreon-Server_Ping').should('be.visible');
+  cy.contains('Centreon-Server · Ping').should('be.visible');
 });
 
 When('the dashboard administrator clicks on a random resource', () => {
