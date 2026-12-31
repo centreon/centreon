@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class Matrix42Provider extends AbstractProvider
 {
-    use LoggerTrait;
     public const ARG_SUBJECT = 1;
     public const ARG_DESCRIPTION = 2;
     public const ARG_PRIORITY = 3;
@@ -921,12 +918,32 @@ class Matrix42Provider extends AbstractProvider
             curl_setopt($curl, CURLOPT_POSTFIELDS, $info['postFields'] ?? '{}');
         }
 
-        $this->debug('[open ticket][Matrix42]: request options', [
-            'url' => $apiAddress,
+        $optionsToLog = [
+            'apiAddress' => $apiAddress,
             'method' => $info['method'] ?? 'GET',
-        ]);
+            'headers' => preg_grep('/^Authorization/', $headers, PREG_GREP_INVERT),
+        ];
+        $this->logDebug('[open-tickets][Matrix42][debug] API request, payload: ' . ($info['postFields'] ?? ''), $optionsToLog);
 
         $curlResult = curl_exec($curl);
+        $optionsToLog['httpCode'] = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($curl);
+        $this->logInfo('[open-tickets][Matrix42] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][Matrix42][debug] API response: ' . $curlResult, $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            // the ticket id is returned as a string
+            || (! empty($info['rawStringResponse']) && ! preg_match('/^"?[\w{}-]+"?$/', $curlResult))
+        ) {
+            $this->logger->error(
+                '[open-tickets][Matrix42] unexpected API response: ' . $curlResult . ' | payload: ' . ($info['postFields'] ?? ''),
+                $optionsToLog
+            );
+        }
 
         if ($curlResult === false) {
             $curlErrNo = curl_errno($curl);
@@ -1021,12 +1038,32 @@ class Matrix42Provider extends AbstractProvider
         }
 
         $curlResult = curl_exec($curl);
+        $optionsToLog = [
+            'apiAddress' => $apiAddress,
+            'method' => 'POST',
+            'headers' => ['Content-Type: application/json;charset=UTF-8'],
+        ];
+        $optionsToLog['httpCode'] = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($curl);
+        $hasToken = ! empty(json_decode($curlResult, true)['RawToken']);
+        $this->logInfo('[open-tickets][Matrix42] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][Matrix42][debug] access token requested, API response: '
+            . ($hasToken ? '(credentials)' : $curlResult), $optionsToLog);
+        if (! $hasToken) {
+            $this->logger->error(
+                '[open-tickets][Matrix42] unexpected API response, no access token: ' . $curlResult,
+                $optionsToLog
+            );
+        }
 
         if ($curlResult === false) {
             $curlErrNo = curl_errno($curl);
             $curlError = curl_error($curl);
             curl_close($curl);
-            $this->error('[open ticket][Matrix42]: communication error while generating an access token');
 
             throw new Exception("Matrix42 transport error ({$curlErrNo}): {$curlError}", 11);
         }

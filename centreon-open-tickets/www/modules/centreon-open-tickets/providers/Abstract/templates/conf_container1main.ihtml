@@ -52,6 +52,14 @@
     {$form.ca_cert_path.html}
   </td>
 </tr>
+<tr class="list_one">
+  <td class="FormRowField">
+    {$form.log_level.label}
+  </td>
+  <td class="FormRowValue">
+    {$form.log_level.html}
+  </td>
+</tr>
 <tr class="list_two">
     <td class="FormRowField">
         {$form.grouplist.label}

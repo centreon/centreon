@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class EasyvistaSoapProvider extends AbstractProvider
 {
-    use LoggerTrait;
     public const ARG_ACCOUNT = 1;
     public const ARG_CATALOG_GUID = 2;
     public const ARG_CATALOG_CODE = 3;
@@ -445,6 +442,7 @@ class EasyvistaSoapProvider extends AbstractProvider
             ['proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false)]
         );
 
+        $headers = ['Content-Type:  text/xml;charset=UTF-8', 'SOAPAction: ' . $soap_action, 'Content-Length: ' . strlen($data)];
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $this->rule_data['timeout']);
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->rule_data['timeout']);
@@ -455,15 +453,17 @@ class EasyvistaSoapProvider extends AbstractProvider
         curl_setopt(
             $ch,
             CURLOPT_HTTPHEADER,
-            ['Content-Type:  text/xml;charset=UTF-8', 'SOAPAction: ' . $soap_action, 'Content-Length: ' . strlen($data)]
+            $headers
         );
         $optionsToLog = [
             'apiAddress' => $endpoint,
-            'soapAction' => $soap_action,
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            'headers' => $headers,
         ];
+        // everything but the credentials and the content of the attached files
+        $payloadToLog = str_replace([$this->rule_data['password'], $this->rule_data['username']], '***', $soap_action === 'tns:EZV_AttachDocToRequest' ? '(attached file)' : $data);
 
         // Use custom CA only when verification is enabled
         if ($peerVerify && is_string($caCertPath) && $caCertPath !== '') {
@@ -472,11 +472,26 @@ class EasyvistaSoapProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->debug('Easyvista Soap request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][EasyvistaSoap][debug] API request, payload: ' . $payloadToLog, $optionsToLog);
 
         $this->soap_result = curl_exec($ch);
+        $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($ch);
+        $this->logInfo('[open-tickets][EasyvistaSoap] API call', [
+            'method' => 'POST',
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][EasyvistaSoap][debug] API response: ' . $this->soap_result, $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            || ! preg_match('/<return[^>]*>(?!-[0-9])/i', $this->soap_result)
+        ) {
+            $this->logger->error(
+                '[open-tickets][EasyvistaSoap] unexpected API response: ' . $this->soap_result . ' | payload: ' . $payloadToLog,
+                $optionsToLog
+            );
+        }
 
         if ($this->soap_result == false) {
             $this->setWsError(curl_error($ch));

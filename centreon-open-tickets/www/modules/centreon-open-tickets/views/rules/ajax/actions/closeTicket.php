@@ -309,7 +309,7 @@ try {
     foreach ($problems as $row) {
         // an error in ticket close
         if (isset($tickets[$row['ticket_value']]) && $tickets[$row['ticket_value']]['status'] == -1) {
-            $error_msg[] = $tickets[$row['ticket_value']]['msg_error'];
+            $error_msg[] = htmlspecialchars((string) $tickets[$row['ticket_value']]['msg_error'], ENT_QUOTES, 'UTF-8');
             // We close in centreon if ContinueOnError is ok
             if ($centreon_provider->doCloseTicket()
                 && $centreon_provider->doCloseTicketContinueOnError() == 0) {

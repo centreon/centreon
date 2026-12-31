@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class IvantiProvider extends AbstractProvider
 {
-    use LoggerTrait;
     public const IVANTI_EMPLOYEE_TYPE = 14;
     public const IVANTI_TEAM_TYPE = 15;
     public const IVANTI_CATEGORY_TYPE = 16;
@@ -153,14 +150,13 @@ class IvantiProvider extends AbstractProvider
     public function closeTicket(&$tickets): void
     {
         if ($this->doCloseTicket()) {
-            foreach ($tickets as $key => $ticket) {
+            foreach ($tickets as $ticketId => $ticket) {
                 try {
-                    $ticketId = $ticket['ticket_id'];
                     $this->closeTicketIvanti($ticketId);
-                    $tickets[$key]['status'] = 2;
+                    $tickets[$ticketId]['status'] = 2;
                 } catch (Exception $e) {
-                    $tickets[$key]['status'] = -1;
-                    $tickets[$key]['msg_error'] = $e->getMessage();
+                    $tickets[$ticketId]['status'] = -1;
+                    $tickets[$ticketId]['msg_error'] = $e->getMessage();
                 }
             }
         } else {
@@ -767,10 +763,11 @@ class IvantiProvider extends AbstractProvider
 
         $optionsToLog = [
             'apiAddress' => $apiAddress,
-            'method' => $info['method'],
+            'method' => $info['custom_request'] ?? ($info['method'] ? 'POST' : 'GET'),
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            'headers' => preg_grep('/^Authorization/', $headers, PREG_GREP_INVERT),
         ];
 
         // Use custom CA only when verification is enabled
@@ -779,9 +776,7 @@ class IvantiProvider extends AbstractProvider
             $optionsToLog['caCertPath'] = $caCertPath;
         }
 
-        $this->debug('[open ticket][Ivanti]: request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][Ivanti][debug] API request, payload: ' . ($info['postFields'] ?? ''), $optionsToLog);
 
         if ($info['method']) {
             curl_setopt($curl, CURLOPT_POST, true);
@@ -796,12 +791,28 @@ class IvantiProvider extends AbstractProvider
         }
 
         $curlResult = curl_exec($curl);
+        $optionsToLog['httpCode'] = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($curl);
+        $this->logInfo('[open-tickets][Ivanti] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][Ivanti][debug] API response: ' . $curlResult, $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            || ($info['query_endpoint'] === '/incidents' && empty(json_decode($curlResult, true)['RecId']))
+        ) {
+            $this->logger->error(
+                '[open-tickets][Ivanti] unexpected API response: ' . $curlResult . ' | payload: ' . ($info['postFields'] ?? ''),
+                $optionsToLog
+            );
+        }
 
         if ($curlResult === false) {
             $curlErrNo = curl_errno($curl);
             $curlError = curl_error($curl);
             curl_close($curl);
-            $this->error('[open ticket][Ivanti]: communication error', ['result' => $curlResult]);
 
             throw new Exception("Ivanti transport error ({$curlErrNo}): {$curlError}", 11);
         }
@@ -811,7 +822,6 @@ class IvantiProvider extends AbstractProvider
 
         if ($httpCode >= 400) {
             $errorMessage = "Ivanti API error (HTTP {$httpCode}) : {$curlResult}";
-            $this->error('[open ticket][Ivanti]: curl query result', ['result' => $curlResult]);
 
             throw new Exception($errorMessage, 11);
         }

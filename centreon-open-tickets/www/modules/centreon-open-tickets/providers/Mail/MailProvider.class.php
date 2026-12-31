@@ -159,6 +159,11 @@ class MailProvider extends AbstractProvider
         $tpl->assign('string', $this->rule_data['subject']);
         $subject = $tpl->fetch('eval.ihtml');
 
+        $this->logDebug('[open-tickets][Mail][debug] send a mail, body: ' . $this->body, [
+            'from' => $from,
+            'to' => $this->rule_data['to'],
+            'subject' => $subject,
+        ]);
         $mail = new PHPMailer(true);
         try {
             $mail->CharSet = 'utf-8';
@@ -184,6 +189,11 @@ class MailProvider extends AbstractProvider
             $mail->Subject = $subject;
             $mail->Body = $this->body;
             $mail->send();
+            $this->logInfo('[open-tickets][Mail] mail sent', [
+                'from' => $from,
+                'to' => $this->rule_data['to'],
+                'subject' => $subject,
+            ]);
             $this->saveHistory(
                 $db_storage,
                 $result,
@@ -202,8 +212,18 @@ class MailProvider extends AbstractProvider
                 ]
             );
         } catch (MailerException $e) {
+            $this->logger->error('[open-tickets][Mail] cannot send the mail: ' . $mail->ErrorInfo . ' | body: ' . $this->body, [
+                'from' => $from,
+                'to' => $this->rule_data['to'],
+                'subject' => $subject,
+            ]);
             $result['ticket_error_message'] = 'Mailer Error: ' . $mail->ErrorInfo;
         } catch (Exception $e) {
+            $this->logger->error('[open-tickets][Mail] cannot send the mail: ' . $e->getMessage() . ' | body: ' . $this->body, [
+                'from' => $from,
+                'to' => $this->rule_data['to'],
+                'subject' => $subject,
+            ]);
             $result['ticket_error_message'] = 'Mailer Error: ' . $e->getMessage();
         }
 

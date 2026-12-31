@@ -19,6 +19,10 @@
  *
  */
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
+use Psr\Log\LoggerInterface;
+
 require_once __DIR__ . '/CentreonCommon.php';
 
 abstract class AbstractProvider
@@ -95,6 +99,9 @@ abstract class AbstractProvider
     /** @var string */
     protected $provider_name = '';
 
+    /** @var LoggerInterface */
+    protected $logger;
+
     /**
      * constructor
      *
@@ -117,6 +124,8 @@ abstract class AbstractProvider
         $provider_id,
         $provider_name,
     ) {
+        // providers are not built by the Symfony container, so the logger cannot be injected
+        $this->logger = Logger::create(LogChannelEnum::WEB);
         $this->rule = $rule;
         $this->centreon_path = $centreon_path;
         $this->centreon_open_tickets_path = $centreon_open_tickets_path;
@@ -450,6 +459,35 @@ abstract class AbstractProvider
     abstract protected function doSubmit($db_storage, $contact, $host_problems, $service_problems);
 
     /**
+     * Log a normal event, such as an API call, when the log level of the rule is info or debug.
+     *
+     * @param string $message
+     * @param array<string, mixed> $context must not contain any credentials
+     */
+    protected function logInfo(string $message, array $context = []): void
+    {
+        if (in_array($this->getFormValue('log_level'), ['info', 'debug'], true)) {
+            $this->logger->info($message, $context);
+        }
+    }
+
+    /**
+     * Log a troubleshooting message, only when the log level of the rule is debug.
+     *
+     * The legacy logger drops everything below INFO, so the message is written at that level
+     * and must contain the [debug] tag.
+     *
+     * @param string $message
+     * @param array<string, mixed> $context must not contain any credentials
+     */
+    protected function logDebug(string $message, array $context = []): void
+    {
+        if ($this->getFormValue('log_level') === 'debug') {
+            $this->logger->info($message, $context);
+        }
+    }
+
+    /**
      * @param string $path
      * @return SmartyBC
      */
@@ -591,7 +629,13 @@ abstract class AbstractProvider
     protected function getSession($key)
     {
         if (! is_null($key) && ! is_null($this->uniq_id) && isset($_SESSION['ot_save_' . $this->uniq_id][$key])) {
-            return $_SESSION['ot_save_' . $this->uniq_id][$key];
+            $value = $_SESSION['ot_save_' . $this->uniq_id][$key];
+            $this->logDebug('[open-tickets][debug] data read from the provider cache: ' . json_encode($value), [
+                'provider' => $this->provider_name,
+                'key' => $key,
+            ]);
+
+            return $value;
         }
 
         return null;
@@ -1010,6 +1054,16 @@ Output: {$service.output|substr:0:1024}
             . '/><label class="empty-label" for="peer_verify"></label></div>';
         $caCertPathHtml  = '<input size="50" name="ca_cert_path" type="text" value="' . $this->getFormValue('ca_cert_path') . '" />';
 
+        // Log level
+        $logLevelHtml = '<select id="log_level" name="log_level">';
+        foreach (['error' => _('Error'), 'info' => _('Info'), 'debug' => _('Debug')] as $level => $label) {
+            $logLevelHtml .= '<option value="' . $level . '"'
+                . ($this->getFormValue('log_level') === $level ? ' selected' : '')
+                . '>' . $label . '</option>';
+        }
+        $logLevelHtml .= '</select>';
+
+        $array_form['log_level'] = ['label' => _('Log level'), 'html' => $logLevelHtml];
         $array_form['peer_verify'] = ['label' => _('SSL Verify Peer'), 'html' => $peerVerifyHtml];
         $array_form['ca_cert_path'] = ['label' => _('Certificate Authority Info'), 'html' => $caCertPathHtml];
 
@@ -1197,6 +1251,8 @@ Output: {$service.output|substr:0:1024}
             isset($this->submitted_config['peer_verify']) && $this->submitted_config['peer_verify'] == 'yes'
         ) ? $this->submitted_config['peer_verify'] : '';
         $this->save_config['simple']['ca_cert_path'] = $this->submitted_config['ca_cert_path'] ?? '';
+        $logLevel = $this->submitted_config['log_level'] ?? '';
+        $this->save_config['simple']['log_level'] = in_array($logLevel, ['info', 'debug'], true) ? $logLevel : 'error';
     }
 
     /**
@@ -1729,6 +1785,13 @@ Output: {$service.output|substr:0:1024}
                 : $extra_args['ticket_value'];
             $result['ticket_is_ok'] = 1;
             $db_storage->commit();
+
+            if (is_null($extra_args['ticket_value'])) {
+                $this->logDebug('[open-tickets][debug] ticket ID ' . $result['ticket_id'] . ' is an internal Centreon ID'
+                    . ' (mod_open_tickets table), the provider did not return any ITSM ticket ID', [
+                        'provider' => $this->provider_name,
+                    ]);
+            }
         } catch (Exception $e) {
             $db_storage->rollback();
             $result['ticket_error_message'] = $e->getMessage();
@@ -1769,7 +1832,14 @@ Output: {$service.output|substr:0:1024}
             }
         }
 
-        return $_SESSION['ot_cache_' . $this->rule_id][$key]['value'];
+        $value = $_SESSION['ot_cache_' . $this->rule_id][$key]['value'];
+        $this->logDebug('[open-tickets][debug] data read from the provider cache: '
+            . (stripos($key, 'token') === false ? json_encode($value) : '(credentials)'), [
+                'provider' => $this->provider_name,
+                'key' => $key,
+            ]);
+
+        return $value;
     }
 
     /**

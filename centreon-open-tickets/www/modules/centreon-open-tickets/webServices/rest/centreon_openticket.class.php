@@ -48,6 +48,29 @@ class CentreonOpenticket extends CentreonWebService
         parent::__construct();
     }
 
+    /**
+     * Testing a provider also requires access to the Open Tickets "Rules" page (topology 60420)
+     *
+     * @param string $action
+     * @param CentreonUser $user
+     * @param bool $isInternal
+     *
+     * @return bool
+     */
+    public function authorize($action, $user, $isInternal = false)
+    {
+        if (! parent::authorize($action, $user, $isInternal)) {
+            return false;
+        }
+
+        // method names are case insensitive in PHP, so the action name must be compared the same way
+        if (strcasecmp($action, 'postTestProvider') !== 0) {
+            return true;
+        }
+
+        return $user && $user->access->page(60420) !== CentreonACL::ACL_ACCESS_NONE;
+    }
+
     public function postTestProvider()
     {
         if (! isset($this->arguments['service'])) {
