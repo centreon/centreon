@@ -6,7 +6,7 @@ import {
   labelAddAHost,
   labelAgentConfigurationCreated,
   labelAgentConfigurationUpdated,
-  labelAgentsConfigurations,
+  labelAgents,
   labelAgentType,
   labelByPoller,
   labelCACommonName,
@@ -58,7 +58,7 @@ describe('Agent configurations', () => {
 
     cy.waitForRequest('@getEmptyAgentConfigurations');
 
-    cy.contains(labelAgentsConfigurations).should('be.visible');
+    cy.contains(labelAgents).should('be.visible');
     cy.contains(labelWelcomeToTheAgentsConfigurationPage).should('be.visible');
     cy.get('button').contains(labelAddAgentConfiguration).should('be.visible');
 
@@ -74,7 +74,7 @@ describe('Agent configurations', () => {
       );
     });
 
-    cy.contains(labelAgentsConfigurations).should('be.visible');
+    cy.contains(labelAgents).should('be.visible');
     cy.get('button').contains(labelAdd).should('be.visible');
     cy.contains(labelName).should('be.visible');
     cy.contains(labelAgentType).should('be.visible');
@@ -1070,7 +1070,7 @@ describe('Agent configurations modal', () => {
 
     cy.waitForRequest('@getAgentConfigurations');
 
-    cy.contains(labelAgentsConfigurations).should('be.visible');
+    cy.contains(labelAgents).should('be.visible');
 
     cy.get('button').contains(labelCommand).click();
 
@@ -1101,7 +1101,7 @@ describe('Agent configurations modal', () => {
 
     cy.waitForRequest('@getAgentConfigurations');
 
-    cy.contains(labelAgentsConfigurations).should('be.visible');
+    cy.contains(labelAgents).should('be.visible');
 
     cy.findAllByTestId('ExpandMoreIcon').eq(2).click();
 
@@ -1122,7 +1122,7 @@ describe('Agent configurations modal', () => {
 
     cy.waitForRequest('@getAgentConfigurations');
 
-    cy.contains(labelAgentsConfigurations).should('be.visible');
+    cy.contains(labelAgents).should('be.visible');
 
     cy.get('button').contains(labelCommand).click();
 

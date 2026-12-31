@@ -63,7 +63,7 @@ final class AddAgentConfiguration
         AddAgentConfigurationPresenterInterface $presenter,
     ): void {
         try {
-            if (! $this->user->hasTopologyRole(Contact::ROLE_CONFIGURATION_POLLERS_AGENT_CONFIGURATIONS_RW)) {
+            if (! $this->user->hasTopologyRole(Contact::ROLE_CONFIGURATION_AGENTS_RW)) {
                 $this->error(
                     "User doesn't have sufficient rights to access poller/agent configurations",
                     [

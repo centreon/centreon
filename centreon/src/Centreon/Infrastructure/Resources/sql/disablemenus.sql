@@ -26,6 +26,8 @@ UPDATE topology SET topology_show = '0' WHERE topology_parent = '650';
 -- Configuration > Pollers
 UPDATE topology SET topology_show = '0' WHERE topology_page = '609';
 UPDATE topology SET topology_show = '0' WHERE topology_parent = '609';
+-- Configuration > Agents
+UPDATE topology SET topology_show = '0' WHERE topology_page = '621';
 -- Configuration > Knownledge Base
 UPDATE topology SET topology_show = '0' WHERE topology_page = '610';
 UPDATE topology SET topology_show = '0' WHERE topology_parent = '610';

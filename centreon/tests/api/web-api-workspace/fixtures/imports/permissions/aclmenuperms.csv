@@ -64,7 +64,7 @@ ACLMENU;GRANTRW;customer_admin_menu_access;0;Configuration;Notifications;Notific
 ACLMENU;GRANTRW;customer_admin_menu_access;0;Administration;Authentication Tokens;
 ACLMENU;GRANTRW;customer_admin_menu_access;0;Administration;Authentication;
 ACLMENU;GRANTRW;customer_admin_menu_access;0;Configuration;Connectors;Additional Configurations;
-ACLMENU;GRANTRW;customer_admin_menu_access;0;Configuration;Pollers;Agent Configurations;
+ACLMENU;GRANTRW;customer_admin_menu_access;0;Configuration;Agents;
 ACLMENU;GRANTRW;customer_user_menu_access;0;Home;
 ACLMENU;GRANTRW;customer_user_menu_access;0;Home;Custom Views;
 ACLMENU;GRANTRW;customer_user_menu_access;0;Home;Custom Views;Edit View;
@@ -157,4 +157,4 @@ ACLMENU;GRANTRW;customer_editor_menu_access;0;Configuration;Commands;
 ACLMENU;GRANTRW;customer_editor_menu_access;0;Configuration;Commands;Commands;
 ACLMENU;GRANTRW;customer_editor_menu_access;0;Configuration;Commands;Connectors;
 ACLMENU;GRANTRW;customer_editor_menu_access;0;Configuration;Connectors;Additional Configurations;
-ACLMENU;GRANTRW;customer_editor_menu_access;0;Configuration;Pollers;Agent Configurations;
+ACLMENU;GRANTRW;customer_editor_menu_access;0;Configuration;Agents;

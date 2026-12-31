@@ -1132,13 +1132,13 @@ msgid "Agent configuration updated"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-#: centreon/www/install/menu_translation.php
-msgid "Agent configurations"
+msgid "Agent type"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "Agent type"
-msgstr ""
+#: centreon/www/install/menu_translation.php
+msgid "Agents"
+msgstr "Agentes"
 
 #: centreon/www/install/dashboard_widgets.php
 msgid "Aggregation frequency"

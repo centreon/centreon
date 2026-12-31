@@ -276,6 +276,55 @@ $decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMes
     LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
 };
 
+/**
+ * Same topology row, so the menu accesses to the page are kept. Its number changes: its length sets the menu level.
+ */
+$moveAgentsMenu = function () use ($pearDB, &$errorMessage, $version): void {
+    $errorMessage = 'Unable to move the Agents menu';
+    LoggerUpgrade::create()->info($version, 'Moving Configuration > Pollers > Agent configurations to Configuration > Agents');
+
+    $movedMenus = $pearDB->update(
+        <<<'SQL'
+            UPDATE topology
+            SET topology_name = 'Agents', topology_parent = 6, topology_page = 621, topology_order = 91
+            WHERE topology_page = 60905
+            SQL
+    );
+    if ($movedMenus === 0) {
+        LoggerUpgrade::create()->info($version, 'Agents menu already moved, skipping');
+
+        return;
+    }
+    LoggerUpgrade::create()->info($version, 'Agents menu moved');
+
+    $errorMessage = 'Unable to move the default pages set on the Agents menu';
+    LoggerUpgrade::create()->info($version, 'Moving the default pages set on the Agents menu');
+    $movedDefaultPages = $pearDB->update('UPDATE contact SET default_page = 621 WHERE default_page = 60905');
+    LoggerUpgrade::create()->info($version, "Default page moved for {$movedDefaultPages} contact(s)");
+
+    // Without any page left, the Pollers entry would lead to an error.
+    $errorMessage = 'Unable to remove the Pollers menu from the menu accesses that only gave its Agents page';
+    LoggerUpgrade::create()->info($version, 'Removing the Pollers menu from the menu accesses that only gave its Agents page');
+    $cleanedMenuAccesses = $pearDB->delete(
+        <<<'SQL'
+            DELETE pollers_access
+            FROM acl_topology_relations pollers_access
+            INNER JOIN topology pollers
+                ON pollers.topology_id = pollers_access.topology_topology_id AND pollers.topology_page = 609
+            INNER JOIN acl_topology_relations agents_access ON agents_access.acl_topo_id = pollers_access.acl_topo_id
+            INNER JOIN topology agents
+                ON agents.topology_id = agents_access.topology_topology_id AND agents.topology_page = 621
+            LEFT JOIN (
+                acl_topology_relations page_access
+                INNER JOIN topology page
+                    ON page.topology_id = page_access.topology_topology_id AND page.topology_parent = 609
+            ) ON page_access.acl_topo_id = pollers_access.acl_topo_id
+            WHERE page_access.acl_topo_id IS NULL
+            SQL
+    );
+    LoggerUpgrade::create()->info($version, "Pollers menu removed from {$cleanedMenuAccesses} menu access(es)");
+};
+
 try {
     LoggerUpgrade::create()->info($version, "Starting upgrade script for version {$version}");
 
@@ -300,6 +349,7 @@ try {
     $normalizeGeoCoords('meta_service', 'meta_id');
     $cleanHostSnmpVersions();
     $decodeContactPagerAndAddressHtmlEntities();
+    $moveAgentsMenu();
 
     $errorMessage = 'Unable to commit the configuration database transaction';
     $pearDB->commitTransaction();

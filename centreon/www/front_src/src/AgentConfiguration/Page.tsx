@@ -14,7 +14,7 @@ import useCountChangedFilters from './Listing/Actions/useCountChangedFilters';
 import ACListing from './Listing/Listing';
 import {
   labelAddAgentConfiguration,
-  labelAgentsConfigurations,
+  labelAgents,
   labelWelcomeDescription,
   labelWelcomeToTheAgentsConfigurationPage
 } from './translatedLabels';
@@ -78,7 +78,7 @@ const AgentConfigurationPage = (): JSX.Element => {
       <PageLayout.Header>
         <PageHeader>
           <PageHeader.Main>
-            <PageHeader.Title title={t(labelAgentsConfigurations)} />
+            <PageHeader.Title title={t(labelAgents)} />
           </PageHeader.Main>
         </PageHeader>
       </PageLayout.Header>

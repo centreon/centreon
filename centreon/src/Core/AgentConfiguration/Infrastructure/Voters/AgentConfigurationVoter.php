@@ -95,7 +95,7 @@ final class AgentConfigurationVoter extends Voter
      */
     private function checkTopologyRole(ContactInterface $user): bool
     {
-        if ($user->hasTopologyRole(Contact::ROLE_CONFIGURATION_POLLERS_AGENT_CONFIGURATIONS_RW)) {
+        if ($user->hasTopologyRole(Contact::ROLE_CONFIGURATION_AGENTS_RW)) {
             return true;
         }
 
