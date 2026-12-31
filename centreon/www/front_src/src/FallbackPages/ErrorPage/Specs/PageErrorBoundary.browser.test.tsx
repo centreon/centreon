@@ -278,11 +278,14 @@ describe('Page error boundary', () => {
     window.sessionStorage.setItem(lastAutomaticReloadKey, String(Date.now()));
     renderApplication(outdatedPagePath);
 
-    expect(
-      await screen.findByRole('region', {
-        name: labelANewVersionOfCentreonIsAvailable
-      })
-    ).toBeVisible();
+    // The page fades in.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('region', {
+          name: labelANewVersionOfCentreonIsAvailable
+        })
+      ).toBeVisible()
+    );
     expect(reload).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('region', { name: labelSomethingWentWrong })
