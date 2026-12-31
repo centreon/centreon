@@ -2,6 +2,7 @@ import Actions from './ServiceTemplates.Actions';
 import Columns from './ServiceTemplates.Columns';
 import Filters from './ServiceTemplates.Filters';
 import Listing from './ServiceTemplates.Listing';
+import MassChange from './ServiceTemplates.MassChange';
 
 describe('Service templates: ', () => {
   beforeEach(() => {
@@ -12,4 +13,5 @@ describe('Service templates: ', () => {
   Columns();
   Filters();
   Actions();
+  MassChange();
 });

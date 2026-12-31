@@ -9,14 +9,23 @@ import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ConfigurationBase from '../ConfigurationBase';
+import useMassChangeAction from '../ConfigurationBase/useMassChangeAction';
 import { type Actions, ResourceType } from '../models';
+import type { FormValues } from '../ResourceForm/models';
 import {
   filtersAtom,
   isWelcomePageDisplayedAtom,
   selectedColumnIdsAtom
 } from './atoms';
 import useColumns from './Columns/useColumns';
-import { getDefaultValues, useFormInputs, useValidationSchema } from './Form';
+import {
+  getDefaultValues,
+  getMassChangeAdapter,
+  getMassChangeDefaultValues,
+  getMassChangeWarning,
+  useFormInputs,
+  useValidationSchema
+} from './Form';
 import type { Filters } from './models';
 import {
   labelCreateServiceTemplate,
@@ -62,6 +71,44 @@ const ServiceTemplates = (): ReactElement => {
     () => getDefaultValues({ isAdditiveInheritanceEnabled, isCloudPlatform }),
     [isAdditiveInheritanceEnabled, isCloudPlatform]
   );
+  // The same form without what belongs to one template: name, alias, parent
+  // template and macros. Locked templates cannot be selected.
+  const { groups: massChangeGroups, inputs: massChangeInputs } = useFormInputs({
+    canEdit,
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform,
+    isMassChange: true
+  });
+  const { validationSchema: massChangeValidationSchema } = useValidationSchema({
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform,
+    isMassChange: true
+  });
+  const massChange = useMemo(() => {
+    const context = {
+      isAdditiveInheritanceEnabled,
+      isCloudPlatform,
+      isMassChange: true
+    };
+
+    return {
+      adapter: getMassChangeAdapter(context),
+      defaultValues: getMassChangeDefaultValues(context),
+      getConfirmationWarning: (values: FormValues): string | null =>
+        getMassChangeWarning({ t, values }),
+      groups: massChangeGroups,
+      inputs: massChangeInputs,
+      validationSchema: massChangeValidationSchema
+    };
+  }, [
+    isAdditiveInheritanceEnabled,
+    isCloudPlatform,
+    massChangeGroups,
+    massChangeInputs,
+    massChangeValidationSchema,
+    t
+  ]);
+  const massChangeAction = useMassChangeAction();
 
   const actions: Actions = useMemo(
     () => ({
@@ -70,10 +117,11 @@ const ServiceTemplates = (): ReactElement => {
       edit: canEdit,
       editable: isUnlocked,
       massive: canEdit && { delete: true, duplicate: true },
+      massiveActions: [massChangeAction],
       selectable: isUnlocked,
       viewDetails: true
     }),
-    [canEdit]
+    [canEdit, massChangeAction]
   );
 
   return (
@@ -88,7 +136,7 @@ const ServiceTemplates = (): ReactElement => {
       filtersConfiguration={filtersConfiguration}
       filtersInitialValues={filtersInitialValues}
       filtersPanelWidth="full"
-      form={{ defaultValues, groups, inputs, validationSchema }}
+      form={{ defaultValues, groups, inputs, massChange, validationSchema }}
       formVariant="panel"
       isWelcomePageDisplayedAtom={isWelcomePageDisplayedAtom}
       labels={{
