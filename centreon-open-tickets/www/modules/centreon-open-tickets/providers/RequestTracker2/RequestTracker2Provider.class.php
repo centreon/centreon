@@ -557,25 +557,25 @@ class RequestTracker2Provider extends AbstractProvider
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 
         // log the curl options
-        $this->logDebug('[open-tickets][RequestTracker][debug] API request, payload: ' . (is_null($argument) ? '' : $argument_json), $optionsToLog);
+        $this->logDebug('[open-tickets][RequestTracker2][debug] API request, payload: ' . (is_null($argument) ? '' : $argument_json), $optionsToLog);
 
         $result = curl_exec($ch);
         $decoded_result = json_decode($result, true);
         $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $optionsToLog['curlError'] = curl_error($ch);
-        $this->logInfo('[open-tickets][RequestTracker] API call', [
+        $this->logInfo('[open-tickets][RequestTracker2] API call', [
             'method' => $optionsToLog['method'],
             'url' => $optionsToLog['apiAddress'],
             'httpCode' => $optionsToLog['httpCode'],
         ]);
-        $this->logDebug('[open-tickets][RequestTracker][debug] API response: ' . $result, $optionsToLog);
+        $this->logDebug('[open-tickets][RequestTracker2][debug] API response: ' . $result, $optionsToLog);
         if (
             $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
             || empty($decoded_result)
             || ($function === 'ticket' && empty($decoded_result['id']))
         ) {
             $this->logger->error(
-                '[open-tickets][RequestTracker] unexpected API response: ' . $result . ' | payload: ' . (is_null($argument) ? '' : $argument_json),
+                '[open-tickets][RequestTracker2] unexpected API response: ' . $result . ' | payload: ' . (is_null($argument) ? '' : $argument_json),
                 $optionsToLog
             );
         }

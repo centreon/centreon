@@ -1113,7 +1113,7 @@ class GlpiRestApiProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->logDebug('[open-tickets][GLPI][debug] API request, payload: ' . ($info['postFields'] ?? ''), $optionsToLog);
+        $this->logDebug('[open-tickets][GlpiRestApi][debug] API request, payload: ' . ($info['postFields'] ?? ''), $optionsToLog);
 
         // execute curl and get status information
         $rawResult = curl_exec($curl);
@@ -1121,12 +1121,12 @@ class GlpiRestApiProvider extends AbstractProvider
         $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         $optionsToLog['httpCode'] = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         $optionsToLog['curlError'] = curl_error($curl);
-        $this->logInfo('[open-tickets][GLPI] API call', [
+        $this->logInfo('[open-tickets][GlpiRestApi] API call', [
             'method' => $info['custom_request'] ?? ($info['method'] ? 'POST' : 'GET'),
             'url' => $optionsToLog['apiAddress'],
             'httpCode' => $optionsToLog['httpCode'],
         ]);
-        $this->logDebug('[open-tickets][GLPI][debug] API response: ' . (isset($curlResult['session_token']) ? '(credentials)' : $rawResult), $optionsToLog);
+        $this->logDebug('[open-tickets][GlpiRestApi][debug] API response: ' . (isset($curlResult['session_token']) ? '(credentials)' : $rawResult), $optionsToLog);
         // an expired session is not an error, a new one is created below
         if (
             ($curlResult[0] ?? '') !== 'ERROR_SESSION_TOKEN_INVALID'
@@ -1138,7 +1138,7 @@ class GlpiRestApiProvider extends AbstractProvider
             )
         ) {
             $this->logger->error(
-                '[open-tickets][GLPI] unexpected API response: ' . $rawResult . ' | payload: ' . ($info['postFields'] ?? ''),
+                '[open-tickets][GlpiRestApi] unexpected API response: ' . $rawResult . ' | payload: ' . ($info['postFields'] ?? ''),
                 $optionsToLog
             );
         }

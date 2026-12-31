@@ -624,25 +624,25 @@ class EasyVistaRestProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->logDebug('[open-tickets][EasyvistaRest][debug] API request, payload: ' . json_encode($info['data'] ?? null), $optionsToLog);
+        $this->logDebug('[open-tickets][EasyVistaRest][debug] API request, payload: ' . json_encode($info['data'] ?? null), $optionsToLog);
 
         // execute curl and get status information
         $curlResult = curl_exec($curl);
         $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         $optionsToLog['httpCode'] = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         $optionsToLog['curlError'] = curl_error($curl);
-        $this->logInfo('[open-tickets][EasyvistaRest] API call', [
+        $this->logInfo('[open-tickets][EasyVistaRest] API call', [
             'method' => $optionsToLog['method'],
             'url' => $optionsToLog['apiAddress'],
             'httpCode' => $optionsToLog['httpCode'],
         ]);
-        $this->logDebug('[open-tickets][EasyvistaRest][debug] API response: ' . $curlResult, $optionsToLog);
+        $this->logDebug('[open-tickets][EasyVistaRest][debug] API response: ' . $curlResult, $optionsToLog);
         if (
             ($httpCode != 200 && $httpCode != 201)
             || ($info['query_endpoint'] === '/requests' && empty(json_decode($curlResult, true)['HREF']))
         ) {
             $this->logger->error(
-                '[open-tickets][EasyvistaRest] unexpected API response: ' . $curlResult . ' | payload: ' . json_encode($info['data'] ?? null),
+                '[open-tickets][EasyVistaRest] unexpected API response: ' . $curlResult . ' | payload: ' . json_encode($info['data'] ?? null),
                 $optionsToLog
             );
         }

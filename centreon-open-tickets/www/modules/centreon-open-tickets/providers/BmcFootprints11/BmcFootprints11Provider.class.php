@@ -388,23 +388,23 @@ class BmcFootprints11Provider extends AbstractProvider
         }
 
         // log the curl options
-        $this->logDebug('[open-tickets][BmcFootprints][debug] API request, payload: ' . $payloadToLog, $optionsToLog);
+        $this->logDebug('[open-tickets][BmcFootprints11][debug] API request, payload: ' . $payloadToLog, $optionsToLog);
 
         $result = curl_exec($ch);
         $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $optionsToLog['curlError'] = curl_error($ch);
-        $this->logInfo('[open-tickets][BmcFootprints] API call', [
+        $this->logInfo('[open-tickets][BmcFootprints11] API call', [
             'method' => 'POST',
             'url' => $optionsToLog['apiAddress'],
             'httpCode' => $optionsToLog['httpCode'],
         ]);
-        $this->logDebug('[open-tickets][BmcFootprints][debug] API response: ' . $result, $optionsToLog);
+        $this->logDebug('[open-tickets][BmcFootprints11][debug] API response: ' . $result, $optionsToLog);
         if (
             $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
             || ! preg_match('/<return[^>]*>.+?<\/return>/si', $result)
         ) {
             $this->logger->error(
-                '[open-tickets][BmcFootprints] unexpected API response: ' . $result . ' | payload: ' . $payloadToLog,
+                '[open-tickets][BmcFootprints11] unexpected API response: ' . $result . ' | payload: ' . $payloadToLog,
                 $optionsToLog
             );
         }
