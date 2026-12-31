@@ -38,9 +38,9 @@ The built URL is the contract, so the test reads the URL: [`endpoints.test.ts`](
 - **Listing:** [`buildListingDecoder`](../../../packages/ui/src/api/buildListingDecoder.ts) wraps the decoder of one item; the feature writes only that one. Give it the same `apiFormat` as the endpoint. Example: [`HostGroups/api/decoders.ts`](../../../www/front_src/src/Configuration/HostGroups/api/decoders.ts).
 - **A response the decoder rejects becomes an error result**, `{ isError: true, message, statusCode }`, like an HTTP error. [`customFetch`](../../../packages/ui/src/api/customFetch.ts) resolves with it and does not throw. The hooks show its message in a snackbar.
 - **Read `error` from `useFetchQuery`, not `isError`**: its `isError` comes from TanStack Query and stays `false`, because the promise resolved. `data` keeps the last valid response. `isError` from `useMutationQuery` is reliable, and `mutateAsync` resolves with the error result.
-- **A rejected answer to a write calls `onError`**, although the API applied the write.
+- **A rejected answer to a write calls the `onError` passed to the hook**, although the API applied the write. An `onError` passed to `mutateAsync` does not run: the promise resolves.
 - **A `204 No Content` skips the decoder**: `customFetch` returns `{ isError: false, message: '' }`. `useFetchQuery` then reports neither new data nor an error; `useMutationQuery` calls `onSuccess` with that object.
-- **A write answered with invalid JSON resolves to `null`**, whatever its status, and `onSuccess` runs. Do not assume that `onSuccess` receives an object.
+- **A write answered with invalid JSON, or an empty body, resolves to `null`**, whatever its status, and `onSuccess` runs. A `text/*` response is read as text and is not concerned. Do not assume that `onSuccess` receives an object.
 - **A test of the error path** mocks a response the decoder rejects, or an HTTP error, and asserts the error shown.
 
 ## Cancellation
@@ -52,6 +52,6 @@ The built URL is the contract, so the test reads the URL: [`endpoints.test.ts`](
 
 `customFetch` gives the same base URL, decoding and error result as the hooks, without their cache, snackbar and cancellation:
 
-- Check `isError` on the result: nothing is thrown and nothing is shown.
+- Check `isError` on the result: nothing is thrown and nothing is shown. Test a write for `null` first: its HTTP status is then unknown.
 - Pass a `signal` when the caller can be cancelled. [`useInheritedMacros`](../../../www/front_src/src/Configuration/ConfigurationBase/Form/Macros/useInheritedMacros.ts) shows both, inside `useQueries`.
 - For a write, set `isMutation: true` along with `method`, or the payload is not sent, and set the `Content-Type` header.
