@@ -26,8 +26,8 @@ interface RemoteErrorBoundaryProps {
   isFederatedComponent?: boolean;
 }
 
-// The error of a page reaches the boundary around the pages, which knows how to
-// recover from a new version. A component only gives up its own place.
+// The error of a page reaches the boundary around the pages. A component only
+// gives up its own place.
 const RemoteErrorBoundary = ({
   children,
   isFederatedComponent

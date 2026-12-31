@@ -18,7 +18,7 @@ const AppError = ({ error, fullPage }: Props): ReactElement | null => {
   }
 
   if (recovery === 'newVersion') {
-    return <NewVersionAvailable fullPage={fullPage} />;
+    return <NewVersionAvailable error={error} fullPage={fullPage} />;
   }
 
   return <UnexpectedError error={error} fullPage={fullPage} />;
