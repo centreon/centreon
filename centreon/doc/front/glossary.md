@@ -56,7 +56,7 @@ An exported English string of a feature's `translatedLabels.ts`, used as the onl
 
 ### Inputs hook
 
-A hook, `useFormInputs.ts` in a feature, that returns the input definitions of a `Form` from `@centreon/ui`. Its validation schema is a Yup schema returned by `useValidationSchema.ts`.
+A hook, `useFormInputs.tsx` in a feature, that returns the input definitions of a `Form` from `@centreon/ui`. Its validation schema is a Yup schema returned by `useValidationSchema.ts`.
 
 ---
 

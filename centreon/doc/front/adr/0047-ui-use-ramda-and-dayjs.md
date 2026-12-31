@@ -19,7 +19,7 @@ Use **Ramda** for functional utilities and **dayjs** for dates. **Never import l
 ## Consequences
 
 - A new dependency of the package is a dependency of every consumer and is weighed as such in review.
-- The rule is enforced in review; a `noRestrictedImports` rule in the Biome configuration is the candidate enforcement, not configured at the time of writing.
+- Biome rejects lodash and moment (`noRestrictedImports`). The ban on date-fns is not yet enforced by a tool.
 
 ## When to Amend
 

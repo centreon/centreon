@@ -6,7 +6,7 @@
 
 ## Context
 
-`www/front_src` and `packages/ui` use Ramda for functional utilities (796 files import it at the time of writing) and dayjs for dates (73 files). No file imports lodash, moment or date-fns, yet nothing says so: `lodash` is pinned in `pnpm-workspace.yaml` as a transitive dependency, so an import of it would resolve, and a developer or an assistant used to another library brings it along with the first utility they need.
+`www/front_src` and `packages/ui` use Ramda for functional utilities (796 files import it at the time of writing) and dayjs for dates (73 files). No file imports lodash, moment or date-fns. `lodash` is pinned in `pnpm-workspace.yaml` as a transitive dependency, so an import of it would resolve, and a developer or an assistant used to another library brings it along with the first utility they need.
 
 One alternative was weighed: **allow any utility library, and let the bundler deduplicate.** It lost: two libraries for one job means two idioms in review and two bundles for the user.
 
@@ -19,7 +19,7 @@ Use **Ramda** for functional utilities and **dayjs** for dates. **Never import l
 ## Consequences
 
 - The bundle carries one utility library and one date library.
-- The rule is enforced in review; a `noRestrictedImports` rule in the Biome configuration is the candidate enforcement, not configured at the time of writing.
+- Biome rejects lodash and moment (`noRestrictedImports`). The ban on date-fns is not yet enforced by a tool.
 
 ## When to Amend
 
