@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Centreon web 2.x\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: 2026-12-30 09:55+0000\n"
+"PO-Revision-Date: 2026-12-31 16:34+0000\n"
 "Last-Translator: admin <noreply@centreon.com>\n"
 "Language-Team: Spanish <https://weblate.prod.centreon.io/projects/centreon-infra-monitoring/26-10/web-messages-26-10/es/>\n"
 "Language: es_ES\n"
@@ -17,7 +17,7 @@ msgstr ""
 
 #: centreon/www/install/smarty_translate.php
 msgid " + Add a new entry"
-msgstr "+ Añadir nueva entrada"
+msgstr " + Agregar una nueva entrada"
 
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
 msgid " Required fields"
@@ -1011,7 +1011,7 @@ msgstr "Latencia adicional de control de frescura."
 
 #: centreon/www/install/front_translate.php
 msgid "Additional information"
-msgstr ""
+msgstr "Información adicional"
 
 #: centreon/www/include/configuration/configObject/contact/formContact.php
 #: centreon/www/include/configuration/configObject/host/formHost.php
@@ -1218,7 +1218,7 @@ msgstr "El alias ya existe"
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "All"
-msgstr "todos"
+msgstr "Todos"
 
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 msgid "All Comments for this service"
@@ -19104,7 +19104,7 @@ msgstr "Título"
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
 msgid "To"
-msgstr "A"
+msgstr "Al"
 
 #: centreon/www/include/configuration/configObject/contact/listContact.php
 msgid "To manually request a LDAP synchronization of a contact"
@@ -21839,7 +21839,7 @@ msgstr "<p> En el proceso de actualizar la base de datos ... No interrumpa este 
 
 #: unknown
 msgid "ACL rules"
-msgstr "Reglas de acceso"
+msgstr "Reglas ACL"
 
 #: unknown
 msgid "ALL"
