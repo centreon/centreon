@@ -1,8 +1,9 @@
 import { Typography } from '@mui/material';
 
+import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
-import { screen, waitFor } from '@testing-library/react';
-import type { LayoutItem } from 'react-grid-layout';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import type { Layout, LayoutItem } from 'react-grid-layout';
 
 import { DashboardLayout } from '.';
 
@@ -49,11 +50,14 @@ const dashboardLayout: Array<CustomLayout> = [
   }
 ];
 
-const initialize = (): void => {
+const initialize = (changeLayout?: (layout: Layout) => void): void => {
   render(
-    <DashboardLayout.Layout layout={dashboardLayout}>
+    <DashboardLayout.Layout
+      changeLayout={changeLayout}
+      layout={dashboardLayout}
+    >
       {dashboardLayout.map(({ i, content }) => (
-        <DashboardLayout.Item header={<div>header</div>} id={i} key={i}>
+        <DashboardLayout.Item canMove header={<div>header</div>} id={i} key={i}>
           {[<Typography key="content">{content}</Typography>]}
         </DashboardLayout.Item>
       ))}
@@ -61,10 +65,37 @@ const initialize = (): void => {
   );
 };
 
+const panel = (content: string): HTMLElement =>
+  screen.getByText(content).closest('.react-grid-item') as HTMLElement;
+
 const panelBox = (content: string): DOMRect =>
-  (
-    screen.getByText(content).closest('.react-grid-item') as HTMLElement
-  ).getBoundingClientRect();
+  panel(content).getBoundingClientRect();
+
+const dragBy = (element: Element, x: number, y: number): void => {
+  const { left, top } = element.getBoundingClientRect();
+
+  fireEvent.mouseDown(element, { clientX: left, clientY: top });
+  fireEvent.mouseMove(document, {
+    clientX: left + x / 2,
+    clientY: top + y / 2
+  });
+  fireEvent.mouseMove(document, { clientX: left + x, clientY: top + y });
+  fireEvent.mouseUp(document, { clientX: left + x, clientY: top + y });
+};
+
+// The grid first renders at a placeholder width, then at its measured one.
+const waitForGridWidth = (): Promise<void> =>
+  waitFor(() =>
+    expect(panelBox('Panel 1').width).toBeGreaterThan(window.innerWidth / 5)
+  );
+
+const lastItem = (
+  changeLayout: ReturnType<typeof rs.fn>,
+  id: string
+): LayoutItem | undefined =>
+  (changeLayout.mock.lastCall?.[0] as Layout | undefined)?.find(
+    ({ i }) => i === id
+  );
 
 describe('Dashboard', () => {
   beforeEach(() => {
@@ -103,5 +134,63 @@ describe('Dashboard', () => {
     expect(panel2.left).toBeGreaterThan(panel1.left);
     expect(panel2.left).toBeLessThan(panel1.right);
     expect(panel4.top).toBeGreaterThan(panel2.bottom);
+  });
+
+  it('moves a panel when its header is dragged', async () => {
+    const changeLayout = rs.fn();
+    initialize(changeLayout);
+
+    await waitForGridWidth();
+    const { left, width } = panelBox('Panel 1');
+
+    dragBy(screen.getByTestId('a_move_panel'), width * 2.5, 0);
+
+    await waitFor(() =>
+      expect(lastItem(changeLayout, 'a')?.x).toBeGreaterThan(6)
+    );
+    await waitFor(() =>
+      expect(panelBox('Panel 1').left).toBeGreaterThan(left + width)
+    );
+  });
+
+  it('resizes a panel when its corner is dragged', async () => {
+    const changeLayout = rs.fn();
+    initialize(changeLayout);
+
+    await waitForGridWidth();
+    const { height, width } = panelBox('Panel 3');
+
+    dragBy(
+      panel('Panel 3').querySelector('.react-resizable-handle-se') as Element,
+      width,
+      150
+    );
+
+    await waitFor(() => {
+      expect(lastItem(changeLayout, 'c')?.w).toBeGreaterThan(6);
+      expect(lastItem(changeLayout, 'c')?.h).toBeGreaterThan(7);
+    });
+    await waitFor(() => {
+      expect(panelBox('Panel 3').width).toBeGreaterThan(width);
+      expect(panelBox('Panel 3').height).toBeGreaterThan(height);
+    });
+  });
+
+  it('displays the content rendered from the viewport state', async () => {
+    render(
+      <DashboardLayout.Layout layout={[{ h: 4, i: 'a', w: 6, x: 0, y: 0 }]}>
+        {[
+          <DashboardLayout.Item
+            id="a"
+            key="a"
+            renderContent={({ isInViewport }) => (
+              <p>{isInViewport ? 'Visible content' : 'Hidden content'}</p>
+            )}
+          />
+        ]}
+      </DashboardLayout.Layout>
+    );
+
+    expect(await screen.findByText('Visible content')).toBeVisible();
   });
 });
