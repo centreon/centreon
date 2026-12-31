@@ -110,8 +110,7 @@ Rules specific to the published package; the rest of this file applies too.
   never imports a file path. Enforced in review only.
 - Tests: run from `packages/ui`, with the same commands. The chart specs (`packages/ui/src/Graph/` except
   `Chart` and `BarChart`, `packages/ui/src/components/Zoom`) stay on Cypress ([ADR-0029](../../doc/front/adr/0029-ui-write-new-component-tests-with-rstest.md)).
-- A published component stays overridable by its consumer's utilities: no `!`
-  ([styling guide](../../doc/front/guide/styling.md#published-components)).
+- What a published component keeps overridable: [styling guide](../../doc/front/guide/styling.md#published-components).
 - A component that fetches takes its endpoint as a prop, and its decoder when the consumer owns the response
   shape ([ADR-0016](../../doc/front/adr/0016-ui-fetch-through-use-fetch-query-and-use-mutation-query.md), [ADR-0018](../../doc/front/adr/0018-ui-decode-every-api-response-with-a-json-decoder.md)).
 - A message id is public API ([translation guide](../../doc/front/guide/translation.md#labels-of-packagesui)).
