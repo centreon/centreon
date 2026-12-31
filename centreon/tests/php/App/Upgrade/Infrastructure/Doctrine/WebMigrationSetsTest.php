@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Doctrine;
 
+use App\Upgrade\Domain\Exception\MigrationFailedException;
 use App\Upgrade\Domain\Model\MigrationOutcome;
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Model\WebMigrationSetEnum;
@@ -31,6 +32,7 @@ use App\Upgrade\Infrastructure\Doctrine\MigrationRunner;
 use App\Upgrade\Infrastructure\Doctrine\MigrationSetRegistry;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Filesystem\Filesystem;
@@ -132,6 +134,30 @@ final class WebMigrationSetsTest extends TestCase
         $runner->rollback($set, 'first', $runner->planRollback($set, 'first'));
         self::assertFalse($this->realtime->createSchemaManager()->tablesExist(['fx_module_realtime']));
         self::assertSame([], $runner->status($set)->executed);
+    }
+
+    public function testAFailingModuleMigrationRollsBackItsWritesToTheRealtimeDatabase(): void
+    {
+        $runner = new MigrationRunner(
+            new MigrationSetRegistry('/nonexistent', __DIR__ . '/Fixtures/modules', new NullLogger()),
+            new MigrationFactoryProvider(
+                new NamedConnectionRegistry(['default' => $this->configuration, 'realtime' => $this->realtime]),
+                new NullLogger(),
+                '26.12.0',
+            ),
+        );
+        $set = MigrationSet::module('realtime-failure');
+
+        try {
+            $runner->migrate($set);
+            self::fail('Expected the duplicate key to fail the migration');
+        } catch (MigrationFailedException $exception) {
+            self::assertSame(\RealtimeFailure\Migrations\Version20260101000002::class, $exception->version);
+            self::assertInstanceOf(UniqueConstraintViolationException::class, $exception->getPrevious());
+        }
+
+        self::assertSame([], $this->realtime->fetchFirstColumn('SELECT id FROM fx_module_realtime_failure'));
+        self::assertSame([\RealtimeFailure\Migrations\Version20260101000002::class], $runner->status($set)->pending);
     }
 
     public function testEmptyMigrationDirectoriesAsShippedRunNothing(): void

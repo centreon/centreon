@@ -36,7 +36,7 @@ final class RealtimeDatabaseMigrationFactoryTest extends TestCase
         require_once __DIR__ . '/Fixtures/modules/realtime-tables/migrations/Version20260101000001.php';
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
 
-        $migration = (new RealtimeDatabaseMigrationFactory($connection, new NullLogger(), 'centreon_storage'))
+        $migration = (new RealtimeDatabaseMigrationFactory($connection, new NullLogger(), static fn (): string => 'centreon_storage'))
             ->createVersion(\RealtimeTables\Migrations\Version20260101000001::class);
         $migration->up(new Schema());
 
@@ -44,6 +44,23 @@ final class RealtimeDatabaseMigrationFactoryTest extends TestCase
             ['CREATE TABLE IF NOT EXISTS "centreon_storage"."fx_module_realtime" (id INT PRIMARY KEY)'],
             array_map(static fn ($query): string => $query->getStatement(), $migration->getSql()),
         );
+    }
+
+    public function testResolvesTheRealtimeDatabaseOnlyWhenAMigrationReachesItsTables(): void
+    {
+        require_once __DIR__ . '/Fixtures/modules/realtime-tables/migrations/Version20260101000001.php';
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+
+        $migration = (new RealtimeDatabaseMigrationFactory(
+            $connection,
+            new NullLogger(),
+            static fn (): never => throw new \LogicException('The "realtime" connection names no database.'),
+        ))->createVersion(\RealtimeTables\Migrations\Version20260101000001::class);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The "realtime" connection names no database.');
+
+        $migration->up(new Schema());
     }
 
     public function testRefusesAMigrationWithoutABaseClassOfTheEngine(): void
@@ -54,7 +71,7 @@ final class RealtimeDatabaseMigrationFactoryTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('must extend DdlMigration or DmlMigration');
 
-        (new RealtimeDatabaseMigrationFactory($connection, new NullLogger(), 'centreon_storage'))
+        (new RealtimeDatabaseMigrationFactory($connection, new NullLogger(), static fn (): string => 'centreon_storage'))
             ->createVersion(\NoBaseClass\Migrations\Version20260101000001::class);
     }
 }

@@ -28,12 +28,15 @@ namespace App\Upgrade\Infrastructure\Migration;
  */
 trait RealtimeDatabaseTrait
 {
-    private ?string $realtimeDatabase = null;
+    /** @var (\Closure(): string)|null */
+    private ?\Closure $realtimeDatabase = null;
 
     /**
      * @internal set by the engine when it instantiates the migration
+     *
+     * @param \Closure(): string $database called only by a migration that reaches the real-time database
      */
-    final public function setRealtimeDatabase(string $database): void
+    final public function setRealtimeDatabase(\Closure $database): void
     {
         $this->realtimeDatabase = $database;
     }
@@ -45,7 +48,9 @@ trait RealtimeDatabaseTrait
      */
     final protected function realtimeDatabase(): string
     {
-        return $this->realtimeDatabase ?? throw new \LogicException(sprintf('The migration "%s" was not given the real-time database: only the migration engine runs it.', static::class));
+        $database = $this->realtimeDatabase ?? throw new \LogicException(sprintf('The migration "%s" was not given the real-time database: only the migration engine runs it.', static::class));
+
+        return $database();
     }
 
     /**
