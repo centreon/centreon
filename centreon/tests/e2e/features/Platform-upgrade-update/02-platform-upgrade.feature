@@ -31,6 +31,7 @@ Feature: Upgrade platform from major version A to major version B
     And the platform version should stay at the one of the legacy scripts
     And the failing migration should leave no trace in the database
 
-    When the failing migration is removed
+    When the failing migration is fixed
     And administrator resumes the update procedure
-    Then every database migration should be executed
+    Then the fixed migration should be executed
+    And every database migration should be executed
