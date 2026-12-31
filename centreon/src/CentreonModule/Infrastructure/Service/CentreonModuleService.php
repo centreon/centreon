@@ -195,6 +195,13 @@ class CentreonModuleService
             }
         }
 
+        foreach (array_keys($failures) as $id) {
+            if ($this->isUpToDate((string) $id, $type)) {
+                // Updated meanwhile as the dependency of a later module.
+                unset($failures[$id]);
+            }
+        }
+
         if ($failures !== []) {
             throw new UpdatesFailedException($failures);
         }
@@ -337,5 +344,16 @@ class CentreonModuleService
         });
 
         return $list;
+    }
+
+    private function isUpToDate(string $id, string $type): bool
+    {
+        try {
+            $current = $this->getDetail($id, $type);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return $current !== null && $current->getConfigurationError() === null && ! self::isOutdated($current);
     }
 }
