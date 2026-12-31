@@ -826,6 +826,12 @@ When('administrator runs the update procedure', () => {
     });
 
     cy.get('.btc.bt_success').should('be.visible').click();
+
+    // Gorgone caches the poller list for 60s and could not read it from the old schema.
+    cy.execInContainer({
+      command: 'systemctl restart gorgoned',
+      name: 'web'
+    });
   });
 });
 
