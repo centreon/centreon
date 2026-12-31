@@ -45,10 +45,12 @@ The `translation-build` job of [`web.yml`](../../../../.github/workflows/web.yml
 2. `msgfmt`, without `-c`, compiles each file: a syntax error or a duplicate id fails the job.
 3. [`check-french-translations.sh`](../../../../.github/scripts/translation/check-french-translations.sh) fails on any empty or fuzzy entry in the French files. A label extracted from the code but absent from the French file therefore fails too. A pull request that targets another feature branch skips this step.
 
+A string split with `+` on one line is extracted with a wrong id, `Hello ' + 'world`, which step 3 then reports.
+
 CI does not check:
 
 - **the five other locales**: a missing id or an empty `msgstr` passes;
-- **a label the extraction does not read**: a function, a string split with `+`, an `as const`, a name that does not start with `label`. Absent from the French file, it ships untranslated with a green job;
+- **a label the extraction does not read**: a function, a string split over several lines, an `as const`, a name that does not start with `label`. Absent from the French file, it ships untranslated with a green job;
 - **the header and format checks** of `msgfmt -c`.
 
 The synchronized files reach the repository in two ways:
