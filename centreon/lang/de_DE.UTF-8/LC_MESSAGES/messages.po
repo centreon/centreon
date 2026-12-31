@@ -2851,6 +2851,10 @@ msgid "Close"
 msgstr "Schließen"
 
 #: centreon/www/install/front_translate.php
+msgid "Close panel"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Close a ticket"
 msgstr ""
 
@@ -10346,6 +10350,10 @@ msgstr "Mailer-Pfad"
 msgid "Main"
 msgstr "Haupt"
 
+#: centreon/www/install/front_translate.php
+msgid "Main navigation"
+msgstr ""
+
 #: centreon/www/include/options/accessLists/menusACL/formMenusAccess.php
 msgid "Main Menu"
 msgstr "Hauptmenü"
@@ -10765,10 +10773,6 @@ msgstr "Min"
 
 #: centreon/www/install/front_translate.php
 msgid "Min value"
-msgstr ""
-
-#: centreon/www/install/front_translate.php
-msgid "Mini Centreon Logo"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -12356,6 +12360,10 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "Open"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Open panel"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
