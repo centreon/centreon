@@ -265,7 +265,11 @@ const installDatabase = (): void => {
         'dnf install -y --setopt=install_weak_deps=False mysql-community-server'
       ];
     } else if (isAlma()) {
-      command = ['dnf install -y mysql-server mysql'];
+      command = [
+        'dnf install -y mysql-server mysql',
+        // The container lacks CAP_SYS_NICE, so mysqld cannot run with this file capability.
+        '[ -z "$(getcap /usr/libexec/mysqld)" ] || setcap -r /usr/libexec/mysqld'
+      ];
     } else {
       command = [
         'curl -fsSLO https://dev.mysql.com/get/mysql-apt-config_0.8.34-1_all.deb',
