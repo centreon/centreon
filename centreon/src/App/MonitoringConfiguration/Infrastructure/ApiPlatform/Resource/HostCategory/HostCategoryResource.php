@@ -27,6 +27,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
@@ -38,6 +39,7 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\Cr
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\GetHostCategoryProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\ListHostCategoriesChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\ListHostCategoriesProvider;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\PatchHostCategoryProcessor;
 
 #[ApiResource(
     shortName: 'HostCategory',
@@ -158,6 +160,34 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\Li
             ),
             security: 'is_granted("' . HostCategoryPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to create host categories',
+        ),
+        new Patch(
+            uriTemplate: '/configuration/host_categories/{id}',
+            requirements: ['id' => '[1-9]\d*'],
+            status: 204,
+            // Write-only: the handler loads the category itself and answers 404 when it is missing or out of scope.
+            read: false,
+            input: PatchHostCategoryInput::class,
+            output: false,
+            processor: PatchHostCategoryProcessor::class,
+            openapi: new Model\Operation(
+                summary: 'Update, enable or disable a host category',
+                description: 'A key left out leaves its value untouched; `comment` sent as null is unset. '
+                    . '`{"activated": true}` or `{"activated": false}` alone enables or disables the category. The hosts '
+                    . 'and the host templates each have three keys, of which only one can be sent: the list is replaced, '
+                    . 'added to ("_to_add") or removed from ("_to_remove"); the hosts the user cannot see stay linked.',
+                responses: [
+                    204 => new Model\Response('Host category updated (or left as it was when nothing changed)'),
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to update host categories'),
+                    404 => new Model\Response('Host category not found'),
+                    409 => new Model\Response('Another host category or severity already uses this name'),
+                    415 => new Model\Response('The body is not sent as application/merge-patch+json'),
+                    422 => new Model\Response('Invalid value, two keys of one relation, or a host or host template that does not exist or cannot be used'),
+                ],
+            ),
+            security: 'is_granted("' . HostCategoryPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to update host categories',
         ),
     ],
 )]
