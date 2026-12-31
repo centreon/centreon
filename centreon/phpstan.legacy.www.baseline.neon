@@ -1,12 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Class centreonGraphPoller referenced with incorrect case\: CentreonGraphPoller\.$#'
-			identifier: class.nameCase
-			count: 1
-			path: www/api/class/centreon_metric.class.php
-
-		-
 			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
 			identifier: errorSuppression.forbidden
 			count: 1

@@ -2290,10 +2290,6 @@ msgstr "Cannot get timezone information"
 msgid "Cannot load module"
 msgstr "Cannot load module"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Cannot open statistics file"
-msgstr "Cannot open statistics file"
-
 #: centreon/src/Centreon/Domain/PlatformTopology/Exception/PlatformTopologyException.php
 #, php-format
 msgid "Cannot register the '%s' platform : '%s'@'%s' behind a '%s' platform"
@@ -2963,8 +2959,6 @@ msgstr "Commands"
 msgid "Commands are used by the monitoring engine to run plugins to perform actions. While most commands come ready-to-use via Monitoring Connectors, you can also create custom commands for specific needs."
 msgstr ""
 
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 msgid "Commands in buffer"
 msgstr "Commands in buffer"
 
@@ -5948,10 +5942,6 @@ msgstr "Error during update. See logs for more detail or contact your administra
 msgid "Error from Central's register API"
 msgstr "Error from Central's register API"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Error in getting stats filename"
-msgstr "Error in getting stats filename"
-
 #: centreon/www/include/configuration/configObject/timeperiod/formTimeperiod.php
 msgid "Error in hour definition"
 msgstr "Error in hour definition"
@@ -6926,7 +6916,6 @@ msgstr "Event broker information"
 msgid "Event handler"
 msgstr "Event handler"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Event processing speed"
 msgstr "Event processing speed"
 
@@ -8288,11 +8277,6 @@ msgstr "Host Category Filter"
 msgid "Host Check Execution Option"
 msgstr "Host Check Execution Option"
 
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
-msgid "Host Check Execution Time"
-msgstr "Host Check Execution Time"
-
 #: centreon/www/include/configuration/configNagios/formNagios.php
 msgid "Host Check Options"
 msgstr "Host Check Options"
@@ -8473,8 +8457,6 @@ msgstr "Host category (%s) not found"
 msgid "Host category name already exists"
 msgstr "Host category name already exists"
 
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 msgid "Host check latency"
 msgstr "Host check latency"
 
@@ -8642,8 +8624,6 @@ msgstr "Host severity name already exists"
 msgid "Host state"
 msgstr "Host state"
 
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 msgid "Host status"
 msgstr "Host status"
 
@@ -8870,11 +8850,6 @@ msgstr "Hosts : Set Downtime"
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 msgid "Hosts Actions Access"
 msgstr "Hosts Actions Access"
-
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
-msgid "Hosts Actively Checked"
-msgstr "Hosts Actively Checked"
 
 #: centreon/www/include/configuration/configObject/escalation/formEscalation.php
 msgid "Hosts Escalation Options"
@@ -9220,13 +9195,8 @@ msgstr "Informations"
 msgid "Inherit only contacts/contacts group from host"
 msgstr "Inherit only contacts/contacts group from host"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Input"
 msgstr "Input"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Input accepted events type"
-msgstr "Input accepted events type"
 
 #: centreon/www/include/Administration/parameters/centstorage/form.php
 msgid "Input treatment options"
@@ -9651,7 +9621,6 @@ msgstr "Last 28 days"
 msgid "Last 3 days"
 msgstr "Last 3 days"
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/graphs/graph-split.php
@@ -9688,7 +9657,6 @@ msgstr "Last 30 days"
 msgid "Last 31 days"
 msgstr "Last 31 days"
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/graphs/graph-split.php
@@ -9716,7 +9684,6 @@ msgstr "Last 5 days"
 msgid "Last 6 hours"
 msgstr "Last 6 hours"
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/graphs/graph-split.php
@@ -9812,11 +9779,9 @@ msgstr "Last check"
 msgid "Last check with OK status"
 msgstr "Last check with OK status"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Last connection attempt"
 msgstr "Last connection attempt"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Last connection success"
 msgstr "Last connection success"
 
@@ -9824,7 +9789,6 @@ msgstr "Last connection success"
 msgid "Last day"
 msgstr "Last day"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Last event at"
 msgstr "Last event at"
 
@@ -9832,7 +9796,6 @@ msgstr "Last event at"
 msgid "Last hour"
 msgstr "Last hour"
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/install/front_translate.php
 msgid "Last month"
 msgstr "Last month"
@@ -9868,18 +9831,15 @@ msgstr "Last status change"
 msgid "Last time in "
 msgstr "Last time in "
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 #: centreon/www/install/front_translate.php
 msgid "Last update"
 msgstr "Last update"
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
 msgid "Last week"
 msgstr "Last week"
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/include/eventLogs/viewLog.php
 #: centreon/www/include/views/graphTemplates/formGraphTemplate.php
 #: centreon/www/include/views/graphs/graph-split.php
@@ -10633,7 +10593,6 @@ msgstr "Media already exists"
 msgid "Member of Host Groups"
 msgstr "Member of Host Groups"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Memory file"
 msgstr "Memory file"
 
@@ -11174,7 +11133,6 @@ msgstr "Module \"%s\" is missing"
 msgid "Module name"
 msgstr "Module name"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Modules"
 msgstr "Modules"
 
@@ -11822,10 +11780,6 @@ msgstr "No service found"
 msgid "No session token provided"
 msgstr "No session token provided"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "No statistics file defined for this poller"
-msgstr "No statistics file defined for this poller"
-
 #: centreon/src/Core/Dashboard/Application/Exception/DashboardException.php
 #, php-format
 msgid "No sufficient access rights to contact group [%s] to give role [%s]"
@@ -12368,7 +12322,6 @@ msgstr ""
 msgid "One peer retention"
 msgstr "One peer retention"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "One peer retention mode"
 msgstr "One peer retention mode"
 
@@ -12539,7 +12492,6 @@ msgstr "Ouput"
 msgid "Outdated"
 msgstr "Outdated"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 #: centreon/www/include/Administration/parameters/general/form.php
 #: centreon/www/include/configuration/configObject/command/minHelpCommand.php
 #: centreon/www/include/eventLogs/viewLog.php
@@ -12561,10 +12513,6 @@ msgstr "Output Message"
 #: centreon/www/include/configuration/configObject/traps/formTraps.php
 msgid "Output Transform"
 msgstr "Output Transform"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Output accepted events type"
-msgstr "Output accepted events type"
 
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 msgid "Output format string (printf-style)"
@@ -12827,7 +12775,6 @@ msgstr "Pattern match login (regex)"
 msgid "Pattern replace login (regex)"
 msgstr "Pattern replace login (regex)"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Peers"
 msgstr "Peers"
 
@@ -12902,7 +12849,6 @@ msgstr "Performance data"
 msgid "Performances"
 msgstr "Performances"
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/include/monitoring/recurrentDowntime/formDowntime.php
 #: centreon/www/install/front_translate.php
 #: centreon/www/install/smarty_translate.php
@@ -13097,9 +13043,7 @@ msgstr "Plugin Help"
 msgid "Plugins Directory"
 msgstr "Plugins Directory"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 #: centreon/www/include/Administration/configChangelog/viewLogs.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/include/configuration/configGenerateTraps/formGenerateTraps.php
 #: centreon/www/include/configuration/configKnowledge/search.php
 #: centreon/www/include/configuration/configObject/host/listHost.php
@@ -13443,17 +13387,11 @@ msgstr ""
 msgid "PullWSS"
 msgstr ""
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Queue file"
 msgstr "Queue file"
 
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 msgid "Queued events"
 msgstr "Queued events"
-
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
-msgid "Queued file enabled"
-msgstr "Queued file enabled"
 
 #: centreon/www/include/views/virtualMetrics/formVirtualMetrics.php
 msgid "RPN (Reverse Polish Notation) Function"
@@ -15050,11 +14988,6 @@ msgstr "Service Category Filter"
 msgid "Service Check Execution Option"
 msgstr "Service Check Execution Option"
 
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
-msgid "Service Check Execution Time"
-msgstr "Service Check Execution Time"
-
 #: centreon/www/include/configuration/configNagios/formNagios.php
 #: centreon/www/install/smarty_translate.php
 msgid "Service Check Options"
@@ -15198,8 +15131,6 @@ msgstr "Service category"
 msgid "Service category name already exists"
 msgstr "Service category name already exists"
 
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 msgid "Service check latency"
 msgstr "Service check latency"
 
@@ -15298,8 +15229,6 @@ msgstr "Service severity name already exists"
 msgid "Service state"
 msgstr "Service state"
 
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 msgid "Service status"
 msgstr "Service status"
 
@@ -15457,11 +15386,6 @@ msgstr "Services : Set Downtime"
 #: centreon/www/include/options/accessLists/actionsACL/formActionsAccess.php
 msgid "Services Actions Access"
 msgstr "Services Actions Access"
-
-#: centreon/www/class/centreonGraphPoller.class.php
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
-msgid "Services Actively Checked"
-msgstr "Services Actively Checked"
 
 #: centreon/www/include/monitoring/comments/listComment.php
 msgid "Services Comments"
@@ -16052,7 +15976,6 @@ msgid "Started"
 msgstr "Started"
 
 #: centreon/src/Core/Resources/Infrastructure/API/ExportResources/ExportResourcesPresenterCsv.php
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 #: centreon/www/include/reporting/dashboard/initReport.php
 #: centreon/www/install/front_translate.php
 msgid "State"
@@ -16095,7 +16018,6 @@ msgid "Statistics"
 msgstr "Statistics"
 
 #: centreon/src/Core/Resources/Infrastructure/API/ExportResources/ExportResourcesPresenterCsv.php
-#: centreon/www/include/Administration/brokerPerformance/brokerPerformance.php
 #: centreon/www/include/Administration/parameters/general/form.php
 #: centreon/www/include/Administration/parameters/ldap/list.php
 #: centreon/www/include/configuration/configCentreonBroker/formCentreonBroker.php
@@ -17542,7 +17464,6 @@ msgstr "To pick up a row, press space or enter. Use the arrow keys to move it, t
 msgid "To use additional Remote Servers a Master Remote Server must be selected."
 msgstr "To use additional Remote Servers a Master Remote Server must be selected."
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/install/front_translate.php
 msgid "Today"
 msgstr "Today"
@@ -18949,7 +18870,6 @@ msgstr "Y/m/d H:i:s"
 msgid "Yes"
 msgstr "Yes"
 
-#: centreon/www/include/Administration/corePerformance/nagiosStats.php
 #: centreon/www/include/reporting/dashboard/common-Func.php
 #: centreon/www/install/dashboard_widgets.php
 #: centreon/www/install/front_translate.php
@@ -20492,6 +20412,425 @@ msgstr ""
 #: unknown
 msgid "Service template updated"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "All event types"
+msgstr "All event types"
+
+#: centreon/www/install/front_translate.php
+msgid "Blocked"
+msgstr "Blocked"
+
+#: centreon/www/install/front_translate.php
+msgid "Brokers that answer"
+msgstr "Brokers that answer"
+
+#: centreon/www/install/front_translate.php
+msgid "Connected"
+msgstr "Connected"
+
+#: centreon/www/install/front_translate.php
+msgid "Connecting"
+msgstr "Connecting"
+
+#: centreon/www/install/front_translate.php
+msgid "Connection"
+msgstr "Connection"
+
+#: centreon/www/install/front_translate.php
+msgid "Connections that are not established"
+msgstr "Connections that are not established"
+
+#: centreon/www/install/front_translate.php
+msgid "Disconnected"
+msgstr "Disconnected"
+
+#: centreon/www/install/front_translate.php
+msgid "Events in queue"
+msgstr "Events in queue"
+
+#: centreon/www/install/front_translate.php
+msgid "Events per second"
+msgstr "Events per second"
+
+#: centreon/www/install/front_translate.php
+msgid "Failover"
+msgstr "Failover"
+
+#: centreon/www/install/front_translate.php
+msgid "Health and activity of the brokers of a poller"
+msgstr "Health and activity of the brokers of a poller"
+
+#: centreon/www/install/front_translate.php
+msgid "Hide the details of {{name}}"
+msgstr "Hide the details of {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Last event"
+msgstr "Last event"
+
+#: centreon/www/install/front_translate.php
+msgid "Listening"
+msgstr "Listening"
+
+#: centreon/www/install/front_translate.php
+msgid "No broker of this poller is set to publish its statistics."
+msgstr "No broker of this poller is set to publish its statistics."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was received from this poller yet. Its statistics are brought back every five minutes."
+msgstr "Nothing was received from this poller yet. Its statistics are brought back every five minutes."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was received from this poller."
+msgstr "Nothing was received from this poller."
+
+#: centreon/www/install/front_translate.php
+msgid "Read filters"
+msgstr "Read filters"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the details of {{name}}"
+msgstr "Show the details of {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Sleeping"
+msgstr "Sleeping"
+
+#: centreon/www/install/front_translate.php
+msgid "The pollers could not be loaded."
+msgstr "The pollers could not be loaded."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the brokers could not be loaded."
+msgstr "The statistics of the brokers could not be loaded."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the pollers are not updated: their collection is disabled in Administration > Parameters > Gorgone."
+msgstr "The statistics of the pollers are not updated: their collection is disabled in Administration > Parameters > Gorgone."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of this broker cannot be read."
+msgstr "The statistics of this broker cannot be read."
+
+#: centreon/www/install/front_translate.php
+msgid "This broker does not publish its statistics. Check that it is running."
+msgstr "This broker does not publish its statistics. Check that it is running."
+
+#: centreon/www/install/front_translate.php
+msgid "This broker has no connection."
+msgstr "This broker has no connection."
+
+#: centreon/www/install/front_translate.php
+msgid "This poller does not exist, is disabled, or is out of your access rights."
+msgstr "This poller does not exist, is disabled, or is out of your access rights."
+
+#: centreon/www/install/front_translate.php
+msgid "Unacknowledged events"
+msgstr "Unacknowledged events"
+
+#: centreon/www/install/front_translate.php
+msgid "Updated on {{date}}"
+msgstr "Updated on {{date}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Version {{version}}"
+msgstr "Version {{version}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Write filters"
+msgstr "Write filters"
+
+#: centreon/www/install/front_translate.php
+msgid "You have access to no active poller."
+msgstr "You have access to no active poller."
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} out of {{total}}"
+msgstr "{{value}} out of {{total}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{name}} (not loaded)"
+msgstr "{{name}} (not loaded)"
+
+#: centreon/www/install/front_translate.php
+msgid "These statistics are old: this broker is stopped, or its poller cannot be reached."
+msgstr "These statistics are old: this broker is stopped, or its poller cannot be reached."
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics could not be refreshed: these are the last ones received."
+msgstr "The statistics could not be refreshed: these are the last ones received."
+
+#: centreon/www/install/front_translate.php
+msgid "Input flow"
+msgstr "Input flow"
+
+#: centreon/www/install/front_translate.php
+msgid "Output flow"
+msgstr "Output flow"
+
+#: centreon/www/install/front_translate.php
+msgid "Average host check latency"
+msgstr "Average host check latency"
+
+#: centreon/www/install/front_translate.php
+msgid "Average service check latency"
+msgstr "Average service check latency"
+
+#: centreon/www/install/front_translate.php
+msgid "Host check execution time"
+msgstr "Host check execution time"
+
+#: centreon/www/install/front_translate.php
+msgid "Host statuses"
+msgstr "Host statuses"
+
+#: centreon/www/install/front_translate.php
+msgid "Hosts actively checked"
+msgstr "Hosts actively checked"
+
+#: centreon/www/install/front_translate.php
+msgid "Hosts checked in the last 5 minutes"
+msgstr "Hosts checked in the last 5 minutes"
+
+#: centreon/www/install/front_translate.php
+msgid "In use"
+msgstr "In use"
+
+#: centreon/www/install/front_translate.php
+msgid "Last 15 minutes"
+msgstr "Last 15 minutes"
+
+#: centreon/www/install/front_translate.php
+msgid "Last 5 minutes"
+msgstr "Last 5 minutes"
+
+#: centreon/www/install/front_translate.php
+msgid "Last minute"
+msgstr "Last minute"
+
+#: centreon/www/install/front_translate.php
+msgid "Max used"
+msgstr "Max used"
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was measured for this poller yet. Its engine is measured every five minutes."
+msgstr "Nothing was measured for this poller yet. Its engine is measured every five minutes."
+
+#: centreon/www/install/front_translate.php
+msgid "Service check execution time"
+msgstr "Service check execution time"
+
+#: centreon/www/install/front_translate.php
+msgid "Service statuses"
+msgstr "Service statuses"
+
+#: centreon/www/install/front_translate.php
+msgid "Services actively checked"
+msgstr "Services actively checked"
+
+#: centreon/www/install/front_translate.php
+msgid "Services checked in the last 5 minutes"
+msgstr "Services checked in the last 5 minutes"
+
+#: centreon/www/install/front_translate.php
+msgid "Speed and activity of the checks run by a poller"
+msgstr "Speed and activity of the checks run by a poller"
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of the engine could not be loaded."
+msgstr "The statistics of the engine could not be loaded."
+
+#: centreon/www/install/front_translate.php
+msgid "Total available"
+msgstr "Total available"
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} s"
+msgstr "{{value}} s"
+
+msgid "These statistics are old."
+msgstr "These statistics are old."
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing was measured over this period."
+msgstr "Nothing was measured over this period."
+
+#: centreon/www/install/front_translate.php
+msgid "The period must start after the year 2000 and last five years at most."
+msgstr "The period must start after the year 2000 and last five years at most."
+
+#: centreon/www/install/front_translate.php
+msgid "Broker activity"
+msgstr "Broker activity"
+
+#: centreon/www/install/front_translate.php
+msgid "Data flow"
+msgstr "Data flow"
+
+#: centreon/www/install/front_translate.php
+msgid "Encrypted"
+msgstr "Encrypted"
+
+#: centreon/www/install/front_translate.php
+msgid "Engine activity"
+msgstr "Engine activity"
+
+#: centreon/www/install/front_translate.php
+msgid "Graph files"
+msgstr "Graph files"
+
+#: centreon/www/install/front_translate.php
+msgid "Health of the pollers, and where their data goes"
+msgstr "Health of the pollers, and where their data goes"
+
+#: centreon/www/install/front_translate.php
+msgid "Highest average service check latency"
+msgstr "Highest average service check latency"
+
+#: centreon/www/install/front_translate.php
+msgid "Last sign of life"
+msgstr "Last sign of life"
+
+#: centreon/www/install/front_translate.php
+msgid "No broker of these pollers sends data anywhere."
+msgstr "No broker of these pollers sends data anywhere."
+
+#: centreon/www/install/front_translate.php
+msgid "Not established"
+msgstr "Not established"
+
+#: centreon/www/install/front_translate.php
+msgid "Other destination"
+msgstr "Other destination"
+
+#: centreon/www/install/front_translate.php
+msgid "Other server"
+msgstr "Other server"
+
+#: centreon/www/install/front_translate.php
+msgid "Poller Performance"
+msgstr "Poller Performance"
+
+#: centreon/www/install/front_translate.php
+msgid "Running"
+msgstr "Running"
+
+#: centreon/www/install/front_translate.php
+msgid "Running pollers"
+msgstr "Running pollers"
+
+#: centreon/www/install/front_translate.php
+msgid "Script"
+msgstr "Script"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the performance of {{name}}"
+msgstr "Show the performance of {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Started on {{date}}"
+msgstr "Started on {{date}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Stopped"
+msgstr "Stopped"
+
+#: centreon/www/install/front_translate.php
+msgid "Stream connector"
+msgstr "Stream connector"
+
+#: centreon/www/install/front_translate.php
+msgid "The performance of the pollers could not be loaded."
+msgstr "The performance of the pollers could not be loaded."
+
+#: centreon/www/install/front_translate.php
+msgid "This server"
+msgstr "This server"
+
+#: centreon/www/install/front_translate.php
+msgid "Where the monitoring data goes, from left to right, according to the configuration of the brokers"
+msgstr "Where the monitoring data goes, from left to right, according to the configuration of the brokers"
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} events/s"
+msgstr "{{value}} events/s"
+
+#: centreon/www/install/front_translate.php
+msgid "{{value}} in queue"
+msgstr "{{value}} in queue"
+
+#: centreon/www/install/front_translate.php
+msgid "Destination"
+msgstr "Destination"
+
+#: centreon/www/install/front_translate.php
+msgid "Source"
+msgstr "Source"
+
+#: centreon/www/install/front_translate.php
+msgid "The statistics of this broker are turned off in its configuration."
+msgstr "The statistics of this broker are turned off in its configuration."
+
+#: centreon/www/install/front_translate.php
+msgid "Direction"
+msgstr "Direction"
+
+#: centreon/www/install/front_translate.php
+msgid "Exchanges with the other pollers"
+msgstr "Exchanges with the other pollers"
+
+#: centreon/www/install/front_translate.php
+msgid "Open the full view"
+msgstr "Open the full view"
+
+#: centreon/www/install/front_translate.php
+msgid "Receives from"
+msgstr "Receives from"
+
+#: centreon/www/install/front_translate.php
+msgid "See also"
+msgstr "See also"
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to"
+msgstr "Sends to"
+
+#: centreon/www/install/front_translate.php
+msgid "No poller matches your search."
+msgstr "No poller matches your search."
+
+#: centreon/www/install/front_translate.php
+msgid "No problem"
+msgstr "No problem"
+
+#: centreon/www/install/front_translate.php
+msgid "Pollers that send to {{name}}"
+msgstr "Pollers that send to {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Search by poller or remote server"
+msgstr "Search by poller or remote server"
+
+#: centreon/www/install/front_translate.php
+msgid "Sends to {{name}}"
+msgstr "Sends to {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Show the list: {{name}}"
+msgstr "Show the list: {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{start}}-{{end}} of {{total}}"
+msgstr "{{start}}-{{end}} of {{total}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{total}} pollers"
+msgstr "{{total}} pollers"
+
+#: centreon/www/install/front_translate.php
+msgid "{{total}} with a problem"
+msgstr "{{total}} with a problem"
 
 #: unknown
 msgid "Linked host templates"

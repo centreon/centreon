@@ -382,7 +382,7 @@ if ($o == SERVER_WATCH) {
             'button',
             'change',
             _('Modify'),
-            ['onClick' => "javascript:window.location.href='?p=" . $p . '&o=c&id=' . $server_id . "'"]
+            ['onClick' => "javascript:window.location.href='?p=" . $p . '&o=c&server_id=' . $server_id . "'"]
         );
     }
     $form->setDefaults($nagios);

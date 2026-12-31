@@ -7,7 +7,6 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import { useAtomValue } from 'jotai';
 import { equals } from 'ramda';
 import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
@@ -19,7 +18,6 @@ import {
   CustomTimePeriodProperty,
   type DateTimePickerInputModel
 } from '../../models';
-import { errorTimePeriodAtom } from '../../timePeriodsAtoms';
 import ErrorText from './ErrorText';
 import {
   PickersStartEndDateDirection,
@@ -100,8 +98,7 @@ const PickersStartEndDate = ({
   className
 }: PickersStartEndDateProps): JSX.Element => {
   const locale = useLocale();
-  const error = useAtomValue(errorTimePeriodAtom);
-  const isError = error || isInvalidDate({ endDate, startDate });
+  const isError = isInvalidDate({ endDate, startDate });
 
   const maxStart = rangeStartDate?.max || endDate;
   const minStart = rangeStartDate?.min;

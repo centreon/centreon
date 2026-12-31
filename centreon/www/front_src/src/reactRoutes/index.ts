@@ -74,6 +74,24 @@ const reactRoutes = [
   {
     comp: lazy(() => import('../Configuration/Commands')),
     path: routeMap.commands
+  },
+  {
+    comp: lazy(
+      () => import('../Administration/PlatformStatus/BrokerStatistics')
+    ),
+    path: routeMap.brokerStatistics
+  },
+  {
+    comp: lazy(
+      () => import('../Administration/PlatformStatus/EngineStatistics')
+    ),
+    path: routeMap.engineStatistics
+  },
+  {
+    comp: lazy(
+      () => import('../Administration/PlatformStatus/PollerPerformance')
+    ),
+    path: routeMap.pollerPerformance
   }
 ];
 

@@ -10,7 +10,7 @@ import { userAtom } from '@centreon/ui-context';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useAtomValue } from 'jotai';
 import { equals } from 'ramda';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 import { useLocale } from '../utils';
 import type { CustomTimePeriodProperty } from './models';
@@ -54,8 +54,27 @@ const DateTimePickerInput = ({
 
   const isUTC = equals(timezone ?? user.timezone, 'UTC');
 
+  // What the user is typing. A year not complete yet, such as 0202, loses its
+  // time when it is converted from a date: the picker gets back what it gave.
+  const [typed, setTyped] = useState<{
+    date: Date;
+    timezone?: string;
+    value: Dayjs;
+  } | null>(null);
+  const currentTimezone = timezone ?? user.timezone;
+
+  // two dates that are not valid are the same
+  const isTyped =
+    typed !== null &&
+    typed.timezone === currentTimezone &&
+    Object.is(typed.date.getTime(), date?.getTime());
+
   const changeTime = (newValue: dayjs.Dayjs | null): void => {
-    changeDate({ date: dayjs(newValue).toDate(), property });
+    const newDate = dayjs(newValue).toDate();
+    setTyped(
+      newValue && { date: newDate, timezone: currentTimezone, value: newValue }
+    );
+    changeDate({ date: newDate, property });
   };
 
   const formatDate = useCallback(
@@ -83,10 +102,12 @@ const DateTimePickerInput = ({
         }
         desktopModeMediaQuery={desktopMediaQuery ?? desktopPickerMediaQuery}
         disabled={disabled}
+        // the picker does not follow the timezone of an unchanged instant
+        key={currentTimezone}
         maxDateTime={maxDate && formatDate(maxDate)}
         minDateTime={minDate && formatDate(minDate)}
         onChange={changeTime}
-        value={formatDate(date)}
+        value={isTyped ? typed.value : formatDate(date)}
         {...rest}
       />
     </LocalizationProvider>
