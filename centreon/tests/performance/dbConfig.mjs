@@ -13,10 +13,10 @@ if (process.env.LOCAL_RUN === 'true') {
 
         const dockerOutput = execSync('docker ps', { encoding: 'utf8' });
 
-        // Find the line containing "bitnami/mariadb"
+        // Find the line containing "mariadb:"
         const dbContainerLine = dockerOutput
             .split('\n')
-            .find(line => line.includes('bitnami/mariadb'));
+            .find(line => line.includes('mariadb:'));
 
         if (dbContainerLine) {
             const match = dbContainerLine.match(/0\.0\.0\.0:(\d+)->3306\/tcp/);

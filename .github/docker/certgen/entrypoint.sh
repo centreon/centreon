@@ -10,7 +10,7 @@
 #   /out/rootCA.pem              — copy of CA cert for consumers
 #   /out/server.{pem,key}        — multi-SAN leaf, regenerated only when
 #                                  expired/expiring or when SANs change
-#   /out/db/server.{pem,key}     — copy with bitnami MariaDB uid (1001:1001),
+#   /out/db/server.{pem,key}     — copy with the database image uid (999:999),
 #                                  key mode 0600 so MariaDB accepts it
 #   /out/certs.env               — sourceable manifest with consumer-side paths
 #
@@ -24,8 +24,8 @@ set -eu
 
 OUT="${OUT:-/out}"
 CAROOT="$OUT/CA"
-DB_UID="${DB_UID:-1001}"
-DB_GID="${DB_GID:-1001}"
+DB_UID="${DB_UID:-999}"
+DB_GID="${DB_GID:-999}"
 CA_DAYS="${CA_DAYS:-3650}"
 LEAF_DAYS="${LEAF_DAYS:-397}"
 CA_SUBJ="${CA_SUBJ:-/CN=Centreon Dev CA/O=Centreon/OU=R&D}"
@@ -134,14 +134,14 @@ fi
 # root-readable only (0640 root:root → owner rw, group r, others none).
 # Apache reads it via its root master process before dropping privileges to
 # apache/www-data workers, so 0640 is sufficient. MariaDB has its own chowned
-# copy under /out/db/ below (uid 1001, 0600); other consumers that need the
+# copy under /out/db/ below (uid 999, 0600); other consumers that need the
 # key as non-root should follow the same per-consumer copy pattern.
 cp "$CAROOT/rootCA.pem" "$OUT/rootCA.pem"
 chmod 0644 "$OUT/rootCA.pem" "$OUT/server.pem"
 chmod 0640 "$OUT/server-key.pem"
 
-# 4. Per-consumer copy for DB services. Bitnami MariaDB runs as uid 1001 and
-#    refuses a world-readable key. The cp+chown leaves the shared leaf
+# 4. Per-consumer copy for DB services. The official mariadb and mysql images run
+#    as uid 999 and refuse a world-readable key. The cp+chown leaves the shared leaf
 #    untouched so web/remote-server can still read it.
 cp "$OUT/server.pem"     "$OUT/db/server.pem"
 cp "$OUT/server-key.pem" "$OUT/db/server-key.pem"

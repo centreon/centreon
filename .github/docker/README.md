@@ -89,16 +89,16 @@ sudo update-ca-certificates
 >
 > | `WEB_IMAGE` (OS variant) | `MYSQL_IMAGE`                    | Status |
 > |---|---|---|
-> | `centreon-web-alma9`     | `bitnamilegacy/mariadb:10.11`   | ✅ |
-> | `centreon-web-alma9`     | `bitnamilegacy/mysql:8.0`       | ✅ |
-> | `centreon-web-alma10`    | `bitnamilegacy/mariadb:11.8`    | ✅ |
-> | `centreon-web-alma10`    | `bitnamilegacy/mysql:8.4`       | ✅ |
-> | `centreon-web-trixie`    | `bitnamilegacy/mariadb:11.8`    | ✅ web/broker — gorgone plaintext (see note above) |
-> | `centreon-web-trixie`    | `bitnamilegacy/mysql:8.4`       | ✅ web/broker — gorgone plaintext (see note above) |
+> | `centreon-web-alma9`     | `mariadb:10.11`                 | ✅ |
+> | `centreon-web-alma9`     | `mysql:8.0`                     | ✅ |
+> | `centreon-web-alma10`    | `mariadb:11.8`                  | ✅ |
+> | `centreon-web-alma10`    | `mysql:8.4`                     | ✅ |
+> | `centreon-web-trixie`    | `mariadb:11.8`                  | ✅ web/broker — gorgone plaintext (see note above) |
+> | `centreon-web-trixie`    | `mysql:8.4`                     | ✅ web/broker — gorgone plaintext (see note above) |
 >
 > Two operational notes that matter for the MySQL family in particular:
 >
-> 1. **`ulimits: nofile: 32000`** is set on the `db` service in the base compose. Without it, Centreon's install on bitnami MySQL images runs out of file descriptors mid-install (the PHP install scripts + dump loading open many concurrent connections + tables) and leaves the install half-complete with `Unknown database 'centreon'` errors. MariaDB images don't hit this limit.
+> 1. **`ulimits: nofile: 32000`** is set on the `db` service in the base compose. Without it, Centreon's install on MySQL images runs out of file descriptors mid-install (the PHP install scripts + dump loading open many concurrent connections + tables) and leaves the install half-complete with `Unknown database 'centreon'` errors. MariaDB images don't hit this limit.
 > 2. **MySQL 8.4 servers log a `[Warning] [MY-015011] Failed to validate certificate`** at startup because the docker-compose stack does not pass `--ssl-ca` to mysqld (deliberately omitted — it was previously included but caused MySQL to embed the Root CA in its presented chain, which strict OpenSSL clients on alma9 rejected with `self-signed certificate in certificate chain`). The warning is informational; TLS continues to work normally.
 
 ### Cert generation image
@@ -109,8 +109,8 @@ The certgen image is built locally from [`.github/docker/certgen/`](certgen/Dock
 
 By default, MariaDB 11.8 is used to store Centreon data (configuration & monitoring).
 This can be overridden with the `MYSQL_IMAGE` environment variable using one of the following ways:
-* *Preferred*: Export environment variable directly in your terminal (ex: `export MYSQL_IMAGE=bitnami/mysql:8.1`)
-* *Alternative*: Add a new line to environment file `.github/docker/.env` with MYSQL_IMAGE value (ex: `MYSQL_IMAGE=bitnami/mysql:8.1`)
+* *Preferred*: Export environment variable directly in your terminal (ex: `export MYSQL_IMAGE=mysql:8.4`)
+* *Alternative*: Add a new line to environment file `.github/docker/.env` with MYSQL_IMAGE value (ex: `MYSQL_IMAGE=mysql:8.4`)
 
 > [!WARNING]
 > `export` command is not available on windows, You may need to use a tool like `cross-env` or directly configure windows environment variables

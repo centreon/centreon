@@ -534,7 +534,7 @@ jobs:
       module_name: centreon-awie
       jira_component_name: centreon-awie
       image_name: centreon-awie
-      database_image: bitnamilegacy/${{ matrix.database }}
+      database_image: ${{ matrix.database }}
       database_name: ${{ matrix.database }}
       os: ${{ matrix.operating_system }}
       features_path: tests/e2e/features
