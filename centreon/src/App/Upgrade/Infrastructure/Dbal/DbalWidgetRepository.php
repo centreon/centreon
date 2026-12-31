@@ -40,10 +40,15 @@ final readonly class DbalWidgetRepository implements WidgetRepository
     ) {
     }
 
+    /**
+     * @throws \RuntimeException naming the widgets that failed, once the others are updated
+     */
     public function updateAll(): void
     {
         $installedWidgets = $this->getInstalledWidgetVersions();
         $codeWidgets = $this->loadWidgetConfigurations();
+        $failures = [];
+        $firstFailure = null;
 
         foreach ($installedWidgets as $directory => $widgetInfo) {
             if (! isset($codeWidgets[$directory])) {
@@ -53,7 +58,8 @@ final readonly class DbalWidgetRepository implements WidgetRepository
             $codeVersion = trim(mb_strtolower($this->asString($codeWidgets[$directory]['version'] ?? '')));
             $dbVersion = trim(mb_strtolower($widgetInfo['version']));
 
-            if ($codeVersion === $dbVersion) {
+            // An internal widget has no version: it ships with the platform, so every update refreshes it.
+            if ($codeVersion !== '' && $codeVersion === $dbVersion) {
                 continue;
             }
 
@@ -63,11 +69,19 @@ final readonly class DbalWidgetRepository implements WidgetRepository
                 'to' => $codeVersion,
             ]);
 
-            $this->upgradeWidgetConfiguration($codeWidgets[$directory]);
-            $this->upgradeWidgetPreferences(
-                (int) $widgetInfo['widget_model_id'],
-                $codeWidgets[$directory],
-            );
+            try {
+                $this->configConnection->transactional(function () use ($codeWidgets, $directory, $widgetInfo): void {
+                    $this->upgradeWidgetConfiguration($codeWidgets[$directory]);
+                    $this->upgradeWidgetPreferences((int) $widgetInfo['widget_model_id'], $codeWidgets[$directory]);
+                });
+            } catch (\Throwable $exception) {
+                $firstFailure ??= $exception;
+                $failures[] = sprintf('%s: %s', $directory, $exception->getMessage());
+            }
+        }
+
+        if ($failures !== []) {
+            throw new \RuntimeException('The update of the widgets failed: ' . implode('; ', $failures), 0, $firstFailure);
         }
     }
 
