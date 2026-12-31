@@ -1,5 +1,9 @@
 import { createRoot } from 'react-dom/client';
 
+// DEMO ONLY, never merged: mocks the Service Templates API the backend does
+// not serve yet. Loaded before the app so its first requests are answered.
+import './Configuration/ServiceTemplates/demo/mockApi';
+
 import Provider from './Main/Provider';
 import './app.css';
 

@@ -22,6 +22,8 @@ const routeMap = {
   resetPassword: '/reset-password',
   resourceAccessManagement: '/administration/resource-access/rules',
   resources: '/monitoring/resources',
+  // DEMO ONLY, do not merge: the page has no topology row nor route yet.
+  serviceTemplates: '/configuration/services/templates',
   upgrade: '/install/upgrade.php',
   vaultConfiguration: '/administration/parameters/vault'
 };
