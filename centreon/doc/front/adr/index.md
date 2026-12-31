@@ -56,22 +56,10 @@ Decisions taken by the frontend team on the React code, by topic. The terms they
 
 ## Testing
 
-| ADR                                                                    | Decision                                                                                                  | Scope | Status   |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----- | -------- |
-| [0028](0028-web-write-new-component-tests-with-rstest.md)              | Write every new `www/front_src` component test as an rstest browser test, never a Cypress spec            | Web   | Accepted |
-| [0030](0030-web-keep-jest-for-pure-logic.md)                           | Keep Jest for pure logic in `www/front_src`, never for a component                                        | Web   | Accepted |
-| [0032](0032-web-make-every-test-assert.md)                             | Make every `www/front_src` browser test assert                                                            | Web   | Accepted |
-| [0034](0034-web-migrate-a-cypress-spec-test-for-test.md)               | Migrate a `www/front_src` Cypress spec test for test, dropping nothing                                    | Web   | Accepted |
-| [0036](0036-web-query-elements-by-label-role-or-text.md)               | Query elements in `www/front_src` tests by label, role or text; a test id is the last resort              | Web   | Accepted |
-| [0038](0038-web-snapshot-one-region-and-review-every-snapshot-diff.md) | Snapshot one region at most in `www/front_src` tests, and update a snapshot only after reviewing its diff | Web   | Accepted |
-| [0040](0040-web-mock-every-api-call-and-assert-the-sent-request.md)    | Mock every API call of a `www/front_src` component test, and assert the request it sends                  | Web   | Accepted |
-| [0029](0029-ui-write-new-component-tests-with-rstest.md)               | Write every new `packages/ui` component test as an rstest browser test, never a Cypress spec              | UI    | Accepted |
-| [0031](0031-ui-keep-jest-for-pure-logic.md)                            | Keep Jest for pure logic in `packages/ui`, never for a component                                          | UI    | Accepted |
-| [0033](0033-ui-make-every-test-assert.md)                              | Make every `packages/ui` browser test assert                                                              | UI    | Accepted |
-| [0035](0035-ui-migrate-a-cypress-spec-test-for-test.md)                | Migrate a `packages/ui` Cypress spec test for test, dropping nothing                                      | UI    | Accepted |
-| [0037](0037-ui-query-elements-by-label-role-or-text.md)                | Query elements in `packages/ui` tests by label, role or text; a test id is the last resort                | UI    | Accepted |
-| [0039](0039-ui-snapshot-one-region-and-review-every-snapshot-diff.md)  | Snapshot one region at most in `packages/ui` tests, and update a snapshot only after reviewing its diff   | UI    | Accepted |
-| [0041](0041-ui-mock-every-api-call-and-assert-the-sent-request.md)     | Mock every API call of a `packages/ui` component test, and assert the request it sends                    | UI    | Accepted |
+| ADR                                                       | Decision                                                                                       | Scope | Status   |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----- | -------- |
+| [0028](0028-web-write-new-component-tests-with-rstest.md) | Write every new `www/front_src` component test as an rstest browser test, never a Cypress spec | Web   | Accepted |
+| [0029](0029-ui-write-new-component-tests-with-rstest.md)  | Write every new `packages/ui` component test as an rstest browser test, never a Cypress spec   | UI    | Accepted |
 
 ## Shared packages
 
