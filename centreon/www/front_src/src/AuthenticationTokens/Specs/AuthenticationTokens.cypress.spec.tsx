@@ -35,6 +35,19 @@ describe('Authentication tokens', () => {
     cy.makeSnapshot();
   });
 
+  it('sorts the tokens by name by default', () => {
+    cy.waitForRequest('@listToken').then(({ request }) => {
+      expect(JSON.parse(request.url.searchParams.get('sort_by'))).to.deep.equal(
+        { token_name: 'asc' }
+      );
+    });
+
+    cy.findByLabelText(`Column ${labelName}`).should(
+      'have.class',
+      'Mui-active'
+    );
+  });
+
   it('refreshes the page when the refresh button is clicked', () => {
     cy.waitForRequest('@listToken');
 

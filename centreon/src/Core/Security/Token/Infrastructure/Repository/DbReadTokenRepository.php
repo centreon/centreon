@@ -499,6 +499,8 @@ class DbReadTokenRepository extends DatabaseRepository implements ReadTokenRepos
             $sort = ! is_null($sort)
                 ? $sort
                 : ' ORDER BY creation_date ASC';
+            // Tokens with equal values must keep the same order from one page to the next.
+            $sort .= ', name ASC, user_id ASC';
             // Pagination
             $pagination = $this->sqlRequestTranslator->translatePaginationToSql();
 
