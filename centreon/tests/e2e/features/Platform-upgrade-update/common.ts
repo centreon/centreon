@@ -197,7 +197,8 @@ const getCentralBrokerDaemonCommand = (): string =>
 const getAlmaMajorVersion = (): number =>
   Number(Cypress.expose('WEB_IMAGE_OS').replace('alma', ''));
 
-const mysqlRootGrant = `mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`;
+// On Debian, root uses auth_socket, which IDENTIFIED BY alone would keep.
+const mysqlRootGrant = `mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY 'centreon'; GRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION"`;
 const mariadbRootGrant = `mariadb -e "GRANT ALL ON *.* to 'root'@'localhost' IDENTIFIED BY 'centreon' WITH GRANT OPTION"`;
 
 const rootGrantCommand = (engine: DatabaseEngine): string =>
