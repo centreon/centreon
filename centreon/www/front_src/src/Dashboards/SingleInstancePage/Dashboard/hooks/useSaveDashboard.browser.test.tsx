@@ -41,10 +41,9 @@ const Page = (): ReactElement => {
 const getSaves = (): Array<string> =>
   rs
     .mocked(window.fetch)
-    .mock.calls.filter(([, options]) => options?.method === 'POST')
-    .map(([, options]) =>
-      JSON.stringify(Array.from((options?.body as FormData).entries()))
-    );
+    .mock.calls.map(([, options]) => options?.body)
+    .filter((body) => body instanceof FormData)
+    .map((body) => JSON.stringify(Array.from(body.entries())));
 
 describe('Save of a dashboard', () => {
   afterEach(() => {
