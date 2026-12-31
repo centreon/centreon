@@ -73,12 +73,12 @@ final readonly class TargetVersionRecorder
      */
     public function resolve(string $legacyVersion): string
     {
-        // Without the install directory, a pending Update-next.php cannot be detected: keep the legacy version.
+        // Without the install directory, pending legacy scripts cannot be detected: keep the legacy version.
         if (! $this->updateRepository->installDirectoryExists()) {
             return $legacyVersion;
         }
 
-        return UpgradeTargetVersion::resolve($this->platformVersion, $legacyVersion, $this->updateScriptFinder->hasPendingNextUpdate());
+        return UpgradeTargetVersion::resolve($this->platformVersion, $legacyVersion);
     }
 
     /**
@@ -95,7 +95,7 @@ final readonly class TargetVersionRecorder
                 return null;
             }
 
-            $warning = sprintf('Kept the platform version %s: without the install directory, a pending Update-next.php cannot be detected.', $legacyVersion);
+            $warning = sprintf('Kept the platform version %s: without the install directory, pending legacy scripts cannot be detected.', $legacyVersion);
             $this->upgradeLogger->warning($this->platformVersion, $warning);
 
             return $warning;

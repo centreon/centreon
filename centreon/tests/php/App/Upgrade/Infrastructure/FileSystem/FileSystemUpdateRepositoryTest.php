@@ -76,14 +76,11 @@ final class FileSystemUpdateRepositoryTest extends TestCase
         self::assertSame(['24.10.1'], $result);
     }
 
-    public function testTellsWhetherTheScriptsOfTheComingReleaseArePending(): void
+    public function testNeverRunsAScriptWithoutAVersion(): void
     {
-        self::assertFalse($this->repository->hasPendingNextUpdate());
-
         $this->createUpdateFile('next');
 
-        self::assertTrue($this->repository->hasPendingNextUpdate());
-        self::assertSame([], $this->repository->findOrderedAvailableUpdates('24.10.0'), 'Update-next.php is never run');
+        self::assertSame([], $this->repository->findOrderedAvailableUpdates('24.10.0'));
     }
 
     public function testReturnsEmptyArrayWhenNoUpdatesAvailable(): void

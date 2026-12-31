@@ -83,7 +83,7 @@ final class MigrationApplierTest extends TestCase
         $this->updateRepository->installDirectoryPresent = false;
 
         self::assertSame(
-            ['Kept the platform version 24.10.0: without the install directory, a pending Update-next.php cannot be detected.'],
+            ['Kept the platform version 24.10.0: without the install directory, pending legacy scripts cannot be detected.'],
             $this->applier->applyWebSets()->warnings,
         );
     }
@@ -94,7 +94,7 @@ final class MigrationApplierTest extends TestCase
         $this->updateRepository->installDirectoryPresent = false;
 
         self::assertSame(
-            ['realtime w', 'configuration w', 'Kept the platform version 24.10.0: without the install directory, a pending Update-next.php cannot be detected.'],
+            ['realtime w', 'configuration w', 'Kept the platform version 24.10.0: without the install directory, pending legacy scripts cannot be detected.'],
             $this->applier->applyWebSets()->warnings,
         );
         self::assertSame(['module w'], $this->applier->applySet(MigrationSet::module('centreon-open-tickets'))->warnings);

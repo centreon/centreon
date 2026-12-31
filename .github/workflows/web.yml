@@ -217,7 +217,6 @@ jobs:
       version_file: .version.centreon-web
       installation_file: centreon/www/install/insertBaseConf.sql
       migrations_version_file: centreon/config.new/packages/centreon.yaml
-      update_file: centreon/www/install/php/Update-${{ needs.get-environment.outputs.major_version }}.${{ needs.get-environment.outputs.minor_version }}.php
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -241,67 +240,35 @@ jobs:
           file: ${{ env.migrations_version_file }}
           version: ${{ env.version }}
 
-      - name: Check ${{ env.update_file }}
-        uses: ./.github/actions/check-version-consistency
-        with:
-          file: ${{ env.update_file }}
-          version: ${{ env.version }}
-
-      - name: Get list of modified update files from current pull request
-        if: |
-          github.event_name == 'pull_request' &&
-          ! contains(needs.get-environment.outputs.labels, 'skip-update-files-check')
-        id: get_changed_files
+  check-legacy-update-scripts:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    needs: [get-environment]
+    if: |
+      github.event_name == 'pull_request' &&
+      needs.get-environment.outputs.skip_workflow == 'false' &&
+      ! contains(needs.get-environment.outputs.labels, 'skip-update-files-check')
+    steps:
+      - name: List the legacy update scripts added by the pull request
+        id: added_scripts
         uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
         with:
-          use_rest_api: ${{ github.event_name == 'pull_request' }}
+          use_rest_api: true
           files: |
-            centreon/www/install/php/Update-**.php
+            centreon/www/install/php/Update-*.php
+            centreon/www/install/sql/centreon/Update-DB-*.sql
+            centreon/www/install/sql/centstorage/Update-CSTG-*.sql
 
-      - name: Check what update files are modified
-        if: |
-          github.event_name == 'pull_request' &&
-          ! contains(needs.get-environment.outputs.labels, 'skip-update-files-check')
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Refuse new legacy update scripts
+        if: steps.added_scripts.outputs.added_files != '' || steps.added_scripts.outputs.copied_files != '' || steps.added_scripts.outputs.renamed_files != ''
+        shell: bash
         env:
-          MODIFIED_UPDATE_SCRIPTS: ${{ steps.get_changed_files.outputs.all_changed_files }}
-          BASE_REF: ${{ github.base_ref }}
-          TARGET_STABILITY: ${{ needs.get-environment.outputs.target_stability }}
-        with:
-          script: |
-            const fs = require('fs');
-
-            const MODIFIED_UPDATE_SCRIPTS = process.env.MODIFIED_UPDATE_SCRIPTS.split(" ");
-            const TARGET_STABILITY = process.env.TARGET_STABILITY;
-            const BASE_REF = process.env.BASE_REF;
-            let failed = 0;
-            if (MODIFIED_UPDATE_SCRIPTS.length == 0 || MODIFIED_UPDATE_SCRIPTS[0] == '') { return; }
-            else if (MODIFIED_UPDATE_SCRIPTS.length > 1) {
-              core.setFailed(`❌ No more than one update script should be modified.`);
-              failed = 1;
-            } else {
-              if ( (TARGET_STABILITY == 'unstable' || TARGET_STABILITY == 'canary') && !MODIFIED_UPDATE_SCRIPTS[0].match(/Update-next\.php$/) ) {
-                core.setFailed(`❌ This pull request targeting ${BASE_REF} should only be modifying the Update-next.php script.`);
-                failed = 1;
-              } else if ( TARGET_STABILITY == 'testing' ) {
-                const majorVersionContent = fs.readFileSync('.version', { encoding: 'utf8' });
-                const minorVersionContent = fs.readFileSync('.version.centreon-web', { encoding: 'utf8' });
-                const version = majorVersionContent.match(/MAJOR="?(\d+\.\d+)"?/)[1] + "." + minorVersionContent.match(/MINOR="?(\d+)"?/)[1]
-
-                if (!MODIFIED_UPDATE_SCRIPTS[0].match(`/Update-${version}\.php$`)) {
-                  core.setFailed(`❌ Update script ` + MODIFIED_UPDATE_SCRIPTS[0] + ` should not be modified.`);
-                  failed = 1;
-                }
-              }
-            }
-
-            if (failed == 1) {
-              core.notice(`📚 If you want to bypass this check for any reason, please add label 'skip-update-files-check' on your pull request and re-run all jobs on the pipeline.`);
-              return;
-            } else {
-              core.notice(`Properly modifying ` + MODIFIED_UPDATE_SCRIPTS[0] + ` script.`);
-              return;
-            }
+          ADDED_SCRIPTS: ${{ steps.added_scripts.outputs.added_files }} ${{ steps.added_scripts.outputs.copied_files }} ${{ steps.added_scripts.outputs.renamed_files }}
+        run: |
+          echo "::error::Database changes are Doctrine migrations (centreon/doc/php/adr/0076-legacy-write-database-changes-as-checked-and-logged-doctrine-migrations.md): fixing an existing legacy update script is allowed, adding one is not. Added: ${ADDED_SCRIPTS}"
+          echo "::notice::To bypass this check, add the 'skip-update-files-check' label on the pull request and re-run all jobs."
+          exit 1
 
   frontend-web-build:
     needs: [get-environment, changes]
@@ -627,11 +594,17 @@ jobs:
       needs.changes.outputs.trigger_backend_testing == 'true' &&
       needs.get-environment.outputs.skip_workflow == 'false' &&
       needs.get-environment.outputs.stability != 'stable'
+    strategy:
+      fail-fast: false
+      matrix:
+        # MariaDB only with the database label, as for the e2e database matrix.
+        database: ${{ fromJSON(contains(fromJSON(needs.get-environment.outputs.labels), 'database') && '[{"image":"mysql:8.4","health_cmd":"mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"},{"image":"mariadb:11.8","health_cmd":"healthcheck.sh --connect --innodb_initialized"}]' || '[{"image":"mysql:8.4","health_cmd":"mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"}]') }}
+    name: backend-integration-test (${{ matrix.database.image }})
     services:
       db:
-        image: mysql:8.4
+        image: ${{ matrix.database.image }}
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"
+          --health-cmd="${{ matrix.database.health_cmd }}"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=12

@@ -116,16 +116,16 @@ final class TargetVersionRecorderTest extends TestCase
 
     public function testRecordsNothingOnceAnUpdateRemovedTheInstallDirectory(): void
     {
-        // The update recorded the version and removed www/install, Update-next.php included.
+        // The update recorded the version and removed www/install.
         $this->updateRepository->installDirectoryPresent = false;
 
         self::assertSame('26.09.1', $this->recorder->resolve('26.09.1'), 'The update announces what it records');
-        $warning = 'Kept the platform version 26.09.1: without the install directory, a pending Update-next.php cannot be detected.';
+        $warning = 'Kept the platform version 26.09.1: without the install directory, pending legacy scripts cannot be detected.';
         self::assertSame($warning, $this->recorder->record('26.09.1'), 'The command shows the warning too');
 
         self::assertSame([], $this->updateRepository->updatesRun);
         self::assertSame(
-            [['method' => 'warning', 'version' => '26.11.0', 'message' => 'Kept the platform version 26.09.1: without the install directory, a pending Update-next.php cannot be detected.']],
+            [['method' => 'warning', 'version' => '26.11.0', 'message' => 'Kept the platform version 26.09.1: without the install directory, pending legacy scripts cannot be detected.']],
             $this->logger->calls,
         );
     }
@@ -137,15 +137,5 @@ final class TargetVersionRecorderTest extends TestCase
         self::assertNull($this->recorder->record('26.11.0'));
 
         self::assertSame([], $this->logger->calls);
-    }
-
-    public function testLeavesTheVersionToTheLegacyScriptsOfTheComingRelease(): void
-    {
-        // A development build: recording 26.11.0 would skip Update-26.11.0.php once Update-next.php is renamed to it.
-        $this->updateScriptFinder->nextUpdatePending = true;
-
-        self::assertNull($this->recorder->record('26.09.1'));
-
-        self::assertSame([], $this->updateRepository->updatesRun);
     }
 }

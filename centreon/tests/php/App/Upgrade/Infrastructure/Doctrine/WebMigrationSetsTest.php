@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Upgrade\Infrastructure\Doctrine;
 
+use App\Upgrade\Domain\Exception\MigrationFailedException;
 use App\Upgrade\Domain\Model\MigrationOutcome;
 use App\Upgrade\Domain\Model\MigrationSet;
 use App\Upgrade\Domain\Model\WebMigrationSetEnum;
@@ -134,6 +135,44 @@ final class WebMigrationSetsTest extends TestCase
         self::assertSame([], $runner->status($set)->executed);
     }
 
+    public function testADdlMigrationAppliedButNotRecordedIsRepairedByRecordingItByHand(): void
+    {
+        $runner = new MigrationRunner(
+            new MigrationSetRegistry('/nonexistent', __DIR__ . '/Fixtures/modules', new NullLogger()),
+            new MigrationFactoryProvider(
+                new NamedConnectionRegistry(['default' => $this->configuration, 'realtime' => $this->realtime]),
+                new NullLogger(),
+                '26.12.0',
+            ),
+        );
+        $set = MigrationSet::module('unrecorded-ddl');
+        $this->configuration->executeStatement('CREATE TABLE fx_unrecorded_ddl (id INT PRIMARY KEY)');
+        // A crash between the statement and its record.
+        $this->configuration->executeStatement('ALTER TABLE fx_unrecorded_ddl ADD COLUMN label VARCHAR(255) DEFAULT NULL');
+
+        try {
+            $runner->migrate($set);
+            self::fail('Expected the replayed statement to fail');
+        } catch (MigrationFailedException $exception) {
+            self::assertStringContainsString('Duplicate column', $exception->getMessage());
+        }
+
+        $repair = $this->readmeRepairStatement();
+        $count = 0;
+        $repair = str_replace(
+            ['INSERT INTO doctrine_migration_versions ', 'Centreon\\\\Migrations\\\\Configuration\\\\Version20260101000000'],
+            ['INSERT INTO doctrine_migration_versions_unrecorded_ddl ', 'UnrecordedDdl\\\\Migrations\\\\Version20260101000001'],
+            $repair,
+            $count,
+        );
+        self::assertSame(2, $count, $repair);
+        $this->configuration->executeStatement($repair);
+
+        self::assertSame([], $runner->migrate($set)->executed);
+        self::assertSame([], $runner->status($set)->pending);
+        self::assertSame([\UnrecordedDdl\Migrations\Version20260101000001::class], $runner->status($set)->executed);
+    }
+
     public function testEmptyMigrationDirectoriesAsShippedRunNothing(): void
     {
         $root = sys_get_temp_dir() . '/' . uniqid('empty_sets_', true);
@@ -194,6 +233,18 @@ final class WebMigrationSetsTest extends TestCase
             $connection->fetchFirstColumn('SELECT version FROM doctrine_migration_versions ORDER BY version'),
             is_string(...),
         ));
+    }
+
+    /**
+     * The repair statement of the README, as an operator would copy it.
+     */
+    private function readmeRepairStatement(): string
+    {
+        $readme = file_get_contents(dirname(__DIR__, 6) . '/migrations/README.md');
+        self::assertIsString($readme);
+        self::assertSame(1, preg_match('/`(INSERT INTO doctrine_migration_versions [^`]+)`/', $readme, $matches));
+
+        return $matches[1];
     }
 
     private function connect(string $database): Connection

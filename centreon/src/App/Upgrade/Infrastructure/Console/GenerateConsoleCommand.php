@@ -45,7 +45,7 @@ final readonly class GenerateConsoleCommand
         ?string $set = null,
         #[Option(description: MigrationSetOption::MODULE_DESCRIPTION)]
         ?string $module = null,
-        #[Option(description: 'Generate a schema migration: a single idempotent statement, outside of any transaction')]
+        #[Option(description: 'Generate a schema migration: a single statement, outside of any transaction')]
         bool $ddl = false,
         #[Option(description: 'Generate a data migration, run in a single transaction')]
         bool $dml = false,

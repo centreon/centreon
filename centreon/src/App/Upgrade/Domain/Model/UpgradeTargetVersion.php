@@ -39,11 +39,10 @@ final class UpgradeTargetVersion
     /**
      * @param string $platformVersion the version of the installed code
      * @param string $legacyVersion the version reached by the legacy update scripts
-     * @param bool $nextUpdatePending whether Update-next.php exists (development build)
      */
-    public static function resolve(string $platformVersion, string $legacyVersion, bool $nextUpdatePending): string
+    public static function resolve(string $platformVersion, string $legacyVersion): string
     {
-        // Keep the legacy version on a development build, or when a hotfix script moved it past the installed code.
-        return ! $nextUpdatePending && version_compare($platformVersion, $legacyVersion, '>') ? $platformVersion : $legacyVersion;
+        // Keep the legacy version when a hotfix script moved it past the installed code.
+        return version_compare($platformVersion, $legacyVersion, '>') ? $platformVersion : $legacyVersion;
     }
 }

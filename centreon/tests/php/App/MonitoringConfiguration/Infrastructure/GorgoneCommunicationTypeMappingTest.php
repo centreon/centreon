@@ -74,13 +74,6 @@ final class GorgoneCommunicationTypeMappingTest extends TestCase
     private const COLUMN_WRITE_PATTERN = '/UPDATE\\s+`?nagios_server`?\\s+SET\\s+'
         . '(?<assignments>[^;]*?)(?=\\bWHERE\\b|;|$)/is';
 
-    /**
-     * Update-next.php carries the release under development, so it outranks every numbered
-     * script. Giving it a version above any Centreon release keeps the ordering a plain
-     * version_compare rather than a special case threaded through the sort.
-     */
-    private const RELEASE_UNDER_DEVELOPMENT_VERSION = '99999';
-
     #[DataProvider('provideCommunicationTypes')]
     public function testFromDatabaseMapsEveryColumnValue(
         string $databaseValue,
@@ -495,12 +488,8 @@ final class GorgoneCommunicationTypeMappingTest extends TestCase
     }
 
     /**
-     * Naming Update-next.php here would guard nothing one release from now: the release chore
-     * renames it to Update-<version>.php and resets Update-next.php from its template, so
-     * testTheLatestUpgradeScriptLandsOnTheFreshInstallSchema and
-     * testTheLatestUpgradeScriptDocumentsTheMappingItApplies would read an empty skeleton and go
-     * green. What has to match the mapping is the last script to redeclare the column, whichever
-     * file that turns out to be.
+     * What has to match the mapping is the last script to redeclare the column, whichever file
+     * that turns out to be.
      *
      * @return array{script: string, version: string, family: int, definition: string}
      */
@@ -522,15 +511,10 @@ final class GorgoneCommunicationTypeMappingTest extends TestCase
     }
 
     /**
-     * @return string a version_compare-able rank: the release the script upgrades to, or a
-     *                sentinel above every release for the one under development
+     * @return string a version_compare-able rank: the release the script upgrades to
      */
     private function upgradeScriptVersion(string $script): string
     {
-        if (preg_match('/^Update-(?:DB-)?next\./i', $script) === 1) {
-            return self::RELEASE_UNDER_DEVELOPMENT_VERSION;
-        }
-
         self::assertSame(
             1,
             preg_match('/^Update-(?:DB-)?(.+)\.(?:php|sql)$/i', $script, $version),

@@ -111,7 +111,7 @@ final readonly class MigrationGenerator
             '{class}' => $class,
             '{base}' => $ddl ? 'DdlMigration' : 'DmlMigration',
             '{hint}' => $ddl
-                ? 'A single idempotent statement, run outside of any transaction.'
+                ? 'A single statement, run outside of any transaction.'
                 : 'Data changes only, run in a single transaction.',
         ]));
 
