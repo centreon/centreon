@@ -19,9 +19,16 @@ import { getIsMetaServiceSelected, isResourceString } from './Widgets/utils';
 
 export const isGenericText = equals<string | undefined>('/widgets/generictext');
 export const isRichTextEditorEmpty = (editorState: string): boolean => {
-  const state = JSON.parse(editorState);
+  try {
+    const blocks = JSON.parse(editorState)?.root?.children;
 
-  return equals(state.root.children?.[0]?.children?.length, 0);
+    return (
+      equals(blocks?.length, 0) || equals(blocks?.[0]?.children?.length, 0)
+    );
+  } catch {
+    // Plain text: the editor shows it as it is.
+    return false;
+  }
 };
 
 export const getDetailsPanelQueriers = (data): object => {
