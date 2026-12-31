@@ -1,17 +1,16 @@
-import { Button, CircularProgress, Grid, Typography } from '@mui/material';
+import { CircularProgress, Grid } from '@mui/material';
 
 import { makeStyles } from 'tss-react/mui';
 
+import { Button } from '../components/Button';
 import type { ActionsBarProps } from './models';
 
 const useStyles = makeStyles()((theme) => ({
   container: {
     bottom: 0,
-    padding: theme.spacing(1, 3),
+    gap: theme.spacing(2),
+    padding: theme.spacing(0.5, 3, 2),
     position: 'sticky'
-  },
-  loader: {
-    marginLeft: theme.spacing(1)
   }
 }));
 
@@ -51,23 +50,24 @@ const ActionsBar = ({
             aria-label={labelPrevious}
             onClick={goToPreviousStep}
             onKeyPress={preventEnterKey}
+            size="small"
+            variant="secondary"
           >
-            <Typography>{labelPrevious}</Typography>
+            {labelPrevious}
           </Button>
         )}
       </Grid>
       <Grid>
         <Button
           aria-label={labelNextFinish}
-          color="primary"
           disabled={disableActionButtons}
+          icon={isSubmitting && <CircularProgress color="inherit" size={16} />}
+          iconVariant={isSubmitting ? 'end' : 'none'}
           onClick={(): void => (isLastStep ? submit() : goToNextStep())}
           onKeyPress={preventEnterKey}
+          size="small"
         >
-          <Typography>{labelNextFinish}</Typography>
-          {isSubmitting && (
-            <CircularProgress className={classes.loader} size={20} />
-          )}
+          {labelNextFinish}
         </Button>
       </Grid>
     </Grid>
