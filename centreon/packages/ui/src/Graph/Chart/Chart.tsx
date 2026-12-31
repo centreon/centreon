@@ -154,7 +154,7 @@ const Chart = ({
 
   const { legendRef, graphWidth, graphHeight, titleRef } =
     useComputeBaseChartDimensions({
-      hasSecondUnit: Boolean(secondUnit),
+      hasSecondUnit: !isNil(secondUnit),
       height,
       legendDisplay: legend?.display,
       legendHeight: legend?.height,
@@ -277,7 +277,7 @@ const Chart = ({
     [axis?.showGridLines]
   );
 
-  const hasSecondUnit = useMemo(() => Boolean(secondUnit), [secondUnit]);
+  const hasSecondUnit = useMemo(() => !isNil(secondUnit), [secondUnit]);
 
   const marginTop = useMarginTop({ title, units: allUnits });
 

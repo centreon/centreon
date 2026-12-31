@@ -108,7 +108,8 @@ const getGeneralInformationDetail = (id: number): Detail => ({
 // Service monitoring properties. 1 has a parent, its own command, arguments
 // and macros: its own, a stored password (no value sent back) and one
 // inherited from its parent. 2 is partial: no parent, no command, the keys
-// left out (`skip_null_values`). 3 inherits everything from its parent 4.
+// left out (`skip_null_values`). 3 inherits everything from its parent 4,
+// whose command is a Centreon Monitoring Agent one.
 const getMonitoringPropertiesDetail = (id: number): Detail => {
   if (id === 1) {
     return {
@@ -132,6 +133,18 @@ const getMonitoringPropertiesDetail = (id: number): Detail => {
         ]
       },
       template: { id: 2, name: 'generic-service' }
+    };
+  }
+
+  if (id === 4) {
+    return {
+      check_options: {
+        command: {
+          id: 8,
+          is_centreon_monitoring_agent: true,
+          name: 'check-centreon-ping'
+        }
+      }
     };
   }
 
@@ -195,11 +208,78 @@ const schedulingDetails: Record<number, Detail> = {
 
 const getSchedulingDetail = (id: number): Detail => schedulingDetails[id] ?? {};
 
-// Notifications.
-const getNotificationsDetail = (_id: number): Detail => ({});
+// Notifications: template 1 carries them all but `recovery_delay` (left out,
+// as `skip_null_values` does), 2 and 4 none, 3 only an interval. Never
+// `use_only_contacts_from_host`: a template has no host.
+const getNotificationsResponse = (): Detail => ({
+  contact_additive_inheritance: true,
+  contact_group_additive_inheritance: false,
+  contact_groups: [{ id: 3, name: 'Supervisors' }],
+  contacts: [{ id: 1, name: 'admin' }],
+  enabled: 'false',
+  first_delay: 1,
+  interval: 3,
+  options: ['warning', 'critical', 'recovery'],
+  timeperiod: { id: 20, name: '24x7' }
+});
 
-// Advanced.
-const getAdvancedDetail = (_id: number): Detail => ({});
+const notificationsDetails: Record<number, Detail> = {
+  1: getNotificationsResponse(),
+  3: { interval: 5 }
+};
+
+const getNotificationsDetail = (id: number): Detail =>
+  notificationsDetails[id] ? { notifications: notificationsDetails[id] } : {};
+
+// What a form that never touched the notifications sends.
+export const untouchedNotificationsPayload = {
+  contact_groups: [],
+  contacts: [],
+  enabled: 'use_default',
+  first_delay: null,
+  interval: null,
+  options: [],
+  recovery_delay: null,
+  timeperiod_id: null
+};
+
+// Advanced: 1 sets every field (`skip_null_values` drops the low flap
+// threshold), 2 none, 3 (locked) a few, 4 none.
+const advancedDetails: Record<number, Detail> = {
+  1: {
+    advanced: {
+      acknowledgment_timeout: 15,
+      check_freshness: 'true',
+      comment: 'Checked by the web team',
+      event_handler: { id: 7, name: 'restart-httpd' },
+      event_handler_args: ['80', 'graceful'],
+      event_handler_enabled: 'false',
+      flap_detection_enabled: 'true',
+      freshness_threshold: 120,
+      high_flap_threshold: 50,
+      obsess_over_service: 'false',
+      retain_non_status_information: 'use_default',
+      retain_status_information: 'true',
+      stalking_options: ['warning', 'critical']
+    }
+  },
+  3: {
+    advanced: {
+      comment: 'Shipped with the plugin pack',
+      event_handler: { id: 7, name: 'restart-httpd' },
+      event_handler_enabled: 'true',
+      stalking_options: ['ok']
+    }
+  }
+};
+
+const getAdvancedDetail = (id: number): Detail => advancedDetails[id] ?? {};
+
+// The commands the event handler selector offers.
+export const advancedCommands = [
+  { id: 7, name: 'restart-httpd' },
+  { id: 10, name: 'notify-by-email' }
+];
 
 export const getServiceTemplateResponse = (id: number): Detail =>
   [
@@ -229,9 +309,11 @@ const getSelectorResponse = (
 // What each selector of the form answers, by endpoint. Each section fills in
 // its own lines.
 export const getFormSelectorResponses = (): Record<string, Detail> => ({
+  // One list for the check command and the event handler selectors.
   [serviceTemplateFormCommandsEndpoint]: getSelectorResponse([
     { id: 8, name: 'check-centreon-ping' },
-    { id: 9, name: 'check-centreon-cpu' }
+    { id: 9, name: 'check-centreon-cpu' },
+    ...advancedCommands
   ]),
   [serviceTemplateFormTimePeriodsEndpoint]: getSelectorResponse([
     { id: 20, name: '24x7' },
@@ -263,8 +345,14 @@ export const getFormSelectorResponses = (): Record<string, Detail> => ({
     { id: 21, name: 'linkDown', vendor: { id: 3, name: 'Generic' } },
     { id: 22, name: 'linkUp', vendor: { id: 3, name: 'Generic' } }
   ]),
-  [serviceTemplateFormContactsEndpoint]: getSelectorResponse(),
-  [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse(),
+  [serviceTemplateFormContactsEndpoint]: getSelectorResponse([
+    { id: 1, name: 'admin' },
+    { id: 2, name: 'guest' }
+  ]),
+  [serviceTemplateFormContactGroupsEndpoint]: getSelectorResponse([
+    { id: 3, name: 'Supervisors' },
+    { id: 4, name: 'Guests' }
+  ]),
   [serviceTemplateFormMediasEndpoint]: getSelectorResponse([
     { id: 12, name: 'cpu.png', url: serviceTemplateIcon },
     { id: 13, name: 'disk.png', url: serviceTemplateIcon }
