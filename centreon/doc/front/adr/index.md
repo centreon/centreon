@@ -30,7 +30,6 @@ Decisions taken by the frontend team on the React code, by topic. The terms they
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ----- | -------- |
 | [0015](0015-web-fetch-through-use-fetch-query-and-use-mutation-query.md) | Fetch in `www/front_src` through `useFetchQuery` and `useMutationQuery`, never `useRequest`, axios or `useEffect` | Web   | Accepted |
 | [0017](0017-web-decode-every-api-response-with-a-json-decoder.md)        | Decode every API response of `www/front_src` with a `JsonDecoder`                                                 | Web   | Accepted |
-| [0019](0019-web-send-a-query-parameter-only-when-it-carries-a-value.md)  | Send a query parameter from `www/front_src` only when it carries a value                                          | Web   | Accepted |
 | [0016](0016-ui-fetch-through-use-fetch-query-and-use-mutation-query.md)  | Fetch in `packages/ui` through `useFetchQuery` and `useMutationQuery`, never `useRequest`, axios or `useEffect`   | UI    | Accepted |
 | [0018](0018-ui-decode-every-api-response-with-a-json-decoder.md)         | Decode every API response of `packages/ui` with a `JsonDecoder`                                                   | UI    | Accepted |
 

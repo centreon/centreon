@@ -6,7 +6,7 @@
 
 ## Context
 
-A response typed with a TypeScript `as` cast is checked by nobody at runtime: a field the API renamed, a `null` it started to send, surface as `undefined` deep in a component, far from the call. `www/front_src` uses `JsonDecoder` from `ts.data.json` to validate the shape of a response and type it from the validation: 55 files at the time of writing, with the [decoders](../glossary.md#decoder) of a feature in its `api/decoders.ts` and the listing decoders built with `buildListingDecoder` from `@centreon/ui`. The data hooks take the decoder with the endpoint.
+A response typed with a TypeScript `as` cast is checked by nobody at runtime: a field the API renamed, a `null` it started to send, surface as `undefined` deep in a component, far from the call. `www/front_src` uses `JsonDecoder` from `ts.data.json` to validate the shape of a response and type it from the validation: 55 files at the time of writing, with the [decoders](../glossary.md#decoder) of a feature in its `api/decoders.ts`. The data hooks take the decoder with the endpoint.
 
 Two alternatives were weighed:
 
@@ -22,11 +22,13 @@ Settled in [#12098](https://github.com/centreon/centreon/pull/12098).
 ## Consequences
 
 - A response that does not match the decoder is an error the hook reports, not a value the component renders.
-- Exception: a `204 No Content` answer skips the decoder (`customFetch` returns `{ isError: false, message: '' }` before parsing), so it is never reported as a mismatch. A call to an endpoint that may answer 204 handles the empty result explicitly.
-- A decoder is written once per response shape and reused by every call that returns it.
-- A test of a component mocks a response that the decoder accepts, except a test of the error path, which mocks one the decoder rejects and asserts the error shown. A rejected mock does not fail a test by itself (`customFetch` turns it into an error result), so a test that expects data asserts that data.
 - The rule is enforced in review.
 
 ## When to Amend
 
 - The API ships a typed client generated from its OpenAPI documentation; decoders may then be generated rather than written.
+
+## Relates to
+
+- [Data fetching guide — Rules](../guide/data-fetching.md#rules)
+- [Data fetching guide — Responses](../guide/data-fetching.md#responses)
