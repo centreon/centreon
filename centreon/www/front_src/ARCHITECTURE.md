@@ -100,8 +100,7 @@ Rules specific to the published package; the rest of this file applies too.
 
 - Tests: run from `packages/ui`, with the same commands. The chart specs (`packages/ui/src/Graph/` except
   `Chart` and `BarChart`, `packages/ui/src/components/Zoom`) stay on Cypress ([ADR-0029](../../doc/front/adr/0029-ui-write-new-component-tests-with-rstest.md)).
-- A published component stays overridable by its consumer's utilities: no `!`
-  ([styling guide](../../doc/front/guide/styling.md#published-components)).
+- What a published component keeps overridable: [styling guide](../../doc/front/guide/styling.md#published-components).
 - A `data-testid` the package renders is public API: a consumer's test may select on it
   ([ADR-0042](../../doc/front/adr/0042-ui-keep-centreon-ui-backward-compatible-for-the-module-frontends.md)).
 
