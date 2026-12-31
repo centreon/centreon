@@ -20,8 +20,9 @@ const fetchFile = async (path: string): Promise<Response | null> => {
   return response.ok ? response : null;
 };
 
+// Only the scripts of the build: a proxy can add its own to the page.
 const getScripts = (page: Document): Array<string> =>
-  Array.from(page.querySelectorAll('script[src]')).map(
+  Array.from(page.querySelectorAll('script[src^="./static/"]')).map(
     (script) => script.getAttribute('src') as string
   );
 

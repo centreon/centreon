@@ -4,8 +4,9 @@ import {
 } from '@centreon/ui-context';
 
 import { rs } from '@rstest/core';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@test-setup/render';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import type { ReactElement } from 'react';
@@ -18,6 +19,7 @@ const widgetFile =
   './widgets/centreon-widget-text/static/moduleFederation.json';
 
 const reload = rs.fn();
+let queryClient: QueryClient;
 let served: Record<string, string>;
 
 const Application = (): ReactElement => {
@@ -40,22 +42,33 @@ const renderApplication = (): void => {
     moduleFederationName: 'extension',
     remoteEntry: 'remoteEntry.old.js'
   };
-  store.set(federatedModulesAtom, [
-    { ...extension, moduleName: 'centreon-map' }
-  ]);
-  store.set(federatedWidgetsAtom, [
-    { ...extension, moduleName: 'centreon-widget-text' },
-    // Built with the application.
-    { ...extension, moduleName: 'centreon-widget-data', remoteEntry: '' }
-  ]);
 
   render(
-    <Provider store={store}>
-      <MemoryRouter initialEntries={['/home']}>
-        <Application />
-      </MemoryRouter>
-    </Provider>
+    <QueryClientProvider client={queryClient}>
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/home']}>
+          <Application />
+        </MemoryRouter>
+      </Provider>
+    </QueryClientProvider>
   );
+
+  // The application loads them after its first render.
+  act(() => {
+    store.set(federatedModulesAtom, [
+      { ...extension, moduleName: 'centreon-map' },
+      {
+        ...extension,
+        moduleName: 'remote-module',
+        remoteUrl: 'https://example.com'
+      }
+    ]);
+    store.set(federatedWidgetsAtom, [
+      { ...extension, moduleName: 'centreon-widget-text' },
+      // Built with the application.
+      { ...extension, moduleName: 'centreon-widget-data', remoteEntry: '' }
+    ]);
+  });
 };
 
 const open = (name: string): Promise<void> =>
@@ -66,16 +79,24 @@ const letTimePass = (duration = checkInterval): void => {
   rs.spyOn(Date, 'now').mockReturnValue(now + duration);
 };
 
-// The files are read one after the other: wait for the last answer.
 const waitForCheck = async (): Promise<void> => {
   await waitFor(() => expect(window.fetch).toHaveBeenCalledTimes(3));
   await new Promise((resolve) => setTimeout(resolve, 50));
+};
+
+const detectNewVersion = async (): Promise<void> => {
+  renderApplication();
+  served[moduleFile] = '{"remoteEntry":"remoteEntry.new.js"}';
+  letTimePass();
+  await open('Hosts');
+  await waitForCheck();
 };
 
 describe('New version of the platform', () => {
   beforeEach(() => {
     expect.hasAssertions();
     reload.mockReset();
+    queryClient = new QueryClient();
     const entry = JSON.stringify({ remoteEntry: 'remoteEntry.old.js' });
     served = {
       './index.html': document.documentElement.outerHTML,
@@ -85,7 +106,9 @@ describe('New version of the platform', () => {
     rs.spyOn(window, 'fetch').mockImplementation(async (path) =>
       served[path as string]
         ? new Response(served[path as string])
-        : new Response('', { status: 404 })
+        : new Response('<script src="./static/error.js"></script>', {
+            status: 404
+          })
     );
   });
 
@@ -135,6 +158,89 @@ describe('New version of the platform', () => {
     await open('Services');
 
     expect(reload).not.toHaveBeenCalled();
+    expect(window.fetch).toHaveBeenCalledTimes(3);
+    expect(window.fetch).toHaveBeenCalledWith('./index.html', {
+      cache: 'no-store'
+    });
+  });
+
+  it('ignores the scripts added to the page by a proxy', async () => {
+    renderApplication();
+    served['./index.html'] += '<script src="/proxy/agent.js?id=42"></script>';
+    letTimePass();
+
+    await open('Hosts');
+    await waitForCheck();
+    await open('Services');
+
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the page when only its parameters change', async () => {
+    await detectNewVersion();
+
+    await open('Services');
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    await open('Next');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the end of the full screen', async () => {
+    await detectNewVersion();
+    const fullscreenElement = rs
+      .spyOn(Document.prototype, 'fullscreenElement', 'get')
+      .mockReturnValue(document.body);
+
+    await open('Services');
+    expect(reload).not.toHaveBeenCalled();
+
+    fullscreenElement.mockReturnValue(null);
+    await open('Hosts');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the end of a save', async () => {
+    await detectNewVersion();
+    const save = Promise.withResolvers<void>();
+    const saved = queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationFn: () => save.promise })
+      .execute(undefined);
+
+    await open('Services');
+    expect(reload).not.toHaveBeenCalled();
+
+    save.resolve();
+    await saved;
+    await open('Hosts');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('remembers a new version when the platform does not answer afterwards', async () => {
+    await detectNewVersion();
+    served = {};
+    letTimePass();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await open('Services');
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('finds a new version when another file cannot be read', async () => {
+    renderApplication();
+    served = {
+      [moduleFile]: '<html></html>',
+      [widgetFile]: '{"remoteEntry":"remoteEntry.new.js"}'
+    };
+    letTimePass();
+
+    await open('Hosts');
+    await waitForCheck();
+    await open('Services');
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('does not take the answers of an update in progress for a new version', async () => {

@@ -3,6 +3,7 @@ import {
   federatedWidgetsAtom
 } from '@centreon/ui-context';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
 import { equals } from 'ramda';
 import { useCallback, useEffect, useRef } from 'react';
@@ -19,6 +20,7 @@ const reloadPage = (): void => window.location.reload();
 // while a page is in use, as a form could be open.
 export const useReloadOnNewVersion = (reload = reloadPage): void => {
   const { pathname } = useLocation();
+  const queryClient = useQueryClient();
   const modules = useAtomValue(federatedModulesAtom);
   const widgets = useAtomValue(federatedWidgetsAtom);
 
@@ -30,7 +32,10 @@ export const useReloadOnNewVersion = (reload = reloadPage): void => {
   const isNewVersionAvailableRef = useRef(false);
 
   const check = useCallback(async (): Promise<void> => {
-    if (Date.now() - lastCheckRef.current < checkInterval) {
+    if (
+      isNewVersionAvailableRef.current ||
+      Date.now() - lastCheckRef.current < checkInterval
+    ) {
       return;
     }
 
@@ -47,8 +52,12 @@ export const useReloadOnNewVersion = (reload = reloadPage): void => {
 
     lastPathnameRef.current = pathname;
 
-    // A reload would leave the full screen.
-    if (isNewVersionAvailableRef.current && !document.fullscreenElement) {
+    // A reload would leave the full screen, or cancel what the former page is
+    // still saving: the next change of page will do.
+    const canReload =
+      !document.fullscreenElement && equals(queryClient.isMutating(), 0);
+
+    if (isNewVersionAvailableRef.current && canReload) {
       reload();
 
       return;
