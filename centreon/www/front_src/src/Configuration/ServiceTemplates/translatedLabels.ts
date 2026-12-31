@@ -44,7 +44,15 @@ export {
 } from '../Services/translatedLabels';
 
 // Monitoring engine / Scheduling options
+export const labelMonitoringEngine = 'Monitoring engine';
+export const labelSchedulingOptions = 'Scheduling options';
 
 // Notifications
+// The services' notification types, same msgids.
+export const labelRecovery = 'Recovery';
+export const labelFlapping = 'Flapping';
+export const labelDowntimeScheduled = 'Downtime Scheduled';
 
 // Advanced
+// Same msgid as the Services form's flap thresholds.
+export { labelMustBeIntegerBetweenZeroAndOneHundred } from '../Services/translatedLabels';

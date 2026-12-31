@@ -78,4 +78,23 @@ describe('getActionUrlBlock', () => {
       extendedInfos: { actionUrl: 'https://example.com/act' }
     });
   });
+
+  it('reads and sends the action URL in the API group it is given', () => {
+    const block = getActionUrlBlock({
+      apiGroup: 'monitoring_engine',
+      resource
+    });
+    const decoded = getDetailDecoder({
+      blocks: [block],
+      context,
+      name: 'Resource'
+    }).decode({ monitoring_engine: detail.extended_informations });
+
+    expect(decoded.isOk() && decoded.value).toEqual({
+      extendedInfos: { actionUrl: 'https://example.com/act' }
+    });
+    expect(getPayload([block], values, context)).toEqual({
+      monitoring_engine: { action_url: 'https://example.com/act' }
+    });
+  });
 });
