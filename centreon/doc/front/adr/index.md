@@ -41,16 +41,6 @@ Decisions taken by the frontend team on the React code, by topic. The terms they
 | [0022](0022-web-build-forms-with-form-an-inputs-hook-and-a-yup-schema.md) | Build `www/front_src` forms with `Form` from `@centreon/ui`, an inputs hook and a Yup schema | Web   | Accepted |
 | [0021](0021-ui-keep-client-state-in-jotai-atoms.md)                       | Keep `packages/ui` client state in Jotai atoms, never Redux or a new React Context           | UI    | Accepted |
 
-## Internationalization
-
-| ADR                                                         | Decision                                                                                     | Scope | Status   |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----- | -------- |
-| [0023](0023-web-translate-through-label-constants.md)       | Translate `www/front_src` text through label constants, never a string literal in `t()`      | Web   | Accepted |
-| [0025](0025-web-interpolate-dynamic-values-with-i18next.md) | Put dynamic values in `www/front_src` labels with i18next interpolation, never concatenation | Web   | Accepted |
-| [0027](0027-web-add-every-new-label-to-the-six-po-files.md) | Add every new `www/front_src` label to the six `.po` files in the same pull request          | Web   | Accepted |
-| [0024](0024-ui-translate-through-label-constants.md)        | Translate `packages/ui` text through label constants, never a string literal in `t()`        | UI    | Accepted |
-| [0026](0026-ui-interpolate-dynamic-values-with-i18next.md)  | Put dynamic values in `packages/ui` labels with i18next interpolation, never concatenation   | UI    | Accepted |
-
 ## Testing
 
 | ADR                                                       | Decision                                                                                       | Scope | Status   |

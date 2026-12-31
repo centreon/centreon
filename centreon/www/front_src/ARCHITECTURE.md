@@ -58,9 +58,8 @@ One folder per feature in `www/front_src/src/`.
 - State: Jotai atoms in `atoms.ts`. No Redux, no new React Context.
 - Forms: `Form` from `@centreon/ui` with an inputs hook (`useFormInputs.tsx`, as in HostGroups) and
   `useValidationSchema.ts` (Yup); submit through `useMutationQuery`.
-- Labels: English constants in `translatedLabels.ts`; `t()` only ever takes those constants, never a
-  string literal. Dynamic values use i18next interpolation, never concatenation: `'Exit {{name}}'`
-  with `t(labelExit, { name })`.
+- Labels: English constants in `translatedLabels.ts`, the only argument `t()` takes
+  ([translation guide](../../doc/front/guide/translation.md)).
 - Module- or feature-specific detail goes in an `ARCHITECTURE.md` inside that scope, not here.
 
 ## Styling
@@ -80,6 +79,7 @@ How to write class lists and what to do when a utility does not apply: [styling 
 - [Styling](../../doc/front/guide/styling.md): class lists, utilities that do not apply, what a published component keeps overridable.
 - [Data fetching](../../doc/front/guide/data-fetching.md): data hooks, query parameters, decoders, errors, cancellation.
 - [Testing](../../doc/front/guide/testing.md): which runner, finding elements, API mocks, assertions.
+- [Translation](../../doc/front/guide/translation.md): label constants, interpolation, plurals, the `.po` files, what CI checks.
 - [`test-setup/MIGRATING_FROM_CYPRESS.md`](../../test-setup/MIGRATING_FROM_CYPRESS.md): migrating a Cypress
   component spec to rstest.
 
@@ -103,6 +103,7 @@ Rules specific to the published package; the rest of this file applies too.
 - What a published component keeps overridable: [styling guide](../../doc/front/guide/styling.md#published-components).
 - A component that fetches takes its endpoint as a prop, and its decoder when the consumer owns the response
   shape ([ADR-0016](../../doc/front/adr/0016-ui-fetch-through-use-fetch-query-and-use-mutation-query.md), [ADR-0018](../../doc/front/adr/0018-ui-decode-every-api-response-with-a-json-decoder.md)).
+- A message id is public API ([translation guide](../../doc/front/guide/translation.md#labels-of-packagesui)).
 - A `data-testid` the package renders is public API: a consumer's test may select on it
   ([ADR-0042](../../doc/front/adr/0042-ui-keep-centreon-ui-backward-compatible-for-the-module-frontends.md)).
 

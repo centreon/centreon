@@ -31,3 +31,7 @@ A change to `packages/ui` **keeps every published component, hook, atom, type an
 ## When to Amend
 
 - The package moves to semantic versioning, or the modules are built in this repository's CI; the record then names the enforcement.
+
+## Relates to
+
+- [translation.md — Labels of `packages/ui`](../guide/translation.md#labels-of-packagesui)
