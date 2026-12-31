@@ -6,12 +6,7 @@ export const useDashboardLayoutStyles = makeStyles<boolean>()(
   (theme, isStatic: boolean) => ({
     container: {
       '& .react-grid-item': {
-        borderRadius: theme.shape.borderRadius,
-        transition: theme.transitions.create('all', {
-          delay: 0,
-          duration: 100,
-          easing: theme.transitions.easing.easeOut
-        })
+        borderRadius: theme.shape.borderRadius
       },
       '& .react-grid-item.react-draggable-dragging': {
         boxShadow: theme.shadows[3]
