@@ -20389,6 +20389,9 @@ msgstr ""
 msgid "Welcome to the Dashboards interface!"
 msgstr ""
 
+msgid "Visualize and monitor your infrastructure through customizable dashboards"
+msgstr ""
+
 #: centreon/www/install/front_translate.php
 msgid "Welcome to the Host templates interface!"
 msgstr ""

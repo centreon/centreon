@@ -1,6 +1,7 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
 import FavoriteIcon from '@mui/icons-material/Favorite';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 
 import {
   IconButton,
@@ -120,16 +121,19 @@ const FavoriteAction = ({
 
   const defaultColor = isFavorite ? 'success' : 'default';
 
+  const currentColor = color || defaultColor;
+  const Icon = currentColor === 'success' ? FavoriteIcon : FavoriteBorderIcon;
+
   return (
     <IconButton
       ariaLabel="FavoriteIconButton"
-      color={color || defaultColor}
+      color={currentColor}
       disabled={isFetching || isMutating}
       onClick={handleFavorites}
       size="small"
       title={title || defaultTitle}
     >
-      <FavoriteIcon fontSize="small" />
+      <Icon fontSize="small" />
     </IconButton>
   );
 };

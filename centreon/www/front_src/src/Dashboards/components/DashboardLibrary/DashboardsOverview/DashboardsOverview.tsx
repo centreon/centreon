@@ -1,26 +1,20 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import { Box, Typography } from '@mui/material';
+import { useTheme } from '@mui/material';
 
-import { DataTable, Tooltip } from '@centreon/ui/components';
-import { userAtom } from '@centreon/ui-context';
+import { DataTable } from '@centreon/ui/components';
 
 import { useAtomValue } from 'jotai';
 import { equals, isNil } from 'ramda';
-import { ReactElement, useMemo } from 'react';
+import { ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
-import thumbnailFallbackDark from '../../../../assets/thumbnail-fallback-dark.svg';
-import thumbnailFallbackLight from '../../../../assets/thumbnail-fallback-light.svg';
 import routeMap from '../../../../reactRoutes/routeMap';
 import { Dashboard } from '../../../api/models';
 import { DashboardLayout } from '../../../models';
 import {
   labelCreateADashboard,
-  labelDataDisplayedForRepresentativeUse,
-  labelSaveYourDashboardForThumbnail,
   labelWelcomeToDashboardInterface
 } from '../../../translatedLabels';
 import DashboardCardActions from '../DashboardCardActions/DashboardCardActions';
@@ -30,17 +24,20 @@ import { onlyFavoriteDashboardsAtom } from '../DashboardListing/Actions/favorite
 import { searchAtom, viewModeAtom } from '../DashboardListing/atom';
 import { ViewMode } from '../DashboardListing/models';
 import { useDashboardUserPermissions } from '../DashboardUserPermissions/useDashboardUserPermissions';
-import { useStyles } from './DashboardsOverview.styles';
 import { DashboardsOverviewSkeleton } from './DashboardsOverviewSkeleton';
+import { getFallbackThumbnail } from './fallbackThumbnail';
+import { libraryClassName } from './libraryClassName';
 import { useDashboardsOverview } from './useDashboardsOverview';
 
 const DashboardsOverview = (): ReactElement => {
-  const { classes } = useStyles();
+  const theme = useTheme();
   const { t } = useTranslation();
+  // A thumbnail keeps its URL when it is captured again: this has the browser
+  // load it anew each time the library is opened, but not on every render.
+  const [openedAt] = useState(() => Date.now());
 
   const viewMode = useAtomValue(viewModeAtom);
   const search = useAtomValue(searchAtom);
-  const user = useAtomValue(userAtom);
   const onlyFavoriteDashboards = useAtomValue(onlyFavoriteDashboardsAtom);
 
   const { isEmptyList, dashboards, data, isLoading, refetch } =
@@ -64,14 +61,6 @@ const DashboardsOverview = (): ReactElement => {
     [viewMode]
   );
 
-  const fallbackThumbnail = useMemo(
-    () =>
-      equals(user.themeMode, 'light')
-        ? thumbnailFallbackLight
-        : thumbnailFallbackDark,
-    [user.themeMode]
-  );
-
   const emptyStateLabels = {
     actions: {
       create: t(labelCreateADashboard)
@@ -79,8 +68,10 @@ const DashboardsOverview = (): ReactElement => {
     title: t(labelWelcomeToDashboardInterface)
   };
 
-  const getThumbnailSrc = (dashboard): string =>
-    `img/media/${dashboard.thumbnail?.directory}/${dashboard.thumbnail?.name}?${Date.now()}`;
+  const getThumbnail = ({ id, thumbnail }: Dashboard): string =>
+    thumbnail
+      ? `img/media/${thumbnail.directory}/${thumbnail.name}?${openedAt}`
+      : getFallbackThumbnail({ id, themeMode: theme.palette.mode });
 
   if (isCardsView && isLoading && isNil(data)) {
     return <DashboardsOverviewSkeleton />;
@@ -88,49 +79,25 @@ const DashboardsOverview = (): ReactElement => {
 
   const GridTable = (
     <div>
-      <Box className={classes.warningContainer}>
-        <InfoOutlinedIcon color="primary" />
-        <Typography className={classes.warning}>
-          {t(labelDataDisplayedForRepresentativeUse)}
-        </Typography>
-      </Box>
       <DataTable isEmpty={isEmptyList} variant="grid">
         {dashboards.map((dashboard) => (
-          <div className={classes.dashboardItemContainer} key={dashboard.id}>
-            <DataTable.Item
-              Actions={
-                <DashboardCardActions
-                  dashboard={dashboard}
-                  isFetchingListing={isLoading}
-                  refetch={refetch}
-                />
-              }
-              description={dashboard.description ?? undefined}
-              hasActions={hasEditPermission(dashboard)}
-              hasCardAction
-              onClick={navigateToDashboard(dashboard)}
-              thumbnail={
-                dashboard.thumbnail
-                  ? getThumbnailSrc(dashboard)
-                  : fallbackThumbnail
-              }
-              title={dashboard.name}
-            />
-            {!dashboard.thumbnail && (
-              <Box className={classes.thumbnailFallbackIcon}>
-                <Tooltip
-                  followCursor={false}
-                  label={t(labelSaveYourDashboardForThumbnail)}
-                  placement="top"
-                >
-                  <InfoOutlinedIcon
-                    color="primary"
-                    data-testid="thumbnail-fallback"
-                  />
-                </Tooltip>
-              </Box>
-            )}
-          </div>
+          <DataTable.Item
+            Actions={
+              <DashboardCardActions
+                canEdit={hasEditPermission(dashboard)}
+                dashboard={dashboard}
+                isFetchingListing={isLoading}
+                refetch={refetch}
+              />
+            }
+            description={dashboard.description ?? undefined}
+            hasActions
+            hasCardAction
+            key={dashboard.id}
+            onClick={navigateToDashboard(dashboard)}
+            thumbnail={getThumbnail(dashboard)}
+            title={dashboard.name}
+          />
         ))}
       </DataTable>
     </div>
@@ -153,7 +120,7 @@ const DashboardsOverview = (): ReactElement => {
   }
 
   return (
-    <div className={classes.container}>
+    <div className={libraryClassName}>
       <DashboardListing
         customListingComponent={GridTable}
         data={data}

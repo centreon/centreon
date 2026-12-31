@@ -2,7 +2,7 @@
 // TODO: re-enable type-check after fixing this file
 import {
   MoreHoriz as MoreIcon,
-  Share as ShareIcon,
+  ShareOutlined as ShareIcon,
   PersonRemove as UnShareIcon
 } from '@mui/icons-material';
 import { Box } from '@mui/material';

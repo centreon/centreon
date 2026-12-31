@@ -1,8 +1,8 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
 import {
-  Delete as DeleteIcon,
-  ContentCopy as DuplicateIcon,
+  DeleteOutline as DeleteIcon,
+  ContentCopyOutlined as DuplicateIcon,
   SettingsOutlined as SettingsIcon
 } from '@mui/icons-material';
 import { Menu } from '@mui/material';

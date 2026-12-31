@@ -5,7 +5,6 @@ import { useTheme } from '@mui/material';
 import { Method, useMutationQuery, useSnackbar } from '@centreon/ui';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { toBlob } from 'html-to-image';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { isEmpty, isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +14,7 @@ import { resource } from '../../../api/models';
 import { dashboardAtom, switchPanelsEditionModeDerivedAtom } from '../atoms';
 import { Panel, PanelDetailsToAPI } from '../models';
 import { labelYourDashboardHasBeenSaved } from '../translatedLabels';
+import { captureDashboardThumbnail } from './dashboardThumbnail';
 import { routerParams } from './useDashboardDetails';
 
 const formatPanelsToAPI = (layout: Array<Panel>): Array<PanelDetailsToAPI> =>
@@ -92,7 +92,7 @@ const dataToFormData = ({ panels, formData }: DataToFormDataProps): void => {
 };
 
 interface UseSaveDashboardState {
-  saveDashboard: () => void;
+  saveDashboard: () => Promise<void>;
 }
 
 const useSaveDashboard = (): UseSaveDashboardState => {
@@ -115,34 +115,35 @@ const useSaveDashboard = (): UseSaveDashboardState => {
     method: Method.POST
   });
 
-  const saveDashboard = (): void => {
+  const saveDashboard = async (): Promise<void> => {
     const formData = new FormData();
 
     dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
 
-    const node = document.querySelector('.react-grid-layout') as HTMLElement;
-
-    toBlob(node, {
+    // The dashboard is saved without a new thumbnail when it cannot be
+    // captured.
+    const thumbnail = await captureDashboardThumbnail({
       backgroundColor: theme.palette.background.default,
-      height: 360,
-      skipFonts: true
-    })
-      .then((blob) => {
-        formData.append('thumbnail_data', blob, `dashboard-${dashboardId}.png`);
-        formData.append('thumbnail[directory]', 'dashboards');
-        formData.append('thumbnail[name]', `dashboard-${dashboardId}.png`);
-      })
-      .finally(() => {
-        mutateAsync({
-          payload: formData
-        }).then(() => {
-          showSuccessMessage(t(labelYourDashboardHasBeenSaved));
-          switchPanelsEditionMode(false);
-          queryClient.invalidateQueries({
-            queryKey: [resource.dashboard, dashboardId]
-          });
-        });
+      grid: document.querySelector<HTMLElement>('.react-grid-layout')
+    }).catch(() => null);
+
+    if (thumbnail) {
+      const thumbnailName = `dashboard-${dashboardId}.png`;
+
+      formData.append('thumbnail_data', thumbnail, thumbnailName);
+      formData.append('thumbnail[directory]', 'dashboards');
+      formData.append('thumbnail[name]', thumbnailName);
+    }
+
+    mutateAsync({
+      payload: formData
+    }).then(() => {
+      showSuccessMessage(t(labelYourDashboardHasBeenSaved));
+      switchPanelsEditionMode(false);
+      queryClient.invalidateQueries({
+        queryKey: [resource.dashboard, dashboardId]
       });
+    });
   };
 
   return { saveDashboard };

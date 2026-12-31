@@ -20,7 +20,7 @@ const AddDashboard = ({
       icon={<AddIcon />}
       iconVariant="start"
       onClick={openConfig}
-      size="small"
+      size="medium"
       variant="primary"
     >
       {t(labelAdd)}

@@ -38,8 +38,10 @@ const DashboardSaveBlockerModal = ({ panels }: Props): JSX.Element => {
     setIsEditing(false);
   };
 
-  const confirm = (): void => {
-    saveDashboard();
+  const confirm = async (): Promise<void> => {
+    // The widgets are captured for the library: leaving before the end would
+    // save a blank thumbnail.
+    await saveDashboard();
     proceedNavigation?.();
     setIsEditing(false);
   };

@@ -1,9 +1,9 @@
 import {
-  Delete as DeleteIcon,
-  ContentCopy as DuplicateIcon,
-  MoreHoriz as MoreIcon,
-  Settings as SettingsIcon,
-  Share as ShareIcon
+  DeleteOutline as DeleteIcon,
+  ContentCopyOutlined as DuplicateIcon,
+  MoreHorizOutlined as MoreIcon,
+  SettingsOutlined as SettingsIcon,
+  ShareOutlined as ShareIcon
 } from '@mui/icons-material';
 import { Menu } from '@mui/material';
 
@@ -26,21 +26,29 @@ import {
   labelEditProperties,
   labelMoreActions
 } from '../DashboardListing/translatedLabels';
-import { useStyles } from './DashboardCardActions.styles';
 import useDashboardCardActions from './useDashboardCardActions';
 
+// Laid over the image of the tile.
+const actionClassName = 'flex rounded-sm bg-background-paper p-0.5 shadow-md';
+
+// Shown with the mouse over the tile or the keyboard inside it, and always on
+// devices that cannot hover, such as touch screens.
+const revealedClassName =
+  'opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+
 interface Props {
+  canEdit: boolean;
   dashboard: Dashboard;
   refetch?: () => void;
   isFetchingListing: boolean;
 }
 
 const DashboardCardActions = ({
+  canEdit,
   dashboard,
   refetch,
   isFetchingListing
 }: Props): JSX.Element => {
-  const { classes } = useStyles();
   const { t } = useTranslation();
   const {
     moreActionsOpen,
@@ -61,27 +69,37 @@ const DashboardCardActions = ({
   };
 
   return (
-    <div className={classes.container}>
-      <FavoriteAction
-        dashboardId={dashboard.id as number}
-        isFavorite={dashboard?.isFavorite as boolean}
-        isFetching={isFetchingListing}
-        refetch={refetch}
-      />
-      <IconButton
-        ariaLabel={labels.labelShareWithContacts}
-        onClick={openEditAccessRightModal}
-        title={labels.labelShareWithContacts}
+    <div className="flex gap-1">
+      {canEdit && (
+        <div
+          className={`${actionClassName} gap-1 ${moreActionsOpen ? '' : revealedClassName}`}
+        >
+          <IconButton
+            ariaLabel={labels.labelShareWithContacts}
+            onClick={openEditAccessRightModal}
+            title={labels.labelShareWithContacts}
+          >
+            <ShareIcon fontSize="small" />
+          </IconButton>
+          <IconButton
+            ariaLabel={labels.labelMoreActions}
+            onClick={openMoreActions}
+            title={labels.labelMoreActions}
+          >
+            <MoreIcon fontSize="small" />
+          </IconButton>
+        </div>
+      )}
+      <div
+        className={`${actionClassName} ${dashboard.isFavorite ? '' : revealedClassName}`}
       >
-        <ShareIcon fontSize="small" />
-      </IconButton>
-      <IconButton
-        ariaLabel={labels.labelMoreActions}
-        onClick={openMoreActions}
-        title={labels.labelMoreActions}
-      >
-        <MoreIcon />
-      </IconButton>
+        <FavoriteAction
+          dashboardId={dashboard.id as number}
+          isFavorite={dashboard?.isFavorite as boolean}
+          isFetching={isFetchingListing}
+          refetch={refetch}
+        />
+      </div>
       <Menu
         anchorEl={moreActionsOpen}
         onClose={closeMoreActions}
