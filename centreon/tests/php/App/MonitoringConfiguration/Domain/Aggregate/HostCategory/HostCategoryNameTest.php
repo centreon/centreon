@@ -74,7 +74,7 @@ final class HostCategoryNameTest extends TestCase
      */
     public static function provideUserInputs(): iterable
     {
-        yield 'trimmed' => ["  linux\t", 'linux'];
+        yield 'trimmed' => ['  linux ', 'linux'];
 
         yield 'spaces turned into underscores' => ['linux  servers', 'linux__servers'];
 
@@ -96,5 +96,12 @@ final class HostCategoryNameTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         HostCategoryName::fromUserInput(' \\');
+    }
+
+    public function testFromUserInputRejectsAControlCharacter(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        HostCategoryName::fromUserInput("lin\nux");
     }
 }

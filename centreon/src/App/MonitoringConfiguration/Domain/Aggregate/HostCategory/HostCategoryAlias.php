@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace App\MonitoringConfiguration\Domain\Aggregate\HostCategory;
 
+use App\MonitoringConfiguration\Domain\Model\EngineConfigurationValue;
 use Webmozart\Assert\Assert;
 
 /**
@@ -41,6 +42,8 @@ final readonly class HostCategoryAlias
 
     public static function fromUserInput(string $value): self
     {
+        Assert::notRegex($value, EngineConfigurationValue::CONTROL_CHARACTERS_PATTERN, 'The host category alias must not contain control characters.');
+
         return new self(self::normalize($value));
     }
 

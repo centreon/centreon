@@ -104,6 +104,9 @@ final class CreateHostCategoryProcessorTest extends ApiTestCase
 
         self::assertNull($body['comment'] ?? null);
         self::assertTrue($body['activated']);
+        $read = $this->request('GET', self::URI . '/' . $this->idOf($body), ['headers' => self::JSON])->toArray();
+        self::assertNull($read['comment'] ?? null);
+        self::assertTrue($read['activated']);
         self::assertSame(
             ['hc_comment' => null, 'hc_activate' => '1'],
             $this->connection->fetchAssociative('SELECT hc_comment, hc_activate FROM hostcategories WHERE hc_id = ?', [$this->idOf($body)]),
