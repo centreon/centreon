@@ -986,6 +986,12 @@ class ServiceNowProvider extends AbstractProvider
 
         $result = $this->runHttpRequest($uri, $accessToken, 'POST', $data);
 
+        if (empty($result['result']['sys_id']) || empty($result['result']['number'])) {
+            throw new Exception(
+                'ServiceNow did not return the ticket identifiers (sys_id and number)'
+            );
+        }
+
         return ['sysTicketId' => $result['result']['sys_id'], 'ticketId' => $result['result']['number']];
     }
 
