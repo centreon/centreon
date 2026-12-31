@@ -204,6 +204,27 @@ $decodeContactPagerAndAddressHtmlEntities = function () use ($pearDB, &$errorMes
     );
 
     LoggerUpgrade::create()->info($version, "HTML entities decoded for {$updatedContacts} contact(s)");
+
+    // Not idempotent: recorded as executed so that the migration shipping the same decoding never runs again.
+    $errorMessage = 'Unable to record the contact decoding as an executed migration';
+    $pearDB->executeStatement(
+        'INSERT IGNORE INTO `doctrine_migration_versions` (`version`, `executed_at`, `execution_time`) VALUES (:version, NOW(), 0)',
+        QueryParameters::create([QueryParameter::string('version', 'Centreon\\Migrations\\Configuration\\Version20261218170003')])
+    );
+};
+
+$createConfigurationMigrationTable = function () use ($pearDB, &$errorMessage): void {
+    $errorMessage = 'Unable to create the doctrine_migration_versions table';
+    $pearDB->executeStatement(
+        <<<'SQL'
+            CREATE TABLE IF NOT EXISTS `doctrine_migration_versions` (
+                `version` VARCHAR(191) NOT NULL,
+                `executed_at` DATETIME DEFAULT NULL,
+                `execution_time` INT DEFAULT NULL,
+                PRIMARY KEY (`version`)
+            )
+            SQL
+    );
 };
 
 try {
@@ -215,6 +236,7 @@ try {
     // DDL statements for configuration database
     // TODO add your function calls to update the configuration database structure here
     $enlargeContactPagerAndAddressColumns();
+    $createConfigurationMigrationTable();
 
     // Transactional queries for configuration database
     $errorMessage = 'Unable to start the configuration database transaction';
