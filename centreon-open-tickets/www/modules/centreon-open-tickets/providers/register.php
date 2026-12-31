@@ -38,3 +38,17 @@ $register_providers['Itop'] = 13;
 $register_providers['EasyVistaRest'] = 14;
 $register_providers['Ivanti'] = 15;
 $register_providers['Matrix42'] = 16;
+
+/* 
+  to register a custom provider, create the file:
+  /usr/share/centreon/www/modules/centreon-open-tickets/providers/custom_register.conf.php
+
+  write the following structure inside it (use a value above 1000 for your provider):
+  <?php
+  $register_providers['MyCompanyCustomProvider'] = 1000;
+*/
+$customRegisterFile =  __DIR__ . '/custom_register.conf.php';
+if (file_exists($customRegisterFile)) {
+  include $customRegisterFile;
+}
+
