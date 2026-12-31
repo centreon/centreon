@@ -13,7 +13,10 @@ import {
   useMemo
 } from 'react';
 
-import { formatMetricValue } from '../../common/timeSeries';
+import {
+  formatMetricValue,
+  getSignificantDecimalPlaces
+} from '../../common/timeSeries';
 import type { Line } from '../../common/timeSeries/models';
 import type { LegendModel } from '../models';
 import { labelAvg, labelMax, labelMin } from '../translatedLabels';
@@ -74,6 +77,7 @@ const MainLegend = ({
   const getMetricValue = ({ value, unit }: GetMetricValueProps): string =>
     formatMetricValue({
       base,
+      decimalPlaces: getSignificantDecimalPlaces(value ?? 0),
       unit,
       value
     }) || 'N/A';
@@ -119,7 +123,7 @@ const MainLegend = ({
 
   return (
     <div
-      className={`overflow-x-hidden overflow-y-auto ${!equals(placement, 'bottom') ? 'h-full mt-[15px]' : 'ml-[50px] mr-[40px]'}`}
+      className={`overflow-x-hidden overflow-y-auto ${!equals(placement, 'bottom') ? 'h-full mt-[15px]' : 'ml-[8px] mr-[8px]'}`}
       data-display-side={!equals(placement, 'bottom')}
     >
       <ul

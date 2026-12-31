@@ -20,6 +20,7 @@ interface Props {
   graphHeight: number;
   graphWidth: number;
   gridLinesType?: string;
+  isLegendDisplayed?: boolean;
   leftScale: ScaleLinear<number, number>;
   orientation?: 'horizontal' | 'vertical';
   rightScale: ScaleLinear<number, number>;
@@ -48,6 +49,7 @@ const ChartSvgWrapper = ({
   timeSeries,
   axis,
   children,
+  isLegendDisplayed,
   orientation = 'horizontal',
   allUnits,
   maxLeftAxisCharacters = 0,
@@ -89,6 +91,7 @@ const ChartSvgWrapper = ({
             allUnits={allUnits}
             data={{
               baseAxis: base,
+              isLegendDisplayed,
               lines: displayedLines,
               timeSeries,
               ...axis

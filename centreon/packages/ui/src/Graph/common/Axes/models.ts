@@ -26,6 +26,8 @@ export interface Data
   axisYLeft?: Axis;
   axisYRight?: AxisYRight;
   baseAxis: number;
+  // The legend shows the units: the ticks can leave them out.
+  isLegendDisplayed?: boolean;
   lines: Array<Line>;
   timeSeries: Array<TimeValue>;
 }

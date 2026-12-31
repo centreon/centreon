@@ -11307,6 +11307,14 @@ exports[`Line chart > Tooltip > does not display the tooltip when null values ar
         y2="n"
       />
       <g>
+        <circle
+          cx="n"
+          cy="n"
+          fill="rgba(102, 153, 204, 0.5)"
+          r="n"
+          stroke="rgb(102, 153, 204)"
+          stroke-width="2"
+        />
         <path
           class="visx-linepath"
           d="ML"
@@ -11320,6 +11328,14 @@ exports[`Line chart > Tooltip > does not display the tooltip when null values ar
         />
       </g>
       <g>
+        <circle
+          cx="n"
+          cy="n"
+          fill="rgba(204, 153, 153, 0.5)"
+          r="n"
+          stroke="rgb(204, 153, 153)"
+          stroke-width="2"
+        />
         <path
           class="visx-linepath"
           d="ML"

@@ -46,7 +46,11 @@ const useTickGraph = ({
   const [tickAxisRight, setTickAxisRight] = useState<string | null>(null);
 
   // @ts-expect-error - suppressing pre-existing type mismatch
-  const { axisRight, axisLeft } = useAxisY({ data: { baseAxis, lines } });
+  const { axisRight, axisLeft } = useAxisY({
+    data: { baseAxis, lines },
+    leftScale,
+    rightScale
+  });
 
   const mousePosition = useAtomValue(mousePositionAtom);
 
