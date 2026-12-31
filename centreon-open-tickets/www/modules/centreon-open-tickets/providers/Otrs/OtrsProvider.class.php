@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class OtrsProvider extends AbstractProvider
 {
-    use LoggerTrait;
     public const OTRS_QUEUE_TYPE = 10;
     public const OTRS_PRIORITY_TYPE = 11;
     public const OTRS_STATE_TYPE = 12;
@@ -875,6 +872,7 @@ class OtrsProvider extends AbstractProvider
         $verifyHost = $peerVerify ? 2 : 0;
         $caCertPath = $this->rule_data['ca_cert_path'] ?? '';
 
+        $headers = ['Content-Type: application/json', 'Accept: application/json', 'Content-Length: ' . strlen($argument_json)];
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $this->rule_data['timeout']);
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->rule_data['timeout']);
@@ -885,7 +883,7 @@ class OtrsProvider extends AbstractProvider
         curl_setopt(
             $ch,
             CURLOPT_HTTPHEADER,
-            ['Content-Type: application/json', 'Accept: application/json', 'Content-Length: ' . strlen($argument_json)]
+            $headers
         );
 
         $optionsToLog = [
@@ -893,7 +891,12 @@ class OtrsProvider extends AbstractProvider
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            'headers' => $headers,
         ];
+        // everything but the credentials and the content of the attached files
+        $payloadToLog = json_encode(
+            array_diff_key($argument, ['UserLogin' => '', 'Password' => '', 'SessionID' => '', 'Attachment' => ''])
+        );
 
         // Use custom CA only when verification is enabled
         if ($peerVerify && $caCertPath !== '') {
@@ -902,11 +905,30 @@ class OtrsProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->debug('Otrs API request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][Otrs][debug] API request, payload: ' . $payloadToLog, $optionsToLog);
 
         $result = curl_exec($ch);
+        $decoded_result = json_decode($result, true);
+        $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($ch);
+        $this->logInfo('[open-tickets][Otrs] API call', [
+            'method' => 'POST',
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][Otrs][debug] API response: ' . (isset($decoded_result['SessionID']) ? '(credentials)' : $result), $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            || empty($decoded_result)
+            || isset($decoded_result['Error'])
+            || ($function === 'SessionCreate' && empty($decoded_result['SessionID']))
+            || ($function === 'TicketCreate' && empty($decoded_result['TicketNumber']))
+        ) {
+            $this->logger->error(
+                '[open-tickets][Otrs] unexpected API response: ' . $result . ' | payload: ' . $payloadToLog,
+                $optionsToLog
+            );
+        }
         if ($result == false) {
             $this->setWsError(curl_error($ch));
             curl_close($ch);
@@ -914,7 +936,6 @@ class OtrsProvider extends AbstractProvider
             return 1;
         }
 
-        $decoded_result = json_decode($result, true);
         if (is_null($decoded_result) || $decoded_result == false) {
             $this->setWsError($result);
 

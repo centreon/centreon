@@ -422,23 +422,45 @@ class GlpiProvider extends AbstractProvider
         $context = stream_context_create(
             ['http' => ['method'  => 'POST', 'header'  => 'Content-Type: text/xml', 'timeout' => $this->rule_data['timeout'], 'content' => $request]]
         );
+        $optionsToLog = [
+            'apiAddress' => "{$proto}://{$host}/" . $this->rule_data['path'],
+            'method' => 'POST',
+            'headers' => ['Content-Type: text/xml'],
+            'function' => $method,
+        ];
+        // everything but the credentials
+        $payloadToLog = json_encode(array_diff_key($args, ['login_name' => '', 'login_password' => '']));
+        $this->logDebug('[open-tickets][Glpi][debug] API request, payload: ' . $payloadToLog, $optionsToLog);
         $file = file_get_contents("{$proto}://{$host}/{$url}", false, $context);
+        $this->logInfo('[open-tickets][Glpi] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'function' => $method,
+            'httpCode' => $http_response_header[0] ?? null,
+        ]);
+        $this->logDebug('[open-tickets][Glpi][debug] API response: ' . ($method === 'glpi.doLogin' ? '(credentials)' : $file), $optionsToLog);
         if (! $file) {
+            $this->logger->error('[open-tickets][Glpi] unexpected API response: ' . 'no response' . ' | payload: ' . $payloadToLog, $optionsToLog);
             $this->setRpcError("webservice '{$method}': no response");
 
             return $array_result;
         }
         $response = xmlrpc_decode($file);
         if (! is_array($response)) {
+            $this->logger->error('[open-tickets][Glpi] unexpected API response: ' . $file . ' | payload: ' . $payloadToLog, $optionsToLog);
             $this->setRpcError("webservice '{$method}': bad response");
 
             return $array_result;
         }
         if (xmlrpc_is_fault($response)) {
+            $this->logger->error('[open-tickets][Glpi] unexpected API response: ' . $file . ' | payload: ' . $payloadToLog, $optionsToLog);
             $this->setRpcError("webservice '{$method}' error (" . $response['faultCode'] . '): '
                 . $this->to_utf8($response['faultString']));
 
             return $array_result;
+        }
+        if ($method === 'glpi.createTicket' && empty($response['id'])) {
+            $this->logger->error('[open-tickets][Glpi] unexpected API response: ' . $file . ' | payload: ' . $payloadToLog, $optionsToLog);
         }
 
         $array_result['response'] = $response;

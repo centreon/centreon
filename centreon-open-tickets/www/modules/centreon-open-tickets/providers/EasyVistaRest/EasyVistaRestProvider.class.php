@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class EasyVistaRestProvider extends AbstractProvider
 {
-    use LoggerTrait;
     public const EZV_ASSET_TYPE = 16;
     public const ARG_TITLE = 1;
     public const ARG_URGENCY_ID = 2;
@@ -574,10 +571,11 @@ class EasyVistaRestProvider extends AbstractProvider
         curl_setopt($curl, CURLOPT_TIMEOUT, $this->getFormValue('timeout'));
         $optionsToLog = [
             'apiAddress' => $apiAddress,
-            'method' => $info['method'],
+            'method' => empty($info['data']) ? 'GET' : 'POST',
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            'headers' => preg_grep('/^Authorization/', $info['headers'], PREG_GREP_INVERT),
         ];
 
         // Use custom CA only when verification is enabled
@@ -626,13 +624,28 @@ class EasyVistaRestProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->debug('Easyvista Rest API request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][EasyvistaRest][debug] API request, payload: ' . json_encode($info['data'] ?? null), $optionsToLog);
 
         // execute curl and get status information
         $curlResult = curl_exec($curl);
         $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['httpCode'] = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($curl);
+        $this->logInfo('[open-tickets][EasyvistaRest] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][EasyvistaRest][debug] API response: ' . $curlResult, $optionsToLog);
+        if (
+            ($httpCode != 200 && $httpCode != 201)
+            || ($info['query_endpoint'] === '/requests' && empty(json_decode($curlResult, true)['HREF']))
+        ) {
+            $this->logger->error(
+                '[open-tickets][EasyvistaRest] unexpected API response: ' . $curlResult . ' | payload: ' . json_encode($info['data'] ?? null),
+                $optionsToLog
+            );
+        }
         curl_close($curl);
 
         // 200 for get operations and 201 for post

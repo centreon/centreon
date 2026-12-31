@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class SerenaProvider extends AbstractProvider
 {
-    use LoggerTrait;
     public const ARG_PROJECT_ID = 1;
     public const ARG_SUBJECT = 2;
     public const ARG_CONTENT = 3;
@@ -371,6 +368,7 @@ class SerenaProvider extends AbstractProvider
         $caCertPath = $this->rule_data['ca_cert_path'] ?? '';
 
         $payload = is_string($data) ? $data : json_encode($data);
+        $headers = ['Content-Type:  text/xml;charset=UTF-8', 'SOAPAction: ae:CreatePrimaryItem', 'Content-Length: ' . strlen($payload)];
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $this->rule_data['timeout']);
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->rule_data['timeout']);
@@ -381,7 +379,7 @@ class SerenaProvider extends AbstractProvider
         curl_setopt(
             $ch,
             CURLOPT_HTTPHEADER,
-            ['Content-Type:  text/xml;charset=UTF-8', 'SOAPAction: ae:CreatePrimaryItem', 'Content-Length: ' . strlen($payload)]
+            $headers
         );
         $optionsToLog = [
             'apiAddress' => $base_url,
@@ -389,7 +387,9 @@ class SerenaProvider extends AbstractProvider
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            'headers' => $headers,
         ];
+        $payloadToLog = str_replace([$this->rule_data['password'], $this->rule_data['username']], '***', $payload);
 
         // Use custom CA only when verification is enabled
         if ($peerVerify && $caCertPath !== '') {
@@ -398,11 +398,26 @@ class SerenaProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->debug('Serena API request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][Serena][debug] API request, payload: ' . $payloadToLog, $optionsToLog);
 
         $result = curl_exec($ch);
+        $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($ch);
+        $this->logInfo('[open-tickets][Serena] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][Serena][debug] API response: ' . $result, $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            || ! preg_match('/<ae:id xsi:type="ae:ItemIdentifier">.*?<ae:displayName>.+?</', $result)
+        ) {
+            $this->logger->error(
+                '[open-tickets][Serena] unexpected API response: ' . $result . ' | payload: ' . $payloadToLog,
+                $optionsToLog
+            );
+        }
         curl_close($ch);
 
         if ($result == false) {

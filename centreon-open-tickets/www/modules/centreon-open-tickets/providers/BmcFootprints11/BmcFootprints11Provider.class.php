@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class BmcFootprints11Provider extends AbstractProvider
 {
-    use LoggerTrait;
     public const ARG_TITLE = 1;
     public const ARG_DESCRIPTION = 2;
     public const ARG_STATUS = 3;
@@ -361,6 +358,7 @@ class BmcFootprints11Provider extends AbstractProvider
         $verifyHost = $peerVerify ? 2 : 0;
         $caCertPath = $this->rule_data['ca_cert_path'] ?? '';
 
+        $headers = ['Content-Type:  text/xml;charset=UTF-8', 'SOAPAction: ' . $url . '#MRWebServices__createIssue', 'Content-Length: ' . strlen($data)];
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $this->rule_data['timeout']);
         curl_setopt($ch, CURLOPT_TIMEOUT, $this->rule_data['timeout']);
@@ -371,16 +369,17 @@ class BmcFootprints11Provider extends AbstractProvider
         curl_setopt(
             $ch,
             CURLOPT_HTTPHEADER,
-            ['Content-Type:  text/xml;charset=UTF-8', 'SOAPAction: ' . $url . '#MRWebServices__createIssue', 'Content-Length: ' . strlen($data)]
+            $headers
         );
 
         $optionsToLog = [
             'apiAddress' => $endpoint,
-            'SOAPAction' => $url . '#MRWebServices__createIssue',
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            'headers' => $headers,
         ];
+        $payloadToLog = str_replace([$this->rule_data['password'], $this->rule_data['username']], '***', $data);
 
         // Use custom CA only when verification is enabled
         if ($peerVerify && is_string($caCertPath) && $caCertPath !== '') {
@@ -389,11 +388,26 @@ class BmcFootprints11Provider extends AbstractProvider
         }
 
         // log the curl options
-        $this->debug('BMC Footprints API request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][BmcFootprints][debug] API request, payload: ' . $payloadToLog, $optionsToLog);
 
         $result = curl_exec($ch);
+        $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($ch);
+        $this->logInfo('[open-tickets][BmcFootprints] API call', [
+            'method' => 'POST',
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][BmcFootprints][debug] API response: ' . $result, $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            || ! preg_match('/<return[^>]*>.+?<\/return>/si', $result)
+        ) {
+            $this->logger->error(
+                '[open-tickets][BmcFootprints] unexpected API response: ' . $result . ' | payload: ' . $payloadToLog,
+                $optionsToLog
+            );
+        }
         curl_close($ch);
 
         if ($result == false) {

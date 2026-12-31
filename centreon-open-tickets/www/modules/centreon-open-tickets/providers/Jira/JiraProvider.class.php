@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class JiraProvider extends AbstractProvider
 {
-    use LoggerTrait;
     public const JIRA_PROJECT = 30;
     public const JIRA_ASSIGNEE = 31;
     public const JIRA_ISSUETYPE = 32;
@@ -530,9 +527,11 @@ class JiraProvider extends AbstractProvider
 
         $optionsToLog = [
             'apiAddress' => $base_url,
+            'method' => $method,
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            'headers' => $headers,
         ];
 
         // Use custom CA only when verification is enabled
@@ -542,11 +541,28 @@ class JiraProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->debug('Jira API request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][Jira][debug] API request, payload: ' . (is_null($argument) ? '' : $argument_json), $optionsToLog);
 
         $result = curl_exec($ch);
+        $decoded_result = json_decode($result, true);
+        $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($ch);
+        $this->logInfo('[open-tickets][Jira] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][Jira][debug] API response: ' . $result, $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            || empty($decoded_result)
+            || ($function === 'issue' && empty($decoded_result['key']))
+        ) {
+            $this->logger->error(
+                '[open-tickets][Jira] unexpected API response: ' . $result . ' | payload: ' . (is_null($argument) ? '' : $argument_json),
+                $optionsToLog
+            );
+        }
         if ($result == false) {
             $this->setWsError(curl_error($ch));
             curl_close($ch);
@@ -563,7 +579,6 @@ class JiraProvider extends AbstractProvider
             return 1;
         }
 
-        $decoded_result = json_decode($result, true);
         if (is_null($decoded_result) || $decoded_result == false) {
             $this->setWsError($result);
 

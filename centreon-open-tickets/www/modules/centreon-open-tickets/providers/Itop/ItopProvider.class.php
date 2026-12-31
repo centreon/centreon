@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class ItopProvider extends AbstractProvider
 {
-    use LoggerTrait;
     public const ITOP_ORGANIZATION_TYPE = 10;
     public const ITOP_CALLER_TYPE = 11;
     public const ITOP_SERVICE_TYPE = 12;
@@ -654,13 +651,31 @@ class ItopProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->debug('Itop API request options', [
-            'options' => $optionsToLog,
-        ]);
+        // auth_user and auth_pwd are also sent in the payload
+        $this->logDebug('[open-tickets][Itop][debug] API request, payload: ' . json_encode($data), $optionsToLog);
 
         // execute curl and get status information
-        $curlResult = json_decode(curl_exec($curl), true);
+        $rawResult = curl_exec($curl);
+        $curlResult = json_decode($rawResult, true);
         $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['httpCode'] = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($curl);
+        $this->logInfo('[open-tickets][Itop] API call', [
+            'method' => 'POST',
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][Itop][debug] API response: ' . $rawResult, $optionsToLog);
+        if (
+            $httpCode < 200 || $httpCode > 299
+            || ($curlResult['code'] ?? null) !== 0
+            || ($data['operation'] === 'core/create' && empty($curlResult['objects']))
+        ) {
+            $this->logger->error(
+                '[open-tickets][Itop] unexpected API response: ' . $rawResult . ' | payload: ' . json_encode($data),
+                $optionsToLog
+            );
+        }
         curl_close($curl);
 
         if ($httpCode >= 400) {

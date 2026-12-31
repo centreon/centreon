@@ -19,6 +19,9 @@
  *
  */
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
+
 /**
  * @phpstan-type TokenInfo array{
  *     instance: string,
@@ -507,6 +510,18 @@ class ServiceNowProvider extends AbstractProvider
         self::setSslOptions($ch, $info);
 
         $returnJson = curl_exec($ch);
+        $hasToken = ! empty(json_decode($returnJson, true)['access_token']);
+        $optionsToLog = [
+            'apiAddress' => $url,
+            'method' => 'POST',
+            'headers' => ['Content-Type: application/x-www-form-urlencoded'],
+            'httpCode' => curl_getinfo($ch, CURLINFO_HTTP_CODE),
+            'curlError' => curl_error($ch),
+        ];
+        // the payload only contains credentials
+        if (! $hasToken) {
+            Logger::create(LogChannelEnum::WEB)->error('[open-tickets][ServiceNow] cannot get the access token: ' . $returnJson, $optionsToLog);
+        }
         if ($returnJson === false) {
             throw new Exception(curl_error($ch));
         }
@@ -555,6 +570,25 @@ class ServiceNowProvider extends AbstractProvider
         self::setSslOptions($ch, $connection);
 
         $returnJson = curl_exec($ch);
+        $hasToken = ! empty(json_decode($returnJson, true)['access_token']);
+        $optionsToLog = [
+            'apiAddress' => $url,
+            'method' => 'POST',
+            'headers' => ['Content-Type: application/x-www-form-urlencoded'],
+            'httpCode' => curl_getinfo($ch, CURLINFO_HTTP_CODE),
+            'curlError' => curl_error($ch),
+        ];
+        $this->logInfo('[open-tickets][ServiceNow] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][ServiceNow][debug] access token refreshed, API response: '
+            . ($hasToken ? '(credentials)' : $returnJson), $optionsToLog);
+        // the payload only contains credentials
+        if (! $hasToken) {
+            $this->logger->error('[open-tickets][ServiceNow] cannot refresh the access token: ' . $returnJson, $optionsToLog);
+        }
         if ($returnJson === false) {
             throw new Exception(curl_error($ch));
         }
@@ -582,6 +616,7 @@ class ServiceNowProvider extends AbstractProvider
             $tokens = self::getAccessToken(
                 ['instance' => $this->getFormValue('instance_name', false), 'server_address' => $this->getFormValue('server_address', false) ?: self::DEFAULT_SERVER_ADDRESS, 'client_id' => $this->getFormValue('client_id', false), 'client_secret' => $this->getFormValue('client_secret', false), 'username' => $this->getFormValue('username', false), 'password' => $this->getFormValue('password', false), 'proxy_address' => $this->getFormValue('proxy_address', false), 'proxy_port' => $this->getFormValue('proxy_port', false), 'proxy_username' => $this->getFormValue('proxy_username', false), 'proxy_password' => $this->getFormValue('proxy_password', false), 'peer_verify' => ($this->rule_data['peer_verify'] ?? 'yes') === 'yes', 'ca_cert_path' => $this->rule_data['ca_cert_path'] ?? '']
             );
+            $this->logInfo('[open-tickets][ServiceNow] API call, new access token requested');
             $accessToken = $tokens['accessToken'];
             $this->setCache('accessToken', $tokens['accessToken'], 1600);
             $this->setCache('refreshToken', $tokens['refreshToken'], 8400);
@@ -632,7 +667,37 @@ class ServiceNowProvider extends AbstractProvider
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
         }
 
+        $optionsToLog = [
+            'apiAddress' => $url,
+            'method' => $method,
+            'peerVerify' => $connection['peer_verify'],
+            'caCertPath' => $connection['ca_cert_path'],
+            // everything but the access token
+            'headers' => ['Accept: application/json', 'Content-Type: application/json'],
+        ];
+        $this->logDebug('[open-tickets][ServiceNow][debug] API request, payload: ' . json_encode($data), $optionsToLog);
+
         $returnJson = curl_exec($ch);
+        $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($ch);
+        $result = json_decode($returnJson, true)['result'] ?? null;
+        $this->logInfo('[open-tickets][ServiceNow] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][ServiceNow][debug] API response: ' . $returnJson, $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            || is_null($result)
+            // ticket creation
+            || ($method === 'POST' && (empty($result['sys_id']) || empty($result['number'])))
+        ) {
+            $this->logger->error(
+                '[open-tickets][ServiceNow] unexpected API response: ' . $returnJson . ' | payload: ' . json_encode($data),
+                $optionsToLog
+            );
+        }
         if ($returnJson === false) {
             throw new Exception(curl_error($ch));
         }

@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class GlpiRestApiProvider extends AbstractProvider
 {
-    use LoggerTrait;
     public const GLPI_ENTITY_TYPE = 14;
     public const GLPI_GROUP_TYPE = 15;
     public const GLPI_ITIL_CATEGORY_TYPE = 16;
@@ -1055,6 +1052,8 @@ class GlpiRestApiProvider extends AbstractProvider
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            // everything but the tokens
+            'headers' => preg_grep('/^(App-Token|Session-Token|Authorization)/', $info['headers'], PREG_GREP_INVERT),
         ];
 
         // Use custom CA only when verification is enabled
@@ -1065,7 +1064,6 @@ class GlpiRestApiProvider extends AbstractProvider
         // add postData if needed
         if ($info['method']) {
             curl_setopt($curl, CURLOPT_POSTFIELDS, $info['postFields']);
-            $optionsToLog['postFields'] = $info['postFields'];
         }
         // change curl method with a custom one (PUT, DELETE) if needed
         if (isset($info['custom_request'])) {
@@ -1115,13 +1113,35 @@ class GlpiRestApiProvider extends AbstractProvider
         }
 
         // log the curl options
-        $this->debug('GLPI API request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][GLPI][debug] API request, payload: ' . ($info['postFields'] ?? ''), $optionsToLog);
 
         // execute curl and get status information
-        $curlResult = json_decode(curl_exec($curl), true);
+        $rawResult = curl_exec($curl);
+        $curlResult = json_decode($rawResult, true);
         $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['httpCode'] = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($curl);
+        $this->logInfo('[open-tickets][GLPI] API call', [
+            'method' => $info['custom_request'] ?? ($info['method'] ? 'POST' : 'GET'),
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][GLPI][debug] API response: ' . (isset($curlResult['session_token']) ? '(credentials)' : $rawResult), $optionsToLog);
+        // an expired session is not an error, a new one is created below
+        if (
+            ($curlResult[0] ?? '') !== 'ERROR_SESSION_TOKEN_INVALID'
+            && (
+                $httpCode < 200 || $httpCode > 299
+                || ! is_array($curlResult)
+                || ($info['query_endpoint'] === '/Ticket' && empty($curlResult['id']))
+                || ($info['query_endpoint'] === '/initSession' && empty($curlResult['session_token']))
+            )
+        ) {
+            $this->logger->error(
+                '[open-tickets][GLPI] unexpected API response: ' . $rawResult . ' | payload: ' . ($info['postFields'] ?? ''),
+                $optionsToLog
+            );
+        }
         curl_close($curl);
 
         if ($httpCode === 206 && $offset !== null) {

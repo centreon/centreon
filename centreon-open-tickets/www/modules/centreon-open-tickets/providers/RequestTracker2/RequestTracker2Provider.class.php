@@ -19,11 +19,8 @@
  *
  */
 
-use Centreon\Domain\Log\LoggerTrait;
-
 class RequestTracker2Provider extends AbstractProvider
 {
-    use LoggerTrait;
     public const RT_QUEUE_TYPE = 10;
     public const RT_CUSTOMFIELD_TYPE = 11;
     public const ARG_QUEUE = 1;
@@ -549,6 +546,7 @@ class RequestTracker2Provider extends AbstractProvider
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',
+            'headers' => preg_grep('/^Authorization/', $headers, PREG_GREP_INVERT),
         ];
 
         if ($peerVerify && $caCertPath !== '') {
@@ -559,11 +557,28 @@ class RequestTracker2Provider extends AbstractProvider
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 
         // log the curl options
-        $this->debug('Request tracker API request options', [
-            'options' => $optionsToLog,
-        ]);
+        $this->logDebug('[open-tickets][RequestTracker][debug] API request, payload: ' . (is_null($argument) ? '' : $argument_json), $optionsToLog);
 
         $result = curl_exec($ch);
+        $decoded_result = json_decode($result, true);
+        $optionsToLog['httpCode'] = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $optionsToLog['curlError'] = curl_error($ch);
+        $this->logInfo('[open-tickets][RequestTracker] API call', [
+            'method' => $optionsToLog['method'],
+            'url' => $optionsToLog['apiAddress'],
+            'httpCode' => $optionsToLog['httpCode'],
+        ]);
+        $this->logDebug('[open-tickets][RequestTracker][debug] API response: ' . $result, $optionsToLog);
+        if (
+            $optionsToLog['httpCode'] < 200 || $optionsToLog['httpCode'] > 299
+            || empty($decoded_result)
+            || ($function === 'ticket' && empty($decoded_result['id']))
+        ) {
+            $this->logger->error(
+                '[open-tickets][RequestTracker] unexpected API response: ' . $result . ' | payload: ' . (is_null($argument) ? '' : $argument_json),
+                $optionsToLog
+            );
+        }
         if ($result == false) {
             $this->setWsError(curl_error($ch));
             curl_close($ch);
@@ -580,7 +595,6 @@ class RequestTracker2Provider extends AbstractProvider
             return 1;
         }
 
-        $decoded_result = json_decode($result, true);
         if (is_null($decoded_result) || $decoded_result == false) {
             $this->setWsError($result);
 
