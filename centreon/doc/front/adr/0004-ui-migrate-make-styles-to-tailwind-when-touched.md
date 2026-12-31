@@ -30,3 +30,7 @@ When a change touches a component that uses `makeStyles`, **migrate the styles t
 
 - No `makeStyles` call remains in `packages/ui`; the record is then history.
 - A one-off migration is scheduled and owned.
+
+## Relates to
+
+- [Styling guide — Rules](../guide/styling.md#rules)

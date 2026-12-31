@@ -31,3 +31,10 @@ Style new code with **Tailwind utilities in `className`**. Take every value from
 
 - The design system stops exposing its tokens as CSS custom properties, or the CSS layer order of `ThemeProvider` changes.
 - The team adopts another styling system.
+
+## Relates to
+
+- [Styling guide — Rules](../guide/styling.md#rules)
+- [Styling guide — Class lists](../guide/styling.md#class-lists)
+- [Styling guide — When a utility does not apply](../guide/styling.md#when-a-utility-does-not-apply)
+- [Styling guide — Published components](../guide/styling.md#published-components)

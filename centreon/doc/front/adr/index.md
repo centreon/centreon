@@ -9,11 +9,9 @@ Decisions taken by the frontend team on the React code, by topic. The terms they
 | [0001](0001-web-style-new-code-with-tailwind-utilities-and-theme-tokens.md) | Style new `www/front_src` code with Tailwind utilities and theme tokens, never raw values            | Web   | Accepted |
 | [0003](0003-web-migrate-make-styles-to-tailwind-when-touched.md)            | Migrate the `makeStyles` rules a `www/front_src` change touches to Tailwind, and add none            | Web   | Accepted |
 | [0005](0005-web-fall-back-to-mui-props-then-tss-react-never-mui-styles.md)  | Fall back to MUI props, then `tss-react/mui`, only for what Tailwind cannot express                  | Web   | Accepted |
-| [0007](0007-web-keep-tailwind-class-lists-minimal.md)                       | Keep `www/front_src` Tailwind class lists to the utilities that change the result                    | Web   | Accepted |
 | [0002](0002-ui-style-new-code-with-tailwind-utilities-and-theme-tokens.md)  | Style new `packages/ui` code with Tailwind utilities and theme tokens, never raw values              | UI    | Accepted |
 | [0004](0004-ui-migrate-make-styles-to-tailwind-when-touched.md)             | Migrate the `makeStyles` rules a `packages/ui` change touches to Tailwind, and add none              | UI    | Accepted |
 | [0006](0006-ui-fall-back-to-mui-props-then-tss-react-never-mui-styles.md)   | Fall back to MUI props, then `tss-react/mui`, only for what Tailwind cannot express in `packages/ui` | UI    | Accepted |
-| [0008](0008-ui-keep-tailwind-class-lists-minimal.md)                        | Keep `packages/ui` Tailwind class lists to the utilities that change the result                      | UI    | Accepted |
 
 ## Components
 
