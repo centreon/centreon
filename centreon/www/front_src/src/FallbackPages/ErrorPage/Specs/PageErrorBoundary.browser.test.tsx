@@ -290,6 +290,9 @@ describe('Page error boundary', () => {
     expect(screen.getByRole('banner')).toBeVisible();
 
     expect(screen.getByText(labelTechnicalDetails)).toBeVisible();
+    expect(
+      screen.getByText('ChunkLoadError: Loading chunk 6357 failed.')
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: labelReload }));
 
