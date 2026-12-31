@@ -22,6 +22,10 @@ const services = {
   }
 };
 
+// The containers are kept on a retry, and so are the objects already created.
+let areServiceGroupsConfigured = false;
+let areServiceCategoriesConfigured = false;
+
 before(() => {
   cy.startContainers();
 });
@@ -53,6 +57,10 @@ Given('a user is logged in a Centreon server', () => {
 });
 
 Given('some service groups are configured', () => {
+  if (areServiceGroupsConfigured) {
+    return;
+  }
+
   cy.addHost({
     hostGroup: 'Linux-Servers',
     name: services.serviceOk.host,
@@ -89,14 +97,23 @@ Given('some service groups are configured', () => {
       ],
       name: servicesData.service_group.service1.name
     })
-    .applyPollerConfiguration();
+    .applyPollerConfiguration()
+    .then(() => {
+      areServiceGroupsConfigured = true;
+    });
 });
 
 Given('some service categories are configured', () => {
+  if (areServiceCategoriesConfigured) {
+    return;
+  }
+
   cy.addSubjectViaApiV2(
     serviceCategories.default,
     '/centreon/api/latest/configuration/services/categories'
-  );
+  ).then(() => {
+    areServiceCategoriesConfigured = true;
+  });
 });
 
 When(
