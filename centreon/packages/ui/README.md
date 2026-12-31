@@ -1,75 +1,34 @@
-# centreon-ui
+# @centreon/ui
 
-A repository of Centreon UI Components
+The Centreon component library. Its rules are in the [frontend `ARCHITECTURE.md`](../../www/front_src/ARCHITECTURE.md). Install the dependencies from the workspace root: see the [frontend README](../../www/front_src/README.md#install).
 
-# Linting
+Run every command from `packages/ui`.
 
-To lint the code with ESlint, run:
-
-`pnpm eslint`
-
-You can also fix fixable linter errors by running:
-
-`pnpm eslint:fix`
-
-# Storybook
-
-You are using Storybook to visualize our components through stories.
-
-To start Storybook server, run:
-
-`pnpm storybook`
-
-
-# Add stories
-
-- Create a file named `index.stories.tsx` along side your component
-      
-- Add a title, the component and argTypes
-  
-  ```typescript
-  export default {
-    title: 'MyComponent',
-    Component: MyComponent,
-    argTypes: {
-      propA: { control: 'text' },
-      propB: { control: 'number' },
-    },
-  };
-  ```
-
-- Create a playground for your component
-
-  ```typescript
-    const Template: ComponentStory<typeof MyComponent> = (args) => (
-      <MyComponent {...args} />
-    );
-
-    export const Playground = Template.bind({});
-  ```
-
-- Then add your story
-
-  ```typescript
-    export const basic = Template.bind({});
-    basic.args = { propA: 'test', propB: 0 };
-  ```
-
-# Tests architecture
-
-Centreon UI tests are component tests:
-- Jest + RTL and Cypress: Component testing. We want to migrate from Jest to Cypress
-
-
-### Run Jest tests
+## Storybook
 
 ```bash
-pnpm t
+pnpm storybook         # on port 9001
+pnpm build:storybook   # static build, in .out/
 ```
 
-### Run Cypress tests
+A story is an `index.stories.tsx` or `<Component>.stories.tsx` file next to its component. Copy the shape of [`Avatar.stories.tsx`](src/components/Avatar/Avatar.stories.tsx).
+
+## Check
 
 ```bash
-pnpm cypress:ui # Opens the Cypress controlled browser to debug tests
-pnpm cypress:cli # Runs tests in the terminal
+pnpm lint         # Biome
+pnpm lint:fix     # the same, fixing what it can
+pnpm type-check   # tsc on the package and its browser tests
 ```
+
+## Test
+
+```bash
+pnpm test <path>                                  # Jest, pure logic
+pnpm rstest:run <path>                            # rstest browser tests, headless
+pnpm rstest:ui <path>                             # the same in a visible browser
+pnpm cypress:run --spec <path>                    # one chart spec
+pnpm cypress:run:updateSnapshots --spec <path>    # update its snapshots, after reviewing its diff
+```
+
+The browsers are installed once: see the [frontend README](../../www/front_src/README.md#test). How to write a test: [testing guide](../../doc/front/guide/testing.md).
