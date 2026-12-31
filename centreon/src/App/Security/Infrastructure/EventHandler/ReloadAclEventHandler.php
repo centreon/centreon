@@ -26,6 +26,7 @@ namespace App\Security\Infrastructure\EventHandler;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Event\HostCategoryCreated;
+use App\MonitoringConfiguration\Domain\Event\HostCategoryUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\MonitoringConfiguration\Domain\Event\ServiceUpdated;
@@ -98,7 +99,7 @@ final readonly class ReloadAclEventHandler
             return;
         }
 
-        if ($event instanceof HostCategoryCreated) {
+        if ($event instanceof HostCategoryCreated || $event instanceof HostCategoryUpdated) {
             $this->flagTheActorGroupsUnlessUnrestricted();
 
             return;

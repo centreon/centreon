@@ -84,4 +84,16 @@ final class HostCategoryActivityLogFactoryTest extends TestCase
             'hc_hostsTemplate' => '',
         ], $log->details);
     }
+
+    public function testEnablingOrDisablingLogsTheBareAction(): void
+    {
+        $category = new HostCategory(new HostCategoryId(12), new HostCategoryName('linux'));
+
+        foreach ([ActionEnum::Enable, ActionEnum::Disable] as $action) {
+            $log = new HostCategoryActivityLogFactory()->create($action, $category, new Actor(new ActorId(5)), new \DateTimeImmutable());
+
+            self::assertSame($action, $log->action);
+            self::assertSame([], $log->details);
+        }
+    }
 }
