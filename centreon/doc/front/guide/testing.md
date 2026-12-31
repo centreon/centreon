@@ -8,7 +8,8 @@ How to write a frontend test: which runner, where it goes, how to find elements,
 - **Jest tests pure logic**: endpoint builders, decoders, utilities, hooks without rendering.
 - **Every test asserts.** Every `*.browser.test.tsx` file calls `expect.hasAssertions()` in a `beforeEach`: no shared setup does it. Then a test whose assertions never ran fails. A test that only checks that nothing throws asserts that the root is rendered. Not yet enforced by a tool.
 - **Await every `userEvent.*`, `findBy*`, `waitFor` and `waitForRequest`.** Nothing retries implicitly: an assertion left unawaited runs after the test ended. Enforced in review only.
-- **Mock every API call** the component makes, with an alias. An unmocked request goes to the network and fails nothing. Not yet enforced by a tool.
+- **Mock every API call** ([API mock](../glossary.md#api-mock)) the component makes, with an alias. An unmocked request goes to the network and fails nothing. Not yet enforced by a tool.
+- **Fix the code behind an unhandled promise rejection or an uncaught error**, never filter the error: it fails the whole file, even when every test passed. Enforced in review only.
 - **Assert the request the component sends**: its URL for a listing, its body for a write. A filter missing from a URL or a field missing from a payload is invisible on the page, and a mock no test waits for may never match. Enforced in review only.
 - **Mock the network, never the data hooks**: a mocked hook skips the endpoint builder and the decoder. Enforced in review only.
 - **Find elements the way a user does**; a `data-testid` is the last resort. See [Finding elements](#finding-elements). Enforced in review only.
@@ -32,6 +33,8 @@ A feature's `Specs/` holds:
 
 ## Finding elements
 
+In this order; the first two are [semantic queries](../glossary.md#semantic-query):
+
 1. **A control** (button, field, link, tab): its role and accessible name, `getByRole('button', { name: labelSave })`, or its label, `getByLabelText`.
 2. **An image**: its alternative text, `getByAltText`, or its role.
 3. **Other content**: its text. A translated text comes from its [label constant](../glossary.md#label-constant), a value from the API comes from the mock data that returned it.
@@ -49,4 +52,4 @@ Needing a test id is a sign that the markup lacks a label or a role: fix the mar
 ## Legacy Cypress specs
 
 - **Migrate test for test**: the spec is the record of what the team decided to cover, including the cases added after a bug. The rules are in [The rules that keep a migration honest](../../../test-setup/MIGRATING_FROM_CYPRESS.md#the-rules-that-keep-a-migration-honest). A bug the migration reveals is fixed in the same pull request or stated in it.
-- **Never regenerate snapshots wholesale**: it records the regression as the new truth. Run the one spec, read its `*.diff.png`, and update that spec's baselines only when the change is intended.
+- **Never regenerate [visual snapshots](../glossary.md#visual-snapshot) wholesale**: it records the regression as the new truth. Run the one spec, read its `*.diff.png`, and update that spec's baselines only when the change is intended.

@@ -8,7 +8,7 @@ How to write a text the user reads: where the label goes, how a value or a plura
 - **Name it `label…` and export it as one plain string**: `export const labelName = 'Name';`. The CI extraction reads only that form. See [What CI checks](#what-ci-checks). Enforced in review only.
 - **A dynamic value goes through interpolation**, never concatenation: the constant holds the placeholder, `'Exit {{name}}'`, and the call passes the value, `t(labelExit, { name })`. The translator sees the whole sentence and can move the value. Enforced in review only.
 - **Reuse an existing message id** rather than adding a near duplicate: search `lang/fr_FR.UTF-8/LC_MESSAGES/messages.po` before writing a new text. Enforced in review only.
-- **A new message id goes in the six `messages.po` files**, in the pull request that adds it. See [Adding a message id](#adding-a-message-id). CI checks French only.
+- **A new message id goes in the French `messages.po`**, translated, in the pull request that adds it. See [Adding a message id](#adding-a-message-id). CI checks it.
 
 ## Where a label goes
 
@@ -28,9 +28,10 @@ i18next plural forms are not used: the `.po` files hold one entry per message id
 ## Adding a message id
 
 1. Search the id in `lang/`. An id already in a file is not added again: a duplicate makes gettext fail.
-2. Add the `msgid` to `lang/<locale>/LC_MESSAGES/messages.po` for `de_DE`, `en_US`, `es_ES`, `fr_FR`, `pt_BR` and `pt_PT`.
-3. Fill the `msgstr` in `fr_FR`. Leave it empty in the five others: the application shows the English id until a translator fills it, and a wrong translation goes unseen.
-4. Run `msgfmt -c -o /dev/null <file>` on each file (`msgfmt` comes with gettext).
+2. Add the `msgid` and its French `msgstr` to `lang/fr_FR.UTF-8/LC_MESSAGES/messages.po`.
+3. Run `msgfmt -c -o /dev/null <file>` on it (`msgfmt` comes with gettext).
+
+Leave the five other locales alone: CI adds the id to them (see [What CI checks](#what-ci-checks)), and the application shows the English id until a translator fills it. Only an id the extraction does not read goes in the six files by hand, with an empty `msgstr` outside French.
 
 - **A label built at runtime** needs one entry per final text: `labelDeleteResource(type)` needs one for each `type`.
 - **No double quote in a message id**: the conversion to the JSON the application loads keeps the `.po` escape, `\"`, so the translation is never found.
@@ -50,13 +51,16 @@ CI does not check:
 - **a label the extraction does not read**: a function, a string split with `+`, an `as const`, a name that does not start with `label`. Absent from the French file, it ships untranslated with a green job;
 - **the header and format checks** of `msgfmt -c`.
 
-The `update-translations` label on the pull request makes the job commit the synchronized files to the branch. The French texts are still to fill.
+The synchronized files reach the repository in two ways:
+
+- **on `develop`**, the job commits them, or opens a pull request when it cannot push. It does nothing while an earlier one is open;
+- **on a pull request**, the `update-translations` label makes the job commit them to the branch. The French texts are still to fill.
 
 ## Labels of `packages/ui`
 
 - **A label the consumer may override** is a prop with the constant as default, as in [`Pagination`](../../../packages/ui/src/Pagination/Pagination.tsx). Enforced in review only.
 - **Every message id is public API, and so is a constant the package entry exports** ([ADR-0042](../adr/0042-ui-keep-centreon-ui-backward-compatible-for-the-module-frontends.md)): a consumer's test may find an element by them, and a changed id loses its translations. Enforced in review only.
-- **The message ids go in the same six files** of `lang/`.
+- **The message ids go in the same files** of `lang/`.
 
 ## In tests
 
