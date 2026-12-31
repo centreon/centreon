@@ -1628,6 +1628,25 @@ function install_wizard_post() {
 }
 #========= end of function install_wizard_post()
 
+#========= begin of function install_wizard_step()
+# execute an install wizard step that reports its outcome as "result" (0 on success): a failure still answers 200
+# - $1 : session cookie
+# - $2 : wizard step php script
+function install_wizard_step() {
+	local response
+	response=$(mktemp)
+	install_wizard_post "$1" "$2" "" "$response"
+	# A 404 only gets here when the caller widens API_EXTRA_OK: older releases lack the step.
+	if [[ "${API_HTTP_CODE}" != "404" ]] && ! grep -q '"result":0' "$response"; then
+		local failure
+		failure=$(head -c 400 "$response" | tr -d '\n')
+		rm -f "$response"
+		error_and_exit "install wizard step ${2} failed (response: ${failure})"
+	fi
+	rm -f "$response"
+}
+#========= end of function install_wizard_step()
+
 #========= begin of function run_db_root_sql()
 # run SQL (stdin or extra args) as DB root over the local socket; the password goes through MYSQL_PWD,
 # never on the command line. Output is raw, without column names.
@@ -1704,27 +1723,17 @@ function play_install_wizard() {
 	if [[ -v use_vault ]]; then
 	  install_wizard_post ${sessionID} "process_step_vault.php" "address=${vault_address}&port=${vault_port}&role_id=${vault_role_id}&secret_id=${vault_secret_id}&root_path=${vault_root_path}"
 	fi
-	install_wizard_post ${sessionID} "configFileSetup.php"
-	install_wizard_post ${sessionID} "installConfigurationDb.php"
-	install_wizard_post ${sessionID} "installStorageDb.php"
-	install_wizard_post ${sessionID} "createDbUser.php"
+	install_wizard_step ${sessionID} "configFileSetup.php"
+	install_wizard_step ${sessionID} "installConfigurationDb.php"
+	install_wizard_step ${sessionID} "installStorageDb.php"
+	install_wizard_step ${sessionID} "createDbUser.php"
 	if [[ "$tls" == "enabled" ]]; then
 		mirror_db_account_on_loopback centreon "$db_centreon_password"
 	fi
-	install_wizard_post ${sessionID} "insertBaseConf.php"
-	install_wizard_post ${sessionID} "partitionTables.php"
-	# 404: older releases lack this step. A failure still answers 200, with "result":1.
-	local migrations_response
-	migrations_response=$(mktemp)
-	API_EXTRA_OK="404" install_wizard_post ${sessionID} "migrateDatabases.php" "" "$migrations_response"
-	if [[ "${API_HTTP_CODE}" != "404" ]] && ! grep -q '"result":0' "$migrations_response"; then
-		local failure
-		failure=$(head -c 400 "$migrations_response" | tr -d '\n')
-		rm -f "$migrations_response"
-		error_and_exit "install wizard step migrateDatabases.php: database migrations failed (response: ${failure})"
-	fi
-	rm -f "$migrations_response"
-	install_wizard_post ${sessionID} "generationCache.php"
+	install_wizard_step ${sessionID} "insertBaseConf.php"
+	install_wizard_step ${sessionID} "partitionTables.php"
+	API_EXTRA_OK="404" install_wizard_step ${sessionID} "migrateDatabases.php"
+	install_wizard_step ${sessionID} "generationCache.php"
 	INSTALLED_EXTENSIONS='modules%5B%5D=centreon-license-manager&modules%5B%5D=centreon-pp-manager&modules%5B%5D=centreon-it-edition-extensions&modules%5B%5D=centreon-autodiscovery-server'
 	install_wizard_post ${sessionID} "process_step8.php" "$INSTALLED_EXTENSIONS"
 	install_wizard_post ${sessionID} "process_step9.php" 'send_statistics=1'
