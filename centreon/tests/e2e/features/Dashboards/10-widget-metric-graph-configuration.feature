@@ -62,7 +62,8 @@ Feature: Configuring metrics graph widget
 
   @MON-119755
   Scenario: Update Metrics Graph Style by displaying Curve Points
-    Given a dashboard featuring a configured Metrics Graph widget with multiple metrics
+    Given metrics with recorded performance data
+    And a dashboard featuring a configured Metrics Graph widget with multiple metrics
     When the dashboard administrator activates the curve points settings
     Then the curve points should be displayed on the graph
 

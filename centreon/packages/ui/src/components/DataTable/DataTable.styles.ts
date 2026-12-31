@@ -12,8 +12,9 @@ const useStyles = makeStyles()((theme) => ({
         width: 'auto'
       },
       display: 'grid',
-      gridGap: theme.spacing(2.5),
-      gridTemplateColumns: `repeat(auto-fill, ${theme.spacing(53)})`
+      gridGap: theme.spacing(2),
+      // Five equal columns, fewer when they would be narrower than 220px.
+      gridTemplateColumns: `repeat(auto-fill, minmax(max(220px, calc((100% - 4 * ${theme.spacing(2)}) / 5)), 1fr))`
     },
     '&[data-variant="listing"]': {
       height: '100%'

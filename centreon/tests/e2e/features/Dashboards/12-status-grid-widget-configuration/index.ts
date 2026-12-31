@@ -389,10 +389,15 @@ When(
 );
 
 Then('the Status Grid widget displays up to that number of tiles', () => {
-  cy.getByLabel({
-    label: 'See more on the Resources Status page',
-    tag: 'a'
-  }).should('be.visible');
+  // The link to Resources Status is in the widget menu.
+  cy.getByLabel({ label: 'More actions', tag: 'button' })
+    .first()
+    .click({ force: true });
+  cy.contains(
+    '[role="menuitem"]',
+    'See more on the Resources Status page'
+  ).should('be.visible');
+  cy.focused().type('{esc}');
 });
 
 Given('a dashboard having a configured Status Grid widget', () => {

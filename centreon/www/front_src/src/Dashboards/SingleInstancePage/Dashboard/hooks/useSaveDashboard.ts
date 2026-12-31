@@ -5,7 +5,6 @@ import { useTheme } from '@mui/material';
 import { Method, useMutationQuery, useSnackbar } from '@centreon/ui';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { toBlob } from 'html-to-image';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { isEmpty, isNil } from 'ramda';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +14,7 @@ import { resource } from '../../../api/models';
 import { dashboardAtom, switchPanelsEditionModeDerivedAtom } from '../atoms';
 import { Panel, PanelDetailsToAPI } from '../models';
 import { labelYourDashboardHasBeenSaved } from '../translatedLabels';
+import { captureDashboardThumbnail } from './dashboardThumbnail';
 import { routerParams } from './useDashboardDetails';
 
 const formatPanelsToAPI = (layout: Array<Panel>): Array<PanelDetailsToAPI> =>
@@ -120,18 +120,24 @@ const useSaveDashboard = (): UseSaveDashboardState => {
 
     dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
 
-    const node = document.querySelector('.react-grid-layout') as HTMLElement;
+    const grid = document.querySelector<HTMLElement>('.react-grid-layout');
 
-    toBlob(node, {
+    captureDashboardThumbnail({
       backgroundColor: theme.palette.background.default,
-      height: 360,
-      skipFonts: true
+      grid
     })
       .then((blob) => {
+        if (!blob) {
+          return;
+        }
+
         formData.append('thumbnail_data', blob, `dashboard-${dashboardId}.png`);
         formData.append('thumbnail[directory]', 'dashboards');
         formData.append('thumbnail[name]', `dashboard-${dashboardId}.png`);
       })
+      // The dashboard is saved without a new thumbnail when it cannot be
+      // captured.
+      .catch(() => undefined)
       .finally(() => {
         mutateAsync({
           payload: formData

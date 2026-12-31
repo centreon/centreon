@@ -119,6 +119,22 @@ export const useDashboardLayoutStyles = makeStyles<boolean>()(
       },
       height: '100%',
       position: 'relative'
+    },
+    // Outlines the grid while editing, around the widgets: an outline, which
+    // takes no room, so that toggling edition does not move them.
+    editZone: {
+      borderRadius: theme.spacing(1),
+      outline: '1px dashed transparent',
+      outlineOffset: '-1px',
+      overflowX: 'hidden',
+      overflowY: 'auto',
+      transition: theme.transitions.create('outline-color', {
+        duration: 150,
+        easing: theme.transitions.easing.easeOut
+      })
+    },
+    editZoneActive: {
+      outlineColor: theme.palette.primary.main
     }
   })
 );
@@ -130,33 +146,80 @@ export const useDashboardItemStyles = makeStyles<{ hasHeader: boolean }>()(
         padding: 0
       },
       background: theme.palette.background.widget,
-      border: 'none',
+      border: `1px solid ${theme.palette.divider}`,
       borderRadius: theme.spacing(1),
       height: '100%',
+      position: 'relative',
       width: '100%'
     },
     widgetContent: {
       height: hasHeader
         ? `calc(100% - ${theme.spacing(3.5)} - ${theme.spacing(0.5)})`
-        : `calc(100% - ${theme.spacing(3.5)})`
+        : '100%'
     },
     widgetHeader: {
-      '&:hover': {
-        backgroundColor: theme.palette.action.hover
-      },
-      '&[data-can-move="false"]': {
-        cursor: 'default'
-      },
-      '&[data-can-move="true"]': {
-        cursor: 'move'
-      },
+      backgroundColor: theme.palette.background.default,
+      borderTopLeftRadius: theme.spacing(1),
+      borderTopRightRadius: theme.spacing(1),
       padding: theme.spacing(0, 1.5),
       position: 'relative'
     },
-    widgetHeaderDraggable: {
-      height: '100%',
+    widgetHeaderCollapsed: {
+      height: 0,
+      overflow: 'hidden',
+      padding: 0
+    },
+    widgetOverlayActions: {
+      alignItems: 'center',
+      backgroundColor: theme.palette.background.paper,
+      borderRadius: theme.shape.borderRadius,
+      display: 'flex',
+      gap: theme.spacing(0.5),
+      opacity: 0,
+      position: 'relative',
+      transition: theme.transitions.create(['box-shadow', 'opacity'])
+    },
+    widgetOverlayCorner: {
+      // Also revealed when a control inside has the keyboard focus.
+      '&:hover .cf-widget-drag-handle, &:focus-within .cf-widget-drag-handle': {
+        opacity: 1,
+        pointerEvents: 'auto'
+      },
+      '&:hover .cf-widget-overlay-actions, &:focus-within .cf-widget-overlay-actions':
+        {
+          boxShadow: `0 0 0 4px ${alpha(theme.palette.primary.main, 0.15)}`,
+          opacity: 1
+        },
+      '&:hover .cf-widget-overlay-info, &:focus-within .cf-widget-overlay-info':
+        {
+          opacity: 0
+        },
       position: 'absolute',
-      width: '95%'
+      right: theme.spacing(1),
+      top: theme.spacing(1),
+      // Above widget contents stacked on their own, such as the clock.
+      zIndex: 2
+    },
+    widgetOverlayDragHandle: {
+      alignItems: 'center',
+      color: theme.palette.text.secondary,
+      cursor: 'move',
+      display: 'flex',
+      justifyContent: 'center',
+      opacity: 0,
+      padding: theme.spacing(0.5),
+      pointerEvents: 'none',
+      transition: theme.transitions.create('opacity')
+    },
+    // Read-only: clicks go through to the actions underneath.
+    widgetOverlayInfo: {
+      alignItems: 'center',
+      display: 'flex',
+      inset: 0,
+      justifyContent: 'center',
+      pointerEvents: 'none',
+      position: 'absolute',
+      transition: theme.transitions.create('opacity')
     },
     widgetPadding: {
       overflowX: 'auto',

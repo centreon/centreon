@@ -1,5 +1,7 @@
 // @ts-nocheck
 // TODO: re-enable type-check after fixing this file
+import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay';
+
 import { PageLayout } from '@centreon/ui/components';
 
 import { useSetAtom } from 'jotai';
@@ -13,22 +15,28 @@ import { DashboardLayout } from '../../../models';
 import { isEditingAtom } from '../../../SingleInstancePage/Dashboard/atoms';
 import {
   labelCreateADashboard,
-  labelDashboards
+  labelDashboards,
+  labelPlaylists
 } from '../../../translatedLabels';
+import { usePlaylistsNavigation } from '../../DashboardsNavigation/usePlaylistsNavigation';
 import { useDashboardConfig } from '../DashboardConfig/useDashboardConfig';
 import { pageAtom, searchAtom } from '../DashboardListing/atom';
 import { useDashboardsQuickAccess } from './useDashboardsQuickAccess';
 
 type DashboardsQuickAccessMenuProps = {
+  buttonClassName?: string;
   dashboard?: Dashboard;
 };
 
 const DashboardsQuickAccessMenu = ({
+  buttonClassName,
   dashboard
 }: DashboardsQuickAccessMenuProps): ReactElement => {
   const { dashboards, isLoading, loadMoreRef } = useDashboardsQuickAccess();
 
   const { createDashboard } = useDashboardConfig();
+  const { canNavigateToPlaylists, navigateToPlaylists } =
+    usePlaylistsNavigation();
 
   const setIsEditing = useSetAtom(isEditingAtom);
   const setSearch = useSetAtom(searchAtom);
@@ -54,8 +62,20 @@ const DashboardsQuickAccessMenu = ({
 
   return (
     <PageLayout.QuickAccess
+      buttonClassName={buttonClassName}
       create={createDashboard}
       elements={dashboards}
+      footerActions={
+        canNavigateToPlaylists
+          ? [
+              {
+                icon: <PlaylistPlayIcon />,
+                label: labelPlaylists,
+                onClick: navigateToPlaylists
+              }
+            ]
+          : undefined
+      }
       goBack={navigateToDashboardLibrary}
       isActive={(id) => equals(id, Number(dashboard?.id))}
       isLoading={isLoading}

@@ -56,7 +56,7 @@ beforeEach(() => {
   }).as('deleteFavorites');
   cy.intercept({
     method: 'GET',
-    url: `${INTERCEPTORS.api.dashboard_configuration}/favorites?page=1&limit=10*`
+    url: `${INTERCEPTORS.api.dashboard_configuration}/favorites?page=1&limit=30*`
   }).as('getFavorites');
   cy.loginByTypeOfUser({
     jsonName: dashboardAdministratorUser.login,
@@ -76,7 +76,10 @@ Given('a dashboard having a configured web page widget', () => {
 When('the dashboard administrator clicks on the favourite icon', () => {
   cy.getByTestId({ testId: 'FavoriteIconButton' }).click();
   cy.wait('@addFavorites');
-  cy.contains('Show only dashboards added to favorites').click();
+  cy.getByLabel({
+    label: 'Show only dashboards added to favorites',
+    tag: 'button'
+  }).click();
 
   cy.wait('@getFavorites').then((interception) => {
     expect(interception.response?.statusCode).to.eq(200);
@@ -109,7 +112,10 @@ When(
   () => {
     cy.getByTestId({ testId: 'FavoriteIconButton' }).eq(0).click();
     cy.wait('@deleteFavorites');
-    cy.contains('Show only dashboards added to favorites').click();
+    cy.getByLabel({
+      label: 'Show only dashboards added to favorites',
+      tag: 'button'
+    }).click();
 
     cy.wait('@getFavorites').then((interception) => {
       expect(interception.response?.statusCode).to.eq(200);
@@ -118,7 +124,7 @@ When(
 
       expect(responseBody.result).to.be.an('array').that.is.empty;
       expect(responseBody.meta).to.have.property('page', 1);
-      expect(responseBody.meta).to.have.property('limit', 10);
+      expect(responseBody.meta).to.have.property('limit', 30);
       expect(responseBody.meta).to.have.property('total', 0);
     });
   }
