@@ -17,13 +17,15 @@ const GenericText = ({ panelOptions }: Props): JSX.Element | null => {
     panelOptions?.description?.content &&
     !isRichTextEditorEmpty(panelOptions?.description?.content);
 
+  if (!displayDescription) {
+    return null;
+  }
+
   return (
     <RichTextEditor
       disabled
       editable={false}
-      editorState={
-        (displayDescription && panelOptions?.description?.content) || undefined
-      }
+      editorState={panelOptions?.description?.content}
     />
   );
 };
