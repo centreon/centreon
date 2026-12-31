@@ -13,7 +13,7 @@ const countDifferences = (
     length
   )(defaultValues || {});
 
-interface Props {
+interface UseCoutChangedFiltersState {
   isClear: boolean;
   changedFiltersCount: number;
 }
@@ -22,7 +22,7 @@ const useCoutChangedFilters = ({
   filtersAtom
 }: {
   filtersAtom: Atom<Record<string, unknown>>;
-}): Props => {
+}): UseCoutChangedFiltersState => {
   const configuration = useAtomValue(configurationAtom);
   const filters = useAtomValue(filtersAtom);
   const initialValues = configuration?.filtersInitialValues;

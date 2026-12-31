@@ -18,5 +18,8 @@
 			"assist": { "enabled": false }
 		}
 	],
-	"plugins": ["../js-config/biome/plugins/noLocalhost.grit"]
+	"plugins": [
+		"../js-config/biome/plugins/noLocalhost.grit",
+		"../js-config/biome/plugins/noHookPropsReturn.grit"
+	]
 }

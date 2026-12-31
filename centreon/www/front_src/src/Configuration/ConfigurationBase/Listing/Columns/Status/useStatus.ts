@@ -25,14 +25,14 @@ import {
   labelResourceEnabled
 } from '../../../translatedLabels';
 
-interface Props {
+interface UseStatusState {
   change: (e: React.BaseSyntheticEvent) => void;
   isMutating: boolean;
   checked: boolean;
 }
 
 // `onChanged` hears the state the server accepted.
-const useStatus = ({ row, onChanged }): Props => {
+const useStatus = ({ row, onChanged }): UseStatusState => {
   const { t } = useTranslation();
 
   const handleBulkResponse = useBulkResponse();

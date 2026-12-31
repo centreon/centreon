@@ -17,11 +17,11 @@ import Host from './Host';
 import Name from './Name';
 import Template from './Template';
 
-interface Props {
+interface UseColumnsState {
   columns: Array<Column>;
 }
 
-const useColumns = (): Props => {
+const useColumns = (): UseColumnsState => {
   const { t } = useTranslation();
   const intervalLength = useAtomValue(intervalLengthAtom);
 

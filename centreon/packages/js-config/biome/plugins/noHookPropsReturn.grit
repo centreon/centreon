@@ -1,0 +1,10 @@
+language js(typescript, jsx)
+
+`const $name = ($params): Props => $body` where {
+	$name <: r"use[A-Z]\w*",
+	register_diagnostic(
+		span = $name,
+		message = "A hook returns state, not props: name its return type Use<Name>State.",
+		severity = "error"
+	)
+}

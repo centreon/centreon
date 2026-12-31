@@ -9,13 +9,13 @@ import { labelActions, labelEnableDisable } from '../../translatedLabels';
 import { Actions } from './Actions';
 import Status from './Status/Status';
 
-interface Props {
+interface UseColumnsState {
   staticColumns: Array<Column>;
 }
 
 // Neither cell renders anything unless the module declares the matching action,
 // so offering the column regardless means offering a blank one.
-const useColumns = (): Props => {
+const useColumns = (): UseColumnsState => {
   const { t } = useTranslation();
 
   const configuration = useAtomValue(configurationAtom);
