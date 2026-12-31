@@ -56,7 +56,7 @@ const ConnectedAutocomplete = ({
       connectedAutocomplete?.useNewAPIFormat && searchedValue
         ? [
             {
-              name: 'name[lk]',
+              name: connectedAutocomplete?.searchParameter ?? 'name[lk]',
               value: searchedValue.slice(1, -1)
             }
           ]

@@ -110,6 +110,10 @@ export interface InputProps {
     disableSelectAll?: boolean;
     limitTags?: number;
     decoder?: JsonDecoder.Decoder<unknown>;
+    // With `useNewAPIFormat`, the query parameter the typed text is sent in,
+    // for a selector that searches several fields at once. `name[lk]` by
+    // default.
+    searchParameter?: string;
   };
   exclusiveCheckboxGroup?: {
     direction?: 'horizontal' | 'vertical';

@@ -192,6 +192,10 @@ export interface APIType {
   // JSON-LD only (`apiFormat: 'JSON-LD'`): with the Standard format the
   // search bar would have no effect.
   searchQueryParameter?: string;
+  // The statuses of a refused create or update whose `[field] message` lines
+  // the form shows on its own fields rather than in the snackbar. A line
+  // naming no field of the form still reaches the snackbar.
+  fieldErrorStatuses?: Array<number>;
   // Row duplicate asks the copy's name and POSTs `{ name }`; needs a per-id `duplicate` endpoint.
   isDuplicateWithName?: boolean;
 }

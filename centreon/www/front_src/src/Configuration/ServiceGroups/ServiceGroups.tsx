@@ -12,7 +12,7 @@ import {
   selectedColumnIdsAtom
 } from './atoms';
 import useColumns from './Columns/useColumns';
-import { form } from './Form';
+import { defaultValues, useFormInputs, useValidationSchema } from './Form';
 import type { Filters } from './models';
 import {
   labelCreateServiceGroup,
@@ -36,6 +36,13 @@ const ServiceGroups = () => {
 
   const { columns } = useColumns();
   const { api, filtersConfiguration } = useServiceGroups();
+  const { groups, inputs } = useFormInputs({ canEdit });
+  const { validationSchema } = useValidationSchema();
+
+  const form = useMemo(
+    () => ({ defaultValues, groups, inputs, validationSchema }),
+    [groups, inputs, validationSchema]
+  );
 
   const actions: Actions = useMemo(
     () => ({
