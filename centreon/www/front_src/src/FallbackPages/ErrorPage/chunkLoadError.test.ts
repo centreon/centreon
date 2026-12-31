@@ -58,6 +58,17 @@ describe('isChunkLoadError', () => {
       new TypeError('Importing a module script failed.')
     ],
     [
+      'a missing module entry file',
+      Object.assign(
+        new Error('Loading script failed.\n(missing: https://centreon/entry.js)'),
+        { name: 'ScriptExternalLoadError' }
+      )
+    ],
+    [
+      'a page served in place of a module entry file',
+      new Error('Remote loaded successfully but map could not be found!')
+    ],
+    [
       'an error from another realm',
       { message: 'Loading chunk 12 failed.', name: 'Error' }
     ]
