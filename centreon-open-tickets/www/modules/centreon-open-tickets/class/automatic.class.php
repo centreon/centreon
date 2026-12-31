@@ -178,15 +178,11 @@ class Automatic
         $rv = ['code' => 0, 'message' => 'no ticket found for host: ' . $host['name']];
 
         if ($ticketId) {
-            $closeTicketData = [
-                $ticketId => [],
-            ];
-
             try {
-                $providerClass->closeTicket($closeTicketData);
+                $closeMessage = $this->closeProviderTicket($providerClass, $ticketId);
                 $this->changeMacroHost($macroName, $host);
                 $this->updateHostMacro('', $host['host_id']);
-                $rv = ['code' => 0, 'message' => 'ticket ' . $ticketId . ' has been closed'];
+                $rv = ['code' => 0, 'message' => $closeMessage];
             } catch (Exception $e) {
                 $rv = ['code' => -1, 'message' => $e->getMessage()];
             }
@@ -215,23 +211,45 @@ class Automatic
             . $service['host_name'] . ' ' . $service['description']];
 
         if ($ticketId) {
-            $closeTicketData = [
-                $ticketId => [],
-            ];
-
             try {
-                $providerClass->closeTicket($closeTicketData);
+                $closeMessage = $this->closeProviderTicket($providerClass, $ticketId);
                 $this->changeMacroService($macroName, $service);
                 if ($this->isServiceUnique($service['service_id'])) {
                     $this->updateServiceMacro('', $service['service_id']);
                 }
-                $rv = ['code' => 0, 'message' => 'ticket ' . $ticketId . ' has been closed'];
+                $rv = ['code' => 0, 'message' => $closeMessage];
             } catch (Exception $e) {
                 $rv = ['code' => -1, 'message' => $e->getMessage()];
             }
         }
 
         return $rv;
+    }
+
+    /**
+     * Close a ticket with the provider, which reports an error with the status -1 instead of an exception
+     *
+     * @param AbstractProvider $providerClass
+     * @param int|string $ticketId
+     *
+     * @throws Exception if the ticket is not closed and the rule does not allow to continue on error
+     * @return string the message to return to the user
+     */
+    protected function closeProviderTicket($providerClass, $ticketId): string
+    {
+        $tickets = [$ticketId => ['status' => 0, 'msg_error' => null]];
+        $providerClass->closeTicket($tickets);
+
+        if ($tickets[$ticketId]['status'] !== -1) {
+            return 'ticket ' . $ticketId . ' has been closed';
+        }
+
+        $errorMessage = 'ticket ' . $ticketId . ' could not be closed: ' . $tickets[$ticketId]['msg_error'];
+        if (! $providerClass->doCloseTicketContinueOnError()) {
+            throw new Exception($errorMessage);
+        }
+
+        return $errorMessage . ' (removed from Centreon only)';
     }
 
     /**

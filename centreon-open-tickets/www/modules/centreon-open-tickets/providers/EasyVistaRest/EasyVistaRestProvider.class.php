@@ -557,7 +557,7 @@ class EasyVistaRestProvider extends AbstractProvider
             'content-type: application/json',
         ];
 
-        if ($this->getFormValue(('use_token') == 1)) {
+        if ($this->getFormValue('use_token') == 1) {
             array_push($info['headers'], 'Authorization: Bearer ' . $this->getFormValue('token'));
         }
 
@@ -571,7 +571,7 @@ class EasyVistaRestProvider extends AbstractProvider
         curl_setopt($curl, CURLOPT_TIMEOUT, $this->getFormValue('timeout'));
         $optionsToLog = [
             'apiAddress' => $apiAddress,
-            'method' => empty($info['data']) ? 'GET' : 'POST',
+            'method' => $info['custom_request'] ?? (empty($info['data']) ? 'GET' : 'POST'),
             'peerVerify' => $peerVerify,
             'verifyHost' => $verifyHost,
             'caCertPath' => '',

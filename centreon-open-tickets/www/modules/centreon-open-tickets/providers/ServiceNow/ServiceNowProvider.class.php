@@ -387,7 +387,7 @@ class ServiceNowProvider extends AbstractProvider
             }
         } catch (Exception $e) {
             $groups[$entry['Id']]['code'] = -1;
-            $groups[$entry['Id']]['msg_error'] = $e->getMessage();
+            $groups[$entry['Id']]['msg_error'] = htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
 
             return 0;
         }
@@ -526,8 +526,13 @@ class ServiceNowProvider extends AbstractProvider
             throw new Exception(curl_error($ch));
         }
         $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if ($status !== 200) {
-            throw new Exception('ServiceNow HTTP code ' . $status . ': ' . $returnJson);
+        if ($status !== 200 || ! $hasToken) {
+            // the response body is only written in the logs, it must not be sent to the user
+            $error = json_decode($returnJson, true)['error'] ?? null;
+
+            throw new Exception(
+                'ServiceNow HTTP code ' . $status . (is_string($error) && $error !== '' ? ': ' . $error : '')
+            );
         }
         curl_close($ch);
 
