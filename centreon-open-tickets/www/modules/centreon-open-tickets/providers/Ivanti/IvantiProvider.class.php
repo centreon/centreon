@@ -150,14 +150,13 @@ class IvantiProvider extends AbstractProvider
     public function closeTicket(&$tickets): void
     {
         if ($this->doCloseTicket()) {
-            foreach ($tickets as $key => $ticket) {
+            foreach ($tickets as $ticketId => $ticket) {
                 try {
-                    $ticketId = $ticket['ticket_id'];
                     $this->closeTicketIvanti($ticketId);
-                    $tickets[$key]['status'] = 2;
+                    $tickets[$ticketId]['status'] = 2;
                 } catch (Exception $e) {
-                    $tickets[$key]['status'] = -1;
-                    $tickets[$key]['msg_error'] = $e->getMessage();
+                    $tickets[$ticketId]['status'] = -1;
+                    $tickets[$ticketId]['msg_error'] = $e->getMessage();
                 }
             }
         } else {
