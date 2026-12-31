@@ -10,10 +10,10 @@ importers:
     dependencies:
       '@badeball/cypress-cucumber-preprocessor':
         specifier: 28.0.1
-        version: 28.0.1(cypress@16.5.1)
+        version: 28.0.1(cypress@16.5.1)(supports-color@8.1.1)
       '@bahmutov/cypress-esbuild-preprocessor':
         specifier: 2.2.7
-        version: 2.2.7(esbuild@0.21.5)
+        version: 2.2.7(esbuild@0.21.5)(supports-color@8.1.1)
       '@esbuild-plugins/node-globals-polyfill':
         specifier: 0.2.3
         version: 0.2.3(esbuild@0.21.5)
@@ -28,10 +28,10 @@ importers:
         version: 16.5.1
       cypress-multi-reporters:
         specifier: 2.0.5
-        version: 2.0.5(mocha@12.0.3)
+        version: 2.0.5(mocha@12.0.3)(supports-color@8.1.1)
       cypress-on-fix:
         specifier: 1.1.0
-        version: 1.1.0
+        version: 1.1.0(supports-color@8.1.1)
       cypress-terminal-report:
         specifier: 7.3.3
         version: 7.3.3(cypress@16.5.1)
@@ -55,7 +55,7 @@ importers:
         version: 3.1.1(bare-buffer@3.7.3)
       testcontainers:
         specifier: 10.28.0
-        version: 10.28.0(bare-buffer@3.7.3)
+        version: 10.28.0(bare-buffer@3.7.3)(supports-color@8.1.1)
 
 packages:
 
@@ -1830,8 +1830,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@7.5.14:
-    resolution: {integrity: sha512-u9Oi2nQ8SZnTUAf6spLLKF5TyqoG3Nbbrd4ai6Sjo4P24bycDewhQqtNMIg4bFpnpH/TD4qk4IuAVhT0HIIqug==}
+  ws@7.5.16:
+    resolution: {integrity: sha512-8CbXTtQSYrAg8TnuSFQ6ZDRN/hNd5hgzFIaB5M+qintUkMQdDJZ0tfKFUP7J4ZMpv4QKhSohzr+DJvxOJx75PQ==}
     engines: {node: '>=8.3.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -1884,7 +1884,7 @@ snapshots:
 
   '@babel/helper-validator-identifier@7.29.7': {}
 
-  '@badeball/cypress-cucumber-preprocessor@28.0.1(cypress@16.5.1)':
+  '@badeball/cypress-cucumber-preprocessor@28.0.1(cypress@16.5.1)(supports-color@8.1.1)':
     dependencies:
       '@cucumber/ci-environment': 15.1.0
       '@cucumber/cucumber': 13.3.0
@@ -1901,7 +1901,7 @@ snapshots:
       common-ancestor-path: 2.0.0
       cosmiconfig: 10.0.1
       cypress: 16.5.1
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@8.1.1)
       error-stack-parser: 2.1.4
       fp-ts: 2.16.11
       glob: 13.0.7
@@ -1913,9 +1913,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@bahmutov/cypress-esbuild-preprocessor@2.2.7(esbuild@0.21.5)':
+  '@bahmutov/cypress-esbuild-preprocessor@2.2.7(esbuild@0.21.5)(supports-color@8.1.1)':
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@8.1.1)
       esbuild: 0.21.5
     transitivePeerDependencies:
       - supports-color
@@ -2439,7 +2439,7 @@ snapshots:
   chrome-remote-interface@0.33.3:
     dependencies:
       commander: 2.11.0
-      ws: 7.5.14
+      ws: 7.5.16
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -2544,18 +2544,18 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
-  cypress-multi-reporters@2.0.5(mocha@12.0.3):
+  cypress-multi-reporters@2.0.5(mocha@12.0.3)(supports-color@8.1.1):
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@8.1.1)
       lodash: 4.18.1
       mocha: 12.0.3
       semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
 
-  cypress-on-fix@1.1.0:
+  cypress-on-fix@1.1.0(supports-color@8.1.1):
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -2626,10 +2626,6 @@ snapshots:
     optionalDependencies:
       supports-color: 8.1.1
 
-  debug@4.4.3:
-    dependencies:
-      ms: 2.1.3
-
   debug@4.4.3(supports-color@11.0.0):
     dependencies:
       ms: 2.1.3
@@ -2656,21 +2652,21 @@ snapshots:
     dependencies:
       yaml: 2.9.1
 
-  docker-modem@5.0.7:
+  docker-modem@5.0.7(supports-color@8.1.1):
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@8.1.1)
       readable-stream: 3.6.2
       split-ca: 1.0.1
       ssh2: 1.17.0
     transitivePeerDependencies:
       - supports-color
 
-  dockerode@4.0.12:
+  dockerode@4.0.12(supports-color@8.1.1):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@grpc/grpc-js': 1.14.7
       '@grpc/proto-loader': 0.7.15
-      docker-modem: 5.0.7
+      docker-modem: 5.0.7(supports-color@8.1.1)
       protobufjs: 7.6.6
       tar-fs: 2.1.6
       uuid: 10.0.0
@@ -3627,16 +3623,16 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  testcontainers@10.28.0(bare-buffer@3.7.3):
+  testcontainers@10.28.0(bare-buffer@3.7.3)(supports-color@8.1.1):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@types/dockerode': 3.3.47
       archiver: 7.0.1(bare-buffer@3.7.3)
       async-lock: 1.5.0
       byline: 5.0.0
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@8.1.1)
       docker-compose: 0.24.8
-      dockerode: 4.0.12
+      dockerode: 4.0.12(supports-color@8.1.1)
       get-port: 7.2.0
       proper-lockfile: 4.1.2
       properties-reader: 2.3.0
@@ -3753,7 +3749,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@7.5.14: {}
+  ws@7.5.16: {}
 
   xmlbuilder@15.1.1: {}
 
