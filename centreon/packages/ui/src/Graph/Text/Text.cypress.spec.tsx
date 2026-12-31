@@ -32,8 +32,8 @@ describe('Text', () => {
     initialize({ thresholds: successThresholds });
 
     cy.contains('0.41 s').should('have.css', 'color', 'rgb(136, 185, 34)');
-    cy.contains('Warning: 0.5 s').should('be.visible');
-    cy.contains('Critical: 1.5 s').should('be.visible');
+    cy.contains('Warning 0.5 s').should('be.visible');
+    cy.contains('Critical 1.5 s').should('be.visible');
 
     cy.makeSnapshot();
   });
@@ -42,8 +42,8 @@ describe('Text', () => {
     initialize({ thresholds: warningThresholds });
 
     cy.contains('0.41 s').should('have.css', 'color', 'rgb(253, 155, 39)');
-    cy.contains('Warning: 0.4 s').should('be.visible');
-    cy.contains('Critical: 1.5 s').should('be.visible');
+    cy.contains('Warning 0.4 s').should('be.visible');
+    cy.contains('Critical 1.5 s').should('be.visible');
 
     cy.makeSnapshot();
   });
@@ -52,8 +52,8 @@ describe('Text', () => {
     initialize({ thresholds: criticalThresholds });
 
     cy.contains('0.41 s').should('have.css', 'color', 'rgb(255, 74, 74)');
-    cy.contains('Warning: 0.2 s').should('be.visible');
-    cy.contains('Critical: 0.3 s').should('be.visible');
+    cy.contains('Warning 0.2 s').should('be.visible');
+    cy.contains('Critical 0.3 s').should('be.visible');
 
     cy.makeSnapshot();
   });
@@ -61,8 +61,8 @@ describe('Text', () => {
   it('displays ranged thresholds', () => {
     initialize({ thresholds: rangedThresholds });
 
-    cy.contains('Warning: 0.13 s - 0.5 s').should('be.visible');
-    cy.contains('Critical: 0.55 s - 0.65 s').should('be.visible');
+    cy.contains('Warning 0.13 s – 0.5 s').should('be.visible');
+    cy.contains('Critical 0.55 s – 0.65 s').should('be.visible');
 
     cy.makeSnapshot();
   });
