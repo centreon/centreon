@@ -100,6 +100,21 @@ final class UpgradeWizardRunIdTest extends TestCase
         }
     }
 
+    public function testAWizardResumedPastItsFirstStepStartsItsRunAndKeepsItInTheSession(): void
+    {
+        $code = sprintf(
+            "\$_SESSION = []; include 'www/install/steps/functions.php'; adoptUpgradeRunId(); \$first = \$_SESSION['UPGRADE_RUN_ID'] ?? '';"
+            . " putenv('%1\$s'); adoptUpgradeRunId(); echo \$first, '|', \$_SESSION['UPGRADE_RUN_ID'], '|', getenv('%1\$s');",
+            UpgradeRunIdProcessor::ENV,
+        );
+        $output = (new Process([PHP_BINARY, '-r', $code], dirname(__DIR__, 6), [UpgradeRunIdProcessor::ENV => false]))->mustRun()->getOutput();
+
+        [$first, $session, $adopted] = explode('|', $output);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $first);
+        self::assertSame($first, $session, 'The next request of the wizard keeps the run');
+        self::assertSame($first, $adopted);
+    }
+
     /**
      * In bytes, as PREG_OFFSET_CAPTURE gives them: comparable with each other whatever the encoding.
      */
