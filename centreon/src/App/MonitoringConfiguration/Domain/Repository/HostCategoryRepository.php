@@ -64,12 +64,19 @@ interface HostCategoryRepository
 
     /**
      * Whether a host category or a host severity has this name, case-insensitively: both share the `hostcategories`
-     * table.
+     * table. The category $except is left out, so that it can keep its own name.
      */
-    public function isNameUsed(HostCategoryName $name): bool;
+    public function isNameUsed(HostCategoryName $name, ?HostCategoryId $except = null): bool;
 
     /**
      * Stores the category with its links to hosts and host templates, and assigns its id.
      */
     public function add(HostCategory $hostCategory): void;
+
+    /**
+     * Stores its row and replaces its links to hosts and host templates.
+     */
+    public function update(HostCategory $hostCategory): void;
+
+    public function updateActivationStatus(HostCategoryId $id, bool $isActivated): void;
 }

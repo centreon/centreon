@@ -47,6 +47,12 @@ final class FakeHostCategoryRepository implements HostCategoryRepository
     /** @var list<HostCategory> */
     public array $added = [];
 
+    /** @var list<HostCategory> */
+    public array $updated = [];
+
+    /** @var array<int, bool> indexed by category id */
+    public array $activationUpdates = [];
+
     public int $nextId = 1;
 
     public function findNamesByIds(Collection $ids): Collection
@@ -81,14 +87,15 @@ final class FakeHostCategoryRepository implements HostCategoryRepository
         return new Collection($counts, LinkedHostCounts::class);
     }
 
-    public function isNameUsed(HostCategoryName $name): bool
+    public function isNameUsed(HostCategoryName $name, ?HostCategoryId $except = null): bool
     {
+        $others = array_filter(
+            [...array_values($this->hostCategories), ...$this->added],
+            static fn (HostCategory $category): bool => $category->id()->value !== $except?->value,
+        );
         $names = [
             ...$this->severityNames,
-            ...array_map(
-                static fn (HostCategory $category): string => $category->name->value,
-                [...array_values($this->hostCategories), ...$this->added],
-            ),
+            ...array_map(static fn (HostCategory $category): string => $category->name->value, $others),
         ];
 
         return in_array(mb_strtolower($name->value), array_map(mb_strtolower(...), $names), true);
@@ -98,5 +105,17 @@ final class FakeHostCategoryRepository implements HostCategoryRepository
     {
         new \ReflectionProperty(AggregateRoot::class, 'id')->setValue($hostCategory, new HostCategoryId($this->nextId++));
         $this->added[] = $hostCategory;
+    }
+
+    public function update(HostCategory $hostCategory): void
+    {
+        $this->hostCategories[$hostCategory->id()->value] = $hostCategory;
+        $this->updated[] = $hostCategory;
+    }
+
+    public function updateActivationStatus(HostCategoryId $id, bool $isActivated): void
+    {
+        $this->hostCategories[$id->value] = $this->hostCategories[$id->value]->with(isActivated: $isActivated);
+        $this->activationUpdates[$id->value] = $isActivated;
     }
 }
