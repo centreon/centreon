@@ -92,7 +92,9 @@ runs:
         fi
         candidates+=("dev-${MAJOR_VERSION}.x" "develop-${MAJOR_VERSION}")
 
-        tried=() registry_error=false
+        # Only a definitive "not found" moves to the next candidate: a registry that stays
+        # unreachable fails the job, so a lower candidate never wins by default.
+        tried=()
         for tag in "${candidates[@]}"; do
           tag="${tag}${TAG_SUFFIX}"
           [[ " ${tried[*]} " == *" ${tag} "* ]] && continue
@@ -101,16 +103,13 @@ runs:
             FROM_IMAGE_VERSION="$tag"
             break
           elif (( $? == 2 )); then
-            registry_error=true
+            echo "::error::Could not check ${FROM_IMAGE}:${tag}: registry still failing after 5 attempts (tried: ${tried[*]}). Rerun the job."
+            exit 1
           fi
         done
 
         if [[ -z "${FROM_IMAGE_VERSION:-}" ]]; then
-          if [[ "$registry_error" == true ]]; then
-            echo "::error::Could not resolve ${FROM_IMAGE} for major ${MAJOR_VERSION}: registry errors (tried: ${tried[*]}). Rerun the job."
-          else
-            echo "::error::No ${FROM_IMAGE} image for major ${MAJOR_VERSION} (tried: ${tried[*]}). The repository that builds ${FROM_IMAGE} must publish one of these tags, then rerun."
-          fi
+          echo "::error::No ${FROM_IMAGE} image for major ${MAJOR_VERSION} (tried: ${tried[*]}). The repository that builds ${FROM_IMAGE} must publish one of these tags, then rerun."
           exit 1
         fi
         echo "::notice::FROM image ${FROM_IMAGE}:${FROM_IMAGE_VERSION} will be used (tried: ${tried[*]}; release ref: ${release_ref})."
