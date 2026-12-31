@@ -26,17 +26,20 @@ namespace App\MonitoringConfiguration\Infrastructure\Dbal;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\LinkedHostCounts;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostCategoryRepository;
-use App\Security\Domain\Aggregate\AccessScope;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Security\Domain\Service\AccessScopeResolver;
 use App\Shared\Domain\Collection;
+use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Infrastructure\Dbal\DbalCriteriaApplierTrait;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\InMemory\InMemoryPaginator;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -44,12 +47,18 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * @phpstan-type RowTypeAlias = array{
  *   hc_id: int,
  *   hc_name: string,
+ *   hc_alias?: string|null,
+ *   hc_comment?: string|null,
+ *   hc_activate?: string,
+ *   host_ids?: list<int>,
+ *   host_template_ids?: list<int>,
  * }
  */
 final readonly class DbalHostCategoryRepository extends DbalRepository implements HostCategoryRepository
 {
     use DbalCriteriaApplierTrait;
     public const TABLE_NAME = 'hostcategories';
+    private const COLUMNS = ['hc.hc_id', 'hc.hc_name', 'hc.hc_alias', 'hc.hc_comment', 'hc.hc_activate'];
 
     /**
      * @param TransformerInterface<RowTypeAlias, HostCategory> $transformer
@@ -102,29 +111,53 @@ final readonly class DbalHostCategoryRepository extends DbalRepository implement
             return $this->emptyResult($criteria, HostCategory::class);
         }
 
-        $qb = $this->connection->createQueryBuilder();
-        $qb->select('hc.hc_id', 'hc.hc_name')
-            ->from(self::TABLE_NAME, 'hc')
-            // a HostCategory is a hostcategories row without a severity level; rows carrying a
-            // level are host severities, a distinct concept that must never surface here.
-            ->where('hc.level IS NULL')
-            ->orderBy('hc.hc_id'); // required for deterministic pagination
+        $qb = $this->createNamedCategoriesQuery();
+        $qb->select(...self::COLUMNS);
 
-        $this->filterByCriteria($qb, $criteria, $scope);
+        if (($name = $criteria->getName()) !== null) {
+            $qb->andWhere($qb->expr()->like('hc.hc_name', $qb->createNamedParameter($this->containing($name))));
+        }
+
+        if (($alias = $criteria->getAlias()) !== null) {
+            $qb->andWhere($qb->expr()->like('hc.hc_alias', $qb->createNamedParameter($this->containing($alias))));
+        }
+
+        if (($nameOrAlias = $criteria->getNameOrAlias()) !== null) {
+            $pattern = $qb->createNamedParameter($this->containing($nameOrAlias));
+            $qb->andWhere($qb->expr()->or(
+                $qb->expr()->like('hc.hc_name', $pattern),
+                $qb->expr()->like('hc.hc_alias', $pattern),
+            ));
+        }
+
+        if (($activated = $criteria->getActivated()) !== null) {
+            $qb->andWhere($qb->expr()->eq('hc.hc_activate', $qb->createNamedParameter($activated ? '1' : '0')));
+        }
+
+        if (! $scope->isUnrestricted()) {
+            // findHostCategoryAccessScope only grants levelless categories, never a severity id.
+            $qb->andWhere($qb->expr()->in(
+                'hc.hc_id',
+                $qb->createNamedParameter($scope->allowedIdValues(), ArrayParameterType::INTEGER)
+            ));
+        }
+
+        $this->applySort($qb, 'hc', $criteria);
+        // the order without a sort, and the tie-breaker that keeps pages deterministic
+        $qb->addOrderBy('hc.hc_id');
 
         $pagination = $criteria->getPagination();
-        if (! $pagination instanceof \App\Shared\Domain\Repository\Pagination) {
+        if (! $pagination instanceof Pagination) {
             /** @var array<RowTypeAlias> $rows */
             $rows = $qb->executeQuery()->fetchAllAssociative();
 
             return $this->createHostCategories($rows);
         }
 
-        $this->paginate($qb, $criteria);
+        $this->applyPagination($qb, $pagination);
 
-        // total across all pages: countMatching clones $qb and strips its sort/pagination,
-        // so it is unaffected by the pagination applied above.
-        $count = $this->countMatching($qb, 'COUNT(DISTINCT hc.hc_id)');
+        // total across all pages: countMatching clones $qb and strips its sort/pagination
+        $count = $this->countMatching($qb, 'COUNT(hc.hc_id)');
 
         /** @var array<RowTypeAlias> $rows */
         $rows = $qb->executeQuery()->fetchAllAssociative();
@@ -137,35 +170,108 @@ final readonly class DbalHostCategoryRepository extends DbalRepository implement
         );
     }
 
-    /**
-     * @param AccessScope<HostCategoryId> $scope
-     */
-    private function filterByCriteria(QueryBuilder $qb, HostCategoryCriteria $criteria, AccessScope $scope): void
+    public function findOne(HostCategoryId $id, ActingUser $actor): ?HostCategory
     {
-        if (($name = $criteria->getName()) !== null) {
-            $qb->andWhere($qb->expr()->like('hc.hc_name', $qb->createNamedParameter('%' . $name . '%')));
+        if (! $this->accessScopes->hostCategories($actor)->allows($id)) {
+            return null;
         }
 
-        $this->filterByAccessScope($qb, $scope);
+        $qb = $this->createNamedCategoriesQuery();
+        $qb->select(...self::COLUMNS)
+            ->andWhere($qb->expr()->eq('hc.hc_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)));
+
+        /** @var RowTypeAlias|false $row */
+        $row = $qb->executeQuery()->fetchAssociative();
+        if ($row === false) {
+            return null;
+        }
+
+        return $this->transformer->transform([
+            ...$row,
+            'host_ids' => $this->findLinkedHostIdValues($id, hostRegister: '1'),
+            'host_template_ids' => $this->findLinkedHostIdValues($id, hostRegister: '0'),
+        ]);
+    }
+
+    public function findLinkedHostCounts(Collection $ids, ActingUser $actor): Collection
+    {
+        $counts = [];
+        foreach ($ids as $id) {
+            $counts[$id->value] = new LinkedHostCounts();
+        }
+
+        $hostScope = $this->accessScopes->hosts($actor);
+        if ($counts === [] || $hostScope->allowsNothing()) {
+            return new Collection($counts, LinkedHostCounts::class);
+        }
+
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select(
+            'hcr.hostcategories_hc_id AS hc_id',
+            "COUNT(DISTINCT CASE WHEN h.host_activate = '1' THEN h.host_id END) AS enabled",
+            "COUNT(DISTINCT CASE WHEN h.host_activate = '0' THEN h.host_id END) AS disabled",
+        )
+            ->from('hostcategories_relation', 'hcr')
+            ->innerJoin('hcr', 'host', 'h', "h.host_id = hcr.host_host_id AND h.host_register = '1'")
+            ->where($qb->expr()->in(
+                'hcr.hostcategories_hc_id',
+                $qb->createNamedParameter(array_keys($counts), ArrayParameterType::INTEGER)
+            ))
+            ->groupBy('hcr.hostcategories_hc_id');
+
+        if (! $hostScope->isUnrestricted()) {
+            $qb->andWhere($qb->expr()->in(
+                'h.host_id',
+                $qb->createNamedParameter($hostScope->allowedIdValues(), ArrayParameterType::INTEGER)
+            ));
+        }
+
+        /** @var list<array{hc_id: int|string, enabled: int|string, disabled: int|string}> $rows */
+        $rows = $qb->executeQuery()->fetchAllAssociative();
+        foreach ($rows as $row) {
+            $counts[(int) $row['hc_id']] = new LinkedHostCounts((int) $row['enabled'], (int) $row['disabled']);
+        }
+
+        return new Collection($counts, LinkedHostCounts::class);
+    }
+
+    private function createNamedCategoriesQuery(): QueryBuilder
+    {
+        // A row carrying a level is a host severity. hc_name is nullable while HostCategoryName requires a non-empty
+        // value: such a row is not a category the API can return, and must not fail a whole listing.
+        return $this->connection->createQueryBuilder()
+            ->from(self::TABLE_NAME, 'hc')
+            ->where("hc.level IS NULL AND hc.hc_name IS NOT NULL AND hc.hc_name != ''");
     }
 
     /**
-     * @param AccessScope<HostCategoryId> $scope
+     * The hosts (`'1'`) or host templates (`'0'`) linked to the category, once each, ordered by id.
+     *
+     * @param '0'|'1' $hostRegister
+     *
+     * @return list<int>
      */
-    private function filterByAccessScope(QueryBuilder $qb, AccessScope $scope): void
+    private function findLinkedHostIdValues(HostCategoryId $id, string $hostRegister): array
     {
-        if ($scope->isUnrestricted()) {
-            return;
-        }
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('DISTINCT h.host_id')
+            ->from('hostcategories_relation', 'hcr')
+            ->innerJoin('hcr', 'host', 'h', 'h.host_id = hcr.host_host_id AND h.host_register = ' . $qb->createNamedParameter($hostRegister))
+            ->where($qb->expr()->eq('hcr.hostcategories_hc_id', $qb->createNamedParameter($id->value, ParameterType::INTEGER)))
+            ->orderBy('h.host_id');
 
-        // Restrict to categories the actor can access. findHostCategoryAccessScope already scopes
-        // the set to levelless categories, so it never carries a severity id.
-        $qb->andWhere(
-            'hc.hc_id IN (' . $qb->createNamedParameter(
-                $scope->allowedIdValues(),
-                ArrayParameterType::INTEGER
-            ) . ')'
-        );
+        /** @var list<int|string> $hostIds */
+        $hostIds = $qb->executeQuery()->fetchFirstColumn();
+
+        return array_map(static fn (int|string $hostId): int => (int) $hostId, $hostIds);
+    }
+
+    /**
+     * A LIKE pattern matching values that contain $value, its wildcards and escape character taken literally.
+     */
+    private function containing(string $value): string
+    {
+        return '%' . addcslashes($value, '%_\\') . '%';
     }
 
     /**
@@ -182,16 +288,5 @@ final readonly class DbalHostCategoryRepository extends DbalRepository implement
             ),
             HostCategory::class
         );
-    }
-
-    private function paginate(QueryBuilder $qb, HostCategoryCriteria $criteria): void
-    {
-        $pagination = $criteria->getPagination();
-        if (! $pagination instanceof \App\Shared\Domain\Repository\Pagination) {
-            return;
-        }
-
-        $qb->setFirstResult($pagination->getOffset())
-            ->setMaxResults($pagination->itemsPerPage);
     }
 }

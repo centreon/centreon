@@ -25,12 +25,15 @@ namespace App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\HostCa
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
-use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\OpenApi\Model;
 use App\MonitoringConfiguration\Domain\Security\HostCategoryPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\HostTemplatePermissionEnum;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\HostTemplateOutput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\Host\RelatedHostOutput;
+use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\GetHostCategoryProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\ListHostCategoriesChoicesProvider;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\ListHostCategoriesProvider;
 
@@ -61,13 +64,55 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\Li
             itemUriTemplate: '/configuration/host_categories/{id}',
             output: HostCategoryCollectionOutput::class,
             openapi: new Model\Operation(
+                summary: 'List host categories',
+                description: 'Host severities are listed apart. The host counts leave out host templates and the hosts the user cannot see.',
+                responses: [
+                    400 => new Model\Response('Invalid filter, sort or pagination parameter'),
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to list host categories'),
+                ],
                 parameters: [
+                    new Model\Parameter(
+                        name: 'search',
+                        in: 'query',
+                        description: 'Plain text: keeps the host categories whose name or alias contains it',
+                        required: false,
+                        schema: ['type' => 'string'],
+                    ),
                     new Model\Parameter(
                         name: 'name[lk]',
                         in: 'query',
-                        description: 'Filter by host category name using "like" operator',
+                        description: 'Keeps the host categories whose name contains the value',
                         required: false,
                         schema: ['type' => 'string'],
+                    ),
+                    new Model\Parameter(
+                        name: 'alias[lk]',
+                        in: 'query',
+                        description: 'Keeps the host categories whose alias contains the value',
+                        required: false,
+                        schema: ['type' => 'string'],
+                    ),
+                    new Model\Parameter(
+                        name: 'activated',
+                        in: 'query',
+                        description: 'Keeps the enabled (true) or the disabled (false) host categories',
+                        required: false,
+                        schema: ['type' => 'boolean'],
+                    ),
+                    new Model\Parameter(
+                        name: 'sort[name]',
+                        in: 'query',
+                        description: 'Sort by name (default: name ascending)',
+                        required: false,
+                        schema: ['type' => 'string', 'enum' => ['asc', 'desc']],
+                    ),
+                    new Model\Parameter(
+                        name: 'sort[activated]',
+                        in: 'query',
+                        description: 'Sort by status',
+                        required: false,
+                        schema: ['type' => 'string', 'enum' => ['asc', 'desc']],
                     ),
                 ],
             ),
@@ -76,17 +121,49 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\HostCategory\Li
                 is_granted("' . HostCategoryPermissionEnum::CanReadAndWrite->value . '")',
             securityMessage: 'You are not allowed to list host categories',
         ),
-        // temporary, to make itemUriTemplate work
-        new NotExposed(uriTemplate: '/configuration/host_categories/{id}'),
+        new Get(
+            uriTemplate: '/configuration/host_categories/{id}',
+            requirements: ['id' => '[1-9]\d*'],
+            provider: GetHostCategoryProvider::class,
+            openapi: new Model\Operation(
+                summary: 'Get a host category',
+                description: '`hosts` and the host counts list only the hosts the user can see.',
+                responses: [
+                    401 => new Model\Response('Authentication required'),
+                    403 => new Model\Response('You are not allowed to view host categories'),
+                    404 => new Model\Response('Host category not found'),
+                ],
+            ),
+            security: '
+                is_granted("' . HostCategoryPermissionEnum::CanRead->value . '") or
+                is_granted("' . HostCategoryPermissionEnum::CanReadAndWrite->value . '")',
+            securityMessage: 'You are not allowed to view host categories',
+        ),
     ],
 )]
 final class HostCategoryResource
 {
+    public int $enabledHostsCount = 0;
+
+    public int $disabledHostsCount = 0;
+
+    /** @var list<RelatedHostOutput> */
+    public array $hosts = [];
+
+    /** @var list<HostTemplateOutput> */
+    public array $hostTemplates = [];
+
     public function __construct(
-        #[ApiProperty(identifier: true)]
+        #[ApiProperty(identifier: true, writable: false)]
         public int $id,
 
         public string $name,
+
+        public ?string $alias = null,
+
+        public ?string $comment = null,
+
+        public bool $activated = true,
     ) {
     }
 }

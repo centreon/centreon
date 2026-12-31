@@ -28,6 +28,8 @@ use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\HostCategory
 use App\Shared\Infrastructure\TransformerInterface;
 
 /**
+ * Own columns only: the host counts are set by {@see ListHostCategoriesProvider}.
+ *
  * @implements TransformerInterface<HostCategory, HostCategoryCollectionOutput>
  */
 final readonly class HostCategoryCollectionTransformer implements TransformerInterface
@@ -37,6 +39,8 @@ final readonly class HostCategoryCollectionTransformer implements TransformerInt
         return new HostCategoryCollectionOutput(
             id: $from->id()->value,
             name: $from->name->value,
+            alias: $from->alias?->value,
+            activated: $from->isActivated,
         );
     }
 }

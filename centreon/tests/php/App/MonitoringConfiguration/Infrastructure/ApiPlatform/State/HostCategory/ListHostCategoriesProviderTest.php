@@ -26,19 +26,17 @@ namespace Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\State\Hos
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\HostCategory\HostCategoryResource;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Uid\Uuid;
+use Tests\App\MonitoringConfiguration\Infrastructure\ApiPlatform\GrantsHostCategoryTopologyRole;
 use Tests\App\Shared\ApiTestCase;
-use Webmozart\Assert\Assert;
 
 final class ListHostCategoriesProviderTest extends ApiTestCase
 {
+    use GrantsHostCategoryTopologyRole;
     private const BASE_ENDPOINT = '/api/configuration/host_categories';
 
-    // topology pages whose hierarchy builds ROLE_CONFIGURATION_HOSTS_CATEGORIES_R
-    // (Configuration > Hosts > Categories), bridged to HostCategoryPermissionEnum::CanRead
-    // via CredentialTransformer::LEGACY_PERMISSION_MAP.
-    private const HOST_CATEGORY_READ_TOPOLOGY_PAGES = [6, 601, 60104];
-
     private Connection $connection;
+
+    private Connection $realTimeConnection;
 
     private string $tag;
 
@@ -50,7 +48,64 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         $connection = self::getContainer()->get('doctrine.dbal.default_connection');
         $this->connection = $connection;
 
+        /** @var Connection $realTimeConnection */
+        $realTimeConnection = self::getContainer()->get('doctrine.dbal.realtime_connection');
+        $this->realTimeConnection = $realTimeConnection;
+
         $this->tag = Uuid::v4()->toRfc4122();
+    }
+
+    public function testItListsHostCategoriesWithTheirColumnsAndHostCounts(): void
+    {
+        $categoryId = $this->insertHostCategory("cat-A-{$this->tag}", alias: 'Linux servers', activate: '0');
+        $this->link($categoryId, $this->insertHost("on-{$this->tag}", activate: '1'));
+        $this->link($categoryId, $this->insertHost("off-{$this->tag}", activate: '0'));
+        $this->link($categoryId, $this->insertHost("tpl-{$this->tag}", register: '0'));
+
+        $this->login();
+
+        $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['name' => ['lk' => "cat-A-{$this->tag}"]]]);
+        self::assertResponseIsSuccessful();
+        self::assertMatchesResourceCollectionJsonSchema(HostCategoryResource::class);
+
+        /** @var list<array<string, mixed>> $member */
+        $member = $response->toArray()['member'];
+        self::assertEqualsCanonicalizing(
+            ['@id', '@type', 'id', 'name', 'alias', 'activated', 'enabled_hosts_count', 'disabled_hosts_count'],
+            array_keys($member[0]),
+        );
+        self::assertEquals(
+            ['id' => $categoryId, 'name' => "cat-A-{$this->tag}", 'alias' => 'Linux servers', 'activated' => false, 'enabled_hosts_count' => 1, 'disabled_hosts_count' => 1],
+            array_diff_key($member[0], ['@id' => true, '@type' => true]),
+        );
+    }
+
+    public function testItGivesEachListedCategoryItsOwnHostCounts(): void
+    {
+        $twoEnabledId = $this->insertHostCategory("cnt-A-{$this->tag}");
+        $this->link($twoEnabledId, $this->insertHost("cnt-on-1-{$this->tag}", activate: '1'));
+        $this->link($twoEnabledId, $this->insertHost("cnt-on-2-{$this->tag}", activate: '1'));
+        $oneDisabledId = $this->insertHostCategory("cnt-B-{$this->tag}");
+        $this->link($oneDisabledId, $this->insertHost("cnt-off-{$this->tag}", activate: '0'));
+
+        $this->login();
+
+        $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['search' => "-{$this->tag}", 'name' => ['lk' => 'cnt-']]]);
+        self::assertResponseIsSuccessful();
+
+        /** @var list<array{name: string, enabled_hosts_count: int, disabled_hosts_count: int}> $members */
+        $members = $response->toArray()['member'];
+        self::assertSame(
+            [
+                "cnt-A-{$this->tag}" => [2, 0],
+                "cnt-B-{$this->tag}" => [0, 1],
+            ],
+            array_column(
+                array_map(static fn (array $member): array => [$member['name'], [$member['enabled_hosts_count'], $member['disabled_hosts_count']]], $members),
+                1,
+                0,
+            ),
+        );
     }
 
     public function testItRequiresAuthentication(): void
@@ -59,34 +114,12 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         self::assertResponseStatusCodeSame(401);
     }
 
-    public function testItIsForbiddenForUserWithoutSufficientAcl(): void
+    public function testItIsForbiddenWithoutTheHostCategoriesPage(): void
     {
-        $username = bin2hex(random_bytes(8));
-        $this->createApiUser($this->connection, $username, admin: false);
-        $this->login($username);
+        $this->loginWithoutHostCategoriesPage($this->connection, $this->tag);
 
         $this->request('GET', self::BASE_ENDPOINT);
         self::assertResponseStatusCodeSame(403);
-    }
-
-    public function testItListsHostCategoriesAsAdminWithOnlyIdAndName(): void
-    {
-        $this->insertHostCategory("cat-A-{$this->tag}");
-
-        $this->login();
-
-        $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['name' => ['lk' => "cat-A-{$this->tag}"]]]);
-        self::assertResponseIsSuccessful();
-        self::assertMatchesResourceCollectionJsonSchema(HostCategoryResource::class);
-        self::assertJsonContains([
-            'member' => [
-                ['name' => "cat-A-{$this->tag}"],
-            ],
-        ]);
-
-        /** @var list<array<string, mixed>> $member */
-        $member = $response->toArray()['member'];
-        self::assertEqualsCanonicalizing(['@id', '@type', 'id', 'name'], array_keys($member[0]));
     }
 
     public function testItExcludesSeveritiesFromListing(): void
@@ -99,27 +132,38 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         // both share the hostcategories table; only the levelless category is a host category
         $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['name' => ['lk' => "{$this->tag}"]]]);
         self::assertResponseIsSuccessful();
-        self::assertSame(
-            ["cat-{$this->tag}"],
-            array_column((array) $response->toArray()['member'], 'name')
-        );
+        self::assertSame(["cat-{$this->tag}"], $this->names($response->toArray()));
     }
 
-    public function testItFiltersHostCategoriesByNameUsingLikeOperator(): void
+    public function testItSearchesTheNameOrTheAliasAndFiltersByAliasAndStatus(): void
     {
-        $this->insertHostCategory("match-{$this->tag}");
-        $this->insertHostCategory("other-{$this->tag}");
+        $this->insertHostCategory("srch-A-{$this->tag}", alias: "first-{$this->tag}");
+        $this->insertHostCategory("srch-B-{$this->tag}", alias: "second-{$this->tag}", activate: '0');
 
         $this->login();
 
-        $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['name' => ['lk' => "match-{$this->tag}"]]]);
-        self::assertResponseIsSuccessful();
-        self::assertCount(1, (array) $response->toArray()['member']);
-        self::assertJsonContains([
-            'member' => [
-                ['name' => "match-{$this->tag}"],
-            ],
-        ]);
+        $search = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['search' => "second-{$this->tag}"]]);
+        self::assertSame(["srch-B-{$this->tag}"], $this->names($search->toArray()));
+
+        $alias = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['alias' => ['lk' => "first-{$this->tag}"]]]);
+        self::assertSame(["srch-A-{$this->tag}"], $this->names($alias->toArray()));
+
+        $disabled = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['search' => $this->tag, 'activated' => 'false']]);
+        self::assertSame(["srch-B-{$this->tag}"], $this->names($disabled->toArray()));
+    }
+
+    public function testItSortsByNameAscendingByDefaultAndOnRequest(): void
+    {
+        $this->insertHostCategory("sort-B-{$this->tag}");
+        $this->insertHostCategory("sort-A-{$this->tag}");
+
+        $this->login();
+
+        $default = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['search' => $this->tag]]);
+        self::assertSame(["sort-A-{$this->tag}", "sort-B-{$this->tag}"], $this->names($default->toArray()));
+
+        $descending = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['search' => $this->tag, 'sort' => ['name' => 'desc']]]);
+        self::assertSame(["sort-B-{$this->tag}", "sort-A-{$this->tag}"], $this->names($descending->toArray()));
     }
 
     public function testItPaginatesHostCategories(): void
@@ -139,28 +183,27 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         self::assertEquals(3, $response->toArray()['totalItems']);
     }
 
-    public function testItRestrictsListingToAccessibleCategoriesForARestrictedUser(): void
+    public function testARestrictedUserSeesTheGrantedCategoriesAndCountsOnlyTheHostsTheyCanSee(): void
     {
         $accessibleId = $this->insertHostCategory("acl-in-{$this->tag}");
         $this->insertHostCategory("acl-out-{$this->tag}");
         // a severity granted through the same resource must stay excluded (it is not a category)
         $severityId = $this->insertHostCategory("acl-sev-{$this->tag}", level: 1);
+        $visibleHostId = $this->insertHost("acl-host-in-{$this->tag}");
+        $this->link($accessibleId, $visibleHostId);
+        $this->link($accessibleId, $this->insertHost("acl-host-out-{$this->tag}"));
 
-        $username = bin2hex(random_bytes(8));
-        $contactId = $this->createNonAdminContact($username);
-        $this->grantHostCategoryReadTopologyRole($contactId);
-        $this->restrictContactToHostCategories($contactId, [$accessibleId, $severityId]);
-
-        $this->login($username);
+        $user = $this->loginAsHostCategoryReader($this->connection, $this->tag);
+        $this->grantHostCategories($this->connection, $user['accessGroupId'], [$accessibleId, $severityId], $this->tag);
+        $this->grantHosts($this->realTimeConnection, $user['accessGroupId'], [$visibleHostId]);
 
         $response = $this->request('GET', self::BASE_ENDPOINT);
         self::assertResponseIsSuccessful();
-        // only the accessible levelless category is returned; the inaccessible category, the granted
-        // severity, and any pre-seeded categories are excluded.
-        self::assertSame(
-            ["acl-in-{$this->tag}"],
-            array_column((array) $response->toArray()['member'], 'name')
-        );
+
+        /** @var list<array<string, mixed>> $member */
+        $member = $response->toArray()['member'];
+        self::assertSame(["acl-in-{$this->tag}"], array_column($member, 'name'));
+        self::assertSame(1, $member[0]['enabled_hosts_count']);
     }
 
     public function testItIgnoresAnEmptyNameFilter(): void
@@ -183,7 +226,7 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         // "0" is a legitimate name; the criteria's Assert::stringNotEmpty must not reject it
         $response = $this->request('GET', self::BASE_ENDPOINT, ['query' => ['name' => ['lk' => '0']]]);
         self::assertResponseIsSuccessful();
-        self::assertContains('0', array_column((array) $response->toArray()['member'], 'name'));
+        self::assertContains('0', $this->names($response->toArray()));
     }
 
     public function testItRejectsAScalarNameFilter(): void
@@ -191,6 +234,22 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         $this->login();
 
         $this->request('GET', self::BASE_ENDPOINT, ['query' => ['name' => "cat-{$this->tag}"]]);
+        self::assertResponseStatusCodeSame(400);
+    }
+
+    public function testItRejectsANonBooleanStatusFilter(): void
+    {
+        $this->login();
+
+        $this->request('GET', self::BASE_ENDPOINT, ['query' => ['activated' => 'maybe']]);
+        self::assertResponseStatusCodeSame(400);
+    }
+
+    public function testItRejectsAnUnknownSortField(): void
+    {
+        $this->login();
+
+        $this->request('GET', self::BASE_ENDPOINT, ['query' => ['sort' => ['alias' => 'asc']]]);
         self::assertResponseStatusCodeSame(400);
     }
 
@@ -202,99 +261,37 @@ final class ListHostCategoriesProviderTest extends ApiTestCase
         self::assertResponseStatusCodeSame(400);
     }
 
-    private function insertHostCategory(string $name, ?int $level = null): int
+    /**
+     * @param array<array-key, mixed> $collection
+     *
+     * @return list<mixed>
+     */
+    private function names(array $collection): array
+    {
+        return array_column((array) $collection['member'], 'name');
+    }
+
+    private function insertHostCategory(string $name, ?int $level = null, ?string $alias = null, string $activate = '1'): int
     {
         // a host category with a level is a host "severity"; a levelless one is a regular category
-        $this->connection->insert('hostcategories', ['hc_name' => $name, 'hc_activate' => '1', 'level' => $level]);
+        $this->connection->insert('hostcategories', ['hc_name' => $name, 'hc_alias' => $alias, 'hc_activate' => $activate, 'level' => $level]);
 
         return (int) $this->connection->lastInsertId();
     }
 
-    private function createNonAdminContact(string $alias): int
-    {
-        $this->createApiUser($this->connection, $alias, admin: false);
-
-        $contactId = $this->connection->fetchOne(
-            'SELECT contact_id FROM contact WHERE contact_alias = :alias',
-            ['alias' => $alias]
-        );
-        Assert::notFalse($contactId);
-        Assert::scalar($contactId);
-
-        return (int) $contactId;
-    }
-
-    private function grantHostCategoryReadTopologyRole(int $contactId): void
-    {
-        $this->connection->insert('acl_groups', [
-            'acl_group_name' => "topology-group-{$this->tag}",
-            'acl_group_alias' => "topology-group-{$this->tag}",
-            'acl_group_activate' => '1',
-        ]);
-        $aclGroupId = (int) $this->connection->lastInsertId();
-
-        $this->connection->insert('acl_group_contacts_relations', [
-            'acl_group_id' => $aclGroupId,
-            'contact_contact_id' => $contactId,
-        ]);
-
-        $this->connection->insert('acl_topology', [
-            'acl_topo_name' => "topology-rule-{$this->tag}",
-            'acl_topo_alias' => "topology-rule-{$this->tag}",
-            'acl_topo_activate' => '1',
-        ]);
-        $aclTopoId = (int) $this->connection->lastInsertId();
-
-        $this->connection->insert('acl_group_topology_relations', [
-            'acl_group_id' => $aclGroupId,
-            'acl_topology_id' => $aclTopoId,
-        ]);
-
-        foreach (self::HOST_CATEGORY_READ_TOPOLOGY_PAGES as $topologyPage) {
-            $topologyId = $this->connection->fetchOne(
-                'SELECT topology_id FROM topology WHERE topology_page = :page',
-                ['page' => $topologyPage]
-            );
-            Assert::notFalse($topologyId, "topology_page {$topologyPage} not found in fixtures");
-            Assert::scalar($topologyId);
-
-            $this->connection->insert('acl_topology_relations', [
-                'topology_topology_id' => (int) $topologyId,
-                'acl_topo_id' => $aclTopoId,
-                'access_right' => 2, // read-only
-            ]);
-        }
-    }
-
     /**
-     * @param list<int> $hostCategoryIds
+     * @param '0'|'1' $register
+     * @param '0'|'1' $activate
      */
-    private function restrictContactToHostCategories(int $contactId, array $hostCategoryIds): void
+    private function insertHost(string $name, string $register = '1', string $activate = '1'): int
     {
-        $this->connection->insert('acl_resources', [
-            'acl_res_name' => "hc-scope-{$this->tag}",
-            'acl_res_alias' => "hc-scope-{$this->tag}",
-            'acl_res_activate' => '1',
-        ]);
-        $aclResId = (int) $this->connection->lastInsertId();
+        $this->connection->insert('host', ['host_name' => $name, 'host_register' => $register, 'host_activate' => $activate]);
 
-        $aclGroupId = $this->connection->fetchOne(
-            'SELECT acl_group_id FROM acl_group_contacts_relations WHERE contact_contact_id = :contactId',
-            ['contactId' => $contactId]
-        );
-        Assert::notFalse($aclGroupId);
-        Assert::scalar($aclGroupId);
+        return (int) $this->connection->lastInsertId();
+    }
 
-        $this->connection->insert('acl_res_group_relations', [
-            'acl_res_id' => $aclResId,
-            'acl_group_id' => (int) $aclGroupId,
-        ]);
-
-        foreach ($hostCategoryIds as $hostCategoryId) {
-            $this->connection->insert('acl_resources_hc_relations', [
-                'acl_res_id' => $aclResId,
-                'hc_id' => $hostCategoryId,
-            ]);
-        }
+    private function link(int $categoryId, int $hostId): void
+    {
+        $this->connection->insert('hostcategories_relation', ['hostcategories_hc_id' => $categoryId, 'host_host_id' => $hostId]);
     }
 }

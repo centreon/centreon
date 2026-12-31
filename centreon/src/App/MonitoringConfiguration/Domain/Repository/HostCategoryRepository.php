@@ -26,7 +26,9 @@ namespace App\MonitoringConfiguration\Domain\Repository;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryName;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\LinkedHostCounts;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
+use App\Security\Domain\Aggregate\ActingUser;
 use App\Shared\Domain\Collection;
 
 interface HostCategoryRepository
@@ -44,4 +46,19 @@ interface HostCategoryRepository
      * @return Collection<HostCategoryName> indexed by id
      */
     public function findNamesByIds(Collection $ids): Collection;
+
+    /**
+     * With its hosts and host templates. Null when the category does not exist, is a severity, or is out of the
+     * actor's scope.
+     */
+    public function findOne(HostCategoryId $id, ActingUser $actor): ?HostCategory;
+
+    /**
+     * Counts only the hosts the actor can see.
+     *
+     * @param Collection<HostCategoryId> $ids
+     *
+     * @return Collection<LinkedHostCounts> indexed by category id, one entry per requested id
+     */
+    public function findLinkedHostCounts(Collection $ids, ActingUser $actor): Collection;
 }

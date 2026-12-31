@@ -27,17 +27,21 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\TraversablePaginator;
 use ApiPlatform\State\ProviderInterface;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategory;
+use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Repository\Criteria\HostCategoryCriteria;
 use App\MonitoringConfiguration\Domain\Repository\HostCategoryRepository;
 use App\MonitoringConfiguration\Infrastructure\ApiPlatform\Resource\HostCategory\HostCategoryCollectionOutput;
 use App\Security\Infrastructure\Security\CredentialUser;
+use App\Shared\Domain\Collection;
 use App\Shared\Domain\Repository\Pagination;
 use App\Shared\Domain\Repository\Paginator;
+use App\Shared\Domain\Repository\SortDirectionEnum;
+use App\Shared\Infrastructure\ApiPlatform\State\FilterAwareProviderTrait;
 use App\Shared\Infrastructure\ApiPlatform\State\PaginationResolver;
+use App\Shared\Infrastructure\ApiPlatform\State\SortAwareProviderTrait;
 use App\Shared\Infrastructure\TransformerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Webmozart\Assert\Assert;
 
 /**
@@ -45,6 +49,9 @@ use Webmozart\Assert\Assert;
  */
 final readonly class ListHostCategoriesProvider implements ProviderInterface
 {
+    use FilterAwareProviderTrait;
+    use SortAwareProviderTrait;
+
     /**
      * @param TransformerInterface<HostCategory, HostCategoryCollectionOutput> $transformer
      */
@@ -64,22 +71,51 @@ final readonly class ListHostCategoriesProvider implements ProviderInterface
     {
         $credentialUser = $this->security->getUser();
         Assert::isInstanceOf($credentialUser, CredentialUser::class);
+        $actor = $credentialUser->credential->actingUser();
 
-        // Unrestricted users (super admins and Cloud tenant admins, matching legacy
-        // FindHostCategories::isUserAdmin) see every host category; others are scoped to their accessible categories.
-        $criteria = HostCategoryCriteria::forActor($credentialUser->credential->actingUser());
+        $criteria = HostCategoryCriteria::forActor($actor);
         if (($pagination = $this->paginationResolver->resolve($operation, $context)) instanceof Pagination) {
             $criteria = $criteria->withPagination($pagination);
         }
 
-        /** @var array{name?: mixed} $filters */
+        /** @var array<string, mixed> $filters */
         $filters = $context['filters'] ?? [];
-        $criteria = $this->handleNameFilter($filters['name'] ?? null, $criteria);
+        if (($search = $this->handleSearchFilter($filters['search'] ?? null)) !== null) {
+            $criteria = $criteria->withNameOrAlias($search);
+        }
+
+        if (($name = $this->handleLikeFilter($filters['name'] ?? null, 'name')) !== null) {
+            $criteria = $criteria->withName($name);
+        }
+
+        if (($alias = $this->handleLikeFilter($filters['alias'] ?? null, 'alias')) !== null) {
+            $criteria = $criteria->withAlias($alias);
+        }
+
+        if (($activated = $this->handleBoolFilter($filters['activated'] ?? null, 'activated')) !== null) {
+            $criteria = $criteria->withActivated($activated);
+        }
+
+        $criteria = $this->handleSort($filters, $criteria);
+        if ($criteria->getSort() === []) {
+            $criteria = $criteria->withSort('name', SortDirectionEnum::ASC);
+        }
 
         $hostCategories = $this->repository->findAll($criteria);
+        $ids = [];
+        foreach ($hostCategories as $hostCategory) {
+            $ids[] = $hostCategory->id();
+        }
+        $counts = $this->repository->findLinkedHostCounts(new Collection($ids, HostCategoryId::class), $actor)->toArray();
+
         $resources = [];
         foreach ($hostCategories as $hostCategory) {
-            $resources[] = $this->transformer->transform($hostCategory);
+            $resource = $this->transformer->transform($hostCategory);
+            if (($count = $counts[$hostCategory->id()->value] ?? null) !== null) {
+                $resource->enabledHostsCount = $count->enabled;
+                $resource->disabledHostsCount = $count->disabled;
+            }
+            $resources[] = $resource;
         }
 
         if (! $hostCategories instanceof Paginator) {
@@ -92,28 +128,5 @@ final readonly class ListHostCategoriesProvider implements ProviderInterface
             $hostCategories->getItemsPerPage(),
             $hostCategories->getTotalItems()
         );
-    }
-
-    private function handleNameFilter(mixed $nameFilter, HostCategoryCriteria $criteria): HostCategoryCriteria
-    {
-        if ($nameFilter === null) {
-            return $criteria;
-        }
-
-        // a client sending "?name=foo" instead of "?name[lk]=foo" lands here as a plain string
-        if (! is_array($nameFilter)) {
-            throw new BadRequestHttpException('The "name" filter must use the "name[lk]=value" format.');
-        }
-
-        $likeValue = $nameFilter['lk'] ?? null;
-        if (is_array($likeValue)) {
-            $likeValue = reset($likeValue);
-        }
-
-        if (! is_string($likeValue) || $likeValue === '') {
-            return $criteria;
-        }
-
-        return $criteria->withName($likeValue);
     }
 }
