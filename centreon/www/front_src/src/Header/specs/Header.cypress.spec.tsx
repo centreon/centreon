@@ -21,6 +21,11 @@ describe('Header', () => {
     cy.makeSnapshot();
   });
 
+  it('marks the top bar as the anchor of the Pendo guides', () => {
+    initialize();
+    cy.get('header[data-plg-header]').should('have.length', 1);
+  });
+
   it('modify layout when viewport width is smaller than 769px', () => {
     initialize();
     cy.viewport(768, 300);
