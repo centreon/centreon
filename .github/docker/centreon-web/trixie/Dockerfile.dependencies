@@ -180,6 +180,7 @@ else
     centreon-gorgone-centreon-config \
     centreon-gorgone \
     centreon-engine \
+    centreon-engine-opentelemetry \
     centreon-broker-cbd \
     centreon-broker-graphite \
     centreon-broker-influxdb \
