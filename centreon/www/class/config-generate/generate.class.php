@@ -21,9 +21,12 @@
 
 // file centreon.config.php may not exist in test environment
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\Enum\QueryParameterTypeEnum;
 use App\Kernel;
 use Core\AdditionalConnectorConfiguration\Application\Repository\ReadAccRepositoryInterface;
 use Core\AgentConfiguration\Application\Repository\ReadAgentConfigurationRepositoryInterface;
+use Core\Common\Infrastructure\Repository\SqlMultipleBindTrait;
 use Core\Host\Application\Repository\ReadHostRepositoryInterface;
 use Core\MonitoringServer\Application\Repository\ReadMonitoringServerRepositoryInterface;
 use Core\MonitoringServer\Application\Repository\WriteMonitoringServerRepositoryInterface;
@@ -77,6 +80,7 @@ require_once __DIR__ . '/AgentConfiguration.php';
  */
 class Generate
 {
+    use SqlMultipleBindTrait;
     private const GENERATION_FOR_ENGINE = 1;
     private const GENERATION_FOR_BROKER = 2;
 
@@ -377,10 +381,22 @@ class Generate
             $bulkCount = 0;
         };
 
+        // Only write the rows that are missing or whose names changed: on a stable configuration,
+        // rewriting every row on each export is the most expensive part of the generation.
+        $metaHostId = $isLocalhost
+            ? MetaHost::getInstance($this->dependencyInjector)->getHostIdByHostName('_Module_Meta')
+            : null;
+        $existingRows = $this->findIndexDataNames(
+            array_merge(array_keys($services), $metaHostId !== null ? [(int) $metaHostId] : [])
+        );
+
         foreach ($services as $hostId => &$values) {
             $hostName = $hostInstance->getString($hostId, 'host_name');
             foreach ($values as $serviceId) {
                 $serviceDescription = $serviceInstance->getString($serviceId, 'service_description');
+                if (self::isIndexDataUpToDate($existingRows, (int) $hostId, (int) $serviceId, $hostName, $serviceDescription)) {
+                    continue;
+                }
                 $bindParams[":host_id_{$hostId}"] = [$hostId, PDO::PARAM_INT];
                 $bindParams[":service_id_{$serviceId}"] = [$serviceId, PDO::PARAM_INT];
                 $bindParams[":host_name_{$hostId}"] = [$hostName, PDO::PARAM_STR];
@@ -401,8 +417,11 @@ class Generate
         // Meta services
         if ($isLocalhost) {
             $metaServices = MetaService::getInstance($this->dependencyInjector)->getMetaServices();
-            $hostId = MetaHost::getInstance($this->dependencyInjector)->getHostIdByHostName('_Module_Meta');
+            $hostId = $metaHostId;
             foreach ($metaServices as $metaId => $metaService) {
+                if (self::isIndexDataUpToDate($existingRows, (int) $hostId, (int) $metaService['service_id'], '_Module_Meta', 'meta_' . $metaId)) {
+                    continue;
+                }
                 $bindParams[":host_id_{$hostId}"] = [$hostId, PDO::PARAM_INT];
                 $bindParams[":meta_service_id_{$metaId}"] = [$metaService['service_id'], PDO::PARAM_INT];
                 $bindParams[":host_name_{$hostId}"] = ['_Module_Meta', PDO::PARAM_STR];
@@ -423,6 +442,51 @@ class Generate
         if ($bulkCount > 0) {
             $bulkInsert();
         }
+    }
+
+    /**
+     * @param array<int, array<int, array{0: string|null, 1: string|null}>> $existingRows rows found by findIndexDataNames()
+     */
+    private static function isIndexDataUpToDate(
+        array $existingRows,
+        int $hostId,
+        int $serviceId,
+        ?string $hostName,
+        ?string $serviceDescription,
+    ): bool {
+        return isset($existingRows[$hostId][$serviceId])
+            && $existingRows[$hostId][$serviceId] === [$hostName, $serviceDescription];
+    }
+
+    /**
+     * Names currently stored in index_data for the given hosts.
+     *
+     * @param list<int|string> $hostIds
+     *
+     * @throws Throwable
+     * @return array<int, array<int, array{0: string|null, 1: string|null}>> [host id][service id] => [host name, service description]
+     */
+    private function findIndexDataNames(array $hostIds): array
+    {
+        $storageDb = $this->backend_instance->db_cs;
+        $rows = [];
+        foreach (array_chunk(array_values(array_unique(array_map('intval', $hostIds))), 1000) as $chunk) {
+            ['parameters' => $parameters, 'placeholderList' => $placeholders] = $this->createMultipleBindParameters(
+                $chunk,
+                'hostId',
+                QueryParameterTypeEnum::INTEGER,
+            );
+            $query = <<<SQL
+                SELECT host_id, service_id, host_name, service_description
+                FROM index_data
+                WHERE host_id IN ({$placeholders})
+                SQL;
+            foreach ($storageDb->iterateAssociative($query, QueryParameters::create($parameters)) as $row) {
+                $rows[(int) $row['host_id']][(int) $row['service_id']] = [$row['host_name'], $row['service_description']];
+            }
+        }
+
+        return $rows;
     }
 
     /**

@@ -23,10 +23,11 @@ declare(strict_types=1);
 
 namespace Centreon\Domain\MonitoringServer\UseCase;
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
 use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Exception\TimeoutException;
-use Centreon\Domain\Log\LoggerTrait;
 use Centreon\Domain\MonitoringServer\Exception\ConfigurationMonitoringServerException;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerConfigurationRepositoryInterface;
 use Centreon\Domain\MonitoringServer\Interfaces\MonitoringServerRepositoryInterface;
@@ -40,8 +41,6 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  */
 class GenerateAllConfigurations
 {
-    use LoggerTrait;
-
     /**
      * @param MonitoringServerRepositoryInterface $monitoringServerRepository
      * @param MonitoringServerConfigurationRepositoryInterface $configurationRepository
@@ -88,30 +87,58 @@ class GenerateAllConfigurations
             throw ConfigurationMonitoringServerException::errorRetrievingMonitoringServers($ex);
         }
 
-        $lastMonitoringServerId = 0;
-        try {
-            foreach ($monitoringServers as $monitoringServer) {
-                $lastMonitoringServerId = $monitoringServer->getId();
-                if ($lastMonitoringServerId === null) {
-                    $this->error('Monitoring server id from repository is null');
-                    continue;
-                }
-                if ($monitoringServer->isActivate() === false) {
-                    $this->info('Monitoring server #' . $lastMonitoringServerId . ' is disabled');
-                    continue;
-                }
-                $this->info('Generate configuration files for monitoring server #' . $lastMonitoringServerId);
-                $this->configurationRepository->generateConfiguration($lastMonitoringServerId);
-                $this->info('Move configuration files for monitoring server #' . $lastMonitoringServerId);
-                $this->configurationRepository->moveExportFiles($lastMonitoringServerId);
+        $monitoringServerIds = [];
+        foreach ($monitoringServers as $monitoringServer) {
+            $monitoringServerId = $monitoringServer->getId();
+            if ($monitoringServerId === null) {
+                Logger::create(LogChannelEnum::WEB)->error('Monitoring server id from repository is null');
+
+                continue;
             }
-        } catch (TimeoutException $ex) {
-            throw ConfigurationMonitoringServerException::timeout($lastMonitoringServerId, $ex->getMessage());
-        } catch (\Exception $ex) {
-            throw ConfigurationMonitoringServerException::errorOnGeneration(
-                $lastMonitoringServerId,
-                $ex->getMessage()
-            );
+            if ($monitoringServer->isActivate() === false) {
+                Logger::create(LogChannelEnum::WEB)->info(
+                    'Monitoring server disabled, not exported',
+                    ['monitoring_server_id' => $monitoringServerId]
+                );
+
+                continue;
+            }
+            $monitoringServerIds[] = $monitoringServerId;
         }
+        if ($monitoringServerIds === []) {
+            return;
+        }
+
+        Logger::create(LogChannelEnum::WEB)->info('Synchronize LDAP contact groups');
+        try {
+            $this->configurationRepository->synchronizeLdapContactGroups();
+        } catch (\Throwable $ex) {
+            throw ConfigurationMonitoringServerException::errorOnLdapSynchronization($ex);
+        }
+
+        Logger::create(LogChannelEnum::WEB)->info(
+            'Generate and move configuration files',
+            ['monitoring_server_ids' => $monitoringServerIds]
+        );
+        $errors = $this->configurationRepository->generateAndMoveConfigurations($monitoringServerIds);
+        if ($errors === []) {
+            return;
+        }
+
+        $errorMessages = [];
+        $onlyTimeouts = true;
+        foreach ($errors as $monitoringServerId => $error) {
+            $errorMessages[$monitoringServerId] = $error->getMessage();
+            $onlyTimeouts = $onlyTimeouts && $error instanceof TimeoutException;
+        }
+        ksort($errorMessages);
+
+        // Only timeouts: the API suggests the legacy export menu. Any other error is reported as a generation
+        // error, so that a timeout on one server does not hide the errors of the others.
+        if ($onlyTimeouts) {
+            throw ConfigurationMonitoringServerException::timeoutOnServers($errorMessages);
+        }
+
+        throw ConfigurationMonitoringServerException::errorOnGenerations($errorMessages);
     }
 }

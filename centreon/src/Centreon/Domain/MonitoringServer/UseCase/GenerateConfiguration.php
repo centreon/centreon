@@ -23,6 +23,8 @@ declare(strict_types=1);
 
 namespace Centreon\Domain\MonitoringServer\UseCase;
 
+use Adaptation\Log\Enum\LogChannelEnum;
+use Adaptation\Log\Logger;
 use Centreon\Domain\Contact\Contact;
 use Centreon\Domain\Contact\Interfaces\ContactInterface;
 use Centreon\Domain\Exception\EntityNotFoundException;
@@ -90,6 +92,15 @@ class GenerateConfiguration
             }
             if ($monitoringServer->isActivate() === false) {
                 throw ConfigurationMonitoringServerException::disabled($monitoringServerId);
+            }
+            Logger::create(LogChannelEnum::WEB)->info(
+                'Synchronize LDAP contact groups',
+                ['monitoring_server_id' => $monitoringServerId]
+            );
+            try {
+                $this->configurationRepository->synchronizeLdapContactGroups();
+            } catch (\Throwable $ex) {
+                throw ConfigurationMonitoringServerException::errorOnLdapSynchronization($ex);
             }
             $this->info('Generate configuration files for monitoring server #' . $monitoringServerId);
             $this->configurationRepository->generateConfiguration($monitoringServerId);

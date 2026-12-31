@@ -21,6 +21,8 @@
 
 declare(strict_types=1);
 
+use Adaptation\Database\Connection\Collection\QueryParameters;
+use Adaptation\Database\Connection\ConnectionInterface;
 use Core\Macro\Domain\Model\Macro;
 
 require_once __DIR__ . '/../../../../../www/class/config-generate/host.class.php';
@@ -41,6 +43,16 @@ beforeEach(function (): void {
         static fn (Macro $macro): string => $macro->getName(),
         $macros
     );
+
+    // A mock: ConnectionInterface has too many methods for a hand-written fake.
+    $this->givenDatabase = function (): ConnectionInterface {
+        $db = $this->createMock(ConnectionInterface::class);
+        $backend = (new ReflectionClass(Backend::class))->newInstanceWithoutConstructor();
+        $backend->db = $db;
+        (new ReflectionProperty(Host::class, 'backend_instance'))->setValue($this->host, $backend);
+
+        return $db;
+    };
 
     // Macros in the order they are returned by the database.
     $this->macros = [
@@ -140,4 +152,60 @@ it('writes each attribute of a host on a single line', function (): void {
         . sprintf("    %-30s %s \n", '_CUSTOM NAME', 'first line second line')
         . "}\n"
     );
+});
+
+it('keeps the hosts and names read at the start of the export when loading a batch', function (): void {
+    // Host 2 was renamed and host 3 disabled during the export, host 4 was deleted.
+    $db = ($this->givenDatabase)();
+    $db->expects($this->once())
+        ->method('fetchAllAssociativeIndexed')
+        ->with(
+            $this->logicalNot($this->logicalOr(
+                $this->stringContains('host_activate'),
+                $this->stringContains('nagios_server_id')
+            )),
+            $this->callback(static fn (QueryParameters $parameters): bool => $parameters->length() === 4)
+        )
+        ->willReturn([
+            1 => ['host_name' => 'alpha', 'host_address' => '10.0.0.1'],
+            2 => ['host_name' => 'renamed', 'host_address' => '10.0.0.2'],
+            3 => ['host_name' => 'gamma', 'host_address' => '10.0.0.3', 'host_activate' => '0'],
+        ]);
+    (new ReflectionProperty(Host::class, 'hosts'))->setValue($this->host, [
+        1 => ['host_id' => 1, 'host_name' => 'alpha'],
+        2 => ['host_id' => 2, 'host_name' => 'beta'],
+        3 => ['host_id' => 3, 'host_name' => 'gamma'],
+        4 => ['host_id' => 4, 'host_name' => 'delta'],
+    ]);
+
+    $keptHostIds = ($this->callPrivate)('loadHostRows', [1, 2, 3, 4]);
+
+    $hosts = (new ReflectionProperty(Host::class, 'hosts'))->getValue($this->host);
+    expect($keptHostIds)->toBe([1, 2, 3])
+        ->and(array_keys($hosts))->toBe([1, 2, 3])
+        ->and(array_column($hosts, 'host_name'))->toBe(['alpha', 'beta', 'gamma'])
+        ->and($hosts[2]['host_address'])->toBe('10.0.0.2');
+});
+
+it('loads the relations of a batch by host, without checking the poller again', function (): void {
+    // Host 1 was moved to another poller during the export: its relations are still loaded.
+    $db = ($this->givenDatabase)();
+    $db->expects($this->exactly(8))
+        ->method('iterateNumeric')
+        ->with(
+            $this->logicalNot($this->stringContains('nagios_server_id')),
+            $this->callback(static fn (QueryParameters $parameters): bool => array_map(
+                static fn ($parameter): array => [$parameter->name, $parameter->value],
+                $parameters->values()
+            ) === [['hostId_0', 1]])
+        )
+        ->willReturnCallback(static fn (): ArrayIterator => new ArrayIterator([[1, 10]]));
+    (new ReflectionProperty(Host::class, 'hosts'))->setValue($this->host, [1 => ['host_id' => 1, 'host_name' => 'alpha']]);
+
+    ($this->callPrivate)('preloadHostRelations', [1]);
+
+    $host = (new ReflectionProperty(Host::class, 'hosts'))->getValue($this->host)[1];
+    foreach (['htpl', 'contacts_cache', 'contact_groups_cache', 'hostCategories', 'hg', 'parents_cache', 'services_cache', 'services_hg_cache'] as $relation) {
+        expect($host[$relation])->toBe([10]);
+    }
 });

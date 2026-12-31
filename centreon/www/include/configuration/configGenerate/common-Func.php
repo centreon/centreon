@@ -106,16 +106,10 @@ function printDebug($xml, array $tabs): int
     $str = '';
     $returnCode = 0;
     foreach ($msg_debug as $pollerId => $message) {
-        $show = 'none';
-        $toggler = "<label id='togglerp_" . $pollerId . "'>[ + ]</label><label id='togglerm_" . $pollerId
-            . "' style='display: none'>[ - ]</label>";
         $pollerNameColor = 'green';
         if (preg_match_all("/Total (Errors|Warnings)\:[ ]+([0-9]+)/", $message, $globalMatches, PREG_SET_ORDER)) {
             foreach ($globalMatches as $matches) {
                 if ($matches[2] != '0') {
-                    $show = 'block';
-                    $toggler = "<label id='togglerp_" . $pollerId
-                        . "' style='display: none'>[ + ]</label><label id='togglerm_" . $pollerId . "'>[ - ]</label>";
                     if ($matches[1] == 'Errors') {
                         $pollerNameColor = 'red';
                         $returnCode = 1;
@@ -125,16 +119,11 @@ function printDebug($xml, array $tabs): int
                 }
             }
         } else {
-            $show = 'block';
             $pollerNameColor = 'red';
-            $toggler = "<label id='togglerp_" . $pollerId
-                . "' style='display: none'>[ + ]</label><label id='togglerm_" . $pollerId . "'>[ - ]</label>";
             $returnCode = 1;
         }
-        $str .= "<a href='#' onClick=\"toggleDebug('" . $pollerId . "'); return false;\">";
-        $str .= $toggler . '</a> ';
         $str .= "<b><font color='{$pollerNameColor}'>" . $tab_server[$pollerId]['name'] . '</font></b><br/>';
-        $str .= "<div style='display: {$show};' id='debug_" . $pollerId . "'>" . htmlentities($message) . '</div><br/>';
+        $str .= "<div id='debug_" . $pollerId . "'>" . htmlentities($message) . '</div><br/>';
     }
     $xml->text($str);
     $xml->endElement();

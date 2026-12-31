@@ -809,14 +809,18 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
 
         [$bindValues, $hostIdsQuery] = $this->createMultipleBindQuery($hostIds, ':host_');
 
+        // host_service_relation.hostgroup_hg_id is almost always NULL when few services are linked to host
+        // groups: the optimizer then skips hostgroup_index and scans the table, or worse, for each batch.
+        // STRAIGHT_JOIN keeps the order hostgroup_relation, host_service_relation, service, and FORCE INDEX
+        // makes each host group an index lookup.
         $request = $this->translateDbName(
             <<<SQL
-                SELECT hgr.host_host_id, service.service_id
-                FROM `:db`.service
-                INNER JOIN `:db`.host_service_relation hsr
-                    ON hsr.service_service_id = service.service_id
-                INNER JOIN `:db`.hostgroup_relation hgr
-                    ON hgr.hostgroup_hg_id = hsr.hostgroup_hg_id
+                SELECT STRAIGHT_JOIN hgr.host_host_id, service.service_id
+                FROM `:db`.hostgroup_relation hgr
+                INNER JOIN `:db`.host_service_relation hsr FORCE INDEX (hostgroup_index)
+                    ON hsr.hostgroup_hg_id = hgr.hostgroup_hg_id
+                INNER JOIN `:db`.service
+                    ON service.service_id = hsr.service_service_id
                 WHERE hgr.host_host_id IN ({$hostIdsQuery})
                     AND service.service_register = '1'
                 SQL
@@ -849,14 +853,15 @@ class DbReadServiceRepository extends AbstractRepositoryRDB implements ReadServi
 
         [$bindValues, $serviceIdsQuery] = $this->createMultipleBindQuery($serviceIds, ':svc_');
 
+        // Only the two columns walked: UNION deduplicates on every selected column.
         $request = $this->translateDbName(
             <<<SQL
                 WITH RECURSIVE parents AS (
-                    SELECT * FROM `:db`.`service`
+                    SELECT `service_id`, `service_template_model_stm_id` FROM `:db`.`service`
                     WHERE `service_id` IN ({$serviceIdsQuery})
                         AND `service_register` = '1'
                     UNION
-                    SELECT rel.* FROM `:db`.`service` AS rel, parents AS p
+                    SELECT rel.`service_id`, rel.`service_template_model_stm_id` FROM `:db`.`service` AS rel, parents AS p
                     WHERE rel.`service_id` = p.`service_template_model_stm_id`
                 )
                 SELECT `service_id` AS child_id, `service_template_model_stm_id` AS parent_id

@@ -23,6 +23,7 @@ Feature: Generate poller configuration
     And I select the '<method>' export method
     When I click on the export button
     Then the configuration is generated on selected pollers
+    And the post-generation command is reported as not allowed by Gorgone
     And the selected pollers are '<poller_action>'
 
     Examples:
