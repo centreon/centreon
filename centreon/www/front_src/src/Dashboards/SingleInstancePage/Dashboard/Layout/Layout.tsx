@@ -103,8 +103,7 @@ const PanelsLayout = ({
             }}
             id={i}
             key={i}
-          >
-            {({ isInViewport }) =>
+            renderContent={({ isInViewport }) =>
               panelConfiguration?.isAddWidgetPanel ? (
                 <AddWidgetPanel />
               ) : (
@@ -118,7 +117,7 @@ const PanelsLayout = ({
                 />
               )
             }
-          </DashboardLayout.Item>
+          />
         )
       )}
     </DashboardLayout.Layout>

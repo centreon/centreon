@@ -92,7 +92,7 @@ jobs:
           persist-credentials: false
 
       - name: Login to registry
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -102,6 +102,7 @@ jobs:
         id: image_tag
         env:
           REF: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
           MAJOR_VERSION: ${{ needs.get-environment.outputs.major_version }}
         run: |
           if [[ "$REF" == "develop" ]]; then
@@ -110,8 +111,14 @@ jobs:
             # Keep major_version tag so dev-XX.YY.x E2E tests can still resolve their FROM image
             echo "major_version_tag=${MAJOR_VERSION}" >> $GITHUB_OUTPUT
           elif [[ "$REF" =~ ^dev-[0-9]+\.[0-9]+\.x$ ]]; then
+            # dev-XX.YY.x is the dev-branch tag of the FROM lookup rule; XX.YY stays for older lines.
+            # A PR whose head is a dev branch builds merge content: it must not publish that tag.
             echo "tag=${MAJOR_VERSION}" >> $GITHUB_OUTPUT
-            echo "additional_tag=" >> $GITHUB_OUTPUT
+            if [[ "$EVENT_NAME" != "pull_request" ]]; then
+              echo "additional_tag=${REF}" >> $GITHUB_OUTPUT
+            else
+              echo "additional_tag=" >> $GITHUB_OUTPUT
+            fi
             echo "major_version_tag=" >> $GITHUB_OUTPUT
           else
             echo "tag=${REF//\//-}" >> $GITHUB_OUTPUT

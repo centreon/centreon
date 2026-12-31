@@ -23,6 +23,8 @@ export const labelMustBePositiveIntegerOrZero =
   'Must be a positive integer or 0';
 export const labelMustBeIntegerOfAtLeastOne =
   'An integer with a minimum value of 1 is required';
+// A name with a character the engine configuration cannot hold.
+export const labelNameContainsForbiddenCharacters = 'Unauthorized value';
 export const labelMustBeAtMostCharacters =
   '{{label}} can be at most {{max}} characters';
 export const labelInvalidGeographicCoordinates = 'geo coords are not valid';

@@ -112,6 +112,15 @@ final class MigrateCommandHandlerTest extends TestCase
         self::assertSame([], $this->updateRepository->updatesRun);
     }
 
+    public function testMigratesAModuleSetUnderTheUpdateLockOfItsCaller(): void
+    {
+        $this->locker->lockAvailable = false;
+
+        ($this->handler)(new MigrateCommand(MigrationSet::module('centreon-open-tickets'), true));
+
+        self::assertSame(['migrate:module:centreon-open-tickets'], $this->migrationRunner->journal->getArrayCopy());
+    }
+
     public function testFailsWhenTheSameModuleSetIsAlreadyBeingMigrated(): void
     {
         $this->migrationSetLocker->lockedSets = ['module:centreon-open-tickets'];

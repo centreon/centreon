@@ -8,6 +8,12 @@
 
 All endpoints used to live under `/api/latest/`. Migrating a legacy endpoint to API Platform can change its response format or its error codes, which breaks the frontend and other clients.
 
+One alternative was weighed:
+
+- **Migrate each endpoint in place, under `/api/latest/`.** It lost: the new endpoint must then mimic the legacy format and error codes, or break every client at once.
+
+Settled in [#11078](https://github.com/centreon/centreon/pull/11078).
+
 ## Decision
 
 Keep serving the **legacy** endpoints unchanged under **`/api/latest/`**. Serve the **new** API Platform endpoints under **`/api/`**. The API Platform endpoints that existed before this split are listed in `LegacyApiPrefixAliasLoader` and stay available under both prefixes. **Expose every new endpoint under `/api` only**, never under `/api/latest`.

@@ -12,6 +12,16 @@ rules:
     - Tools\PhpStan\CustomRules\RepositoryRules\RepositoryNameCustomRule
     - Tools\PhpStan\CustomRules\RepositoryRules\RepositoryInterfaceNameCustomRule
     - Tools\PhpStan\CustomRules\RepositoryRules\RepositoryNameValidationByInterfaceCustomRule
+    - Tools\PhpStan\CustomRules\RepositoryRules\RepositoryFetchNamingRule
+
+services:
+    - class: Tools\PhpStan\CustomRules\ArchitectureRules\InterfaceSuffixRule
+      arguments:
+          namespacePatterns:
+              - '#^Core\\#'
+          exemptPatterns:
+              - '/(able|Criteria)$/'
+      tags: [phpstan.rules.rule]
 
 parameters:
 

@@ -19,7 +19,8 @@ export enum ResourceType {
   ServiceGroup = 'service group',
   AdditionalConfiguration = 'additional configuration',
   Command = 'command',
-  HostTemplate = 'host template'
+  HostTemplate = 'host template',
+  ServiceTemplate = 'service template'
 }
 
 export interface Form {
@@ -168,6 +169,9 @@ export interface APIType {
   // The status column sorts on `activationField` unless the endpoint cannot
   // sort on it.
   isActivationSortable?: boolean;
+  // The form field a save refused as a conflict (409) is reported on, such as
+  // a name already taken, instead of in a snackbar.
+  conflictField?: string;
   decoders?: {
     getOne?: JsonDecoder.Decoder<unknown>;
     getAll?: JsonDecoder.Decoder<unknown>;

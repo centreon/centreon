@@ -35,6 +35,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'centreon:migrations:migrate', description: 'Run the pending migrations of the Centreon Web sets, or of a single set')]
 final readonly class MigrateConsoleCommand
 {
+    /** Set by a module change running the migrations of its module under the update lock. */
+    public const string UPDATE_LOCK_HELD_ENV = 'CENTREON_UPDATE_LOCK_HELD';
+
     public function __construct(
         private CommandBus $commandBus,
     ) {
@@ -47,7 +50,7 @@ final readonly class MigrateConsoleCommand
         #[Option(description: MigrationSetOption::MODULE_DESCRIPTION)]
         ?string $module = null,
     ): int {
-        $command = new MigrateCommand(MigrationSetOption::resolve($set, $module));
+        $command = new MigrateCommand(MigrationSetOption::resolve($set, $module), getenv(self::UPDATE_LOCK_HELD_ENV) === '1');
 
         try {
             /** @var MigrationOutcome $outcome */

@@ -38,7 +38,14 @@ jest.mock('../../Resources', () => {
 });
 
 jest.mock('../../About/About', () => {
-  const About = (): JSX.Element => <p>{labelAboutPage}</p>;
+  const { useSearchParams } = jest.requireActual('react-router');
+
+  const About = (): JSX.Element => {
+    const [searchParams] = useSearchParams();
+    const id = searchParams.get('id');
+
+    return <p>{id ? `${labelAboutPage} id=${id}` : labelAboutPage}</p>;
+  };
 
   return {
     __esModule: true,
@@ -116,6 +123,16 @@ describe('React Router', () => {
 
     await waitFor(() => {
       expect(screen.getByText(labelAboutPage)).toBeInTheDocument();
+    });
+  });
+
+  it('gives the page the query string of the URL it was loaded with', async () => {
+    window.history.pushState({}, '', '/administration/about?id=12&mode=edit');
+
+    renderReactRouter(retrievedNavigationWithAnEmptySet);
+
+    await waitFor(() => {
+      expect(screen.getByText(`${labelAboutPage} id=12`)).toBeInTheDocument();
     });
   });
 });

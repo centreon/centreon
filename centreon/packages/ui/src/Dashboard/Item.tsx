@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactElement,
+  type ReactNode,
   RefObject,
   useEffect,
   useMemo
@@ -20,10 +21,7 @@ import { useDashboardItemStyles } from './Dashboard.styles';
 interface DashboardItemProps {
   additionalMemoProps?: Array<unknown>;
   canMove?: boolean;
-  children: Array<
-    | ReactElement
-    | (({ isInViewport }: { isInViewport: boolean }) => ReactElement)
-  >;
+  children?: ReactNode;
   className?: string;
   disablePadding?: boolean;
   header?: ReactElement | ((params: Parameters) => ReactElement);
@@ -31,6 +29,8 @@ interface DashboardItemProps {
   onMouseDown?: (e: MouseEvent<HTMLDivElement>) => void;
   onMouseUp?: (e: MouseEvent<HTMLDivElement>) => void;
   onTouchEnd?: (e: React.TouchEvent<HTMLDivElement>) => void;
+  // Not a function child: react-resizable drops those when it adds its handles.
+  renderContent?: (params: { isInViewport: boolean }) => ReactElement;
   style?: CSSProperties;
   ref?: RefObject<HTMLDivElement>;
 }
@@ -43,6 +43,7 @@ const Item = ({
   onMouseDown,
   onMouseUp,
   onTouchEnd,
+  renderContent,
   id,
   disablePadding = false,
   canMove = false,
@@ -141,11 +142,8 @@ const Item = ({
                       !disablePadding && classes.widgetPadding
                     )}
                   >
-                    {children.map((child) =>
-                      typeof child === 'function'
-                        ? child({ isInViewport })
-                        : child
-                    )}
+                    {renderContent?.({ isInViewport })}
+                    {children}
                   </div>
                 </Card>
               </div>

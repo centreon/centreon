@@ -1,0 +1,56 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "semanticCommitScope": "deps",
+  "labels": ["dependencies"],
+  "baseBranchPatterns": [
+    "develop",
+    "dev-24.10.x",
+    "dev-25.10.x",
+    "dev-26.10.x"
+  ],
+  "enabledManagers": ["github-actions"],
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 20,
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "packageRules": [
+    {
+      "description": "One pull request per branch for the minor, patch and digest updates of all actions, one for the majors",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "addLabels": ["gha"]
+    },
+    {
+      "description": "Centreon's own workflows and actions are called by a branch or a floating major tag on purpose",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": [
+        "centreon/security-tools",
+        "centreon/github-actions"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Runtimes, runners and images get their own pull request: their approval must not hold back the actions",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["uses-with", "container", "service", "github-runner"],
+      "groupName": "CI runtimes and images"
+    },
+    {
+      "description": "A new major of a runtime, runner or image changes what the jobs run: it only opens on request from the dependency dashboard",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["uses-with", "container", "service", "github-runner"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The java-version datasource reports no release timestamp, so minimumReleaseAge would hold these updates pending forever",
+      "matchDatasources": ["java-version"],
+      "minimumReleaseAge": null
+    }
+  ]
+}

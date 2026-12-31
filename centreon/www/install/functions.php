@@ -51,3 +51,14 @@ function generatePassword(): string
 
     return str_shuffle($password);
 }
+
+/** Mirrors the default password security policy; null bytes are refused as password_hash() rejects them. */
+function isAdminPasswordCompliant(string $password): bool
+{
+    return mb_strlen($password) >= 12
+        && ! str_contains($password, "\0")
+        && preg_match('/[a-z]/', $password) === 1
+        && preg_match('/[A-Z]/', $password) === 1
+        && preg_match('/[0-9]/', $password) === 1
+        && preg_match('/[' . preg_quote(SecurityPolicy::SPECIAL_CHARACTERS_LIST, '/') . ']/', $password) === 1;
+}

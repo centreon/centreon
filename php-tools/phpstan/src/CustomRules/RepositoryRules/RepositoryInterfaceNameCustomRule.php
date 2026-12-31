@@ -61,7 +61,7 @@ class RepositoryInterfaceNameCustomRule implements Rule
         // If there's no implementation of RepositoryInterface,
         // it's RepositoryImplementsInterfaceCustomRule that will return an error.
         foreach ($node->implements as $implementation) {
-            if (! is_null($this->getRepositoryInterfaceName($implementation->toString()))) {
+            if (preg_match('/^(Read|Write)\w*RepositoryInterface$/', $implementation->getLast()) === 1) {
                 return [];
             }
         }

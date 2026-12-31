@@ -24,6 +24,7 @@ require_once __DIR__ . '/../../class/centreonAuth.class.php';
 
 use Adaptation\Log\LoggerUpgrade;
 use App\Shared\Infrastructure\Database\DatabaseTLSResolver;
+use App\Upgrade\Infrastructure\Logging\UpgradeRunIdProcessor;
 use Centreon\Domain\VersionHelper;
 use CentreonLegacy\Core\Migration\MigrationLauncher;
 use CentreonLegacy\Core\Process\PhpConsole;
@@ -31,6 +32,16 @@ use Composer\InstalledVersions;
 use Symfony\Component\Process\Exception\ExceptionInterface as ProcessExceptionInterface;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Yaml\Yaml;
+
+/**
+ * Logs this request of the upgrade wizard, and the processes it starts, under the run the wizard started.
+ */
+function adoptUpgradeRunId(): void
+{
+    if (isset($_SESSION['UPGRADE_RUN_ID']) && is_string($_SESSION['UPGRADE_RUN_ID'])) {
+        UpgradeRunIdProcessor::adopt($_SESSION['UPGRADE_RUN_ID']);
+    }
+}
 
 /**
  * Checks if line is sql comment
@@ -273,14 +284,10 @@ function getUpgradeTargetVersion(string $lastLegacyVersion): string
  */
 function exitUpgradeProcess($result, $current, $next, $msg)
 {
-    $msg = str_replace('"', '\"', $msg);
-    $msg = str_replace('\\', '\\\\', $msg);
-    echo '{
-        "result" : "' . $result . '",
-        "current" : "' . $current . '",
-        "next" : "' . $next . '",
-        "msg" : "' . $msg . '"
-        }';
+    echo json_encode(
+        ['result' => (string) $result, 'current' => $current, 'next' => $next, 'msg' => $msg],
+        JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE,
+    );
 
     exit;
 }
