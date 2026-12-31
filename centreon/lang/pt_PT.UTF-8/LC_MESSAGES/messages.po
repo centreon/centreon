@@ -186,6 +186,14 @@ msgstr ""
 msgid "A '%s': '%s'@'%s' is already saved"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "A cluster is critical above this share of hosts in problem"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "A cluster is degraded above this share of hosts in problem"
+msgstr ""
+
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 msgid "A host or host template can have several templates. See help for more details."
@@ -253,6 +261,10 @@ msgstr "Grupo de acesso ACL"
 #: centreon/www/include/options/accessLists/reloadACL/reloadACL.php
 msgid "ACL reloaded"
 msgstr "Recarregar ACL"
+
+#: centreon/www/install/front_translate.php
+msgid "And {{count}} more"
+msgstr ""
 
 #: centreon/www/install/smarty_translate.php
 msgid "API Access Configuration"
@@ -2166,6 +2178,18 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "CA Common Name (CN)"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Centreon cannot be reached or answered unexpectedly"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Cluster state: {{state}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Cluster status"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -4207,6 +4231,14 @@ msgstr "Usuário Banco de dados"
 #: centreon/www/include/views/virtualMetrics/listVirtualMetrics.php
 msgid "DEF Type"
 msgstr "Tipo de DEF"
+
+#: centreon/www/install/front_translate.php
+msgid "Degraded"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Displays the hosts of selected host groups as a grid of squares, coloured by the state of each host and its services."
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "DNS/IP"
@@ -8319,9 +8351,29 @@ msgstr "Caminho de atributo de grupos"
 msgid "Groups mapping"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Handled problems"
+msgstr ""
+
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 msgid "HARD"
 msgstr "HARD"
+
+#: centreon/www/install/front_translate.php
+msgid "Healthy"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Host groups no longer existing or not available to you: {{count}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Hosts on a stopped poller: {{count}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Hosts: {{count}}"
+msgstr ""
 
 #: centreon/www/include/monitoring/status/Hosts/xml/hostXML.php
 #: centreon/www/include/monitoring/status/Services/xml/serviceXML.php
@@ -9180,6 +9232,10 @@ msgstr "Passe o cursor sobre a linha do tempo para ver mais informações"
 msgid "Human readable"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "Ignore acknowledged problems and problems in downtime in the colours"
+msgstr ""
+
 #: centreon/www/include/monitoring/status/HostGroups/hostGroup.php
 #: centreon/www/include/monitoring/status/Hosts/host.php
 #: centreon/www/include/monitoring/status/Services/service.php
@@ -9770,6 +9826,10 @@ msgid "It's possible to specify the criteria you precisely want to search, by us
 msgstr ""
 
 #: centreon/www/install/front_translate.php
+msgid "Its poller is not running: this status may be out of date"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "Join The Watch"
 msgstr ""
 
@@ -9796,6 +9856,10 @@ msgstr "Conta da wiki da base de Conhecimento (com permissão de escrita)"
 #: centreon/www/include/Administration/parameters/knowledgeBase/formKnowledgeBase.php
 msgid "Knowledge wiki account password"
 msgstr "Senha da conta wiki da Base de Conhecimento"
+
+#: centreon/www/install/front_translate.php
+msgid "Known problem: acknowledged or in downtime"
+msgstr ""
 
 #: centreon/www/install/menu_translation.php
 msgid "LDAP"
@@ -12108,6 +12172,14 @@ msgid "No Comment for services."
 msgstr "Sem comentários para serviços."
 
 #: centreon/www/install/front_translate.php
+msgid "No host"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "No host to display"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
 msgid "No KPI found"
 msgstr ""
 
@@ -12267,6 +12339,10 @@ msgstr ""
 msgid "No top level platform found to link the child platforms"
 msgstr ""
 
+#: centreon/www/install/front_translate.php
+msgid "No valid host group selected"
+msgstr ""
+
 #: centreon/src/Core/Security/Vault/Application/Exceptions/VaultException.php
 msgid "No vault configured"
 msgstr ""
@@ -12314,6 +12390,10 @@ msgstr ""
 msgid "None"
 msgstr "Nenhum"
 
+#: centreon/www/install/front_translate.php
+msgid "None of the selected host groups is available: they no longer exist, or you are not allowed to see them."
+msgstr ""
+
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
@@ -12336,6 +12416,10 @@ msgstr "Sem Conhecimento"
 msgid "Not a valid IP address"
 msgstr "Não é um endereço de IP válido"
 
+#: centreon/www/install/front_translate.php
+msgid "Not checked yet"
+msgstr ""
+
 #: centreon/src/Centreon/Infrastructure/Service/Traits/ServiceContainerTrait.php
 #, php-format
 msgid "Not found exporter with name: %d"
@@ -12349,6 +12433,10 @@ msgstr "Não inicializado"
 #: centreon/www/install/step_upgrade/step2.php
 msgid "Not loaded"
 msgstr "Não carregado"
+
+#: centreon/www/install/front_translate.php
+msgid "Not shown: {{count}}"
+msgstr ""
 
 #: centreon/src/Centreon/Domain/Repository/RepositoryException.php
 msgid "Not yet implemented"
@@ -12661,6 +12749,10 @@ msgstr "OK: todos os bancos de dados de coletores estão atualizados."
 #: centreon/www/install/front_translate.php
 msgid "OK: no latency detected on your platform"
 msgstr "OK: nenhuma latência detectada na sua plataforma"
+
+#: centreon/www/install/front_translate.php
+msgid "Only the first {{count}} selected host groups are displayed."
+msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "OTLP Receiver"
@@ -14769,6 +14861,50 @@ msgstr "MANUTENÇÃO AGENDADA"
 msgid "SCP export enabled"
 msgstr "Ativa exportação SCP"
 
+#: centreon/www/install/front_translate.php
+msgid "Services in problem"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The degraded threshold is above the critical threshold: the lower one is used as the degraded threshold."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The publisher of this playlist can no longer see these host groups"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "This dashboard has changed: reload the page to see it"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Updated at {{time}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "You are not allowed to see the cluster status"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} handled"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Acknowledged or in downtime"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Click to open in Resources Status"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Services in problem: {{count}} of {{total}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Show the {{count}} other hosts of {{name}} in Resources Status"
+msgstr ""
+
 #: centreon/www/include/configuration/configObject/host/formHost.php
 #: centreon/www/include/configuration/configObject/host_template_model/formHostTemplateModel.php
 msgid "SNMP Community"
@@ -14792,6 +14928,10 @@ msgstr "Comunidade SNMP"
 #: centreon/www/include/monitoring/objectDetails/serviceDetails.php
 msgid "SOFT"
 msgstr "SOFT"
+
+#: centreon/www/install/front_translate.php
+msgid "Sort hosts by"
+msgstr ""
 
 #: centreon/www/include/configuration/configObject/meta_service/formMetaService.php
 msgid "SQL LIKE-clause expression"
@@ -16900,6 +17040,14 @@ msgstr "Opção de registro em Syslog"
 #: centreon/www/install/menu_translation.php
 msgid "System Logs"
 msgstr "Registros de Sistema"
+
+#: centreon/www/install/front_translate.php
+msgid "The cluster status could not be refreshed. Last loaded at {{time}}."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The cluster status cannot be loaded."
+msgstr ""
 
 #: centreon/www/include/Administration/parameters/ldap/form.php
 #: centreon/www/install/front_translate.php
@@ -20609,6 +20757,18 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "{{name}} ({{level}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{name}}: {{severity}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{name}}: {{status}} ({{handled}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{status}}: {{count}}"
 msgstr ""
 
 #: centreon/www/install/front_translate.php

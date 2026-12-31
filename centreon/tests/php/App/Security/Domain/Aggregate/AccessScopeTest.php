@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace Tests\App\Security\Domain\Aggregate;
 
+use App\Monitoring\Domain\Model\HostGroupHealth\HostGroupId as HealthHostGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostCategory\HostCategoryId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostGroup\HostGroupId;
 use App\Security\Domain\Aggregate\AccessScope;
@@ -121,5 +122,23 @@ final class AccessScopeTest extends TestCase
         $this->expectException(\LogicException::class);
 
         AccessScope::partiallyRestrictedTo(HostGroupId::class, [])->allowsNothing();
+    }
+
+    public function testAScopeOverAnotherIdClassAllowsTheSameIds(): void
+    {
+        $scope = AccessScope::restrictedTo(HostGroupId::class, [new HostGroupId(1), new HostGroupId(3)])->as(HealthHostGroupId::class);
+
+        self::assertSame([1, 3], $scope->allowedIdValues());
+        self::assertTrue($scope->allows(new HealthHostGroupId(3)));
+        self::assertFalse($scope->allows(new HealthHostGroupId(2)));
+        self::assertTrue(AccessScope::unrestricted(HostGroupId::class)->as(HealthHostGroupId::class)->isUnrestricted());
+        self::assertTrue(AccessScope::restrictedTo(HostGroupId::class, [])->as(HealthHostGroupId::class)->allowsNothing());
+    }
+
+    public function testAPartialScopeStaysPartialOverAnotherIdClass(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        AccessScope::partiallyRestrictedTo(HostGroupId::class, [new HostGroupId(1)])->as(HealthHostGroupId::class)->allowedIdValues();
     }
 }

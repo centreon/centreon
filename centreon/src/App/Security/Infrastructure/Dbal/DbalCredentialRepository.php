@@ -31,6 +31,7 @@ use App\Security\Domain\Repository\CredentialRepository;
 use App\Shared\Infrastructure\Dbal\DbalRepository;
 use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webmozart\Assert\Assert;
 
@@ -130,6 +131,25 @@ final readonly class DbalCredentialRepository extends DbalRepository implements 
 
         if ($row === false) {
             throw new CredentialNotFoundException(['username' => $username]);
+        }
+
+        return $this->createCredential($row);
+    }
+
+    public function getById(UserId $userId): Credential
+    {
+        $qb = $this->connection->createQueryBuilder();
+
+        $qb->select('c.contact_id AS c_id', 'c.contact_alias AS c_alias', 'c.contact_admin AS c_admin', 'c.contact_activate AS c_active')
+            ->from(self::TABLE_NAME, 'c')
+            ->where('c.contact_id = :id')
+            ->setParameter('id', $userId->value, ParameterType::INTEGER);
+
+        /** @var array{c_id: int, c_alias: string, c_admin: string, c_active: string}|false $row */
+        $row = $qb->executeQuery()->fetchAssociative();
+
+        if ($row === false) {
+            throw new CredentialNotFoundException(['id' => $userId->value]);
         }
 
         return $this->createCredential($row);

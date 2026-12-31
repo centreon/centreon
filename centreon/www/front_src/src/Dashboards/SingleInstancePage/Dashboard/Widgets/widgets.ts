@@ -50,6 +50,13 @@ const internalWidgets: Array<
     panelMinWidth: 8
   },
   {
+    name: 'clusterstatus',
+    panelDefaultHeight: 4,
+    panelDefaultWidth: 6,
+    panelMinHeight: 2,
+    panelMinWidth: 3
+  },
+  {
     name: 'clock',
     panelDefaultHeight: 3,
     panelDefaultWidth: 6

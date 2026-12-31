@@ -95,6 +95,21 @@ final readonly class AccessScope
         return new self($idClass, unrestricted: false, allowedIdValues: $scope->allowedIdValues, partial: true);
     }
 
+    /**
+     * The same scope over another id class naming the same resources, for a bounded context that types their ids
+     * its own way.
+     *
+     * @template U of AggregateRootId
+     *
+     * @param class-string<U> $idClass
+     *
+     * @return self<U>
+     */
+    public function as(string $idClass): self
+    {
+        return new self($idClass, $this->unrestricted, $this->allowedIdValues, $this->partial);
+    }
+
     public function isUnrestricted(): bool
     {
         return $this->unrestricted;
