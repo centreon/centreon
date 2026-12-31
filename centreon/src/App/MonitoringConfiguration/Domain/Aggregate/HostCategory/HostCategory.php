@@ -27,6 +27,7 @@ use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\HostTemplate\HostTemplateId;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Collection;
+use App\Shared\Domain\NoValue;
 
 /**
  * A `hostcategories` row without a level: a row carrying one is a host severity.
@@ -49,5 +50,55 @@ final class HostCategory extends AggregateRoot
         public readonly Collection $hostTemplateIds = new Collection([], HostTemplateId::class),
     ) {
         parent::__construct($id);
+    }
+
+    /**
+     * A copy with the provided properties replaced: NoValue keeps the current one.
+     *
+     * @param NoValue|Collection<HostId> $hostIds
+     * @param NoValue|Collection<HostTemplateId> $hostTemplateIds
+     */
+    public function with(
+        NoValue|HostCategoryName $name = new NoValue(),
+        NoValue|HostCategoryAlias $alias = new NoValue(),
+        NoValue|HostCategoryComment|null $comment = new NoValue(),
+        NoValue|bool $isActivated = new NoValue(),
+        NoValue|Collection $hostIds = new NoValue(),
+        NoValue|Collection $hostTemplateIds = new NoValue(),
+    ): self {
+        return new self(
+            id: $this->id(),
+            name: NoValue::resolve($name, $this->name),
+            alias: NoValue::resolve($alias, $this->alias),
+            comment: NoValue::resolve($comment, $this->comment),
+            isActivated: NoValue::resolve($isActivated, $this->isActivated),
+            hostIds: NoValue::resolve($hostIds, $this->hostIds),
+            hostTemplateIds: NoValue::resolve($hostTemplateIds, $this->hostTemplateIds),
+        );
+    }
+
+    /**
+     * Whether everything but the activation is the same; the links are compared as sets.
+     */
+    public function hasSameDetailsAs(self $other): bool
+    {
+        return $this->name->value === $other->name->value
+            && $this->alias?->value === $other->alias?->value
+            && $this->comment?->value === $other->comment?->value
+            && $this->sortedIdValues($this->hostIds) === $this->sortedIdValues($other->hostIds)
+            && $this->sortedIdValues($this->hostTemplateIds) === $this->sortedIdValues($other->hostTemplateIds);
+    }
+
+    /**
+     * @param Collection<HostId>|Collection<HostTemplateId> $ids
+     *
+     * @return list<int>
+     */
+    private function sortedIdValues(Collection $ids): array
+    {
+        $values = array_map(static fn (HostId|HostTemplateId $id): int => $id->value, array_values($ids->toArray()));
+        sort($values);
+
+        return $values;
     }
 }

@@ -44,6 +44,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\ServiceName;
 use App\MonitoringConfiguration\Domain\Event\CommandUpdated;
 use App\MonitoringConfiguration\Domain\Event\HostCategoryCreated;
+use App\MonitoringConfiguration\Domain\Event\HostCategoryDisabled;
+use App\MonitoringConfiguration\Domain\Event\HostCategoryEnabled;
+use App\MonitoringConfiguration\Domain\Event\HostCategoryUpdated;
 use App\MonitoringConfiguration\Domain\Event\HostCreated;
 use App\MonitoringConfiguration\Domain\Event\HostDeleted;
 use App\MonitoringConfiguration\Domain\Event\HostDisabled;
@@ -583,6 +586,34 @@ final class ReloadAclEventHandlerTest extends TestCase
         $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 1, isAdmin: true);
 
         $handler(new HostCategoryCreated($this->createHostCategory(), 1));
+
+        self::assertSame([], $accessGroupRepository->flaggedGroupIds);
+        self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+    }
+
+    public function testANonAdminsUpdatedHostCategoryOnlyFlagsTheirGroups(): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[7] = [10, 20];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
+
+        $handler(new HostCategoryUpdated($this->createHostCategory(), 7));
+
+        self::assertSame([10, 20], $accessGroupRepository->flaggedGroupIds);
+        self::assertSame([], $resourceAccessRepository->grantedAccess);
+        self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);
+    }
+
+    public function testEnablingOrDisablingAHostCategoryFlagsNothing(): void
+    {
+        $accessGroupRepository = new FakeAccessGroupRepository();
+        $accessGroupRepository->groupIdsByUserId[7] = [10, 20];
+        $resourceAccessRepository = new FakeResourceAccessRepository();
+        $handler = $this->createHandler($accessGroupRepository, $resourceAccessRepository, userId: 7, isAdmin: false);
+
+        $handler(new HostCategoryEnabled($this->createHostCategory(), 7));
+        $handler(new HostCategoryDisabled($this->createHostCategory(), 7));
 
         self::assertSame([], $accessGroupRepository->flaggedGroupIds);
         self::assertFalse($resourceAccessRepository->allResourcesFlaggedAsChanged);

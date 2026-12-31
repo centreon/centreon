@@ -363,6 +363,16 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
         self::assertFalse($this->repository->isNameUsed(new HostCategoryName("unused-{$this->tag}")));
     }
 
+    public function testIsNameUsedLeavesOutTheGivenCategory(): void
+    {
+        $categoryId = $this->insertHostCategory("own-{$this->tag}");
+        $otherId = $this->insertHostCategory("other-{$this->tag}");
+        $name = new HostCategoryName(mb_strtoupper("own-{$this->tag}"));
+
+        self::assertFalse($this->repository->isNameUsed($name, except: new HostCategoryId($categoryId)));
+        self::assertTrue($this->repository->isNameUsed($name, except: new HostCategoryId($otherId)));
+    }
+
     public function testAddStoresTheCategoryWithItsLinksAndAssignsItsId(): void
     {
         $hostId = $this->insertHostRow("add-host-{$this->tag}", '1');
@@ -409,6 +419,63 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
         ));
     }
 
+    public function testUpdateStoresTheRowAndReplacesTheLinksToHostsAndHostTemplatesOnly(): void
+    {
+        $keptHostId = $this->insertHostRow("kept-{$this->tag}", '1');
+        $droppedHostId = $this->insertHostRow("dropped-{$this->tag}", '1');
+        $droppedTemplateId = $this->insertHostRow("dropped-tpl-{$this->tag}", '0');
+        $newTemplateId = $this->insertHostRow("new-tpl-{$this->tag}", '0');
+        $metaHostId = $this->insertHostRow("meta-{$this->tag}", '2');
+        $categoryId = $this->insertHostCategory("before-{$this->tag}", alias: 'Before');
+        foreach ([$keptHostId, $droppedHostId, $droppedTemplateId, $metaHostId] as $hostId) {
+            $this->link($categoryId, $hostId);
+        }
+        $otherCategoryId = $this->insertHostCategory("other-{$this->tag}", alias: 'Other');
+        $this->link($otherCategoryId, $droppedHostId);
+
+        $this->repository->update(new HostCategory(
+            id: new HostCategoryId($categoryId),
+            name: new HostCategoryName("after-{$this->tag}"),
+            alias: new HostCategoryAlias('After'),
+            comment: new HostCategoryComment('A comment'),
+            isActivated: false,
+            hostIds: new Collection([new HostId($keptHostId)], HostId::class),
+            hostTemplateIds: new Collection([new HostTemplateId($newTemplateId)], HostTemplateId::class),
+        ));
+
+        self::assertSame(
+            ['hc_name' => "after-{$this->tag}", 'hc_alias' => 'After', 'hc_comment' => 'A comment', 'hc_activate' => '0', 'level' => null],
+            $this->connection->fetchAssociative('SELECT hc_name, hc_alias, hc_comment, hc_activate, level FROM hostcategories WHERE hc_id = ?', [$categoryId]),
+        );
+        $linkedIds = $this->connection->fetchFirstColumn(
+            'SELECT host_host_id FROM hostcategories_relation WHERE hostcategories_hc_id = ? ORDER BY host_host_id',
+            [$categoryId],
+        );
+        self::assertEquals([$keptHostId, $newTemplateId, $metaHostId], $linkedIds);
+        self::assertEquals(
+            [$droppedHostId],
+            $this->connection->fetchFirstColumn('SELECT host_host_id FROM hostcategories_relation WHERE hostcategories_hc_id = ?', [$otherCategoryId]),
+        );
+    }
+
+    public function testUpdateActivationStatusChangesOnlyTheActivation(): void
+    {
+        $hostId = $this->insertHostRow("linked-{$this->tag}", '1');
+        $categoryId = $this->insertHostCategory("status-{$this->tag}", alias: 'Status');
+        $this->link($categoryId, $hostId);
+
+        $this->repository->updateActivationStatus(new HostCategoryId($categoryId), false);
+
+        self::assertSame(
+            ['hc_name' => "status-{$this->tag}", 'hc_alias' => 'Status', 'hc_activate' => '0'],
+            $this->connection->fetchAssociative('SELECT hc_name, hc_alias, hc_activate FROM hostcategories WHERE hc_id = ?', [$categoryId]),
+        );
+        self::assertEquals(
+            [$hostId],
+            $this->connection->fetchFirstColumn('SELECT host_host_id FROM hostcategories_relation WHERE hostcategories_hc_id = ?', [$categoryId]),
+        );
+    }
+
     /**
      * @param \IteratorAggregate<int, HostCategory>&\Countable $result
      *
@@ -431,7 +498,7 @@ final class DbalHostCategoryRepositoryTest extends KernelTestCase
     }
 
     /**
-     * @param '0'|'1' $register
+     * @param '0'|'1'|'2' $register
      * @param '0'|'1'|'2' $activate
      */
     private function insertHostRow(string $name, string $register, string $activate = '1'): int

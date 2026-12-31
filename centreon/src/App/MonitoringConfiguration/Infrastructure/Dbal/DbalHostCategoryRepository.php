@@ -237,13 +237,16 @@ final readonly class DbalHostCategoryRepository extends DbalRepository implement
         return new Collection($counts, LinkedHostCounts::class);
     }
 
-    public function isNameUsed(HostCategoryName $name): bool
+    public function isNameUsed(HostCategoryName $name, ?HostCategoryId $except = null): bool
     {
         $qb = $this->connection->createQueryBuilder();
         $qb->select('1')
             ->from(self::TABLE_NAME, 'hc')
             ->where($qb->expr()->eq('hc.hc_name', $qb->createNamedParameter($name->value)))
             ->setMaxResults(1);
+        if ($except instanceof HostCategoryId) {
+            $qb->andWhere($qb->expr()->neq('hc.hc_id', $qb->createNamedParameter($except->value, ParameterType::INTEGER)));
+        }
 
         return $qb->executeQuery()->fetchOne() !== false;
     }
@@ -262,14 +265,47 @@ final readonly class DbalHostCategoryRepository extends DbalRepository implement
             throw new \RuntimeException(sprintf('Unable to retrieve last insert ID for "%s".', self::TABLE_NAME));
         }
         $this->setId($hostCategory, new HostCategoryId($id));
+        $this->insertLinks($hostCategory);
+    }
 
+    public function update(HostCategory $hostCategory): void
+    {
+        $id = $hostCategory->id()->value;
+        $this->connection->update(self::TABLE_NAME, [
+            'hc_name' => $hostCategory->name->value,
+            'hc_alias' => $hostCategory->alias?->value,
+            'hc_comment' => $hostCategory->comment?->value,
+            'hc_activate' => $hostCategory->isActivated ? '1' : '0',
+        ], ['hc_id' => $id]);
+
+        // Only the links to hosts and host templates, which the category holds: any other row is left alone.
+        $qb = $this->connection->createQueryBuilder();
+        $linkedHosts = $this->connection->createQueryBuilder()
+            ->select('h.host_id')
+            ->from('host', 'h')
+            ->where("h.host_register IN ('0', '1')");
+        $qb->delete('hostcategories_relation')
+            ->where($qb->expr()->eq('hostcategories_hc_id', $qb->createNamedParameter($id, ParameterType::INTEGER)))
+            ->andWhere($qb->expr()->in('host_host_id', $linkedHosts->getSQL()))
+            ->executeStatement();
+
+        $this->insertLinks($hostCategory);
+    }
+
+    public function updateActivationStatus(HostCategoryId $id, bool $isActivated): void
+    {
+        $this->connection->update(self::TABLE_NAME, ['hc_activate' => $isActivated ? '1' : '0'], ['hc_id' => $id->value]);
+    }
+
+    private function insertLinks(HostCategory $hostCategory): void
+    {
         $hostIdValues = array_map(
             static fn (HostId|HostTemplateId $hostId): int => $hostId->value,
             [...$hostCategory->hostIds->toArray(), ...$hostCategory->hostTemplateIds->toArray()],
         );
         foreach ($hostIdValues as $hostIdValue) {
             $this->connection->insert('hostcategories_relation', [
-                'hostcategories_hc_id' => $id,
+                'hostcategories_hc_id' => $hostCategory->id()->value,
                 'host_host_id' => $hostIdValue,
             ]);
         }

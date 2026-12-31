@@ -56,17 +56,28 @@ final readonly class HostCategoryActivityLogFactory implements ActivityLogFactor
                 type: TargetTypeEnum::HostCategory,
             ),
             performedAt: $firedAt,
-            details: [
-                'hc_name' => $aggregate->name->value,
-                'hc_alias' => $aggregate->alias->value ?? '',
-                'hc_comment' => $aggregate->comment->value ?? '',
-                'hc_activate' => $aggregate->isActivated ? '1' : '0',
-                'hc_hosts' => implode(',', array_map(static fn (HostId $id): int => $id->value, $aggregate->hostIds->toArray())),
-                'hc_hostsTemplate' => implode(',', array_map(
-                    static fn (HostTemplateId $id): int => $id->value,
-                    $aggregate->hostTemplateIds->toArray(),
-                )),
-            ],
+            details: match ($action) {
+                ActionEnum::Enable, ActionEnum::Disable => [],
+                default => $this->details($aggregate),
+            },
         );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function details(HostCategory $aggregate): array
+    {
+        return [
+            'hc_name' => $aggregate->name->value,
+            'hc_alias' => $aggregate->alias->value ?? '',
+            'hc_comment' => $aggregate->comment->value ?? '',
+            'hc_activate' => $aggregate->isActivated ? '1' : '0',
+            'hc_hosts' => implode(',', array_map(static fn (HostId $id): int => $id->value, $aggregate->hostIds->toArray())),
+            'hc_hostsTemplate' => implode(',', array_map(
+                static fn (HostTemplateId $id): int => $id->value,
+                $aggregate->hostTemplateIds->toArray(),
+            )),
+        ];
     }
 }

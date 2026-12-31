@@ -7841,6 +7841,70 @@ paths:
             type: string
           style: simple
           explode: false
+    patch:
+      operationId: api_configurationhost_categories_id_patch
+      tags:
+        - HostCategory
+      responses:
+        '204':
+          description: 'Host category updated (or left as it was when nothing changed)'
+          links: {}
+        '401':
+          description: 'Authentication required'
+        '403':
+          description: 'You are not allowed to update host categories'
+        '404':
+          description: 'Host category not found'
+        '409':
+          description: 'Another host category or severity already uses this name'
+        '415':
+          description: 'The body is not sent as application/merge-patch+json'
+        '422':
+          description: 'Invalid value, two keys of one relation, or a host or host template that does not exist or cannot be used'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConstraintViolation'
+          links: {}
+        '400':
+          description: 'Invalid input'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Update, enable or disable a host category'
+      description: 'A key left out leaves its value untouched; `comment` sent as null is unset. `{"activated": true}` or `{"activated": false}` alone enables or disables the category. The hosts and the host templates each have three keys, of which only one can be sent: the list is replaced, added to ("_to_add") or removed from ("_to_remove"); the hosts the user cannot see stay linked.'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'HostCategory identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
+      requestBody:
+        description: 'The updated HostCategory resource'
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/HostCategory.PatchHostCategoryInput.jsonMergePatch'
+        required: true
 components:
   securitySchemes:
     Token:
@@ -18162,6 +18226,60 @@ components:
           items:
             type: integer
         host_template_ids:
+          type: array
+          items:
+            type: integer
+    HostCategory.PatchHostCategoryInput.jsonMergePatch:
+      type: object
+      properties:
+        name:
+          maxLength: 200
+          description: 'Trailing backslashes are dropped, then the value is trimmed and its spaces become underscores. Unique among host categories and severities, case-insensitively.'
+          type:
+            - string
+            - 'null'
+        alias:
+          maxLength: 200
+          description: 'Trailing backslashes are dropped, then the value is trimmed.'
+          type:
+            - string
+            - 'null'
+        comment:
+          maxLength: 65535
+          description: 'At most 65535 bytes. Empty or null unsets it.'
+          type:
+            - string
+            - 'null'
+        activated:
+          description: 'Enables or disables the category.'
+          type:
+            - boolean
+            - 'null'
+        host_ids:
+          description: 'Replaces the hosts the user can see; the others stay linked. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        host_ids_to_add:
+          description: 'Hosts the user can see.'
+          type: array
+          items:
+            type: integer
+        host_ids_to_remove:
+          description: 'The hosts the user cannot see stay linked.'
+          type: array
+          items:
+            type: integer
+        host_template_ids:
+          description: 'Replaces the host templates. Only one of this, the "_to_add" and the "_to_remove" keys can be sent.'
+          type: array
+          items:
+            type: integer
+        host_template_ids_to_add:
+          type: array
+          items:
+            type: integer
+        host_template_ids_to_remove:
           type: array
           items:
             type: integer

@@ -26,6 +26,7 @@ namespace App\Security\Infrastructure\EventHandler;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Event\HostCategoryCreated;
+use App\MonitoringConfiguration\Domain\Event\HostCategoryUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\MonitoringConfiguration\Domain\Event\ServiceUpdated;
@@ -71,8 +72,8 @@ use Webmozart\Assert\Assert;
  * A service group created on-premise by a non-admin joins every active ACL resource of the creator's active Access
  * Groups; on a Cloud platform, its resource access rules alone give access to it.
  *
- * A host category is not ACL-scoped here: as in legacy, a non-admin creating one only flags their own active Access
- * Groups, and an admin flags nothing.
+ * A host category is not ACL-scoped here: as in legacy, a non-admin creating or updating one only flags their own active
+ * Access Groups, and an admin flags nothing.
  */
 #[AsEventHandler]
 final readonly class ReloadAclEventHandler
@@ -98,7 +99,7 @@ final readonly class ReloadAclEventHandler
             return;
         }
 
-        if ($event instanceof HostCategoryCreated) {
+        if ($event instanceof HostCategoryCreated || $event instanceof HostCategoryUpdated) {
             $this->flagTheActorGroupsUnlessUnrestricted();
 
             return;
