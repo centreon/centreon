@@ -74,9 +74,9 @@ class DbReadNotifiableResourceRepository extends AbstractRepositoryRDB implement
          *   host_name: string,
          *   host_alias: string|null,
          *   host_events: int,
-         *   service_id: int,
-         *   service_name: string,
-         *   service_alias: string,
+         *   service_id: int|null,
+         *   service_name: string|null,
+         *   service_alias: string|null,
          *   service_events: int,
          *   included_service_events: int
          *  }> $statement

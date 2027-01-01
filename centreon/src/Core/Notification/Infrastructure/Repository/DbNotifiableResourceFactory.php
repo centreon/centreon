@@ -38,9 +38,9 @@ class DbNotifiableResourceFactory
      *  host_name: string,
      *  host_alias: string|null,
      *  host_events: int,
-     *  service_id: int,
-     *  service_name: string,
-     *  service_alias: string,
+     *  service_id: int|null,
+     *  service_name: string|null,
+     *  service_alias: string|null,
      *  service_events: int,
      *  included_service_events: int
      * }> $records
@@ -86,9 +86,9 @@ class DbNotifiableResourceFactory
      *  host_name: string,
      *  host_alias: string|null,
      *  host_events: int,
-     *  service_id: int,
-     *  service_name: string,
-     *  service_alias: string,
+     *  service_id: int|null,
+     *  service_name: string|null,
+     *  service_alias: string|null,
      *  service_events: int,
      *  included_service_events: int
      * }> $records
@@ -167,9 +167,9 @@ class DbNotifiableResourceFactory
      *  host_name: string,
      *  host_alias: string|null,
      *  host_events: int,
-     *  service_id: int,
-     *  service_name: string,
-     *  service_alias: string,
+     *  service_id: int|null,
+     *  service_name: string|null,
+     *  service_alias: string|null,
      *  service_events: int,
      *  included_service_events: int
      * }> $records
@@ -186,8 +186,14 @@ class DbNotifiableResourceFactory
         array $records,
     ): NotifiableHost {
         $notificationServices = [];
-        $currentServiceEvents = [];
         foreach ($records as $record) {
+            $currentServiceEvents = [];
+
+            // The row of a host without services.
+            if ($record['service_name'] === null) {
+                continue;
+            }
+
             if ($record['service_events'] !== self::NO_SERVICE_EVENTS) {
                 $currentServiceEvents = NotificationServiceEventConverter::fromBitFlags(
                     (int) $record['service_events']
