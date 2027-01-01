@@ -30,6 +30,7 @@ use App\Security\Domain\Aggregate\DatasetFilterId;
 use App\Security\Domain\Aggregate\DatasetId;
 use App\Security\Infrastructure\Dbal\DatasetFilterTransformer;
 use App\Security\Infrastructure\Dbal\DbalDatasetRepository;
+use App\Shared\Domain\Collection;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -81,6 +82,48 @@ final class DbalDatasetRepositoryTest extends KernelTestCase
         self::assertSame(1, $this->changedFlagOf($datasetId));
         self::assertSame(1, $this->changedFlagOf($onPremiseResourceId));
         self::assertSame(0, $this->changedFlagOf($otherDatasetId));
+    }
+
+    public function testUnlinkingAServiceGroupExceptFromRulesKeepsTheLinksOfTheirDatasetsUnflagged(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $keptRuleId = $this->insertRule();
+        $leftRuleId = $this->insertRule();
+        $keptDatasetId = $this->insertDataset($keptRuleId);
+        $leftDatasetId = $this->insertDataset($leftRuleId);
+        $onPremiseResourceId = $this->insertAclResource(cloudSpecific: false);
+        foreach ([$keptDatasetId, $leftDatasetId, $onPremiseResourceId] as $resourceId) {
+            $this->linkServiceGroup($resourceId, $serviceGroupId);
+        }
+
+        $this->repository->unlinkServiceGroupExceptFromRules(
+            new ServiceGroupId($serviceGroupId),
+            new Collection([new AccessGroupId($keptRuleId)], AccessGroupId::class),
+        );
+
+        self::assertSame([$keptDatasetId], $this->resourceIdsOf($serviceGroupId));
+        self::assertSame([0, 1, 1], [$this->changedFlagOf($keptDatasetId), $this->changedFlagOf($leftDatasetId), $this->changedFlagOf($onPremiseResourceId)]);
+    }
+
+    public function testUnlinkingAServiceGroupExceptFromNoRuleUnlinksItEverywhere(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $this->linkServiceGroup($this->insertDataset($this->insertRule()), $serviceGroupId);
+
+        $this->repository->unlinkServiceGroupExceptFromRules(new ServiceGroupId($serviceGroupId), new Collection([], AccessGroupId::class));
+
+        self::assertSame([], $this->resourceIdsOf($serviceGroupId));
+    }
+
+    public function testLinkingAServiceGroupTwiceStoresOneLink(): void
+    {
+        $serviceGroupId = $this->insertServiceGroup();
+        $datasetId = $this->insertDataset($this->insertRule());
+
+        $this->repository->linkServiceGroup(new DatasetId($datasetId), new ServiceGroupId($serviceGroupId));
+        $this->repository->linkServiceGroup(new DatasetId($datasetId), new ServiceGroupId($serviceGroupId));
+
+        self::assertSame([$datasetId], $this->resourceIdsOf($serviceGroupId));
     }
 
     public function testItReadsTheFiltersOfARuleHighestDatasetFirst(): void

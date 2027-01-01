@@ -679,6 +679,53 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
         );
     }
 
+    public function findRuleIdsByServiceGroup(ServiceGroupId $serviceGroupId): Collection
+    {
+        // Same grant as findRulesByServiceGroup(), so a dataset granting all service groups counts before the ACL cron
+        // writes its relation row.
+        $qb = $this->connection->createQueryBuilder();
+        $serviceGroupIdParameter = $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER);
+        $qb->select('DISTINCT ag.acl_group_id')
+            ->from('acl_res_group_relations', 'argr')
+            ->innerJoin('argr', 'acl_groups', 'ag', 'ag.acl_group_id = argr.acl_group_id AND ag.cloud_specific = 1')
+            ->innerJoin('argr', 'acl_resources', 'res', 'res.acl_res_id = argr.acl_res_id')
+            ->where($qb->expr()->or(
+                "res.all_servicegroups = '1'",
+                "EXISTS (
+                    SELECT 1 FROM acl_resources_sg_relations arsr
+                    WHERE arsr.acl_res_id = argr.acl_res_id AND arsr.sg_id = {$serviceGroupIdParameter}
+                )",
+            ))
+            ->orderBy('ag.acl_group_id');
+
+        /** @var list<int|string> $ids */
+        $ids = $qb->executeQuery()->fetchFirstColumn();
+
+        return new Collection(
+            array_map(static fn (int|string $id): AccessGroupId => new AccessGroupId((int) $id), $ids),
+            AccessGroupId::class,
+        );
+    }
+
+    public function findRuleIdsGrantingAllServiceGroups(): Collection
+    {
+        $qb = $this->connection->createQueryBuilder();
+        $qb->select('DISTINCT ag.acl_group_id')
+            ->from('acl_res_group_relations', 'argr')
+            ->innerJoin('argr', 'acl_groups', 'ag', 'ag.acl_group_id = argr.acl_group_id AND ag.cloud_specific = 1')
+            ->innerJoin('argr', 'acl_resources', 'res', 'res.acl_res_id = argr.acl_res_id')
+            ->where("res.all_servicegroups = '1'")
+            ->orderBy('ag.acl_group_id');
+
+        /** @var list<int|string> $ids */
+        $ids = $qb->executeQuery()->fetchFirstColumn();
+
+        return new Collection(
+            array_map(static fn (int|string $id): AccessGroupId => new AccessGroupId((int) $id), $ids),
+            AccessGroupId::class,
+        );
+    }
+
     public function findResourceAccessRuleScope(UserId $userId): AccessScope
     {
         $qb = $this->connection->createQueryBuilder();
@@ -753,6 +800,13 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
 
         // Another Access Group may share a resource: flagging the resources, not only the given groups, has centAcl
         // recompute every group that uses them.
+        $this->flagResourcesHoldingServiceGroup($serviceGroupId);
+
+        return $granted;
+    }
+
+    public function flagResourcesHoldingServiceGroup(ServiceGroupId $serviceGroupId): void
+    {
         $qb = $this->connection->createQueryBuilder();
         $holders = $this->connection->createQueryBuilder()
             ->select('arsr.acl_res_id')
@@ -760,10 +814,11 @@ final readonly class DbalResourceAccessRepository implements ResourceAccessRepos
             ->where($qb->expr()->eq('arsr.sg_id', $qb->createNamedParameter($serviceGroupId->value, ParameterType::INTEGER)));
         $qb->update('acl_resources')
             ->set('changed', '1')
-            ->where($qb->expr()->in('acl_res_id', $holders->getSQL()))
+            ->where($qb->expr()->or(
+                "all_servicegroups = '1'",
+                $qb->expr()->in('acl_res_id', $holders->getSQL()),
+            ))
             ->executeStatement();
-
-        return $granted;
     }
 
     /**

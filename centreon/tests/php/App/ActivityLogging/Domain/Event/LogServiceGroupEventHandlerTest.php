@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace Tests\App\ActivityLogging\Domain\Event;
 
 use App\ActivityLogging\Domain\Aggregate\ActionEnum;
+use App\ActivityLogging\Domain\Aggregate\ActivityLog;
 use App\ActivityLogging\Domain\Event\LogServiceGroupEventHandler;
 use App\ActivityLogging\Domain\Factory\ServiceGroupActivityLogFactory;
 use PHPUnit\Framework\TestCase;
@@ -42,5 +43,20 @@ final class LogServiceGroupEventHandlerTest extends TestCase
         $lines = array_values($repository->activityLogs);
         self::assertCount(1, $lines);
         self::assertSame([ActionEnum::Add, 12], [$lines[0]->action, $lines[0]->target->id->value]);
+    }
+
+    public function testItWritesOneLineForEachChangeOfAGroup(): void
+    {
+        $repository = new FakeActivityLogRepository();
+        $handler = new LogServiceGroupEventHandler($repository, new ServiceGroupActivityLogFactory());
+
+        $handler(ServiceGroupEvents::updated(id: 12));
+        $handler(ServiceGroupEvents::enabled(id: 12));
+        $handler(ServiceGroupEvents::disabled(id: 12));
+
+        self::assertSame(
+            [[ActionEnum::Update, 12], [ActionEnum::Enable, 12], [ActionEnum::Disable, 12]],
+            array_map(static fn (ActivityLog $line): array => [$line->action, $line->target->id->value], array_values($repository->activityLogs)),
+        );
     }
 }

@@ -42,6 +42,12 @@ final class FakeDatasetRepository implements DatasetRepository
     /** @var list<array{int, int}> (dataset id, service group id) pairs, in insertion order */
     public array $serviceGroupLinks = [];
 
+    /**
+     * @var array<int, ?string> filter id => the resource ids findServiceGroupFilters() reads instead of the stored ones,
+     *                          as an unlocked read from a snapshot older than a concurrent commit would
+     */
+    public array $snapshotResourceIds = [];
+
     /** How many times findServiceGroupFilters() was called */
     public int $serviceGroupFilterReads = 0;
 
@@ -75,6 +81,16 @@ final class FakeDatasetRepository implements DatasetRepository
         ));
     }
 
+    public function unlinkServiceGroupExceptFromRules(ServiceGroupId $serviceGroupId, Collection $keptRuleIds): void
+    {
+        $keptIds = array_map(static fn (AccessGroupId $id): int => $id->value, $keptRuleIds->toArray());
+        $this->serviceGroupLinks = array_values(array_filter(
+            $this->serviceGroupLinks,
+            fn (array $link): bool => $link[1] !== $serviceGroupId->value
+                || in_array($this->datasets[$link[0]]['ruleId'] ?? null, $keptIds, true),
+        ));
+    }
+
     public function findFiltersByRule(AccessGroupId $ruleId): Collection
     {
         $filters = array_filter($this->filters, static fn (array $filter): bool => $filter['ruleId'] === $ruleId->value);
@@ -90,6 +106,11 @@ final class FakeDatasetRepository implements DatasetRepository
     {
         ++$this->serviceGroupFilterReads;
         $filters = array_filter($this->filters, static fn (array $filter): bool => $filter['type'] === DatasetFilter::SERVICE_GROUP_TYPE);
+        foreach ($this->snapshotResourceIds as $filterId => $resourceIds) {
+            if (isset($filters[$filterId])) {
+                $filters[$filterId]['resourceIds'] = $resourceIds;
+            }
+        }
         ksort($filters);
 
         return $this->toFilters($filters);
@@ -97,7 +118,9 @@ final class FakeDatasetRepository implements DatasetRepository
 
     public function linkServiceGroup(DatasetId $datasetId, ServiceGroupId $serviceGroupId): void
     {
-        $this->serviceGroupLinks[] = [$datasetId->value, $serviceGroupId->value];
+        if (! in_array([$datasetId->value, $serviceGroupId->value], $this->serviceGroupLinks, true)) {
+            $this->serviceGroupLinks[] = [$datasetId->value, $serviceGroupId->value];
+        }
     }
 
     public function updateFilterResourceIds(DatasetFilterId $filterId, string $resourceIds): void

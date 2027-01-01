@@ -39,13 +39,13 @@ final class ServiceGroup extends AggregateRoot
      */
     public function __construct(
         ?ServiceGroupId $id,
-        public readonly ServiceGroupName $name,
-        public readonly ?ServiceGroupAlias $alias = null,
-        public readonly ?GeoCoordinates $geoCoordinates = null,
-        public readonly ?ServiceGroupComment $comment = null,
-        public readonly bool $isActivated = true,
-        public readonly Collection $services = new Collection([], HostServicePair::class),
-        public readonly Collection $serviceTemplates = new Collection([], ServiceTemplatePair::class),
+        public ServiceGroupName $name,
+        public ?ServiceGroupAlias $alias = null,
+        public ?GeoCoordinates $geoCoordinates = null,
+        public ?ServiceGroupComment $comment = null,
+        public bool $isActivated = true,
+        public Collection $services = new Collection([], HostServicePair::class),
+        public Collection $serviceTemplates = new Collection([], ServiceTemplatePair::class),
     ) {
         parent::__construct($id);
     }
@@ -75,6 +75,56 @@ final class ServiceGroup extends AggregateRoot
             services: self::distinctServices($services),
             serviceTemplates: self::distinctServiceTemplates($serviceTemplates),
         );
+    }
+
+    public function rename(ServiceGroupName $name): void
+    {
+        $this->name = $name;
+    }
+
+    public function changeAlias(ServiceGroupAlias $alias): void
+    {
+        $this->alias = $alias;
+    }
+
+    public function changeGeoCoordinates(?GeoCoordinates $geoCoordinates): void
+    {
+        $this->geoCoordinates = $geoCoordinates;
+    }
+
+    public function changeComment(?ServiceGroupComment $comment): void
+    {
+        $this->comment = $comment;
+    }
+
+    public function enable(): void
+    {
+        $this->isActivated = true;
+    }
+
+    public function disable(): void
+    {
+        $this->isActivated = false;
+    }
+
+    /**
+     * A pair given twice is kept once, at its first position.
+     *
+     * @param Collection<HostServicePair> $services
+     */
+    public function replaceServices(Collection $services): void
+    {
+        $this->services = self::distinctServices($services);
+    }
+
+    /**
+     * A pair given twice is kept once, at its first position.
+     *
+     * @param Collection<ServiceTemplatePair> $serviceTemplates
+     */
+    public function replaceServiceTemplates(Collection $serviceTemplates): void
+    {
+        $this->serviceTemplates = self::distinctServiceTemplates($serviceTemplates);
     }
 
     /**

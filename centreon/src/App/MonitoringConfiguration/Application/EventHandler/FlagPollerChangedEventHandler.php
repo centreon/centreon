@@ -27,6 +27,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\Poller\PollerId;
 use App\MonitoringConfiguration\Domain\Event\HostMassChanged;
 use App\MonitoringConfiguration\Domain\Event\HostUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\MonitoringConfiguration\Domain\Event\ServiceUpdated;
 use App\MonitoringConfiguration\Domain\Repository\PollerRepository;
@@ -56,12 +59,25 @@ final readonly class FlagPollerChangedEventHandler
     }
 
     /**
-     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated $event
+     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled $event
      */
-    public function __invoke(AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated $event): void
-    {
-        if ($event instanceof ServiceGroupCreated) {
+    public function __invoke(
+        AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled $event,
+    ): void {
+        if ($event instanceof ServiceGroupCreated || $event instanceof ServiceGroupEnabled || $event instanceof ServiceGroupDisabled) {
             foreach ($event->pollerIds as $pollerId) {
+                $this->pollerRepository->flagIdAsChanged($pollerId);
+            }
+
+            return;
+        }
+
+        if ($event instanceof ServiceGroupUpdated) {
+            $pollerIds = [];
+            foreach ([...$event->previousPollerIds->toArray(), ...$event->pollerIds->toArray()] as $pollerId) {
+                $pollerIds[$pollerId->value] ??= $pollerId;
+            }
+            foreach ($pollerIds as $pollerId) {
                 $this->pollerRepository->flagIdAsChanged($pollerId);
             }
 

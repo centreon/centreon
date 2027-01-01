@@ -26,6 +26,9 @@ namespace App\Security\Infrastructure\EventHandler;
 use App\MonitoringConfiguration\Domain\Aggregate\Host\HostId;
 use App\MonitoringConfiguration\Domain\Aggregate\Service\Service;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\MonitoringConfiguration\Domain\Event\ServiceMassChanged;
 use App\MonitoringConfiguration\Domain\Event\ServiceUpdated;
 use App\Security\Domain\Aggregate\AccessGroupId;
@@ -68,7 +71,8 @@ use Webmozart\Assert\Assert;
  * handled here.
  *
  * A service group created on-premise by a non-admin joins every active ACL resource of the creator's active Access
- * Groups; on a Cloud platform, its resource access rules alone give access to it.
+ * Groups; on a Cloud platform, its resource access rules alone give access to it. Its other changes only flag: the
+ * actor's Access Groups and every ACL resource holding the group.
  */
 #[AsEventHandler]
 final readonly class ReloadAclEventHandler
@@ -84,11 +88,12 @@ final readonly class ReloadAclEventHandler
     }
 
     /**
-     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated $event
+     * @param AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated<covariant AggregateRoot<AggregateRootId>>|ServiceMassChanged|ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled $event
      */
-    public function __invoke(AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated $event): void
-    {
-        if ($event instanceof ServiceGroupCreated) {
+    public function __invoke(
+        AggregateCreated|AggregateUpdated|AggregateDeleted|AggregateDuplicated|ServiceMassChanged|ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled $event,
+    ): void {
+        if ($event instanceof ServiceGroupCreated || $event instanceof ServiceGroupUpdated || $event instanceof ServiceGroupEnabled || $event instanceof ServiceGroupDisabled) {
             $this->reloadForServiceGroup($event);
 
             return;
@@ -127,7 +132,7 @@ final readonly class ReloadAclEventHandler
         }
     }
 
-    private function reloadForServiceGroup(ServiceGroupCreated $event): void
+    private function reloadForServiceGroup(ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupEnabled|ServiceGroupDisabled $event): void
     {
         if ($event->actor->hasUnrestrictedResourceAccess()) {
             $this->resourceAccessRepository->flagAllResourcesAsChanged();
@@ -135,16 +140,25 @@ final readonly class ReloadAclEventHandler
             return;
         }
 
+        if (! $event instanceof ServiceGroupCreated) {
+            // Other Access Groups may hold the group: they must lose or gain what the change moved too.
+            $this->resourceAccessRepository->flagResourcesHoldingServiceGroup($event->id);
+        }
+
         $accessGroupIds = $this->accessGroupRepository->findActiveGroupIdsForUser($event->actor->userId);
         if (count($accessGroupIds) === 0) {
-            if (! $this->isCloudPlatform) {
+            if ($event instanceof ServiceGroupCreated && ! $this->isCloudPlatform) {
                 $this->warnTheCreatorCannotSeeIt($event);
             }
 
             return;
         }
 
-        if (! $this->isCloudPlatform && $this->resourceAccessRepository->grantServiceGroupAccess($event->id, $accessGroupIds) === 0) {
+        if (
+            $event instanceof ServiceGroupCreated
+            && ! $this->isCloudPlatform
+            && $this->resourceAccessRepository->grantServiceGroupAccess($event->id, $accessGroupIds) === 0
+        ) {
             $this->warnTheCreatorCannotSeeIt($event);
         }
         $this->accessGroupRepository->flagGroupsAsChanged($accessGroupIds);
