@@ -110,13 +110,15 @@ describe('New version of the platform', () => {
       [moduleFile]: entry,
       [widgetFile]: entry
     };
-    rs.spyOn(window, 'fetch').mockImplementation(async (path) =>
-      served[path as string]
-        ? new Response(served[path as string])
+    rs.spyOn(window, 'fetch').mockImplementation(async (address) => {
+      const content = served[(address as string).replace(/\?t=\d+$/, '')];
+
+      return content
+        ? new Response(content)
         : new Response('<script src="./static/error.js"></script>', {
             status: 404
-          })
-    );
+          });
+    });
   });
 
   afterEach(() => {
@@ -168,6 +170,21 @@ describe('New version of the platform', () => {
     document.dispatchEvent(new Event('visibilitychange'));
 
     expect(window.fetch).not.toHaveBeenCalled();
+  });
+
+  it('asks for the files at the addresses the application loads', async () => {
+    renderApplication();
+    letTimePass();
+
+    await open('Hosts');
+    await waitForCheck();
+
+    const timestamp = `?t=${Date.now()}`;
+    expect(rs.mocked(window.fetch).mock.calls.map(([path]) => path)).toEqual([
+      './index.html',
+      `${moduleFile}${timestamp}`,
+      `${widgetFile}${timestamp}`
+    ]);
   });
 
   it('changes nothing when the version is the same', async () => {

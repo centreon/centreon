@@ -48,7 +48,9 @@ const isNewExtensionServed = async (
   { moduleName, remoteEntry }: LoadedExtension,
   getFile: (moduleName: string) => string
 ): Promise<boolean> => {
-  const response = await fetchFile(getFile(moduleName));
+  // Same address as when the application loads it: a proxy which keeps the file
+  // would otherwise answer with a former version, and cause a reload each time.
+  const response = await fetchFile(`${getFile(moduleName)}?t=${Date.now()}`);
   const served = await response?.json();
 
   return !!served?.remoteEntry && !equals(served.remoteEntry, remoteEntry);
