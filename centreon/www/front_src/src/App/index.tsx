@@ -10,6 +10,7 @@ import { makeStyles } from 'tss-react/mui';
 import { navigationMenuWidth } from '../components/NavigationMenu/constants';
 import PageLoader from '../components/PageLoader';
 import { isSidebarOpenAtom } from '../Navigation/navigationAtoms';
+import { useReloadOnNewVersion } from './newVersion/useReloadOnNewVersion';
 import useApp from './useApp';
 
 const useStyles = makeStyles()({
@@ -54,6 +55,7 @@ const Navigation = lazy(() => import('../Navigation'));
 const App = (): JSX.Element => {
   const { classes } = useStyles();
   useApp();
+  useReloadOnNewVersion();
 
   const isFullscreenActivated = useFullscreenListener();
   const isSidebarOpen = useAtomValue(isSidebarOpenAtom);

@@ -4,7 +4,7 @@ import { useTheme } from '@mui/material';
 
 import { Method, useMutationQuery, useSnackbar } from '@centreon/ui';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toBlob } from 'html-to-image';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { isEmpty, isNil } from 'ramda';
@@ -115,14 +115,10 @@ const useSaveDashboard = (): UseSaveDashboardState => {
     method: Method.POST
   });
 
-  const saveDashboard = (): void => {
-    const formData = new FormData();
-
-    dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
-
+  const save = (formData: FormData): Promise<void> => {
     const node = document.querySelector('.react-grid-layout') as HTMLElement;
 
-    toBlob(node, {
+    return toBlob(node, {
       backgroundColor: theme.palette.background.default,
       height: 360,
       skipFonts: true
@@ -132,7 +128,7 @@ const useSaveDashboard = (): UseSaveDashboardState => {
         formData.append('thumbnail[directory]', 'dashboards');
         formData.append('thumbnail[name]', `dashboard-${dashboardId}.png`);
       })
-      .finally(() => {
+      .finally(() =>
         mutateAsync({
           payload: formData
         }).then(() => {
@@ -141,8 +137,19 @@ const useSaveDashboard = (): UseSaveDashboardState => {
           queryClient.invalidateQueries({
             queryKey: [resource.dashboard, dashboardId]
           });
-        });
-      });
+        })
+      );
+  };
+
+  // The thumbnail is part of the save: until both are done, a change of page
+  // must not reload the application.
+  const { mutate } = useMutation({ mutationFn: save, networkMode: 'always' });
+
+  const saveDashboard = (): void => {
+    const formData = new FormData();
+
+    dataToFormData({ formData, panels: formatPanelsToAPI(dashboard.layout) });
+    mutate(formData);
   };
 
   return { saveDashboard };
