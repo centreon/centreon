@@ -110,14 +110,16 @@ describe('New version of the platform', () => {
       [moduleFile]: entry,
       [widgetFile]: entry
     };
-    rs.spyOn(window, 'fetch').mockImplementation(async (address) => {
+    rs.spyOn(window, 'fetch').mockImplementation((address) => {
       const content = served[(address as string).replace(/\?t=\d+$/, '')];
 
-      return content
-        ? new Response(content)
-        : new Response('<script src="./static/error.js"></script>', {
-            status: 404
-          });
+      return Promise.resolve(
+        content
+          ? new Response(content)
+          : new Response('<script src="./static/error.js"></script>', {
+              status: 404
+            })
+      );
     });
   });
 
