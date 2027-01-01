@@ -20,7 +20,6 @@ import { pageReloader } from '../utils';
 
 const labelCentreonLogo = 'Centreon Logo';
 
-// The application shell, above every page, fails.
 const BrokenShell = (): ReactElement => {
   throw new Error('The shell failed');
 };

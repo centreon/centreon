@@ -22,6 +22,8 @@ import { lastAutomaticReloadKey } from '../chunkLoadError';
 import {
   labelANewVersionOfCentreonIsAvailable,
   labelCopyTheErrorDetails,
+  labelErrorDetailsCopied,
+  labelFailedToCopyTheErrorDetails,
   labelGoToTheHomePage,
   labelReload,
   labelReloadThePage,
@@ -36,9 +38,11 @@ const outdatedPagePath = '/monitoring/outdated';
 const workingPagePath = '/monitoring/working';
 const modulePagePath = '/monitoring/module';
 const brokenFormPagePath = '/monitoring/broken-form';
+const pageThrowingNothingPath = '/monitoring/nothing';
 
 const labelWorkingPage = 'Working page';
 const labelOpenTheWorkingPage = 'Open the working page';
+const labelListing = 'Listing';
 const labelBackToTheListing = 'Back to the listing';
 const errorMessage = 'Cannot read properties of undefined';
 
@@ -69,6 +73,8 @@ const WorkingPage = lazy(
   })
 );
 
+const showListing = rs.fn();
+
 // A listing whose form, opened by the query string, fails.
 const BrokenFormPage = lazy(
   async (): Promise<{ default: Page }> => ({
@@ -77,7 +83,18 @@ const BrokenFormPage = lazy(
         throw new TypeError(errorMessage);
       }
 
-      return <p>{labelWorkingPage}</p>;
+      showListing();
+
+      return <p>{labelListing}</p>;
+    }
+  })
+);
+
+// React components can throw anything, even nothing.
+const PageThrowingNothing = lazy(
+  async (): Promise<{ default: Page }> => ({
+    default: (): ReactElement => {
+      throw null;
     }
   })
 );
@@ -86,7 +103,8 @@ const testRoutes = [
   { comp: BrokenPage, path: brokenPagePath },
   { comp: OutdatedPage, path: outdatedPagePath },
   { comp: WorkingPage, path: workingPagePath },
-  { comp: BrokenFormPage, path: brokenFormPagePath }
+  { comp: BrokenFormPage, path: brokenFormPagePath },
+  { comp: PageThrowingNothing, path: pageThrowingNothingPath }
 ];
 
 // A module loaded before its update.
@@ -158,6 +176,7 @@ describe('Page error boundary', () => {
 
   beforeEach(() => {
     expect.hasAssertions();
+    showListing.mockReset();
   });
 
   it('shows an error page in the page area when a page fails, with the header still there', async () => {
@@ -195,11 +214,34 @@ describe('Page error boundary', () => {
     );
 
     await waitFor(() => expect(details).toBeVisible());
-    // The message only: no stack trace.
     expect(details.textContent).toBe(`TypeError: ${errorMessage}`);
     expect(
       screen.getByRole('button', { name: labelCopyTheErrorDetails })
     ).toBeVisible();
+  });
+
+  it.each([
+    ['copied', labelErrorDetailsCopied, () => Promise.resolve()],
+    [
+      'not copied',
+      labelFailedToCopyTheErrorDetails,
+      () => Promise.reject(new Error('Not allowed'))
+    ]
+  ])('tells when the technical details are %s', async (_, message, copy) => {
+    const writeText = rs
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockImplementation(copy);
+    renderApplication(brokenPagePath);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: labelTechnicalDetails })
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: labelCopyTheErrorDetails })
+    );
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`TypeError: ${errorMessage}`);
   });
 
   it('reloads the page when the reload button is clicked', async () => {
@@ -241,10 +283,35 @@ describe('Page error boundary', () => {
       screen.getByRole('link', { name: labelBackToTheListing })
     );
 
-    expect(await screen.findByText(labelWorkingPage)).toBeVisible();
+    expect(await screen.findByText(labelListing)).toBeVisible();
     expect(
       screen.queryByRole('region', { name: labelSomethingWentWrong })
     ).not.toBeInTheDocument();
+  });
+
+  it('does not run a failed page again while it fades out', async () => {
+    renderApplication(`${brokenFormPagePath}?mode=edit`);
+    await screen.findByRole('region', { name: labelSomethingWentWrong });
+
+    await userEvent.click(
+      screen.getByRole('link', { name: labelOpenTheWorkingPage })
+    );
+
+    expect(await screen.findByText(labelWorkingPage)).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: labelSomethingWentWrong })
+      ).not.toBeInTheDocument()
+    );
+    expect(showListing).not.toHaveBeenCalled();
+  });
+
+  it('shows the error page when nothing is thrown', async () => {
+    renderApplication(pageThrowingNothingPath);
+
+    expect(
+      await screen.findByRole('region', { name: labelSomethingWentWrong })
+    ).toBeInTheDocument();
   });
 
   it('reloads the page once when the chunk of a page cannot be loaded', async () => {

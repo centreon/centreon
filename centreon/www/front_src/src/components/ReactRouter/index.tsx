@@ -243,7 +243,9 @@ const ReactRouter = (): JSX.Element => {
 
   return transitions((style, item) => (
     <animated.div style={style}>
-      <PageErrorBoundary resetKey={`${item}${search}`}>
+      <PageErrorBoundary
+        resetKey={equals(item, pathname) ? `${item}${search}` : undefined}
+      >
         <ReactRouterContent
           allowedPages={allowedPages}
           externalPagesFetched={externalPagesFetched}

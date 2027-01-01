@@ -19,8 +19,9 @@ const chunkLoadErrorMessages = [
 export const lastAutomaticReloadKey = 'centreon-last-automatic-reload';
 
 // The minimum delay between two automatic reloads: a chunk that still fails
-// after a reload shows a message instead of reloading in a loop.
-export const automaticReloadInterval = 30_000;
+// after a reload shows a message instead of reloading in a loop. It is longer
+// than the two minutes a chunk can take to fail when the server does not answer.
+export const automaticReloadInterval = 5 * 60_000;
 
 // Code can throw anything, even nothing: hence the optional chaining.
 export const isChunkLoadError = (error: Error): boolean =>
