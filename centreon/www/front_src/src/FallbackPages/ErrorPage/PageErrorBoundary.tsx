@@ -4,12 +4,12 @@ import AppError from './AppError';
 
 interface Props {
   children: ReactNode;
-  // A change of this key, such as the path of the page, clears the error.
+  // A change of this key, such as the address of the page, clears the error.
   resetKey: string;
 }
 
 interface State {
-  error: unknown;
+  error: Error | null;
   hasError: boolean;
   resetKey: string;
 }
@@ -22,7 +22,7 @@ class PageErrorBoundary extends Component<Props, State> {
     this.state = { error: null, hasError: false, resetKey: props.resetKey };
   }
 
-  public static getDerivedStateFromError(error: unknown): Partial<State> {
+  public static getDerivedStateFromError(error: Error): Partial<State> {
     return { error, hasError: true };
   }
 
@@ -42,7 +42,7 @@ class PageErrorBoundary extends Component<Props, State> {
     const { error, hasError } = this.state;
 
     if (hasError) {
-      return <AppError error={error} />;
+      return <AppError error={error as Error} />;
     }
 
     return children;

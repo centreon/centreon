@@ -1,6 +1,7 @@
 import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { type ComponentType, lazy, type ReactElement } from 'react';
 import { initReactI18next } from 'react-i18next';
@@ -12,7 +13,8 @@ import {
   labelANewVersionOfCentreonIsAvailable,
   labelGoToTheHomePage,
   labelReloadThePage,
-  labelSomethingWentWrong
+  labelSomethingWentWrong,
+  labelTechnicalDetails
 } from '../translatedLabels';
 import { pageReloader } from '../utils';
 
@@ -21,6 +23,10 @@ const labelCentreonLogo = 'Centreon Logo';
 // The application shell, above every page, fails.
 const BrokenShell = (): ReactElement => {
   throw new Error('The shell failed');
+};
+
+const ShellWithLongError = (): ReactElement => {
+  throw new Error('A line of the message\n'.repeat(200));
 };
 
 const OutdatedShell = lazy(
@@ -64,6 +70,27 @@ describe('Root route error', () => {
     expect(
       screen.getByRole('link', { name: labelGoToTheHomePage })
     ).toHaveAttribute('href', '/');
+  });
+
+  it('keeps the title and the buttons within reach when the details are long', async () => {
+    renderRootRoute(ShellWithLongError);
+    const errorPage = await screen.findByRole('region', {
+      name: labelSomethingWentWrong
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: labelTechnicalDetails })
+    );
+    await waitFor(() =>
+      expect(errorPage.scrollHeight).toBeGreaterThan(window.innerHeight * 2)
+    );
+    errorPage.scrollTop = 0;
+
+    const { top } = screen
+      .getByRole('heading', { name: labelSomethingWentWrong })
+      .getBoundingClientRect();
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(errorPage.clientHeight).toBe(window.innerHeight);
   });
 
   it('reloads the page once when the chunk of the shell cannot be loaded', async () => {

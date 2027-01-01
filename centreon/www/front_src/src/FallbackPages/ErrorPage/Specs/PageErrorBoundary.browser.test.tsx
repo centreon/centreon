@@ -9,7 +9,7 @@ import i18next from 'i18next';
 import { createStore, Provider } from 'jotai';
 import { lazy, type ReactElement } from 'react';
 import { initReactI18next } from 'react-i18next';
-import { Link, MemoryRouter } from 'react-router';
+import { Link, MemoryRouter, useLocation } from 'react-router';
 
 import ReactRouter from '../../../components/ReactRouter';
 import type Navigation from '../../../Navigation/models';
@@ -31,9 +31,11 @@ import { pageReloader } from '../utils';
 const brokenPagePath = '/monitoring/broken';
 const outdatedPagePath = '/monitoring/outdated';
 const workingPagePath = '/monitoring/working';
+const brokenFormPagePath = '/monitoring/broken-form';
 
 const labelWorkingPage = 'Working page';
 const labelOpenTheWorkingPage = 'Open the working page';
+const labelBackToTheListing = 'Back to the listing';
 const errorMessage = 'Cannot read properties of undefined';
 
 type Page = () => ReactElement;
@@ -63,10 +65,24 @@ const WorkingPage = lazy(
   })
 );
 
+// A listing whose form, opened by the query string, fails.
+const BrokenFormPage = lazy(
+  async (): Promise<{ default: Page }> => ({
+    default: (): ReactElement => {
+      if (useLocation().search.includes('mode=edit')) {
+        throw new TypeError(errorMessage);
+      }
+
+      return <p>{labelWorkingPage}</p>;
+    }
+  })
+);
+
 const testRoutes = [
   { comp: BrokenPage, path: brokenPagePath },
   { comp: OutdatedPage, path: outdatedPagePath },
-  { comp: WorkingPage, path: workingPagePath }
+  { comp: WorkingPage, path: workingPagePath },
+  { comp: BrokenFormPage, path: brokenFormPagePath }
 ];
 
 const navigation: Navigation = {
@@ -92,6 +108,7 @@ const renderApplication = (path: string): void => {
         <MemoryRouter initialEntries={[path]}>
           <header>
             <Link to={workingPagePath}>{labelOpenTheWorkingPage}</Link>
+            <Link to={brokenFormPagePath}>{labelBackToTheListing}</Link>
           </header>
           <ReactRouter />
         </MemoryRouter>
@@ -187,6 +204,21 @@ describe('Page error boundary', () => {
         screen.queryByRole('region', { name: labelSomethingWentWrong })
       ).not.toBeInTheDocument()
     );
+  });
+
+  it('clears the error when only the query string of the page changes', async () => {
+    renderApplication(`${brokenFormPagePath}?mode=edit`);
+
+    await screen.findByRole('region', { name: labelSomethingWentWrong });
+
+    await userEvent.click(
+      screen.getByRole('link', { name: labelBackToTheListing })
+    );
+
+    expect(await screen.findByText(labelWorkingPage)).toBeVisible();
+    expect(
+      screen.queryByRole('region', { name: labelSomethingWentWrong })
+    ).not.toBeInTheDocument();
   });
 
   it('reloads the page once when the chunk of a page cannot be loaded', async () => {

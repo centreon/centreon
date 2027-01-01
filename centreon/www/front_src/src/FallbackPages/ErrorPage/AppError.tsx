@@ -5,7 +5,7 @@ import UnexpectedError from './UnexpectedError';
 import { useChunkLoadErrorRecovery } from './useChunkLoadErrorRecovery';
 
 interface Props {
-  error: unknown;
+  error: Error;
   fullPage?: boolean;
 }
 

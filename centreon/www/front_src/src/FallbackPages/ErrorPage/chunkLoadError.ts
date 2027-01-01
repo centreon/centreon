@@ -19,22 +19,10 @@ export const lastAutomaticReloadKey = 'centreon-last-automatic-reload';
 // after a reload shows a message instead of reloading in a loop.
 export const automaticReloadInterval = 30_000;
 
-export const isChunkLoadError = (error: unknown): boolean => {
-  if (isNil(error) || typeof error !== 'object') {
-    return false;
-  }
-
-  const { name, message } = error as Partial<Error>;
-
-  if (name === 'ChunkLoadError') {
-    return true;
-  }
-
-  return (
-    typeof message === 'string' &&
-    chunkLoadErrorMessages.some((pattern) => pattern.test(message))
-  );
-};
+// Code can throw anything, even nothing: hence the optional chaining.
+export const isChunkLoadError = (error: Error): boolean =>
+  error?.name === 'ChunkLoadError' ||
+  chunkLoadErrorMessages.some((pattern) => pattern.test(error?.message));
 
 interface CanReloadAutomaticallyProps {
   lastReloadAt: string | null;
