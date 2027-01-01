@@ -371,6 +371,11 @@ try {
         }
     }
 
+    // After the all_* expansion, whose flags this run must take, and before the selection and every configuration read,
+    // so that a change saved during the run is left for the next run.
+    centAclClaimFlags($pearDB, 'acl_groups');
+    centAclClaimFlags($pearDB, 'acl_resources');
+
     /**
      * Check that the ACL resources have changed
      *  if no : go away.
@@ -385,8 +390,8 @@ try {
             AND acl_res_group_relations.acl_res_id = acl_resources.acl_res_id
             AND acl_groups.acl_group_activate = '1'
             AND (
-                acl_groups.acl_group_changed = '1' OR 
-                (acl_resources.changed = '1' AND acl_resources.acl_res_activate IS NOT NULL)
+                acl_groups.acl_group_changed = '2' OR 
+                (acl_resources.changed = '2' AND acl_resources.acl_res_activate IS NOT NULL)
             )
         ORDER BY acl_groups.acl_group_id"
     );
@@ -752,8 +757,11 @@ try {
             unset($groupRows);
 
             // reset flags of acl_resources, once every group of the run using them is written: on an error, a resource
-            // shared with a group not written yet stays flagged, so that the next run computes that group again
-            $stmt = $pearDB->prepare("UPDATE `acl_resources` SET `changed` = '0' WHERE acl_res_id = :aclResId");
+            // shared with a group not written yet stays flagged, so that the next run computes that group again. Only
+            // the flags this run claimed: one set again during the run stays for the next run.
+            $stmt = $pearDB->prepare(
+                "UPDATE `acl_resources` SET `changed` = '0' WHERE acl_res_id = :aclResId AND `changed` = '2'"
+            );
             foreach ($lastUsedResourceIds as $resourceId) {
                 $stmt->bindValue(':aclResId', $resourceId, PDO::PARAM_INT);
                 $stmt->execute();
@@ -768,8 +776,10 @@ try {
 
             $cpt++;
 
-            // reset flags of acl_groups
-            $stmt = $pearDB->prepare("UPDATE acl_groups SET acl_group_changed = '0' WHERE acl_group_id = :aclGroupId");
+            // reset flags of acl_groups, only the one this run claimed: one set again during the run stays for the next run
+            $stmt = $pearDB->prepare(
+                "UPDATE acl_groups SET acl_group_changed = '0' WHERE acl_group_id = :aclGroupId AND acl_group_changed = '2'"
+            );
             $stmt->bindValue(':aclGroupId', $aclGroupId, PDO::PARAM_INT);
             $stmt->execute();
         }

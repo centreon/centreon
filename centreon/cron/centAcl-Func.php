@@ -21,7 +21,11 @@
 
 use Adaptation\Database\Connection\Collection\QueryParameters;
 use Adaptation\Database\Connection\ConnectionInterface;
+use Adaptation\Database\Connection\Enum\QueryParameterTypeEnum;
+use Adaptation\Database\Connection\Exception\ConnectionException;
 use Adaptation\Database\Connection\ValueObject\QueryParameter;
+
+require_once _CENTREON_PATH_ . '/www/include/common/sqlCommonFunction.php';
 
 /**
  * Init functions
@@ -80,6 +84,50 @@ function releaseLockAfterError(ConnectionInterface $db, int $appId): void
     } catch (Throwable) {
         // The lock stays: the next run finds it stale and removes it.
     }
+}
+
+/**
+ * Marks the rows of a table flagged as changed (1) as taken by this run (2). A change saved during the run writes 1
+ * again, which the resets of the run, on 2 only, leave for the next run. By id, so that only the flagged rows are
+ * locked.
+ *
+ * @param 'acl_groups'|'acl_resources' $table
+ *
+ * @throws InvalidArgumentException
+ * @throws ConnectionException
+ */
+function centAclClaimFlags(ConnectionInterface $db, string $table): void
+{
+    [$idColumn, $flagColumn] = match ($table) {
+        'acl_groups' => ['acl_group_id', 'acl_group_changed'],
+        'acl_resources' => ['acl_res_id', 'changed'],
+        default => throw new InvalidArgumentException("No changed flag in table {$table}"),
+    };
+
+    // Literal SQL instead of the query builder: loading the builder alone adds about 12 % to the PHP memory of the ACL
+    // cron, above the limit its CI qualification allows. Identifiers come from the fixed list above, values are bound.
+    $flaggedIds = $db->fetchFirstColumn(
+        "SELECT {$idColumn} FROM {$table} WHERE {$flagColumn} = :changed",
+        QueryParameters::create([QueryParameter::int('changed', 1)])
+    );
+    if ($flaggedIds === []) {
+        return;
+    }
+
+    ['parameters' => $idParameters, 'placeholderList' => $idPlaceholders] = createMultipleBindParameters(
+        $flaggedIds,
+        'id',
+        QueryParameterTypeEnum::INTEGER,
+    );
+    $db->update(
+        "UPDATE {$table} SET {$flagColumn} = :claimed
+        WHERE {$idColumn} IN ({$idPlaceholders}) AND {$flagColumn} = :changed",
+        QueryParameters::create([
+            ...$idParameters,
+            QueryParameter::int('claimed', 2),
+            QueryParameter::int('changed', 1),
+        ])
+    );
 }
 
 /**
