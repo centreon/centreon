@@ -12,7 +12,7 @@ import { animated, useTransition } from '@react-spring/web';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
 import { equals, flatten, isNil, not } from 'ramda';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Route, Routes, useLocation, useParams } from 'react-router';
 
 import { childrenComponentsMapping } from '../../federatedModules/childrenComponentsMapping';
@@ -158,9 +158,12 @@ const ReactRouterContent = ({
 
   // The page shown gets the whole location, query string included, so it can
   // read its deep link (`?id=`, `?mode=`). A page leaving through the
-  // transition keeps its own pathname only.
-  const isCurrentPage = equals(location.pathname, pathname);
-  const routesLocation = isCurrentPage ? location : pathname;
+  // transition keeps its last one: a page that writes its state in its address
+  // would take a change for a new request, and bring the user back.
+  const [routesLocation, setRoutesLocation] = useState(location);
+  if (equals(location.pathname, pathname) && location !== routesLocation) {
+    setRoutesLocation(location);
+  }
 
   const featureFlags = useAtomValue(featureFlagsDerivedAtom);
 
@@ -220,7 +223,7 @@ const ReactRouterContent = ({
       federatedModules,
       allowedPages,
       pathname,
-      isCurrentPage && location.search,
+      routesLocation.search,
       parameters,
       deprecatedRoutes
     ]
