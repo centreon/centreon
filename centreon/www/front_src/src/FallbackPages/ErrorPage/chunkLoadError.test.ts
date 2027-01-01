@@ -1,3 +1,5 @@
+import { importRemote } from '@module-federation/utilities';
+
 import {
   automaticReloadInterval,
   canReloadAutomatically,
@@ -28,7 +30,42 @@ const createStorage = (initialValues: Record<string, string> = {}): Storage => {
   };
 };
 
+// Loads a module as the application does. The bundler, replaced here, tells how
+// the loading of the entry file ended.
+const loadModule = (endOfLoading: object): Promise<unknown> => {
+  Object.assign(globalThis, {
+    __webpack_require__: {
+      l: (_url: string, onEnd: (event: object) => void) => onEnd(endOfLoading)
+    },
+    __webpack_share_scopes__: { default: {} }
+  });
+
+  return importRemote({
+    module: './Page',
+    remoteEntryFileName: 'remoteEntry.0123.js',
+    scope: 'outdatedModule',
+    url: './modules/outdated-module/static'
+  });
+};
+
 describe('isChunkLoadError', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, '__webpack_require__');
+    Reflect.deleteProperty(globalThis, '__webpack_share_scopes__');
+  });
+
+  it.each([
+    [
+      'does not exist',
+      { target: { src: 'https://centreon/remoteEntry.0123.js' }, type: 'error' }
+    ],
+    ['is replaced by the home page', { type: 'load' }]
+  ])('detects a module whose entry file %s', async (_, endOfLoading) => {
+    const error = await loadModule(endOfLoading).catch((reason) => reason);
+
+    expect(isChunkLoadError(error as Error)).toBe(true);
+  });
+
   it.each([
     ['a ChunkLoadError', createChunkLoadError('Loading chunk 6357 failed.')],
     [
@@ -56,19 +93,6 @@ describe('isChunkLoadError', () => {
     [
       'a dynamic import failing in Safari',
       new TypeError('Importing a module script failed.')
-    ],
-    [
-      'a missing module entry file',
-      Object.assign(
-        new Error(
-          'Loading script failed.\n(missing: https://centreon/entry.js)'
-        ),
-        { name: 'ScriptExternalLoadError' }
-      )
-    ],
-    [
-      'a page served in place of a module entry file',
-      new Error('Remote loaded successfully but map could not be found!')
     ],
     [
       'an error from another realm',
