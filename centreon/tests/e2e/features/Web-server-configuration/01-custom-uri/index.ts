@@ -76,6 +76,21 @@ Then('I can authenticate to the centreon platform', () => {
   cy.url().should('contain', '/monitor');
 });
 
+Then('a script that no longer exists is an error', () => {
+  cy.request({
+    failOnStatusCode: false,
+    url: '/monitor/static/main.former.js'
+  })
+    .its('status')
+    .should('equal', 404);
+});
+
+Then('the browser must check the home page at each load', () => {
+  cy.request('/monitor/index.html')
+    .its('headers')
+    .should('have.property', 'cache-control', 'no-cache');
+});
+
 Then(
   'the resource icons are displayed in configuration and monitoring pages',
   () => {
