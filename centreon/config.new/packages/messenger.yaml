@@ -16,7 +16,13 @@ framework:
                     # Keep the default middlewares: dispatch_after_current_bus sits above these
                     # and drains its queue once they return, which is what makes an event marked
                     # DeliveredAfterCommitInterface reach its handler after the commit rather
-                    # than inside the transaction.
+                    # than inside the transaction. It drops that queue when the dispatch throws,
+                    # hence the constraint on FailsAfterCommitResultInterface.
+                    #
+                    # ThrowResultFailureMiddleware must wrap DoctrineTransactionMiddleware so that
+                    # the failure a result carries is thrown after the commit, and sit inside
+                    # LoggingMiddleware so that the bus logs it like any other failure.
+                    - App\Shared\Infrastructure\Messenger\ThrowResultFailureMiddleware
                     - App\Shared\Infrastructure\Messenger\DoctrineTransactionMiddleware
 
             query.bus:
