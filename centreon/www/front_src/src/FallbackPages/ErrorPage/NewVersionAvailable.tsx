@@ -15,8 +15,8 @@ interface Props {
   fullPage?: boolean;
 }
 
-// Shown when a chunk of the running build is missing and the page was already
-// reloaded automatically a moment ago.
+// Shown when a chunk of the running build is missing and another automatic
+// reload could loop.
 const NewVersionAvailable = ({ fullPage }: Props): ReactElement => {
   const { t } = useTranslation();
 

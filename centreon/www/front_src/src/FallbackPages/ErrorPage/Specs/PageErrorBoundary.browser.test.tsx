@@ -240,7 +240,9 @@ describe('Page error boundary', () => {
       screen.getByRole('link', { name: labelOpenTheWorkingPage })
     );
 
-    expect(await screen.findByText(labelWorkingPage)).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByText(labelWorkingPage)).toBeVisible()
+    );
     await waitFor(() =>
       expect(
         screen.queryByRole('region', { name: labelSomethingWentWrong })
@@ -257,7 +259,7 @@ describe('Page error boundary', () => {
       screen.getByRole('link', { name: labelBackToTheListing })
     );
 
-    expect(await screen.findByText(labelListing)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(labelListing)).toBeVisible());
     expect(
       screen.queryByRole('region', { name: labelSomethingWentWrong })
     ).not.toBeInTheDocument();
@@ -271,7 +273,9 @@ describe('Page error boundary', () => {
       screen.getByRole('link', { name: labelOpenTheWorkingPage })
     );
 
-    expect(await screen.findByText(labelWorkingPage)).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByText(labelWorkingPage)).toBeVisible()
+    );
     await waitFor(() =>
       expect(
         screen.queryByRole('region', { name: labelSomethingWentWrong })
@@ -310,11 +314,14 @@ describe('Page error boundary', () => {
     window.sessionStorage.setItem(lastAutomaticReloadKey, String(Date.now()));
     renderApplication(outdatedPagePath);
 
-    expect(
-      await screen.findByRole('region', {
-        name: labelANewVersionOfCentreonIsAvailable
-      })
-    ).toBeVisible();
+    // The page fades in.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('region', {
+          name: labelANewVersionOfCentreonIsAvailable
+        })
+      ).toBeVisible()
+    );
     expect(reload).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('region', { name: labelSomethingWentWrong })
