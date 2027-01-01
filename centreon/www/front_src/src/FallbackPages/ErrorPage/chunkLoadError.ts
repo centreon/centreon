@@ -1,0 +1,80 @@
+import { isNil } from 'ramda';
+
+import { pageReloader } from './utils';
+
+// The messages browsers and bundlers give when a lazy chunk cannot be loaded,
+// typically because a deployment replaced the static files of the build the
+// tab is running.
+const chunkLoadErrorMessages = [
+  /Loading chunk [\w-]+ failed/i,
+  /Loading CSS chunk [\w-]+ failed/i,
+  /Failed to fetch dynamically imported module/i,
+  /error loading dynamically imported module/i,
+  /Importing a module script failed/i
+];
+
+export const lastAutomaticReloadKey = 'centreon-last-automatic-reload';
+
+// The minimum delay between two automatic reloads: a chunk that still fails
+// after a reload shows a message instead of reloading in a loop. It is longer
+// than the two minutes a chunk can take to fail when the server does not answer.
+export const automaticReloadInterval = 5 * 60_000;
+
+// Code can throw anything, even nothing: hence the optional chaining.
+export const isChunkLoadError = (error: Error): boolean =>
+  error?.name === 'ChunkLoadError' ||
+  chunkLoadErrorMessages.some((pattern) => pattern.test(error?.message));
+
+interface CanReloadAutomaticallyProps {
+  lastReloadAt: string | null;
+  now: number;
+}
+
+export const canReloadAutomatically = ({
+  lastReloadAt,
+  now
+}: CanReloadAutomaticallyProps): boolean => {
+  const lastReloadTime = Number(lastReloadAt);
+
+  if (isNil(lastReloadAt) || Number.isNaN(lastReloadTime)) {
+    return true;
+  }
+
+  return now - lastReloadTime >= automaticReloadInterval;
+};
+
+interface ReloadAutomaticallyProps {
+  getStorage?: () => Storage;
+  now?: number;
+  reload?: () => void;
+}
+
+// Reloads the page unless it was reloaded automatically less than
+// `automaticReloadInterval` ago, and tells whether it did. Without a usable
+// session storage, it never reloads: nothing would prevent a loop.
+export const reloadAutomatically = ({
+  getStorage = () => window.sessionStorage,
+  now = Date.now(),
+  reload = () => pageReloader.reload()
+}: ReloadAutomaticallyProps = {}): boolean => {
+  try {
+    const storage = getStorage();
+
+    if (
+      !canReloadAutomatically({
+        lastReloadAt: storage.getItem(lastAutomaticReloadKey),
+        now
+      })
+    ) {
+      return false;
+    }
+
+    storage.setItem(lastAutomaticReloadKey, String(now));
+  } catch {
+    return false;
+  }
+
+  reload();
+
+  return true;
+};
