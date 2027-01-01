@@ -18,7 +18,6 @@ interface Props {
   details: string;
 }
 
-// The error message, collapsed by default, for a bug report.
 const ErrorDetails = ({ details }: Props): ReactElement => {
   const { t } = useTranslation();
   const { showErrorMessage } = useSnackbar();
@@ -38,7 +37,7 @@ const ErrorDetails = ({ details }: Props): ReactElement => {
       <CollapsibleItem title={t(labelTechnicalDetails)}>
         <div className="flex items-start gap-2">
           <Typography
-            className="m-0 flex-1 break-all whitespace-pre-wrap font-mono"
+            className="flex-1 break-all whitespace-pre-wrap font-mono"
             component="pre"
             variant="body2"
           >

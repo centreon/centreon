@@ -1,3 +1,4 @@
+import { isNil } from 'ramda';
 import { Component, type ReactNode } from 'react';
 
 import AppError from './AppError';
@@ -5,13 +6,14 @@ import AppError from './AppError';
 interface Props {
   children: ReactNode;
   // A change of this key, such as the address of the page, clears the error.
-  resetKey: string;
+  // Without a key, as for a page which is leaving, the error stays.
+  resetKey?: string;
 }
 
 interface State {
   error: Error | null;
   hasError: boolean;
-  resetKey: string;
+  resetKey?: string;
 }
 
 // Catches the errors of a page, so that the header and the menu around it
@@ -30,7 +32,7 @@ class PageErrorBoundary extends Component<Props, State> {
     { resetKey }: Props,
     state: State
   ): Partial<State> | null {
-    if (resetKey === state.resetKey) {
+    if (isNil(resetKey) || resetKey === state.resetKey) {
       return null;
     }
 

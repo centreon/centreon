@@ -9,7 +9,6 @@ interface Props {
   fullPage?: boolean;
 }
 
-// What an error boundary shows for the error it caught.
 const AppError = ({ error, fullPage }: Props): ReactElement | null => {
   const recovery = useChunkLoadErrorRecovery(error);
 
