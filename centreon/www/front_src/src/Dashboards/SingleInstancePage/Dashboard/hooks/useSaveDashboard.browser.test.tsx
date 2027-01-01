@@ -6,7 +6,12 @@ import {
   QueryClient,
   QueryClientProvider
 } from '@tanstack/react-query';
-import { getRequestCalls, interceptAPIRequest, Method } from '@test-setup/api';
+import {
+  getRequestCalls,
+  interceptAPIRequest,
+  Method,
+  waitForRequest
+} from '@test-setup/api';
 import { render } from '@test-setup/render';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -28,11 +33,11 @@ const panel = {
   y: 0
 };
 
-const Page = (): ReactElement => {
+const Page = ({ hasGrid = true }: { hasGrid?: boolean }): ReactElement => {
   const { saveDashboard } = useSaveDashboard();
 
   return (
-    <div className="react-grid-layout">
+    <div className={hasGrid ? 'react-grid-layout' : undefined}>
       <button onClick={saveDashboard} type="button">
         Save
       </button>
@@ -87,6 +92,27 @@ describe('Save of a dashboard', () => {
     const saves = getRequestCalls(updateDashboard);
     expect(saves).toHaveLength(1);
     expect(saves[0].request.body).toContain(panel.name);
+  });
+
+  it('is sent without a thumbnail when it cannot be drawn', async () => {
+    const queryClient = new QueryClient();
+    const store = createStore();
+    store.set(dashboardAtom, { layout: [panel] } as never);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <SnackbarProvider>
+            <Page hasGrid={false} />
+          </SnackbarProvider>
+        </Provider>
+      </QueryClientProvider>
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    const { request } = await waitForRequest(updateDashboard);
+    expect(request.body).toContain(panel.name);
+    expect(request.body).not.toContain('thumbnail');
   });
 
   it('is in progress as soon as it is asked', () => {

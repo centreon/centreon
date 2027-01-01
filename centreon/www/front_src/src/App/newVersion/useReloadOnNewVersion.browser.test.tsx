@@ -160,6 +160,16 @@ describe('New version of the platform', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('does not check while the tab is hidden', () => {
+    renderApplication();
+    letTimePass();
+    rs.spyOn(Document.prototype, 'hidden', 'get').mockReturnValue(true);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(window.fetch).not.toHaveBeenCalled();
+  });
+
   it('changes nothing when the version is the same', async () => {
     renderApplication();
     letTimePass();

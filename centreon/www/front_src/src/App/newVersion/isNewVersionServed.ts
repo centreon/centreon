@@ -14,6 +14,7 @@ export interface LoadedVersion {
   widgets: Array<LoadedExtension> | null;
 }
 
+// Files and not the API: unlike `customFetch`, it must go past the cache.
 const fetchFile = async (path: string): Promise<Response | null> => {
   const response = await fetch(path, { cache: 'no-store' });
 
