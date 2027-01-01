@@ -1,6 +1,7 @@
 import { FallbackPage } from '@centreon/ui';
 
 import { Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import NotFoundPage from '../FallbackPages/NotFoundPage';
 import ErrorBoundary from '../federatedModules/Load/ErrorBoundary';
@@ -12,6 +13,7 @@ import {
 import { usePageResolver } from './usePageResolver';
 
 const PublicPagesManager = (): JSX.Element => {
+  const { t } = useTranslation();
   const { matchedRoute, parameters } = usePageResolver();
 
   if (!matchedRoute) {
@@ -23,8 +25,8 @@ const PublicPagesManager = (): JSX.Element => {
     <ErrorBoundary
       fallback={
         <FallbackPage
-          message={labelPageCannotBeLoaded}
-          title={labelSomethingWentWrong}
+          message={t(labelPageCannotBeLoaded)}
+          title={t(labelSomethingWentWrong)}
         />
       }
     >

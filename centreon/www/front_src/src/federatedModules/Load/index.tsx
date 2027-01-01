@@ -8,7 +8,6 @@ import { store } from '../../Main/Provider';
 import { StyleMenuSkeleton } from '../models';
 import ErrorBoundary from './ErrorBoundary';
 import FederatedComponentFallback from './FederatedComponentFallback';
-import FederatedPageFallback from './FederatedPageFallback';
 
 interface RemoteProps {
   children?: ReactNode;
@@ -21,6 +20,25 @@ interface RemoteProps {
   remoteUrl?: string;
   styleMenuSkeleton?: StyleMenuSkeleton;
 }
+
+interface RemoteErrorBoundaryProps {
+  children: JSX.Element;
+  isFederatedComponent?: boolean;
+}
+
+// The error of a page goes to the boundary around it. A component only gives up
+// its own place.
+const RemoteErrorBoundary = ({
+  children,
+  isFederatedComponent
+}: RemoteErrorBoundaryProps): JSX.Element =>
+  isFederatedComponent ? (
+    <ErrorBoundary fallback={<FederatedComponentFallback />}>
+      {children}
+    </ErrorBoundary>
+  ) : (
+    children
+  );
 
 export const Remote = ({
   component,
@@ -50,17 +68,11 @@ export const Remote = ({
     [component, moduleName, remoteEntry, moduleFederationName, remoteUrl]
   );
 
-  const fallback = isFederatedComponent ? (
-    <FederatedComponentFallback />
-  ) : (
-    <FederatedPageFallback />
-  );
-
   if (!isNil(styleMenuSkeleton) && !isEmpty(styleMenuSkeleton)) {
     const { height, width, className } = styleMenuSkeleton;
 
     return (
-      <ErrorBoundary fallback={fallback}>
+      <RemoteErrorBoundary isFederatedComponent={isFederatedComponent}>
         <Suspense
           fallback={
             isFederatedComponent ? (
@@ -82,12 +94,12 @@ export const Remote = ({
             <Component {...props} store={store} />
           )}
         </Suspense>
-      </ErrorBoundary>
+      </RemoteErrorBoundary>
     );
   }
 
   return (
-    <ErrorBoundary fallback={fallback}>
+    <RemoteErrorBoundary isFederatedComponent={isFederatedComponent}>
       <Suspense
         fallback={isFederatedComponent ? <MenuSkeleton /> : <PageSkeleton />}
       >
@@ -99,6 +111,6 @@ export const Remote = ({
           <Component store={store} {...props} />
         )}
       </Suspense>
-    </ErrorBoundary>
+    </RemoteErrorBoundary>
   );
 };

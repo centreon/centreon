@@ -12,6 +12,9 @@ import { initReactI18next } from 'react-i18next';
 import { Link, MemoryRouter, useLocation } from 'react-router';
 
 import ReactRouter from '../../../components/ReactRouter';
+import { Remote } from '../../../federatedModules/Load';
+import type { FederatedModule } from '../../../federatedModules/models';
+import { labelCannotLoadModule } from '../../../federatedModules/translatedLabels';
 import type Navigation from '../../../Navigation/models';
 import navigationAtom from '../../../Navigation/navigationAtoms';
 import internalPagesRoutes from '../../../reactRoutes';
@@ -33,6 +36,7 @@ import { pageReloader } from '../utils';
 const brokenPagePath = '/monitoring/broken';
 const outdatedPagePath = '/monitoring/outdated';
 const workingPagePath = '/monitoring/working';
+const modulePagePath = '/monitoring/module';
 const brokenFormPagePath = '/monitoring/broken-form';
 const pageThrowingNothingPath = '/monitoring/nothing';
 
@@ -103,8 +107,30 @@ const testRoutes = [
   { comp: PageThrowingNothing, path: pageThrowingNothingPath }
 ];
 
+// A module loaded before its update.
+const outdatedModule = {
+  federatedComponentsConfiguration: [],
+  federatedPages: [{ component: './Page', route: modulePagePath }],
+  moduleFederationName: 'outdatedModule',
+  moduleName: 'outdated-module',
+  remoteEntry: 'remoteEntry.0123.js'
+} as unknown as FederatedModule;
+
+const loadOutdatedModule = (): void => {
+  Object.assign(window, {
+    outdatedModule: {
+      get: () =>
+        Promise.reject(
+          Object.assign(new Error('Loading chunk 42 failed.'), {
+            name: 'ChunkLoadError'
+          })
+        )
+    }
+  });
+};
+
 const navigation: Navigation = {
-  result: testRoutes.map(({ path }) => ({
+  result: [...testRoutes, { path: modulePagePath }].map(({ path }) => ({
     is_react: true,
     label: path,
     page: path,
@@ -118,7 +144,7 @@ const navigation: Navigation = {
 const renderApplication = (path: string): void => {
   const store = createStore();
   store.set(navigationAtom, navigation);
-  store.set(federatedModulesAtom, []);
+  store.set(federatedModulesAtom, [outdatedModule]);
 
   render(
     <SnackbarProvider>
@@ -307,6 +333,47 @@ describe('Page error boundary', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('reloads the page once when the page of a module cannot be loaded', async () => {
+    const reload = rs.spyOn(pageReloader, 'reload').mockImplementation(() => {
+      // The test page must stay.
+    });
+    loadOutdatedModule();
+    renderApplication(modulePagePath);
+
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('banner')).toBeVisible();
+  });
+
+  it.each([
+    ['with', { height: 30, width: 30 }],
+    ['without', undefined]
+  ])(
+    'keeps the rest of the page when a component %s a skeleton cannot be loaded',
+    async (_, styleMenuSkeleton) => {
+      const reload = rs.spyOn(pageReloader, 'reload').mockImplementation(() => {
+        // The test page must stay.
+      });
+      loadOutdatedModule();
+      render(
+        <>
+          <p>{labelWorkingPage}</p>
+          <Remote
+            component="./Component"
+            isFederatedComponent
+            moduleFederationName={outdatedModule.moduleFederationName}
+            moduleName={outdatedModule.moduleName}
+            remoteEntry={outdatedModule.remoteEntry}
+            styleMenuSkeleton={styleMenuSkeleton}
+          />
+        </>
+      );
+
+      expect(await screen.findByText(labelCannotLoadModule)).toBeVisible();
+      expect(screen.getByText(labelWorkingPage)).toBeVisible();
+      expect(reload).not.toHaveBeenCalled();
+    }
+  );
+
   it('tells that a new version is available when the page was just reloaded automatically', async () => {
     const reload = rs.spyOn(pageReloader, 'reload').mockImplementation(() => {
       // The test page must stay.
@@ -327,6 +394,11 @@ describe('Page error boundary', () => {
       screen.queryByRole('region', { name: labelSomethingWentWrong })
     ).not.toBeInTheDocument();
     expect(screen.getByRole('banner')).toBeVisible();
+
+    expect(screen.getByText(labelTechnicalDetails)).toBeVisible();
+    expect(
+      screen.getByText('ChunkLoadError: Loading chunk 6357 failed.')
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: labelReload }));
 

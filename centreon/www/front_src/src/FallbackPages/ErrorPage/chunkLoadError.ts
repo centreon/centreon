@@ -10,7 +10,10 @@ const chunkLoadErrorMessages = [
   /Loading CSS chunk [\w-]+ failed/i,
   /Failed to fetch dynamically imported module/i,
   /error loading dynamically imported module/i,
-  /Importing a module script failed/i
+  /Importing a module script failed/i,
+  // The entry file of a module, or the page served in its place.
+  /Remote loaded successfully but .+ could not be found/i,
+  /Loading script failed/i
 ];
 
 export const lastAutomaticReloadKey = 'centreon-last-automatic-reload';

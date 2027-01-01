@@ -3,21 +3,24 @@ import { Button } from '@centreon/ui/components';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import ErrorDetails from './ErrorDetails';
 import ErrorPage from './ErrorPage';
 import {
   labelANewVersionOfCentreonIsAvailable,
   labelReload,
   labelReloadToUseTheNewVersion
 } from './translatedLabels';
-import { pageReloader } from './utils';
+import { getErrorDetails, pageReloader } from './utils';
 
 interface Props {
+  error: Error;
   fullPage?: boolean;
 }
 
 // Shown when a chunk of the running build is missing and another automatic
-// reload could loop.
-const NewVersionAvailable = ({ fullPage }: Props): ReactElement => {
+// reload could loop. The details tell which file or module is missing, in case
+// it is broken.
+const NewVersionAvailable = ({ error, fullPage }: Props): ReactElement => {
   const { t } = useTranslation();
 
   return (
@@ -28,7 +31,9 @@ const NewVersionAvailable = ({ fullPage }: Props): ReactElement => {
       fullPage={fullPage}
       message={t(labelReloadToUseTheNewVersion)}
       title={t(labelANewVersionOfCentreonIsAvailable)}
-    />
+    >
+      <ErrorDetails details={getErrorDetails(error)} />
+    </ErrorPage>
   );
 };
 
