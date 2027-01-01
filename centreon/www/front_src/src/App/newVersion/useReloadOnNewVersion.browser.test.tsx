@@ -213,16 +213,19 @@ describe('New version of the platform', () => {
 
   it('waits for the end of a save', async () => {
     await detectNewVersion();
-    const save = Promise.withResolvers<void>();
+    let finishSave = (): void => undefined;
+    const save = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
     const saved = queryClient
       .getMutationCache()
-      .build(queryClient, { mutationFn: () => save.promise })
+      .build(queryClient, { mutationFn: () => save })
       .execute(undefined);
 
     await open('Services');
     expect(reload).not.toHaveBeenCalled();
 
-    save.resolve();
+    finishSave();
     await saved;
     await open('Hosts');
     expect(reload).toHaveBeenCalledTimes(1);
