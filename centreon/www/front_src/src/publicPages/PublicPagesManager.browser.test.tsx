@@ -58,7 +58,14 @@ describe('Public pages', () => {
       </Provider>
     );
 
-    expect(await screen.findByText(translatedPageCannotBeLoaded)).toBeVisible();
+    // The page loads three files in a row first.
+    expect(
+      await screen.findByText(
+        translatedPageCannotBeLoaded,
+        {},
+        { timeout: 5000 }
+      )
+    ).toBeVisible();
     expect(screen.getByText(translatedSomethingWentWrong)).toBeVisible();
   });
 });

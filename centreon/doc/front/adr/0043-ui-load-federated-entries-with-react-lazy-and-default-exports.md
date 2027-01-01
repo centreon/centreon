@@ -21,7 +21,7 @@ The host **loads every federated entry with `React.lazy`**. Therefore **every ex
 ## Consequences
 
 - A change to how the host loads entries is a breaking change for every module frontend, and follows the compatibility rule of the package.
-- A module entry that fails to load is an error boundary's fallback, not a blank page: the boundary of the pages (`FallbackPages/ErrorPage/PageErrorBoundary.tsx`) for a page, `federatedModules/Load/ErrorBoundary.tsx` for a component.
+- A module entry that fails to load is an error boundary's fallback, not a blank page: the boundary of the pages (`FallbackPages/ErrorPage/PageErrorBoundary.tsx`) for a page, `federatedModules/Load/ErrorBoundary.tsx` for a component or a public page.
 - The rule is enforced in review, on both repositories.
 
 ## When to Amend
