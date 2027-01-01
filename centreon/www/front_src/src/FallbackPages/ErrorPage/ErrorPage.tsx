@@ -42,7 +42,9 @@ const ErrorPage = ({
       >
         {title}
       </Typography>
-      <Typography variant="h5">{message}</Typography>
+      <Typography component="p" variant="h5">
+        {message}
+      </Typography>
       <div className="flex flex-wrap justify-center gap-4">{actions}</div>
       {children}
     </section>
