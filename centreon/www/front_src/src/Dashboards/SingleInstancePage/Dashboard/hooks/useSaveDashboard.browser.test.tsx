@@ -6,12 +6,14 @@ import {
   QueryClient,
   QueryClientProvider
 } from '@tanstack/react-query';
+import { getRequestCalls, interceptAPIRequest, Method } from '@test-setup/api';
 import { render } from '@test-setup/render';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createStore, Provider } from 'jotai';
 import type { ReactElement } from 'react';
 
+import { getDashboardEndpoint } from '../../../api/endpoints';
 import { dashboardAtom } from '../atoms';
 import { routerParams } from './useDashboardDetails';
 import useSaveDashboard from './useSaveDashboard';
@@ -38,14 +40,20 @@ const Page = (): ReactElement => {
   );
 };
 
-const getSaves = (): Array<string> =>
-  rs
-    .mocked(window.fetch)
-    .mock.calls.map(([, options]) => options?.body)
-    .filter((body) => body instanceof FormData)
-    .map((body) => JSON.stringify(Array.from(body.entries())));
+const updateDashboard = 'updateDashboard';
 
 describe('Save of a dashboard', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+    rs.spyOn(routerParams, 'useParams').mockReturnValue({ dashboardId: '1' });
+    interceptAPIRequest({
+      alias: updateDashboard,
+      method: Method.POST,
+      path: getDashboardEndpoint('1'),
+      statusCode: 204
+    });
+  });
+
   afterEach(() => {
     onlineManager.setOnline(true);
   });
@@ -54,10 +62,6 @@ describe('Save of a dashboard', () => {
     const queryClient = new QueryClient();
     const store = createStore();
     store.set(dashboardAtom, { layout: [panel] } as never);
-    rs.spyOn(routerParams, 'useParams').mockReturnValue({ dashboardId: '1' });
-    rs.spyOn(window, 'fetch').mockImplementation(
-      async () => new Response(null, { status: 204 })
-    );
     render(
       <QueryClientProvider client={queryClient}>
         <Provider store={store}>
@@ -75,20 +79,18 @@ describe('Save of a dashboard', () => {
     act(() => store.set(dashboardAtom, { layout: [] }));
     // The thumbnail is ready: the request waits for the network.
     await waitFor(() => expect(queryClient.isMutating()).toEqual(2));
-    expect(getSaves()).toHaveLength(0);
+    expect(getRequestCalls(updateDashboard)).toHaveLength(0);
 
     onlineManager.setOnline(true);
     await waitFor(() => expect(queryClient.isMutating()).toEqual(0));
 
-    expect(getSaves()).toEqual([expect.stringContaining(panel.name)]);
+    const saves = getRequestCalls(updateDashboard);
+    expect(saves).toHaveLength(1);
+    expect(saves[0].request.body).toContain(panel.name);
   });
 
   it('is in progress as soon as it is asked', () => {
     const queryClient = new QueryClient();
-    rs.spyOn(routerParams, 'useParams').mockReturnValue({ dashboardId: '1' });
-    rs.spyOn(window, 'fetch').mockImplementation(
-      async () => new Response(null, { status: 204 })
-    );
     render(
       <QueryClientProvider client={queryClient}>
         <Provider store={createStore()}>
