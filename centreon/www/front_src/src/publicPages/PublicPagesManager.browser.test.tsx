@@ -27,6 +27,10 @@ const brokenModule = {
 } as unknown as FederatedModule;
 
 describe('Public pages', () => {
+  beforeEach(() => {
+    expect.hasAssertions();
+  });
+
   it('tells in the language of the user that the page of a module cannot be loaded', async () => {
     await i18next.use(initReactI18next).init({
       lng: 'fr',
