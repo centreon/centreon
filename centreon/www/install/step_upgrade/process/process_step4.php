@@ -21,50 +21,19 @@
 
 session_start();
 require_once __DIR__ . '/../../../../bootstrap.php';
-require_once __DIR__ . '/../../../class/centreonDB.class.php';
 require_once __DIR__ . '/../../steps/functions.php';
 adoptUpgradeRunId();
 
-use Adaptation\Log\LoggerUpgrade;
-use Core\Platform\Application\Repository\ReadUpdateRepositoryInterface;
-use Core\Platform\Application\Repository\UpdateLockerRepositoryInterface;
-use Core\Platform\Application\Repository\WriteUpdateRepositoryInterface;
-
 $current = $_POST['current'];
 $next = $_POST['next'];
-$status = 0;
-
-$kernel = App\Kernel::createForWeb();
-
-$updateLockerRepository = $kernel->getContainer()->get(UpdateLockerRepositoryInterface::class);
-$updateWriteRepository = $kernel->getContainer()->get(WriteUpdateRepositoryInterface::class);
-
-$startedAt = microtime(true);
-LoggerUpgrade::create()->start($current, $next);
 
 try {
-    if (! $updateLockerRepository->lock()) {
-        throw new RuntimeException('Update already in progress.');
-    }
-
-    $updateWriteRepository->runUpdate($next);
-
-    $updateLockerRepository->unlock();
-
-    $durationMs = (int) ((microtime(true) - $startedAt) * 1000);
-    LoggerUpgrade::create()->success($current, $next, $durationMs);
+    $following = runPlatformUpdateTo((string) $next);
 } catch (Throwable $e) {
-    LoggerUpgrade::create()->failure($current, $next, $e->getMessage(), $e);
     exitUpgradeProcess(1, $current, $next, $e->getMessage());
 }
 
-$current = $next;
-
-$updateReadRepository = $kernel->getContainer()->get(ReadUpdateRepositoryInterface::class);
-$availableUpdates = $updateReadRepository->findOrderedAvailableUpdates($current);
-$next = empty($availableUpdates) ? '' : array_shift($availableUpdates);
-
-$_SESSION['CURRENT_VERSION'] = $current;
+$_SESSION['CURRENT_VERSION'] = $next;
 $okMsg = "<span style='color:#88b917;'>OK</span>";
 
-exitUpgradeProcess($status, $current, $next, $okMsg);
+exitUpgradeProcess(0, $next, $following, $okMsg);

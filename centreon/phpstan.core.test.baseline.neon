@@ -1999,24 +1999,6 @@ parameters:
 			path: tests/php/Core/Platform/Application/UseCase/FindFeatures/FindFeaturesTest.php
 
 		-
-			message: '#^Do not silence an error with the @ operator\: check the precondition, test the result and throw, or use an API that throws\.$#'
-			identifier: errorSuppression.forbidden
-			count: 3
-			path: tests/php/Core/Platform/Infrastructure/Repository/DbWriteUpdateRepositoryTest.php
-
-		-
-			message: '#^Call to protected method createMock\(\) of class PHPUnit\\Framework\\TestCase\.$#'
-			identifier: method.protected
-			count: 2
-			path: tests/php/Core/Platform/Infrastructure/Repository/FsReadUpdateRepositoryTest.php
-
-		-
-			message: '#^Call to protected method once\(\) of class PHPUnit\\Framework\\TestCase\.$#'
-			identifier: method.protected
-			count: 6
-			path: tests/php/Core/Platform/Infrastructure/Repository/FsReadUpdateRepositoryTest.php
-
-		-
 			message: '#^Call to protected method any\(\) of class PHPUnit\\Framework\\TestCase\.$#'
 			identifier: method.protected
 			count: 4

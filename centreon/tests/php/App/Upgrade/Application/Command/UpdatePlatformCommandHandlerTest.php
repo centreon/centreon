@@ -27,6 +27,7 @@ use App\Shared\Domain\Collection;
 use App\Upgrade\Application\Command\UpdatePlatformCommand;
 use App\Upgrade\Application\Command\UpdatePlatformCommandHandler;
 use App\Upgrade\Application\Service\MigrationApplier;
+use App\Upgrade\Application\Service\PlatformUpdateSteps;
 use App\Upgrade\Application\Service\TargetVersionRecorder;
 use App\Upgrade\Domain\Exception\ClosingStepsFailedException;
 use App\Upgrade\Domain\Exception\MigrationFailedException;
@@ -516,6 +517,7 @@ final class UpdatePlatformCommandHandlerTest extends TestCase
             $this->logger,
             new MigrationApplier($this->migrationRunner, $targetVersionRecorder, $this->moduleRepository, $this->logger, self::TARGET_VERSION),
             $targetVersionRecorder,
+            new PlatformUpdateSteps($updateRepository, $this->logger),
         );
     }
 }

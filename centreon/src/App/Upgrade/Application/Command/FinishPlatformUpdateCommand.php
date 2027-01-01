@@ -21,29 +21,10 @@
 
 declare(strict_types=1);
 
-namespace Core\Platform\Application\Repository;
+namespace App\Upgrade\Application\Command;
 
-use Centreon\Domain\Repository\RepositoryException;
+use App\Shared\Application\Command\NonTransactionalCommand;
 
-class UpdateLockerException extends RepositoryException
+final readonly class FinishPlatformUpdateCommand implements NonTransactionalCommand
 {
-    /**
-     * @param \Throwable $ex
-     *
-     * @return self
-     */
-    public static function errorWhileLockingUpdate(\Throwable $ex): self
-    {
-        return new self(_('Error while locking the update process'), 0, $ex);
-    }
-
-    /**
-     * @param \Throwable $ex
-     *
-     * @return self
-     */
-    public static function errorWhileUnlockingUpdate(\Throwable $ex): self
-    {
-        return new self(_('Error while unlocking the update process'), 0, $ex);
-    }
 }

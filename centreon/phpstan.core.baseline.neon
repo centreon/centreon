@@ -634,11 +634,6 @@ parameters:
 			path: src/Core/Notification/Infrastructure/Repository/NotificationResourceRepositoryProvider.php
 
 		-
-			message: '#^\[CENTREON\-RULE\]\: \(RepositoryInterfaceNameCustomRule\) At least one Interface name must start with ''Read'' or ''Write'' and end with ''RepositoryInterface''\.$#'
-			count: 1
-			path: src/Core/Platform/Infrastructure/Repository/SymfonyUpdateLockerRepository.php
-
-		-
 			message: '#^The repository method Core\\Proxy\\Application\\Repository\\ReadProxyRepositoryInterface\:\:getProxy\(\) may return null\: name it find\*, or make it throw a not\-found exception\.$#'
 			identifier: repository.fetchName
 			count: 1
