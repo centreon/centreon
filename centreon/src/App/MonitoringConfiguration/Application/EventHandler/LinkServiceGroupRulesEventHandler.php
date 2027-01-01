@@ -25,6 +25,7 @@ namespace App\MonitoringConfiguration\Application\EventHandler;
 
 use App\MonitoringConfiguration\Application\Service\ServiceGroupRulesLinker;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDuplicated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\Shared\Domain\Event\AsEventHandler;
 
@@ -39,7 +40,7 @@ final readonly class LinkServiceGroupRulesEventHandler
     ) {
     }
 
-    public function __invoke(ServiceGroupCreated|ServiceGroupUpdated $event): void
+    public function __invoke(ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupDuplicated $event): void
     {
         if ($event instanceof ServiceGroupCreated) {
             $this->linker->linkNewGroup($event->id, $event->resourceAccessRuleIds);
@@ -47,8 +48,14 @@ final readonly class LinkServiceGroupRulesEventHandler
             return;
         }
 
-        if ($event->resourceAccessRulesChanged) {
-            $this->linker->link($event->id, $event->resourceAccessRuleIds);
+        if ($event instanceof ServiceGroupDuplicated && count($event->resourceAccessRuleIds) === 0) {
+            return;
         }
+
+        if ($event instanceof ServiceGroupUpdated && ! $event->resourceAccessRulesChanged) {
+            return;
+        }
+
+        $this->linker->link($event->id, $event->resourceAccessRuleIds);
     }
 }

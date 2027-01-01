@@ -36,7 +36,9 @@ use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupId;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceGroupName;
 use App\MonitoringConfiguration\Domain\Aggregate\ServiceGroup\ServiceTemplatePair;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupCreated;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDeleted;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupDisabled;
+use App\MonitoringConfiguration\Domain\Event\ServiceGroupDuplicated;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupEnabled;
 use App\MonitoringConfiguration\Domain\Event\ServiceGroupUpdated;
 use App\Security\Domain\Aggregate\AccessGroupId;
@@ -78,6 +80,16 @@ final readonly class ServiceGroupActivityLogFactory
         return $this->log(ActionEnum::Disable, $event->id, $event->name, $event->actor, $event->firedAt, []);
     }
 
+    public function createForDeletion(ServiceGroupDeleted $event): ActivityLog
+    {
+        return $this->log(ActionEnum::Delete, $event->id, $event->name, $event->actor, $event->firedAt, []);
+    }
+
+    public function createForDuplication(ServiceGroupDuplicated $event): ActivityLog
+    {
+        return $this->log(ActionEnum::Add, $event->id, $event->name, $event->actor, $event->firedAt, $this->details($event));
+    }
+
     /**
      * @param array<string, string> $details
      */
@@ -103,7 +115,7 @@ final readonly class ServiceGroupActivityLogFactory
      *
      * @return array<string, string>
      */
-    private function details(ServiceGroupCreated|ServiceGroupUpdated $event): array
+    private function details(ServiceGroupCreated|ServiceGroupUpdated|ServiceGroupDuplicated $event): array
     {
         $details = [
             'sg_name' => $event->name->value,
