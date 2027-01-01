@@ -13,7 +13,7 @@ import {
 import { getErrorDetails, pageReloader } from './utils';
 
 interface Props {
-  error: unknown;
+  error: Error;
   fullPage?: boolean;
 }
 

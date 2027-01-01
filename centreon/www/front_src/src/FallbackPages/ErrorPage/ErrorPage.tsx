@@ -26,7 +26,7 @@ const ErrorPage = ({
   return (
     <section
       aria-labelledby={titleId}
-      className={`flex flex-col items-center justify-center gap-6 p-6 text-center ${fullPage ? 'h-screen' : 'h-full'}`}
+      className={`flex flex-col items-center justify-center-safe gap-6 overflow-auto p-6 text-center ${fullPage ? 'h-screen' : 'h-full'}`}
     >
       {fullPage && (
         <div className="h-11">

@@ -75,7 +75,7 @@ describe('isChunkLoadError', () => {
       { message: 'Loading chunk 12 failed.', name: 'Error' }
     ]
   ])('detects %s', (_, error) => {
-    expect(isChunkLoadError(error)).toBe(true);
+    expect(isChunkLoadError(error as Error)).toBe(true);
   });
 
   it.each([
@@ -86,7 +86,7 @@ describe('isChunkLoadError', () => {
     ['undefined', undefined],
     ['an object without message', { status: 404 }]
   ])('does not detect %s', (_, error) => {
-    expect(isChunkLoadError(error)).toBe(false);
+    expect(isChunkLoadError(error as Error)).toBe(false);
   });
 });
 

@@ -231,7 +231,7 @@ const ReactRouterContent = ({
 const ReactRouter = (): JSX.Element => {
   const federatedModules = useAtomValue(federatedModulesAtom);
   const { allowedPages } = useNavigation();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   const transitions = useTransition(pathname, pageTransitionConfig);
 
@@ -243,7 +243,7 @@ const ReactRouter = (): JSX.Element => {
 
   return transitions((style, item) => (
     <animated.div style={style}>
-      <PageErrorBoundary resetKey={item}>
+      <PageErrorBoundary resetKey={`${item}${search}`}>
         <ReactRouterContent
           allowedPages={allowedPages}
           externalPagesFetched={externalPagesFetched}
