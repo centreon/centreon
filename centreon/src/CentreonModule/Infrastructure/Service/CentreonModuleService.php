@@ -242,9 +242,11 @@ class CentreonModuleService
     }
 
     /**
+     * @param callable(callable(): void): void $run runs each installation, e.g. in a transaction
+     *
      * @throws Source\UnreadableWidgetConfigurationException before installing any widget when one cannot be read
      */
-    public function installInternalWidgets(): void
+    public function installInternalWidgets(callable $run): void
     {
         $widgets = $this->getList(null, false, null, [Source\WidgetSource::TYPE])[Source\WidgetSource::TYPE] ?? [];
         foreach ($widgets as $widget) {
@@ -256,7 +258,7 @@ class CentreonModuleService
 
         foreach ($widgets as $widget) {
             if ($widget->isInternal()) {
-                $this->install($widget->getId(), Source\WidgetSource::TYPE);
+                $run(fn () => $this->install($widget->getId(), Source\WidgetSource::TYPE));
             }
         }
     }

@@ -215,16 +215,40 @@ class CentreonModuleServiceTest extends TestCase
         $this->assertSame([], $this->service($source, WidgetSource::TYPE)->updateInternalWidgets());
     }
 
-    public function testInstallInternalWidgetsInstallsOnlyTheInternalOnes(): void
+    public function testInstallInternalWidgetsInstallsEachInternalOneThroughTheRunner(): void
     {
         $source = $this->createMock(WidgetSource::class);
         $source->expects($this->once())->method('getList')->with(null, false, null)->willReturn([
             $this->module('grid-map', updated: false, internal: true),
             $this->module('third-party', updated: false),
         ]);
-        $source->expects($this->once())->method('install')->with('grid-map');
+        $running = false;
+        $source->expects($this->once())->method('install')->with('grid-map')
+            ->willReturnCallback(function () use (&$running): null {
+                $this->assertTrue($running, 'Installed outside the runner');
 
-        $this->service($source, WidgetSource::TYPE)->installInternalWidgets();
+                return null;
+            });
+
+        $this->service($source, WidgetSource::TYPE)->installInternalWidgets(function (callable $install) use (&$running): void {
+            $running = true;
+            $install();
+            $running = false;
+        });
+    }
+
+    public function testInstallInternalWidgetsStopsAtTheFirstFailure(): void
+    {
+        $source = $this->createMock(WidgetSource::class);
+        $source->method('getList')->willReturn([
+            $this->module('grid-map', updated: false, internal: true),
+            $this->module('engine-status', updated: false, internal: true),
+        ]);
+        $source->expects($this->once())->method('install')->willThrowException(new \RuntimeException('install failed'));
+
+        $this->expectExceptionMessage('install failed');
+
+        $this->service($source, WidgetSource::TYPE)->installInternalWidgets(fn (callable $install) => $install());
     }
 
     public function testInstallInternalWidgetsRefusesAnUnreadableWidgetBeforeInstallingAny(): void
@@ -238,7 +262,7 @@ class CentreonModuleServiceTest extends TestCase
         $this->expectException(UnreadableWidgetConfigurationException::class);
         $this->expectExceptionMessage('unreadable www/widgets/grid-map/configs.xml: expected \'>\'');
 
-        $this->service($source, WidgetSource::TYPE)->installInternalWidgets();
+        $this->service($source, WidgetSource::TYPE)->installInternalWidgets(fn (callable $install) => $install());
     }
 
     private function service(ModuleSource|WidgetSource $source, string $type = ModuleSource::TYPE): CentreonModuleService
