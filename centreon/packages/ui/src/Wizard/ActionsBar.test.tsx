@@ -128,45 +128,45 @@ describe("ActionsBar", () => {
 		expect(submit).toHaveBeenCalled();
 	});
 
-  it('highlights the main action and keeps the previous one secondary', () => {
-    render(
-      <ActionsBar
-        actionsBarLabels={actionsBarLabels}
-        disableActionButtons={false}
-        goToNextStep={goToNextStep}
-        goToPreviousStep={goToPreviousStep}
-        isFirstStep={false}
-        isLastStep={false}
-        isSubmitting={false}
-        submit={submit}
-      />
-    );
+	it("highlights the main action and keeps the previous one secondary", () => {
+		render(
+			<ActionsBar
+				actionsBarLabels={actionsBarLabels}
+				disableActionButtons={false}
+				goToNextStep={goToNextStep}
+				goToPreviousStep={goToPreviousStep}
+				isFirstStep={false}
+				isLastStep={false}
+				isSubmitting={false}
+				submit={submit}
+			/>,
+		);
 
-    expect(screen.getByLabelText('Next')).toHaveAttribute(
-      'data-variant',
-      'primary'
-    );
-    expect(screen.getByLabelText('Previous')).toHaveAttribute(
-      'data-variant',
-      'secondary'
-    );
-  });
+		expect(screen.getByLabelText("Next")).toHaveAttribute(
+			"data-variant",
+			"primary",
+		);
+		expect(screen.getByLabelText("Previous")).toHaveAttribute(
+			"data-variant",
+			"secondary",
+		);
+	});
 
-  it('displays a loader while the wizard is being submitted', () => {
-    render(
-      <ActionsBar
-        actionsBarLabels={actionsBarLabels}
-        disableActionButtons
-        goToNextStep={goToNextStep}
-        goToPreviousStep={goToPreviousStep}
-        isFirstStep={false}
-        isLastStep
-        isSubmitting
-        submit={submit}
-      />
-    );
+	it("displays a loader while the wizard is being submitted", () => {
+		render(
+			<ActionsBar
+				actionsBarLabels={actionsBarLabels}
+				disableActionButtons
+				goToNextStep={goToNextStep}
+				goToPreviousStep={goToPreviousStep}
+				isFirstStep={false}
+				isLastStep
+				isSubmitting
+				submit={submit}
+			/>,
+		);
 
-    expect(screen.getByRole('progressbar')).toBeInTheDocument();
-    expect(screen.getByLabelText('Finish')).toBeDisabled();
-  });
+		expect(screen.getByRole("progressbar")).toBeInTheDocument();
+		expect(screen.getByLabelText("Finish")).toBeDisabled();
+	});
 });
