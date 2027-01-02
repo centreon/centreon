@@ -220,6 +220,7 @@ const UserMenu = ({ headerRef }: Props): JSX.Element => {
   const refreshTimeout = useRef<NodeJS.Timeout>();
   const userIconRef = useRef<HTMLDivElement | null>(null);
   const { sendRequest } = useRequest<UserData>({
+    httpCodesBypassErrorSnackbar: [401],
     request: getData
   });
 

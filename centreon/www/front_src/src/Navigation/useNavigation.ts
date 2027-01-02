@@ -54,6 +54,7 @@ const getAllowedPages = ({ page, newAccumulator }): Array<string> => {
 
 const useNavigation = (): UseNavigationState => {
   const { sendRequest } = useRequest<Navigation>({
+    httpCodesBypassErrorSnackbar: [401],
     request: getData
   });
   const [navigation, setNavigation] = useAtom(navigationAtom);
@@ -61,7 +62,9 @@ const useNavigation = (): UseNavigationState => {
   const getNavigation = (): void => {
     sendRequest({
       endpoint: navigationEndpoint
-    }).then(setNavigation);
+    })
+      .then(setNavigation)
+      .catch(() => undefined);
   };
 
   const reduceAllowedPages = useCallback(

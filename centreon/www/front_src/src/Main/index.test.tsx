@@ -16,7 +16,8 @@ import {
   aclEndpoint,
   externalTranslationEndpoint,
   internalTranslationEndpoint,
-  parametersEndpoint
+  parametersEndpoint,
+  userPermissionsEndpoint
 } from '../App/endpoint';
 import { labelYouAreDisconnected } from '../App/translatedLabels';
 import {
@@ -589,6 +590,38 @@ describe('Main', () => {
     });
     expect(window.location.pathname).toBe('/login');
     expect(store.get(areUserParametersLoadedAtom)).toBe(false);
+  });
+
+  it('tells the user only once that they are disconnected, without waiting for the logout', async () => {
+    mockGetRequestsByUrl(retrievedParameters, { parametersStatus: 401 });
+    const answer = mockedAxios.get.getMockImplementation() as (
+      url: string
+    ) => Promise<unknown>;
+    mockedAxios.get.mockImplementation((url: string) => {
+      if (url.includes(logoutEndpoint)) {
+        return new Promise(() => undefined);
+      }
+
+      const isRefused = [
+        aclEndpoint,
+        navigationEndpoint,
+        parametersEndpoint,
+        userPermissionsEndpoint
+      ].some((endpoint) => url.includes(endpoint));
+
+      return isRefused
+        ? Promise.reject({
+            response: { data: { message: 'Unauthorized' }, status: 401 }
+          })
+        : answer(url);
+    });
+
+    renderMain();
+
+    await screen.findByLabelText(labelConnect);
+    expect(await screen.findAllByText(labelYouAreDisconnected)).toHaveLength(1);
+    expect(screen.queryByText('Unauthorized')).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/login');
   });
 
   it('redirects the user to his default page when the current location is the login page and the user is connected', async () => {
