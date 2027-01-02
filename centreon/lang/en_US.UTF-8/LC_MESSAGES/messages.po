@@ -20835,3 +20835,211 @@ msgstr "{{total}} with a problem"
 #: unknown
 msgid "Linked host templates"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Allocated on the disk and not used: {{size}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Biggest tables"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Connections"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Connections in use"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Database server"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Days held"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Days without a partition"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Event logs"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Every table is split by day, and cleaned on time."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Expected size at full retention"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Fewer days are ready than there should be"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "History, day by day"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Host availability"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Indexes"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Memory for the data: {{size}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "New data per day"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "No partition is left for the new data"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Oldest day"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Open the retention settings"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Other monitoring tables"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Reads served from memory"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Ready for the next days"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Ready until"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Retention"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Running since {{date}}"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Service availability"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Show all the tables ({{total}})"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Show fewer tables"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Show the chart"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Show the days in a table"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Size"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Size of each day of {{table}}, from the oldest to the newest"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Size of the databases, and health of the tables that keep the history"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Storage"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Table"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The last refresh failed: these figures are not the latest."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The nightly cleaning does not follow the configuration. Look for an error in its log:"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The nightly partitioning does not run anymore: the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The nightly partitioning missed at least a day. When no day is left, the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The sizes and the numbers of rows are estimates of the database server."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "The status of the databases could not be loaded."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Their retention is not set, so they grow without limit. Set it in the parameters of the performance data."
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "These tables are never cleaned"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "These tables are not split by day"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "These tables still hold days older than their retention"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "They are cleaned row by row: it is slow, and it gives no space back to the disk. Split each of them, with its name, when the platform is quiet:"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "To check"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Today, in progress"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Unlimited"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Unused"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Up to {{highest}} at once since it started"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "{{total}} tables"
+msgstr ""

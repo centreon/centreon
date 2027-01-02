@@ -9,7 +9,7 @@ export const PAGES = {
     resourceAccessRules: '/centreon/administration/resource-access/rules',
     accountParametersLegacy: '/centreon/main.php?p=50104&o=c',
     centreonUiParametersLegacy: '/centreon/main.php?p=50110&o=general',
-    databasesPlatformStatusLegacy: '/centreon/main.php?p=50503',
+    databasesPlatformStatus: '/centreon/administration/platform-status/databases',
     authenticationTokens: '/centreon/administration/authentication-token',
     contactsUsersLegacy: '/centreon/main.php?p=60301',
     contactGroupsLegacy: '/centreon/main.php?p=60302',

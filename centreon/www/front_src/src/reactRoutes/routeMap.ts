@@ -11,6 +11,7 @@ const routeMap = {
   commands: '/configuration/commands',
   dashboard: '/home/dashboards/library/:dashboardId',
   dashboards: '/home/dashboards/library',
+  databases: '/administration/platform-status/databases',
   engineStatistics: '/administration/platform-status/engine-statistics',
   extensionsManagerPage: '/administration/extensions/manager',
   hostGroups: '/configuration/hosts/groups',

@@ -174,6 +174,9 @@ tags:
   -
     name: PollerPerformance
     description: "Resource 'PollerPerformance' operations."
+  -
+    name: Databases
+    description: "Resource 'Databases' operations."
 security:
   -
     Token: []
@@ -7880,6 +7883,50 @@ paths:
           links: {}
       summary: 'Get the activity of the pollers, and the map of their brokers'
       description: 'The map tells where the monitoring data goes, from the configuration of the brokers, and the state of each link, from their statistics.'
+      parameters: []
+  /api/administration/databases:
+    get:
+      operationId: api_administrationdatabases_get
+      tags:
+        - Databases
+      responses:
+        '200':
+          description: 'Databases resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Databases.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Databases'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get the status of the databases'
+      description: 'The sizes are in bytes. The sizes and the numbers of rows are the estimates of the database server.'
       parameters: []
 components:
   securitySchemes:
@@ -18832,3 +18879,263 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/MapLinkOutput.jsonld'
+    DatabaseOutput:
+      type: object
+      properties:
+        role:
+          description: '`monitoring`: what the pollers send'
+          type: string
+          enum:
+            - configuration
+            - monitoring
+        name:
+          type: string
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseTableOutput'
+    DatabaseOutput.jsonld:
+      type: object
+      properties:
+        role:
+          description: '`monitoring`: what the pollers send'
+          type: string
+          enum:
+            - configuration
+            - monitoring
+        name:
+          type: string
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseTableOutput.jsonld'
+    DatabaseServerOutput:
+      type: object
+      properties:
+        roles:
+          description: 'The databases it holds'
+          type: array
+          items:
+            type: string
+            enum:
+              - configuration
+              - monitoring
+        engine:
+          type: string
+        version:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        connection_count:
+          type: integer
+        highest_connection_count:
+          description: 'The most there were at once since it started'
+          type: integer
+        max_connection_count:
+          type: integer
+        memory_size:
+          description: 'The memory it keeps the data in'
+          type: integer
+        memory_hit_rate:
+          description: 'The share of the reads served from this memory, from 0 to 1: null before any read'
+          type:
+            - number
+            - 'null'
+    DatabaseServerOutput.jsonld:
+      type: object
+      properties:
+        roles:
+          description: 'The databases it holds'
+          type: array
+          items:
+            type: string
+            enum:
+              - configuration
+              - monitoring
+        engine:
+          type: string
+        version:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        connection_count:
+          type: integer
+        highest_connection_count:
+          description: 'The most there were at once since it started'
+          type: integer
+        max_connection_count:
+          type: integer
+        memory_size:
+          description: 'The memory it keeps the data in'
+          type: integer
+        memory_hit_rate:
+          description: 'The share of the reads served from this memory, from 0 to 1: null before any read'
+          type:
+            - number
+            - 'null'
+    DatabaseTableOutput:
+      type: object
+      properties:
+        name:
+          type: string
+        row_count:
+          type: integer
+        data_size:
+          type: integer
+        index_size:
+          type: integer
+        free_size:
+          description: 'Allocated on the disk, and not used'
+          type: integer
+    DatabaseTableOutput.jsonld:
+      type: object
+      properties:
+        name:
+          type: string
+        row_count:
+          type: integer
+        data_size:
+          type: integer
+        index_size:
+          type: integer
+        free_size:
+          description: 'Allocated on the disk, and not used'
+          type: integer
+    Databases:
+      type: object
+      properties:
+        servers:
+          description: 'One when it holds both databases'
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseServerOutput'
+        databases:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseOutput'
+        partitioned_tables:
+          description: 'The tables that are to be split by day, whether they are or not'
+          type: array
+          items:
+            $ref: '#/components/schemas/PartitionedTableOutput'
+    Databases.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            servers:
+              description: 'One when it holds both databases'
+              type: array
+              items:
+                $ref: '#/components/schemas/DatabaseServerOutput.jsonld'
+            databases:
+              type: array
+              items:
+                $ref: '#/components/schemas/DatabaseOutput.jsonld'
+            partitioned_tables:
+              description: 'The tables that are to be split by day, whether they are or not'
+              type: array
+              items:
+                $ref: '#/components/schemas/PartitionedTableOutput.jsonld'
+    PartitionedTableOutput:
+      type: object
+      properties:
+        name:
+          type: string
+        state:
+          description: '`late`: the daily task missed at least a day. `stopped`: no partition is left for today'
+          type: string
+          enum:
+            - up_to_date
+            - late
+            - stopped
+            - not_partitioned
+        is_cleaning_late:
+          description: 'Whether it still holds days that are older than its retention'
+          type: boolean
+        retention_in_days:
+          description: 'null when its data is never dropped'
+          type:
+            - integer
+            - 'null'
+        prepared_until:
+          description: 'When the last day that has a partition ends'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        partitions:
+          description: 'From the oldest to the newest'
+          type: array
+          items:
+            $ref: '#/components/schemas/TablePartitionOutput'
+    PartitionedTableOutput.jsonld:
+      type: object
+      properties:
+        name:
+          type: string
+        state:
+          description: '`late`: the daily task missed at least a day. `stopped`: no partition is left for today'
+          type: string
+          enum:
+            - up_to_date
+            - late
+            - stopped
+            - not_partitioned
+        is_cleaning_late:
+          description: 'Whether it still holds days that are older than its retention'
+          type: boolean
+        retention_in_days:
+          description: 'null when its data is never dropped'
+          type:
+            - integer
+            - 'null'
+        prepared_until:
+          description: 'When the last day that has a partition ends'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        partitions:
+          description: 'From the oldest to the newest'
+          type: array
+          items:
+            $ref: '#/components/schemas/TablePartitionOutput.jsonld'
+    TablePartitionOutput:
+      type: object
+      properties:
+        name:
+          type: string
+        ends_at:
+          description: 'The end of the day it holds: null for the last one, which takes what no day does'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        row_count:
+          type: integer
+        data_size:
+          type: integer
+        index_size:
+          type: integer
+    TablePartitionOutput.jsonld:
+      type: object
+      properties:
+        name:
+          type: string
+        ends_at:
+          description: 'The end of the day it holds: null for the last one, which takes what no day does'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        row_count:
+          type: integer
+        data_size:
+          type: integer
+        index_size:
+          type: integer

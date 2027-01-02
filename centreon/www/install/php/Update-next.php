@@ -533,6 +533,7 @@ try {
     $cleanHostSnmpVersions();
     $switchPageToReact(50501, '/administration/platform-status/broker-statistics', 'Administration > Platform Status > Broker Statistics');
     $switchPageToReact(50502, '/administration/platform-status/engine-statistics', 'Administration > Platform Status > Engine Statistics');
+    $switchPageToReact(50503, '/administration/platform-status/databases', 'Administration > Platform Status > Databases');
     $addPollerPerformanceMenu();
     $grantPollerPerformance();
     $hideMenu(50501, 'Administration > Platform Status > Broker Statistics');

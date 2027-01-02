@@ -13,8 +13,8 @@ beforeEach(() => {
   }).as('getNavigationList');
   cy.intercept({
     method: 'GET',
-    url: INTERCEPTORS.pages.time_zone
-  }).as('getTimeZone');
+    url: '/centreon/api/administration/databases'
+  }).as('getDatabases');
 });
 
 after(() => {
@@ -29,20 +29,21 @@ Given('a user is logged in a Centreon server', () => {
 });
 
 When('the user visits the database informations page', () => {
-  cy.visit(PAGES.configuration.databasesPlatformStatusLegacy);
-  cy.wait('@getTimeZone');
+  cy.visit(PAGES.configuration.databasesPlatformStatus);
+  cy.wait('@getDatabases').its('response.statusCode').should('eq', 200);
 });
 
 Then('partitioning tables are displayed', () => {
-  // Wait until the 'Partitioning Properties' area is visible in the DOM page
-  cy.waitForElementInIframe(
-    '#main-content',
-    'td:contains("Partitioning Properties")'
+  // no alert: a new platform splits its tables by day
+  cy.contains('Every table is split by day, and cleaned on time.').should(
+    'be.visible'
   );
-  //Check that 'Partitioning tables' are visible
   ['data_bin', 'logs', 'log_archive_host', 'log_archive_service'].forEach(
     (table) => {
-      cy.getIframeBody().contains('a', table).should('be.visible');
+      cy.contains('button[aria-pressed]', table).click();
+      cy.findByRole('img', {
+        name: `Size of each day of ${table}, from the oldest to the newest`
+      }).should('be.visible');
     }
   );
 });
@@ -50,12 +51,8 @@ Then('partitioning tables are displayed', () => {
 Then(
   'more general information on the state of health of the databases is also present',
   () => {
-    cy.getIframeBody().find('#database_informations').should('exist');
-    // Check that a table named 'Database Engine' is displayed
-    cy.getIframeBody().contains('Database Engine').should('be.visible');
-    // Check that a table named 'Database Engine' is displayed
-    cy.getIframeBody()
-      .contains('Centreon Databases Statistics')
-      .should('be.visible');
+    cy.findByRole('region', { name: 'Database server' }).should('be.visible');
+    cy.findByRole('region', { name: 'Storage' }).should('be.visible');
+    cy.findByRole('region', { name: 'Biggest tables' }).should('be.visible');
   }
 );
