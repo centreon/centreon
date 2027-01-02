@@ -107,7 +107,6 @@ export const useListMetrics = ({
 
   const metrics: Array<Metric> = pipe(
     project(['metrics', 'id', 'name']),
-    uniqBy(({ name }) => name),
     map((item) =>
       map(
         (metric) => ({
@@ -118,7 +117,9 @@ export const useListMetrics = ({
         item?.metrics
       )
     ),
-    flatten
+    flatten,
+    // The same service can have other metrics on another host.
+    uniqBy(({ name, serviceName }) => `${serviceName}_${name}`)
   )(servicesMetrics?.result || []);
 
   return {

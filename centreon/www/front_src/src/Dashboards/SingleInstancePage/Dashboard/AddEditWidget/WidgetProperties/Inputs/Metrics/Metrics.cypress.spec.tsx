@@ -62,6 +62,7 @@ const notFullfilledResources: Array<WidgetDataResource> = [
 ];
 
 interface Props {
+  hasSharedService?: boolean;
   hasTooManyMetrics?: boolean;
   metrics?;
   resources?;
@@ -74,6 +75,7 @@ const initializeComponent = ({
   metrics = emptyMetrics,
   resources = defaultResources,
   singleResourcePerMetric = false,
+  hasSharedService = false,
   hasTooManyMetrics = false
 }: Props): void => {
   store.set(hasEditPermissionAtom, true);
@@ -81,6 +83,7 @@ const initializeComponent = ({
 
   const fixtureName = cond([
     [() => singleResourcePerMetric, always('serviceMetric')],
+    [() => hasSharedService, always('sharedServiceMetrics')],
     [() => hasTooManyMetrics, always('tooManyServiceMetrics')],
     [T, always('serviceMetrics')]
   ])();
@@ -266,6 +269,20 @@ describe('Metrics', () => {
 
       cy.makeSnapshot();
     });
+  });
+
+  it('displays the metrics of every host when the hosts of a shared service have different ones', () => {
+    store.set(widgetPropertiesAtom, {
+      ...widgetDataProperties,
+      singleMetricSelection: true,
+      singleResourceSelection: false
+    });
+    initializeComponent({ hasSharedService: true });
+
+    cy.findByTestId(labelSelectMetric).click();
+
+    cy.contains('/#used (B)').should('be.visible');
+    cy.contains('/data#used (B)').should('be.visible');
   });
 
   describe('Multiple metrics selection with several resources', () => {

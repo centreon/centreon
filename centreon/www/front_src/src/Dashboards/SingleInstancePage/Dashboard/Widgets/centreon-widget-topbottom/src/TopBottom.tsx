@@ -98,7 +98,7 @@ const TopBottom = ({
         {(metricsTop?.resources || []).map((metricTop, index) => (
           <Label
             index={index}
-            key={`label_${metricTop.name}_${metricTop.id}`}
+            key={`label_${metricTop.parentName}_${metricTop.name}_${metricTop.id}`}
             metricTop={metricTop}
             ref={labelRef}
           />
@@ -110,7 +110,7 @@ const TopBottom = ({
           <MetricTop
             displayAsRaw={equals('raw', valueFormat)}
             isFromPreview={isFromPreview}
-            key={`${metricTop.name}_${metricTop.id}`}
+            key={`${metricTop.parentName}_${metricTop.name}_${metricTop.id}`}
             metricTop={metricTop}
             showLabels={topBottomSettings.showLabels}
             thresholds={threshold}

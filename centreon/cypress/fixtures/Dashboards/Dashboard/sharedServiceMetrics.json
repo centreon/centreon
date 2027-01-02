@@ -1,0 +1,52 @@
+{
+  "result": [
+    {
+      "id": 1,
+      "name": "Disks",
+      "parent_name": "web-01",
+      "uuid": "h1-s1",
+      "metrics": [
+        {
+          "id": 1,
+          "name": "/#used",
+          "unit": "B",
+          "warning_high_threshold": null,
+          "critical_high_threshold": null,
+          "warning_low_threshold": null,
+          "critical_low_threshold": null
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "Disks",
+      "parent_name": "web-02",
+      "uuid": "h2-s1",
+      "metrics": [
+        {
+          "id": 2,
+          "name": "/#used",
+          "unit": "B",
+          "warning_high_threshold": null,
+          "critical_high_threshold": null,
+          "warning_low_threshold": null,
+          "critical_low_threshold": null
+        },
+        {
+          "id": 3,
+          "name": "/data#used",
+          "unit": "B",
+          "warning_high_threshold": null,
+          "critical_high_threshold": null,
+          "warning_low_threshold": null,
+          "critical_low_threshold": null
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "total": 2,
+    "page": 1,
+    "limit": 10
+  }
+}

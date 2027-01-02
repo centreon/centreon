@@ -673,8 +673,10 @@ class DbReadDashboardPerformanceMetricRepository extends AbstractRepositoryDRB i
         if (($records = $statement->fetchAll(\PDO::FETCH_ASSOC)) !== false) {
             $metricsInformation = [];
             foreach ($records as $record) {
-                if (! array_key_exists($record['service_id'], $metricsInformation)) {
-                    $metricsInformation[$record['service_id']] = [
+                // A service can be linked to several hosts, each with its own metrics.
+                $resourceKey = $record['parent_id'] . '_' . $record['service_id'];
+                if (! array_key_exists($resourceKey, $metricsInformation)) {
+                    $metricsInformation[$resourceKey] = [
                         'service_id' => $record['service_id'],
                         'name' => $record['name'],
                         'parent_name' => $record['parent_name'],
@@ -682,7 +684,7 @@ class DbReadDashboardPerformanceMetricRepository extends AbstractRepositoryDRB i
                         'metrics' => [],
                     ];
                 }
-                $metricsInformation[$record['service_id']]['metrics'][] = new PerformanceMetric(
+                $metricsInformation[$resourceKey]['metrics'][] = new PerformanceMetric(
                     $record['metric_id'],
                     $record['metric_name'],
                     $record['unit_name'],
