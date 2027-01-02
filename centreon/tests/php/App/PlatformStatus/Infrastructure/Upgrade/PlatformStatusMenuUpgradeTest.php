@@ -84,6 +84,23 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
         self::assertNull($this->freshInstallRow(self::PARENT_PAGE)['topology_url']);
     }
 
+    public function testTheUpgradeServesDatabasesWithItsReactPageAndKeepsItInTheMenu(): void
+    {
+        $url = '/administration/platform-status/databases';
+        $this->connection->update('topology', ['topology_url' => self::LEGACY_URL, 'topology_url_opt' => '&o=x', 'is_react' => '0'], ['topology_page' => 50503]);
+        $before = $this->menu(50503);
+
+        for ($run = 0; $run < 2; $run++) {
+            $this->declaredClosure('switchPageToReact')(50503, $url, self::PARENT_LABEL . ' > Databases');
+
+            self::assertSame([...$before, 'topology_url' => $url, 'topology_url_opt' => null, 'is_react' => '1'], $this->menu(50503));
+        }
+
+        $installed = $this->freshInstallRow(50503);
+        self::assertSame(['Databases', $url, '1', '1'], [$installed['topology_name'], $installed['topology_url'], $installed['is_react'], $installed['topology_show']]);
+        self::assertStringContainsString("databases: '{$url}'", (string) file_get_contents(self::ROUTE_MAP));
+    }
+
     public function testTheUpgradeAddsThePollerPerformanceMenuOnce(): void
     {
         $this->connection->delete('topology', ['topology_page' => 50504]);
@@ -210,6 +227,7 @@ final class PlatformStatusMenuUpgradeTest extends KernelTestCase
             '$addPollerPerformanceMenu();',
             '$grantPollerPerformance();',
             "\$clearMenuUrl(505, '" . self::PARENT_LABEL . "');",
+            "\$switchPageToReact(50503, '/administration/platform-status/databases', '" . self::PARENT_LABEL . " > Databases');",
         ];
         foreach (self::providePages() as [$page, $name, $url]) {
             $calls[] = "\$switchPageToReact({$page}, '{$url}', '" . self::PARENT_LABEL . " > {$name}');";

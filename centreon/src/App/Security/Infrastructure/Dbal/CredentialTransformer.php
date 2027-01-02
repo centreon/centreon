@@ -42,6 +42,7 @@ use App\MonitoringConfiguration\Domain\Security\ServiceGroupPermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\ServicePermissionEnum;
 use App\MonitoringConfiguration\Domain\Security\TimePeriodPermissionEnum;
 use App\PlatformStatus\Domain\Security\BrokerStatisticsPermissionEnum;
+use App\PlatformStatus\Domain\Security\DatabasesPermissionEnum;
 use App\PlatformStatus\Domain\Security\EngineStatisticsPermissionEnum;
 use App\PlatformStatus\Domain\Security\PollerPerformancePermissionEnum;
 use App\Security\Domain\Aggregate\Credential;
@@ -113,6 +114,8 @@ final readonly class CredentialTransformer implements TransformerInterface
         // the page shows the statistics of the brokers and of the engine too
         'ROLE_ADMINISTRATION_PLATFORM_STATUS_POLLER_PERFORMANCE_R' => self::POLLER_PERFORMANCE_PERMISSIONS,
         'ROLE_ADMINISTRATION_PLATFORM_STATUS_POLLER_PERFORMANCE_RW' => self::POLLER_PERFORMANCE_PERMISSIONS,
+        'ROLE_ADMINISTRATION_PLATFORM_STATUS_DATABASES_R' => DatabasesPermissionEnum::CanRead->value,
+        'ROLE_ADMINISTRATION_PLATFORM_STATUS_DATABASES_RW' => DatabasesPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_R' => ActivityLogPermissionEnum::CanRead->value,
         'ROLE_ADMINISTRATION_LOGS_RW' => ActivityLogPermissionEnum::CanRead->value,
     ];
