@@ -25564,3 +25564,267 @@ msgstr "Le rechargement n'a pas pu être demandé"
 #: unknown
 msgid "Pages also open, which this platform does not show: {{number}}"
 msgstr "Pages également ouvertes, que cette plateforme n'affiche pas : {{number}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Access overview"
+msgstr "Vue d’ensemble des accès"
+
+#: centreon/www/install/front_translate.php
+msgid "Who can see what on the platform, and do what"
+msgstr "Qui peut voir quoi sur la plateforme, et y faire quoi"
+
+#: centreon/www/install/front_translate.php
+msgid "The access overview could not be loaded"
+msgstr "La vue d’ensemble des accès n’a pas pu être chargée"
+
+#: centreon/www/install/front_translate.php
+msgid "This page is reserved for administrators"
+msgstr "Cette page est réservée aux administrateurs"
+
+#: centreon/www/install/front_translate.php
+msgid "Apply now"
+msgstr "Appliquer maintenant"
+
+#: centreon/www/install/front_translate.php
+msgid "Rules applied less than a minute ago"
+msgstr "Règles appliquées il y a moins d’une minute"
+
+#: centreon/www/install/front_translate.php
+msgid "Rules applied {{count}} min ago"
+msgstr "Règles appliquées il y a {{count}} min"
+
+#: centreon/www/install/front_translate.php
+msgid "Active accounts: {{count}}"
+msgstr "Comptes actifs : {{count}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Limited by rules"
+msgstr "Limités par des règles"
+
+#: centreon/www/install/front_translate.php
+msgid "They see what their rules give"
+msgstr "Ils voient ce que leurs règles donnent"
+
+#: centreon/www/install/front_translate.php
+msgid "Administrators"
+msgstr "Administrateurs"
+
+#: centreon/www/install/front_translate.php
+msgid "No rule limits them"
+msgstr "Aucune règle ne les limite"
+
+#: centreon/www/install/front_translate.php
+msgid "Without any rule"
+msgstr "Sans aucune règle"
+
+#: centreon/www/install/front_translate.php
+msgid "They see nothing"
+msgstr "Ils ne voient rien"
+
+#: centreon/www/install/front_translate.php
+msgid "Sensitive rights"
+msgstr "Droits sensibles"
+
+#: centreon/www/install/front_translate.php
+msgid "Change the configuration"
+msgstr "Modifier la configuration"
+
+#: centreon/www/install/front_translate.php
+msgid "Deploy it to the pollers"
+msgstr "La déployer sur les collecteurs"
+
+#: centreon/www/install/front_translate.php
+msgid "Change the access rules"
+msgstr "Modifier les règles d’accès"
+
+#: centreon/www/install/front_translate.php
+msgid "Administrators only"
+msgstr "Administrateurs uniquement"
+
+#: centreon/www/install/front_translate.php
+msgid "Administrators: {{administrators}}, others: {{others}} (rules: {{rules}})"
+msgstr "Administrateurs : {{administrators}}, autres : {{others}} (règles : {{rules}})"
+
+#: centreon/www/install/front_translate.php
+msgid "To check"
+msgstr "À vérifier"
+
+#: centreon/www/install/front_translate.php
+msgid "Nothing to check: every rule is used, and every user has one."
+msgstr "Rien à vérifier : chaque règle sert, et chaque utilisateur en a une."
+
+#: centreon/www/install/front_translate.php
+msgid "The rules are no longer applied"
+msgstr "Les règles ne sont plus appliquées"
+
+#: centreon/www/install/front_translate.php
+msgid "Last time: {{date}}. Newer rules and hosts are not taken into account: check the centAcl scheduled task."
+msgstr "Dernière fois : {{date}}. Les règles et les hôtes plus récents ne sont pas pris en compte : vérifiez la tâche planifiée centAcl."
+
+#: centreon/www/install/front_translate.php
+msgid "The rules were never applied: check the centAcl scheduled task."
+msgstr "Les règles n’ont jamais été appliquées : vérifiez la tâche planifiée centAcl."
+
+#: centreon/www/install/front_translate.php
+msgid "Users without any rule: {{count}}"
+msgstr "Utilisateurs sans aucune règle : {{count}}"
+
+#: centreon/www/install/front_translate.php
+msgid "and {{count}} more"
+msgstr "et {{count}} de plus"
+
+#: centreon/www/install/front_translate.php
+msgid "“{{name}}” limits nobody"
+msgstr "« {{name}} » ne limite personne"
+
+#: centreon/www/install/front_translate.php
+msgid "It has no user, or administrators only"
+msgstr "Elle n’a aucun utilisateur, ou seulement des administrateurs"
+
+#: centreon/www/install/front_translate.php
+msgid "“{{name}}” opens no page"
+msgstr "« {{name}} » n’ouvre aucune page"
+
+#: centreon/www/install/front_translate.php
+msgid "Its users need another rule to open one"
+msgstr "Ses utilisateurs ont besoin d’une autre règle pour en ouvrir une"
+
+#: centreon/www/install/front_translate.php
+msgid "“{{name}}” shows no host"
+msgstr "« {{name}} » ne montre aucun hôte"
+
+#: centreon/www/install/front_translate.php
+msgid "Its users need another rule to see one"
+msgstr "Ses utilisateurs ont besoin d’une autre règle pour en voir un"
+
+#: centreon/www/install/front_translate.php
+msgid "Open the rule {{name}}"
+msgstr "Ouvrir la règle {{name}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Show all ({{count}})"
+msgstr "Tout afficher ({{count}})"
+
+#: centreon/www/install/front_translate.php
+msgid "Show fewer"
+msgstr "Afficher moins"
+
+#: centreon/www/install/front_translate.php
+msgid "What each rule gives"
+msgstr "Ce que donne chaque règle"
+
+#: centreon/www/install/front_translate.php
+msgid "Search a rule"
+msgstr "Rechercher une règle"
+
+#: centreon/www/install/front_translate.php
+msgid "No access rule"
+msgstr "Aucune règle d’accès"
+
+#: centreon/www/install/front_translate.php
+msgid "No rule found"
+msgstr "Aucune règle trouvée"
+
+#: centreon/www/install/front_translate.php
+msgid "Rule"
+msgstr "Règle"
+
+#: centreon/www/install/front_translate.php
+msgid "Hosts seen"
+msgstr "Hôtes visibles"
+
+#: centreon/www/install/front_translate.php
+msgid "{{count}} of {{total}}"
+msgstr "{{count}} sur {{total}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Limits nobody"
+msgstr "Ne limite personne"
+
+#: centreon/www/install/front_translate.php
+msgid "Opens no page"
+msgstr "N’ouvre aucune page"
+
+#: centreon/www/install/front_translate.php
+msgid "Shows no host"
+msgstr "Ne montre aucun hôte"
+
+#: centreon/www/install/front_translate.php
+msgid "Read and write"
+msgstr "Lecture et écriture"
+
+#: centreon/www/install/front_translate.php
+msgid "Read only"
+msgstr "Lecture seule"
+
+#: centreon/www/install/front_translate.php
+msgid "{{section}}: {{level}}, {{count}} pages out of {{total}}"
+msgstr "{{section}} : {{level}}, {{count}} pages sur {{total}}"
+
+#: centreon/www/install/front_translate.php
+msgid "{{section}}: no access"
+msgstr "{{section}} : aucun accès"
+
+#: centreon/www/install/front_translate.php
+msgid "What can this person see?"
+msgstr "Que voit cette personne ?"
+
+#: centreon/www/install/front_translate.php
+msgid "Select a user"
+msgstr "Sélectionner un utilisateur"
+
+#: centreon/www/install/front_translate.php
+msgid "Choose someone to add up all their rules."
+msgstr "Choisissez quelqu’un pour additionner toutes ses règles."
+
+#: centreon/www/install/front_translate.php
+msgid "The access of this user could not be loaded"
+msgstr "Les accès de cet utilisateur n’ont pas pu être chargés"
+
+#: centreon/www/install/front_translate.php
+msgid "Opens {{open}} of {{total}} sections and sees {{hosts}} of {{allHosts}} hosts"
+msgstr "Ouvre {{open}} sections sur {{total}} et voit {{hosts}} hôtes sur {{allHosts}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Administrator: everything is open, whatever the rules say"
+msgstr "Administrateur : tout est ouvert, quoi que disent les règles"
+
+#: centreon/www/install/front_translate.php
+msgid "Sees nothing"
+msgstr "Ne voit rien"
+
+#: centreon/www/install/front_translate.php
+msgid "No rule applies. Add this user, or one of their groups, to a rule."
+msgstr "Aucune règle ne s’applique. Ajoutez cet utilisateur, ou un de ses groupes, à une règle."
+
+#: centreon/www/install/front_translate.php
+msgid "The rules open no page. Add a menu access to one of them."
+msgstr "Les règles n’ouvrent aucune page. Ajoutez un accès aux menus à l’une d’elles."
+
+#: centreon/www/install/front_translate.php
+msgid "The rules show no host. Add a resource access to one of them."
+msgstr "Les règles ne montrent aucun hôte. Ajoutez un accès aux ressources à l’une d’elles."
+
+#: centreon/www/install/front_translate.php
+msgid "Pages"
+msgstr "Pages"
+
+#: centreon/www/install/front_translate.php
+msgid "Allowed actions: {{count}}"
+msgstr "Actions autorisées : {{count}}"
+
+#: centreon/www/install/front_translate.php
+msgid "Where it comes from"
+msgstr "D’où cela vient"
+
+#: centreon/www/install/front_translate.php
+msgid "directly"
+msgstr "directement"
+
+#: centreon/www/install/front_translate.php
+msgid "through the group “{{name}}”"
+msgstr "par le groupe « {{name}} »"
+
+#: centreon/www/install/front_translate.php
+msgid "through the template “{{name}}”"
+msgstr "par le modèle « {{name}} »"

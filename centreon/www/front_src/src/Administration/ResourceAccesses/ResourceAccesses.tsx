@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import ConfigurationBase from '../../Configuration/ConfigurationBase';
 import { type Actions, ResourceType } from '../../Configuration/models';
+import { useAccessNavbar } from '../AccessOverview/useAccessNavbar';
 import {
   filtersAtom,
   isWelcomePageDisplayedAtom,
@@ -32,6 +33,7 @@ import {
 
 const ResourceAccesses = (): ReactElement => {
   const { t } = useTranslation();
+  const navbar = useAccessNavbar();
 
   const user = useAtomValue(userAtom);
   const userPermissions = useAtomValue(userPermissionsAtom);
@@ -82,6 +84,7 @@ const ResourceAccesses = (): ReactElement => {
           title: t(labelWelcomeToResourceAccess)
         }
       }}
+      navbar={navbar}
       resourceType={ResourceType.ResourceAccess}
       selectedColumnIdsAtom={selectedColumnIdsAtom}
     />

@@ -94,6 +94,10 @@ const reactRoutes = [
   {
     comp: lazy(() => import('../Administration/AccessRulesReload')),
     path: routeMap.accessRulesReload
+  },
+  {
+    comp: lazy(() => import('../Administration/AccessOverview')),
+    path: routeMap.accessOverview
   }
 ];
 

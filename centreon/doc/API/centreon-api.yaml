@@ -9196,6 +9196,104 @@ paths:
             schema:
               $ref: '#/components/schemas/ResourceAccess.PatchResourceAccessInput.jsonMergePatch'
         required: true
+  /api/administration/access_overview:
+    get:
+      operationId: api_administrationaccess_overview_get
+      tags:
+        - AccessOverview
+      responses:
+        '200':
+          description: 'AccessOverview resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/AccessOverview.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessOverview'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get what the access rules give, and to whom'
+      description: 'The users are the enabled accounts that can sign in or call the API.'
+      parameters: []
+  '/api/administration/access_overview/users/{id}':
+    get:
+      operationId: api_administrationaccess_overviewusers_id_get
+      tags:
+        - UserAccess
+      responses:
+        '200':
+          description: 'UserAccess resource'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/UserAccess.jsonld'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAccess'
+        '403':
+          description: Forbidden
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+        '404':
+          description: 'Not found'
+          content:
+            application/ld+json:
+              schema:
+                $ref: '#/components/schemas/Error.jsonld'
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          links: {}
+      summary: 'Get what a user sees and does, and the access rules it comes from'
+      description: 'Get what a user sees and does, and the access rules it comes from'
+      parameters:
+        -
+          name: id
+          in: path
+          description: 'UserAccess identifier'
+          required: true
+          deprecated: false
+          schema:
+            type: string
+          style: simple
+          explode: false
   /api/administration/access_rules_reload:
     post:
       operationId: api_administrationaccess_rules_reload_post
@@ -13505,6 +13603,20 @@ components:
           description: 'Indicates whether the connector is activated'
           type: boolean
           example: true
+    PlatformUserOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    PlatformUserOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
     Plugin:
       type: object
       properties:
@@ -15001,6 +15113,24 @@ components:
           type: integer
         name:
           type: string
+    MenuSectionOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        pages_count:
+          type: integer
+    MenuSectionOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        pages_count:
+          type: integer
     NotificationContact:
       type: object
       properties:
@@ -16491,6 +16621,58 @@ components:
               type: string
             activated:
               type: boolean
+    SectionRightsOutput:
+      type: object
+      properties:
+        section_id:
+          description: 'The `id` of the section of the menu'
+          type: integer
+        pages_count:
+          type: integer
+        writable_pages_count:
+          description: 'Among `pages_count`'
+          type: integer
+    SectionRightsOutput.jsonld:
+      type: object
+      properties:
+        section_id:
+          description: 'The `id` of the section of the menu'
+          type: integer
+        pages_count:
+          type: integer
+        writable_pages_count:
+          description: 'Among `pages_count`'
+          type: integer
+    SensitiveRightOutput:
+      type: object
+      properties:
+        right:
+          type: string
+          enum:
+            - change_configuration
+            - deploy_configuration
+            - change_access_rules
+        users_count:
+          description: 'Administrators left out'
+          type: integer
+        access_rules_count:
+          description: 'The access rules that give it'
+          type: integer
+    SensitiveRightOutput.jsonld:
+      type: object
+      properties:
+        right:
+          type: string
+          enum:
+            - change_configuration
+            - deploy_configuration
+            - change_access_rules
+        users_count:
+          description: 'Administrators left out'
+          type: integer
+        access_rules_count:
+          description: 'The access rules that give it'
+          type: integer
     Service:
       type: object
       properties:
@@ -21055,6 +21237,218 @@ components:
           type: integer
         name:
           type: string
+    AccessOverview:
+      type: object
+      properties:
+        administrators_count:
+          type: integer
+        restricted_users_count:
+          description: 'The users limited by at least one access rule'
+          type: integer
+        users_without_rule_count:
+          description: 'They can sign in, and see nothing'
+          type: integer
+        users_without_rule:
+          description: 'The first ones, by name'
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformUserOutput'
+        hosts_count:
+          description: 'The monitored hosts'
+          type: integer
+        calculated_at:
+          description: 'When the resources that each rule gives were last computed; null when they never were'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        menu_sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuSectionOutput'
+        sensitive_rights:
+          type: array
+          items:
+            $ref: '#/components/schemas/SensitiveRightOutput'
+        access_rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessRuleOverviewOutput'
+    AccessOverview.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            administrators_count:
+              type: integer
+            restricted_users_count:
+              description: 'The users limited by at least one access rule'
+              type: integer
+            users_without_rule_count:
+              description: 'They can sign in, and see nothing'
+              type: integer
+            users_without_rule:
+              description: 'The first ones, by name'
+              type: array
+              items:
+                $ref: '#/components/schemas/PlatformUserOutput.jsonld'
+            hosts_count:
+              description: 'The monitored hosts'
+              type: integer
+            calculated_at:
+              description: 'When the resources that each rule gives were last computed; null when they never were'
+              type:
+                - string
+                - 'null'
+              format: date-time
+            menu_sections:
+              type: array
+              items:
+                $ref: '#/components/schemas/MenuSectionOutput.jsonld'
+            sensitive_rights:
+              type: array
+              items:
+                $ref: '#/components/schemas/SensitiveRightOutput.jsonld'
+            access_rules:
+              type: array
+              items:
+                $ref: '#/components/schemas/AccessRuleOverviewOutput.jsonld'
+    AccessSourceOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        source:
+          type: string
+          enum:
+            - user
+            - contact_group
+            - contact_template
+        source_name:
+          description: 'The name of the contact group or template; null when the user is linked to the rule'
+          type:
+            - string
+            - 'null'
+    AccessSourceOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        source:
+          type: string
+          enum:
+            - user
+            - contact_group
+            - contact_template
+        source_name:
+          description: 'The name of the contact group or template; null when the user is linked to the rule'
+          type:
+            - string
+            - 'null'
+    UserAccess:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_administrator:
+          description: 'An administrator has every right: no access rule applies'
+          type: boolean
+        hosts_count:
+          type: integer
+        actions_count:
+          type: integer
+        sections:
+          description: 'The sections of the menu with a page that opens'
+          type: array
+          items:
+            $ref: '#/components/schemas/SectionRightsOutput'
+        access_rules:
+          description: 'Several times the same one when several links lead to it'
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessSourceOutput'
+    UserAccess.jsonld:
+      allOf:
+        -
+          $ref: '#/components/schemas/HydraItemBaseSchema'
+        -
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            is_administrator:
+              description: 'An administrator has every right: no access rule applies'
+              type: boolean
+            hosts_count:
+              type: integer
+            actions_count:
+              type: integer
+            sections:
+              description: 'The sections of the menu with a page that opens'
+              type: array
+              items:
+                $ref: '#/components/schemas/SectionRightsOutput.jsonld'
+            access_rules:
+              description: 'Several times the same one when several links lead to it'
+              type: array
+              items:
+                $ref: '#/components/schemas/AccessSourceOutput.jsonld'
+    AccessRuleOverviewOutput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type: string
+        activated:
+          type: boolean
+        users_count:
+          description: 'Administrators left out: a rule does not limit them'
+          type: integer
+        hosts_count:
+          type: integer
+        actions_count:
+          type: integer
+        sections:
+          description: 'The sections of the menu with a page that opens'
+          type: array
+          items:
+            $ref: '#/components/schemas/SectionRightsOutput'
+    AccessRuleOverviewOutput.jsonld:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        alias:
+          type: string
+        activated:
+          type: boolean
+        users_count:
+          description: 'Administrators left out: a rule does not limit them'
+          type: integer
+        hosts_count:
+          type: integer
+        actions_count:
+          type: integer
+        sections:
+          description: 'The sections of the menu with a page that opens'
+          type: array
+          items:
+            $ref: '#/components/schemas/SectionRightsOutput.jsonld'
     AccessRulesReload:
       type: object
       properties:
