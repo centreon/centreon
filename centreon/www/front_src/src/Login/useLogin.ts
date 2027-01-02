@@ -91,8 +91,12 @@ const useLogin = (): UseLoginState => {
   const { getInternalTranslation, getExternalTranslation } =
     useInitializeTranslation();
 
-  const { showSuccessMessage, showWarningMessage, showErrorMessage } =
-    useSnackbar();
+  const {
+    closeMessages,
+    showSuccessMessage,
+    showWarningMessage,
+    showErrorMessage
+  } = useSnackbar();
   const navigate = router.useNavigate();
   const loadUser = useUser();
 
@@ -128,7 +132,7 @@ const useLogin = (): UseLoginState => {
       }
 
       setSubmitting(false);
-      showErrorMessage(prop('message', error) as string);
+      showErrorMessage(prop('message', error) as string, { persist: true });
     },
     []
   );
@@ -137,6 +141,7 @@ const useLogin = (): UseLoginState => {
     values: LoginFormValues,
     { setSubmitting }: Pick<FormikHelpers<FormikValues>, 'setSubmitting'>
   ): void => {
+    closeMessages();
     sendLogin({
       payload: {
         login: values.alias,

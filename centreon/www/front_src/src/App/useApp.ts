@@ -119,7 +119,7 @@ const useApp = (): UseAppState => {
       data: {},
       endpoint: logoutEndpoint
     }).then(() => {
-      showErrorMessage(t(labelYouAreDisconnected));
+      showErrorMessage(t(labelYouAreDisconnected), { persist: true });
       navigate(reactRoutes.login);
     });
   };

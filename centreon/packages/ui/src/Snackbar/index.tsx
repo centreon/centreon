@@ -2,8 +2,7 @@ import IconClose from '@mui/icons-material/Close';
 import { Alert, IconButton } from '@mui/material';
 
 import { SnackbarContent, useSnackbar } from 'notistack';
-import { isNil, not } from 'ramda';
-import { forwardRef, useEffect, useRef } from 'react';
+import { forwardRef } from 'react';
 import { makeStyles } from 'tss-react/mui';
 
 import { sanitizedHTML } from '../utils';
@@ -41,22 +40,8 @@ const Snackbar = forwardRef(
   ): JSX.Element => {
     const { classes } = useStyles();
     const { closeSnackbar } = useSnackbar();
-    const timeoutId = useRef<ReturnType<typeof setTimeout> | undefined>(
-      undefined
-    );
 
-    useEffect((): void => {
-      timeoutId.current = setTimeout(() => {
-        closeSnackbar(id);
-      }, 6000);
-    }, [closeSnackbar, id]);
-
-    const close = (): void => {
-      if (not(isNil(timeoutId.current))) {
-        clearTimeout(timeoutId.current);
-      }
-      closeSnackbar(id);
-    };
+    const close = (): void => closeSnackbar(id);
     const sanitizedMessage = sanitizedHTML({
       initialContent: message as string
     });
