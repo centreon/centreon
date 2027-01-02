@@ -78,6 +78,7 @@ const Snackbar = forwardRef(
             </IconButton>
           ]}
           classes={{ icon: classes.alertIcon, message: classes.message }}
+          className="w-full"
           severity={severity}
           variant="filled"
         >
