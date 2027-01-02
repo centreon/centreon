@@ -16,7 +16,8 @@ import {
   aclEndpoint,
   externalTranslationEndpoint,
   internalTranslationEndpoint,
-  parametersEndpoint
+  parametersEndpoint,
+  userPermissionsEndpoint
 } from '../App/endpoint';
 import { labelYouAreDisconnected } from '../App/translatedLabels';
 import {
@@ -601,7 +602,14 @@ describe('Main', () => {
         return new Promise(() => undefined);
       }
 
-      return url.includes(aclEndpoint)
+      const isRefused = [
+        aclEndpoint,
+        navigationEndpoint,
+        parametersEndpoint,
+        userPermissionsEndpoint
+      ].some((endpoint) => url.includes(endpoint));
+
+      return isRefused
         ? Promise.reject({
             response: { data: { message: 'Unauthorized' }, status: 401 }
           })
