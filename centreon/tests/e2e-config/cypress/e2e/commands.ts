@@ -385,19 +385,21 @@ Cypress.Commands.add('loginAsAdminViaApiV2', (): Cypress.Chainable => {
 
 interface LoginByTypeOfUserProps {
   jsonName?: string;
+  // Replaces the login of the fixture.
+  login?: string;
   loginViaApi?: boolean;
 }
 
 Cypress.Commands.add(
   'loginByTypeOfUser',
-  ({ jsonName = 'admin', loginViaApi = false }): Cypress.Chainable => {
+  ({ jsonName = 'admin', login, loginViaApi = false }): Cypress.Chainable => {
     if (loginViaApi) {
       return cy
         .fixture(`users/${jsonName}.json`)
         .then((user) => {
           return cy.request({
             body: {
-              login: user.login,
+              login: login ?? user.login,
               password: user.password
             },
             method: 'POST',
@@ -408,11 +410,19 @@ Cypress.Commands.add(
         .wait('@getNavigationList');
     }
 
+    // Limited to one request: with several logins in a test, the wait would
+    // otherwise get the answer to a previous one.
+    cy.intercept({
+      method: 'POST',
+      times: 1,
+      url: '**/authentication/providers/configurations/local'
+    }).as('postLogin');
+
     cy.visit(`${Cypress.config().baseUrl}`)
       .fixture(`users/${jsonName}.json`)
       .then((credential) => {
         cy.getByLabel({ label: 'Alias', tag: 'input' }).type(
-          `{selectAll}{backspace}${credential.login}`
+          `{selectAll}{backspace}${login ?? credential.login}`
         );
         cy.get('input[type="password"]').type(
           `{selectAll}{backspace}${credential.password}`
@@ -421,11 +431,18 @@ Cypress.Commands.add(
       .getByLabel({ label: 'Connect', tag: 'button' })
       .click();
 
-    return cy.get('.MuiAlert-message').then(($snackbar) => {
-      if ($snackbar.text().includes('Login succeeded')) {
-        cy.wait('@getNavigationList');
-        cy.get('.MuiAlert-message').should('not.be.visible');
+    // On a slow runner, the "Login succeeded" message can be gone before it is
+    // read: the answer to the request tells if the login succeeded.
+    return cy.wait('@postLogin').then(({ response }) => {
+      if (response?.statusCode !== 200) {
+        return cy.get('.MuiAlert-message');
       }
+
+      cy.wait('@getNavigationList');
+
+      return cy
+        .contains('.MuiAlert-message', 'Login succeeded')
+        .should('not.exist');
     });
   }
 );
@@ -1185,6 +1202,7 @@ declare global {
       loginAsAdminViaApiV2: () => Cypress.Chainable;
       loginByTypeOfUser: ({
         jsonName,
+        login,
         loginViaApi
       }: LoginByTypeOfUserProps) => Cypress.Chainable;
       logout: () => void;
