@@ -49,7 +49,7 @@ export const labelNeverCleanedHelp =
 export const labelNewDataPerDay = 'New data per day';
 export const labelNotPartitioned = 'These tables are not split by day';
 export const labelNotPartitionedHelp =
-  'They are cleaned row by row: it is slow, and it gives no space back to the disk. Split each of them, with its name, when the platform is quiet:';
+  'They are cleaned row by row: it is slow, and it gives no space back to the disk. Split each of them, with its name, when the platform is quiet. The table is copied: this takes as much free space as it does, and leaves a table that ends with _old, to delete once the new one is checked:';
 export const labelOldestDay = 'Oldest day';
 export const labelOpenRetentionSettings = 'Open the retention settings';
 export const labelOtherTables = 'Other monitoring tables';

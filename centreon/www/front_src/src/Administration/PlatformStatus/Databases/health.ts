@@ -1,6 +1,6 @@
 import type { PartitionedTable } from './models';
 
-export const problemKinds = [
+const problemKinds = [
   'not_partitioned',
   'stopped',
   'late',

@@ -21017,7 +21017,7 @@ msgid "These tables still hold days older than their retention"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "They are cleaned row by row: it is slow, and it gives no space back to the disk. Split each of them, with its name, when the platform is quiet:"
+msgid "They are cleaned row by row: it is slow, and it gives no space back to the disk. Split each of them, with its name, when the platform is quiet. The table is copied: this takes as much free space as it does, and leaves a table that ends with _old, to delete once the new one is checked:"
 msgstr ""
 
 #: centreon/www/install/front_translate.php

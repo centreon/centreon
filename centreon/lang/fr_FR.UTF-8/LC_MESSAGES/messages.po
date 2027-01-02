@@ -25349,8 +25349,8 @@ msgid "These tables still hold days older than their retention"
 msgstr "Ces tables contiennent encore des jours plus anciens que leur durée de conservation"
 
 #: centreon/www/install/front_translate.php
-msgid "They are cleaned row by row: it is slow, and it gives no space back to the disk. Split each of them, with its name, when the platform is quiet:"
-msgstr "Elles sont purgées ligne par ligne : c'est lent, et l'espace n'est pas rendu au disque. Partitionnez chacune d'elles, avec son nom, quand la plateforme est calme :"
+msgid "They are cleaned row by row: it is slow, and it gives no space back to the disk. Split each of them, with its name, when the platform is quiet. The table is copied: this takes as much free space as it does, and leaves a table that ends with _old, to delete once the new one is checked:"
+msgstr "Elles sont purgées ligne par ligne : c'est lent, et l'espace n'est pas rendu au disque. Partitionnez chacune d'elles, avec son nom, quand la plateforme est calme. La table est recopiée : il faut autant d'espace libre que sa taille, et il reste une table qui finit par _old, à supprimer une fois la nouvelle vérifiée :"
 
 #: centreon/www/install/front_translate.php
 msgid "To check"
