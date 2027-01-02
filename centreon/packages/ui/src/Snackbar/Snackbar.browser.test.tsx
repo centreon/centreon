@@ -2,7 +2,6 @@ import { render } from '@test-setup/render';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import ThemeProvider from '../ThemeProvider';
 import SnackbarProvider from './SnackbarProvider';
 import useSnackbar from './useSnackbar';
 
@@ -20,11 +19,9 @@ const ShowMessage = ({ message }: { message: string }): JSX.Element => {
 
 const showMessage = async (message: string): Promise<HTMLElement> => {
   render(
-    <ThemeProvider>
-      <SnackbarProvider>
-        <ShowMessage message={message} />
-      </SnackbarProvider>
-    </ThemeProvider>
+    <SnackbarProvider>
+      <ShowMessage message={message} />
+    </SnackbarProvider>
   );
 
   await userEvent.click(screen.getByRole('button', { name: labelShow }));
