@@ -61,7 +61,8 @@ const History = ({ now, tables }: Props): ReactElement | null => {
 
   const days = getDays(selected, now);
   const heldDays = days.filter(
-    ({ kind }) => kind === 'past' || kind === 'today'
+    ({ kind, rowCount }) =>
+      kind === 'past' || (kind === 'today' && rowCount > 0)
   );
   const upcoming = days.filter(
     ({ date, kind }) => date !== null && kind !== 'past'

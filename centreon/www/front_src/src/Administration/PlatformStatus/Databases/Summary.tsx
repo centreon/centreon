@@ -7,6 +7,7 @@ import { useSize } from './hooks/useSize';
 import type { Databases } from './models';
 import { areConnectionsHigh, getGrowth, getStorageParts } from './storage';
 import {
+  labelBusiestServerConnections,
   labelConnectionsUsed,
   labelCountOutOfTotal,
   labelExpectedSize,
@@ -51,7 +52,11 @@ const Summary = ({
       />
       <KeyFigure
         isProblem={!!server && areConnectionsHigh(server)}
-        label={t(labelConnectionsUsed)}
+        label={t(
+          databases.servers.length > 1
+            ? labelBusiestServerConnections
+            : labelConnectionsUsed
+        )}
         value={
           server
             ? t(labelCountOutOfTotal, {

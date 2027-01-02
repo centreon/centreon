@@ -25379,3 +25379,7 @@ msgstr "{{total}} tables"
 #: centreon/www/install/front_translate.php
 msgid "Configuration database server"
 msgstr "Serveur de base de données de configuration"
+
+#: centreon/www/install/front_translate.php
+msgid "Connections in use, on the busiest server"
+msgstr "Connexions utilisées, sur le serveur le plus sollicité"

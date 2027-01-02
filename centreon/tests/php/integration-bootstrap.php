@@ -88,4 +88,13 @@ if ($censtorageTables === []) {
     $censtoragePdo->exec(file_get_contents($projectDir . '/www/install/installBroker.sql'));
 }
 
+// the installation splits this table by day, in the same way
+$censtoragePdo->exec(
+    'CREATE TABLE IF NOT EXISTS data_bin (id_metric INT, ctime INT, value FLOAT, status ENUM(\'0\', \'1\', \'2\', \'3\', \'4\')) '
+    . 'PARTITION BY RANGE (ctime) ('
+    . 'PARTITION p20270102 VALUES LESS THAN (1798844400), '
+    . 'PARTITION p20270103 VALUES LESS THAN (1798930800), '
+    . 'PARTITION pmax VALUES LESS THAN MAXVALUE)'
+);
+
 unset($centreonPdo, $censtoragePdo);

@@ -92,11 +92,6 @@ final class DatabasesApiTest extends ApiTestCase
 
     public function testItGivesTheTablesThatAreToBeSplitByDay(): void
     {
-        /** @var Connection $monitoring */
-        $monitoring = self::getContainer()->get('doctrine.dbal.realtime_connection');
-        $partitionNames = $monitoring->fetchFirstColumn(
-            "SELECT PARTITION_NAME FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'data_bin' AND PARTITION_NAME IS NOT NULL ORDER BY PARTITION_ORDINAL_POSITION",
-        );
         $this->login();
 
         $tables = $this->request('GET', self::ENDPOINT)->toArray()['partitioned_tables'];
@@ -105,9 +100,16 @@ final class DatabasesApiTest extends ApiTestCase
         self::assertSame(['data_bin', 'logs', 'log_archive_host', 'log_archive_service'], array_column($tables, 'name'));
         self::assertIsArray($tables[0]);
         self::assertIsArray($tables[0]['partitions']);
-        self::assertSame($partitionNames, array_column($tables[0]['partitions'], 'name'));
-        self::assertSame($partitionNames === [], $tables[0]['state'] === 'not_partitioned');
-        self::assertIsBool($tables[0]['is_cleaning_late']);
+        self::assertSame(['p20270102', 'p20270103', 'pmax'], array_column($tables[0]['partitions'], 'name'));
+        self::assertSame(
+            [1798844400, 1798930800],
+            array_map(
+                static fn (mixed $endsAt): ?int => \is_string($endsAt) ? (new \DateTimeImmutable($endsAt))->getTimestamp() : null,
+                array_column($tables[0]['partitions'], 'ends_at'),
+            ),
+        );
+        self::assertIsArray($tables[1]);
+        self::assertSame('not_partitioned', $tables[1]['state']);
     }
 
     public function testItGivesTheRetentionThatTheCleaningAppliesToEachTable(): void

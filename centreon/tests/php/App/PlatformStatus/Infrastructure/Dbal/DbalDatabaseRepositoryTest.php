@@ -27,7 +27,10 @@ use App\PlatformStatus\Domain\Model\Databases\DatabaseRoleEnum;
 use App\PlatformStatus\Domain\Model\Databases\DatabaseServer;
 use App\PlatformStatus\Domain\Model\Databases\PartitionedTable;
 use App\PlatformStatus\Domain\Model\Databases\TablePartition;
+use App\PlatformStatus\Infrastructure\Dbal\DatabaseServerTransformer;
+use App\PlatformStatus\Infrastructure\Dbal\DatabaseTableTransformer;
 use App\PlatformStatus\Infrastructure\Dbal\DbalDatabaseRepository;
+use App\PlatformStatus\Infrastructure\Dbal\TablePartitionTransformer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\MariaDBPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
@@ -137,7 +140,14 @@ final class DbalDatabaseRepositoryTest extends TestCase
 
     private function repository(Connection $configuration, Connection $monitoring): DbalDatabaseRepository
     {
-        return new DbalDatabaseRepository($configuration, $monitoring, new MockClock('2027-01-02T12:00:00+00:00'));
+        return new DbalDatabaseRepository(
+            $configuration,
+            $monitoring,
+            new TablePartitionTransformer(),
+            new DatabaseTableTransformer(),
+            new DatabaseServerTransformer(),
+            new MockClock('2027-01-02T12:00:00+00:00'),
+        );
     }
 
     /**

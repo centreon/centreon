@@ -31,11 +31,17 @@ use App\PlatformStatus\Domain\Model\Databases\PartitionedTable;
 use App\PlatformStatus\Domain\Model\Databases\TablePartition;
 use App\PlatformStatus\Domain\Repository\DatabaseRepository;
 use App\Shared\Domain\Collection;
+use App\Shared\Infrastructure\TransformerInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
+/**
+ * @phpstan-import-type PartitionRowTypeAlias from TablePartitionTransformer
+ * @phpstan-import-type TableRowTypeAlias from DatabaseTableTransformer
+ * @phpstan-import-type ServerFiguresTypeAlias from DatabaseServerTransformer
+ */
 final readonly class DbalDatabaseRepository implements DatabaseRepository
 {
     /** The tables split by day, each with the setting that tells how long it is kept. */
@@ -62,6 +68,15 @@ final readonly class DbalDatabaseRepository implements DatabaseRepository
         private Connection $configurationConnection,
         #[Autowire(service: 'doctrine.dbal.realtime_connection')]
         private Connection $monitoringConnection,
+        /** @var TransformerInterface<PartitionRowTypeAlias, TablePartition> */
+        #[Autowire(service: TablePartitionTransformer::class)]
+        private TransformerInterface $partitionTransformer,
+        /** @var TransformerInterface<TableRowTypeAlias, DatabaseTable> */
+        #[Autowire(service: DatabaseTableTransformer::class)]
+        private TransformerInterface $tableTransformer,
+        /** @var TransformerInterface<ServerFiguresTypeAlias, DatabaseServer> */
+        #[Autowire(service: DatabaseServerTransformer::class)]
+        private TransformerInterface $serverTransformer,
         private ClockInterface $clock,
     ) {
     }
@@ -125,7 +140,7 @@ final readonly class DbalDatabaseRepository implements DatabaseRepository
         $this->askForFreshFigures($this->monitoringConnection);
 
         $qb = $this->monitoringConnection->createQueryBuilder();
-        /** @var list<array{table_name: string, name: string, description: string|null, row_count: int|string|null, data_size: int|string|null, index_size: int|string|null}> $rows */
+        /** @var list<PartitionRowTypeAlias> $rows */
         $rows = $qb
             ->select(
                 'TABLE_NAME AS table_name',
@@ -147,14 +162,7 @@ final readonly class DbalDatabaseRepository implements DatabaseRepository
 
         $partitions = [];
         foreach ($rows as $row) {
-            $partitions[$row['table_name']][] = new TablePartition(
-                name: $row['name'],
-                // MAXVALUE for the last one
-                endsAt: is_numeric($row['description']) ? $this->clock->now()->setTimestamp((int) $row['description']) : null,
-                rowCount: (int) $row['row_count'],
-                dataSize: (int) $row['data_size'],
-                indexSize: (int) $row['index_size'],
-            );
+            $partitions[$row['table_name']][] = $this->partitionTransformer->transform($row);
         }
 
         return $partitions;
@@ -164,7 +172,7 @@ final readonly class DbalDatabaseRepository implements DatabaseRepository
     {
         $this->askForFreshFigures($connection);
 
-        /** @var list<array{name: string, row_count: int|string|null, data_size: int|string|null, index_size: int|string|null, free_size: int|string|null}> $rows */
+        /** @var list<TableRowTypeAlias> $rows */
         $rows = $connection->createQueryBuilder()
             ->select(
                 'TABLE_NAME AS name',
@@ -183,16 +191,7 @@ final readonly class DbalDatabaseRepository implements DatabaseRepository
         \assert(\is_string($name));
 
         return new Database($role, $name, new Collection(
-            array_map(
-                static fn (array $row): DatabaseTable => new DatabaseTable(
-                    name: $row['name'],
-                    rowCount: (int) $row['row_count'],
-                    dataSize: (int) $row['data_size'],
-                    indexSize: (int) $row['index_size'],
-                    freeSize: (int) $row['free_size'],
-                ),
-                $rows,
-            ),
+            array_map($this->tableTransformer->transform(...), $rows),
             DatabaseTable::class,
         ));
     }
@@ -202,27 +201,12 @@ final readonly class DbalDatabaseRepository implements DatabaseRepository
      */
     private function server(Connection $connection, array $roles): DatabaseServer
     {
-        $statuses = $this->show($connection, 'STATUS', self::STATUSES);
-        $variables = $this->show($connection, 'VARIABLES', self::VARIABLES);
-        $version = $variables['version'] ?? '';
-        $reads = (int) ($statuses['Innodb_buffer_pool_read_requests'] ?? 0);
-        $diskReads = (int) ($statuses['Innodb_buffer_pool_reads'] ?? 0);
-
-        return new DatabaseServer(
-            roles: $roles,
-            engine: match (true) {
-                mb_stripos($version . ($variables['version_comment'] ?? ''), 'mariadb') !== false => 'MariaDB',
-                mb_stripos($variables['version_comment'] ?? '', 'percona') !== false => 'Percona Server',
-                default => 'MySQL',
-            },
-            version: explode('-', $version)[0],
-            startedAt: $this->clock->now()->modify(\sprintf('-%d seconds', (int) ($statuses['Uptime'] ?? 0))),
-            connectionCount: (int) ($statuses['Threads_connected'] ?? 0),
-            highestConnectionCount: (int) ($statuses['Max_used_connections'] ?? 0),
-            maxConnectionCount: (int) ($variables['max_connections'] ?? 0),
-            memorySize: (int) ($variables['innodb_buffer_pool_size'] ?? 0),
-            memoryHitRate: $reads === 0 ? null : max(0.0, 1 - $diskReads / $reads),
-        );
+        return $this->serverTransformer->transform([
+            'roles' => $roles,
+            'statuses' => $this->show($connection, 'STATUS', self::STATUSES),
+            'variables' => $this->show($connection, 'VARIABLES', self::VARIABLES),
+            'readAt' => $this->clock->now(),
+        ]);
     }
 
     /**

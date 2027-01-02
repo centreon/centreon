@@ -21047,3 +21047,7 @@ msgstr ""
 #: centreon/www/install/front_translate.php
 msgid "Configuration database server"
 msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Connections in use, on the busiest server"
+msgstr ""

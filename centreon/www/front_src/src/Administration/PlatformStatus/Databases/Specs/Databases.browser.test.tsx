@@ -6,6 +6,7 @@ import { labelRefresh, labelRetry } from '../../translatedLabels';
 import {
   labelAllCleaned,
   labelBiggestTables,
+  labelBusiestServerConnections,
   labelCleaningLate,
   labelConfigurationServer,
   labelConnectionsUsed,
@@ -19,6 +20,7 @@ import {
   labelNeverCleaned,
   labelNewDataPerDay,
   labelNotPartitioned,
+  labelOldestDay,
   labelOpenRetentionSettings,
   labelRefreshFailed,
   labelShowDays,
@@ -218,8 +220,9 @@ describe('Administration > Platform Status > Databases: ', () => {
       screen.getByRole('region', { name: labelConfigurationServer })
     );
     expect(configuration.getByText('140 out of 151')).toBeVisible();
-    // the busiest of both
-    expect(await getFigure(labelConnectionsUsed)).toBe('140 out of 151');
+    expect(await getFigure(labelBusiestServerConnections)).toBe(
+      '140 out of 151'
+    );
   });
 
   it('shows the days of the table picked', async () => {
@@ -239,10 +242,65 @@ describe('Administration > Platform Status > Databases: ', () => {
       target: chart
     });
 
-    const details = within(screen.getByTestId('day-details'));
+    const details = within(screen.getByRole('tooltip'));
     expect(details.getByText(labelTodayInProgress)).toBeVisible();
     expect(details.getByText('1.5 MB')).toBeVisible();
     expect(details.getByText('270K')).toBeVisible();
+  });
+
+  it('leaves out the empty days before the first data', async () => {
+    const [first, second, ...others] = buildPartitions({
+      size: 2 * 1024 * 1024
+    });
+    initialize({
+      databases: {
+        ...healthyDatabases,
+        partitioned_tables: [
+          {
+            ...healthyTables[0],
+            // a new platform, which has had data since yesterday
+            partitions: [
+              ...[first, second, ...others.slice(0, 6)].map((partition) => ({
+                ...partition,
+                data_size: 16384,
+                index_size: 0,
+                row_count: 0
+              })),
+              ...others.slice(6)
+            ]
+          }
+        ]
+      }
+    });
+
+    expect(await getFigure(labelDaysHeld)).toBe('2 days');
+    expect(await getFigure(labelNewDataPerDay)).toBe('3 MB');
+    const yesterday = new Date(Date.now() - 24 * 3600 * 1000);
+    expect(await getFigure(labelOldestDay)).toBe(
+      yesterday.toLocaleDateString('en-US', {
+        day: '2-digit',
+        month: '2-digit',
+        timeZone: 'UTC',
+        year: 'numeric'
+      })
+    );
+  });
+
+  it('dates the availability from the day it is about', async () => {
+    initialize();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Host availability/ })
+    );
+    await userEvent.click(screen.getByRole('button', { name: labelShowDays }));
+
+    const history = within(screen.getByRole('region', { name: labelHistory }));
+    // the one of today is written tonight, in the partition of tomorrow
+    const [today] = history.getAllByRole('row', {
+      name: new RegExp(labelTodayInProgress)
+    });
+    expect(within(today).getAllByRole('cell')[0]).toHaveTextContent(/^0$/);
+    expect(await getFigure(labelDaysHeld)).toBe('10 days');
   });
 
   it('gives the same days in a table', async () => {

@@ -127,7 +127,7 @@ const DaysChart = ({ days, table }: Props): ReactElement => {
           {day && hovered !== null && (
             <div
               className={`pointer-events-none absolute top-2 z-10 flex w-max flex-col gap-1 rounded-lg border border-solid border-divider bg-background-paper p-3 text-sm shadow-lg ${getPosition(hovered) > 50 ? '-translate-x-full' : ''}`}
-              data-testid="day-details"
+              role="tooltip"
               style={{
                 left: `calc(${getPosition(hovered)}% ${getPosition(hovered) > 50 ? '- 12px' : '+ 12px'})`
               }}

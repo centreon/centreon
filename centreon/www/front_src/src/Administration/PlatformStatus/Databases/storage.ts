@@ -1,9 +1,5 @@
-import type {
-  DatabaseServer,
-  Databases,
-  Partition,
-  PartitionedTable
-} from './models';
+import type { DatabaseServer, Databases, PartitionedTable } from './models';
+import { getDays } from './Partitions/days';
 
 const day = 24 * 3600 * 1000;
 const daysToAverage = 7;
@@ -74,24 +70,17 @@ export const getFreeSize = ({ databases }: Databases): number =>
     databases.flatMap(({ tables }) => tables.map(({ freeSize }) => freeSize))
   );
 
-const getEnd = ({ endsAt }: Partition): number =>
-  endsAt === null ? Number.POSITIVE_INFINITY : new Date(endsAt).getTime();
-
-// the days that are over, without those to come
-export const getPastPartitions = (
-  { partitions }: PartitionedTable,
-  now: number
-): Array<Partition> =>
-  partitions.filter((partition) => getEnd(partition) <= now);
-
 // What a table takes in a day, on average over its last week: null when no day
 // of this week is known.
 export const getDailySize = (
   table: PartitionedTable,
   now: number
 ): number | null => {
-  const days = getPastPartitions(table, now).filter(
-    (partition) => getEnd(partition) > now - daysToAverage * day
+  // the date of a day is its noon
+  const weekAgo = now - (daysToAverage + 0.5) * day;
+  const days = getDays(table, now).filter(
+    ({ date, kind }) =>
+      kind === 'past' && date !== null && new Date(date).getTime() > weekAgo
   );
 
   return days.length === 0 ? null : sum(days.map(getSize)) / days.length;

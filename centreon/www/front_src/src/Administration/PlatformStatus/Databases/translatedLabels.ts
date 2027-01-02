@@ -3,6 +3,8 @@ export const labelAllCleaned =
 export const labelAllTables = 'Show all the tables ({{total}})';
 export const labelAvailability = 'Availability';
 export const labelBiggestTables = 'Biggest tables';
+export const labelBusiestServerConnections =
+  'Connections in use, on the busiest server';
 export const labelCleaningLate =
   'These tables still hold days older than their retention';
 export const labelCleaningLateHelp =
