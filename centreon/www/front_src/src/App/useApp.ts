@@ -56,6 +56,7 @@ const useApp = (): UseAppState => {
   const { t } = useTranslation();
 
   const keepAliveIntervalRef = useRef<NodeJS.Timer | null>(null);
+  const isLoggingOutRef = useRef(false);
   usePendo();
 
   const navigate = useNavigate();
@@ -68,16 +69,17 @@ const useApp = (): UseAppState => {
     request: getData
   });
   const { sendRequest: getParameters } = useRequest<DefaultParameters>({
-    httpCodesBypassErrorSnackbar: [403],
+    httpCodesBypassErrorSnackbar: [401, 403],
     request: getData
   });
 
   const { sendRequest: getUserPermissions } = useRequest<DefaultParameters>({
-    httpCodesBypassErrorSnackbar: [403],
+    httpCodesBypassErrorSnackbar: [401, 403],
     request: getData
   });
 
   const { sendRequest: getResourcesAcl } = useRequest<Actions>({
+    httpCodesBypassErrorSnackbar: [401],
     request: getData
   });
 
@@ -114,14 +116,20 @@ const useApp = (): UseAppState => {
   const { getNavigation } = useNavigation();
 
   const logout = (): void => {
-    setAreUserParametersLoaded(false);
+    // Several requests can fail at once when the session is lost.
+    if (isLoggingOutRef.current) {
+      return;
+    }
+    isLoggingOutRef.current = true;
+
+    // Leaving the page cancels this request: nothing can wait for its answer.
     logoutRequest({
       data: {},
       endpoint: logoutEndpoint
-    }).then(() => {
-      showErrorMessage(t(labelYouAreDisconnected));
-      navigate(reactRoutes.login);
-    });
+    }).catch(() => undefined);
+    setAreUserParametersLoaded(false);
+    showErrorMessage(t(labelYouAreDisconnected), { persist: true });
+    navigate(reactRoutes.login);
   };
 
   useEffect(() => {

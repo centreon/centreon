@@ -591,6 +591,32 @@ describe('Main', () => {
     expect(store.get(areUserParametersLoadedAtom)).toBe(false);
   });
 
+  it('tells the user only once that they are disconnected, without waiting for the logout', async () => {
+    mockGetRequestsByUrl(retrievedParameters, { parametersStatus: 401 });
+    const answer = mockedAxios.get.getMockImplementation();
+    mockedAxios.get.mockImplementation((url: string) => {
+      if (url.includes(logoutEndpoint)) {
+        return new Promise(() => undefined);
+      }
+
+      return url.includes(aclEndpoint)
+        ? Promise.reject({
+            response: { data: { message: 'Unauthorized' }, status: 401 }
+          })
+        : answer?.(url);
+    });
+
+    renderMain();
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      labelYouAreDisconnected
+    );
+    expect(window.location.pathname).toBe('/login');
+  });
+
   it('redirects the user to his default page when the current location is the login page and the user is connected', async () => {
     window.history.pushState({}, '', '/login');
     mockRedirectFromLoginPageGetRequests();
