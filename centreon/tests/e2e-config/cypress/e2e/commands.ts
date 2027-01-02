@@ -439,6 +439,7 @@ Cypress.Commands.add(
       }
 
       cy.wait('@getNavigationList');
+      cy.getByLabel({ label: 'Alias', tag: 'input' }).should('not.exist');
 
       return cy
         .contains('.MuiAlert-message', 'Login succeeded')
