@@ -2,8 +2,8 @@ import { rs } from '@rstest/core';
 import { render } from '@test-setup/render';
 import { act, fireEvent, screen } from '@testing-library/react';
 
-import ThemeProvider from '../ThemeProvider';
 import SnackbarProvider from './SnackbarProvider';
+import { labelClose } from './translatedLabels';
 import useSnackbar from './useSnackbar';
 
 const message = 'This is a message';
@@ -55,11 +55,9 @@ describe('useSnackbar', () => {
     rs.useFakeTimers();
 
     render(
-      <ThemeProvider>
-        <SnackbarProvider>
-          <Messages />
-        </SnackbarProvider>
-      </ThemeProvider>
+      <SnackbarProvider>
+        <Messages />
+      </SnackbarProvider>
     );
   });
 
@@ -111,9 +109,7 @@ describe('useSnackbar', () => {
 
   it('closes a persistent message with its close button', async () => {
     await show('Persistent error');
-    fireEvent.click(
-      screen.getByRole('alert').querySelector('button') as HTMLElement
-    );
+    click(labelClose);
     await wait(3);
 
     expect(screen.queryByText(message)).not.toBeInTheDocument();

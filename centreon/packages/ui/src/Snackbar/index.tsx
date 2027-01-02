@@ -3,10 +3,12 @@ import { Alert, IconButton } from '@mui/material';
 
 import { SnackbarContent, useSnackbar } from 'notistack';
 import { forwardRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { makeStyles } from 'tss-react/mui';
 
 import { sanitizedHTML } from '../utils';
 import type Severity from './Severity';
+import { labelClose } from './translatedLabels';
 
 const useStyles = makeStyles()((theme) => ({
   alertIcon: {
@@ -39,6 +41,7 @@ const Snackbar = forwardRef(
     ref: React.ForwardedRef<HTMLDivElement>
   ): JSX.Element => {
     const { classes } = useStyles();
+    const { t } = useTranslation();
     const { closeSnackbar } = useSnackbar();
 
     const close = (): void => closeSnackbar(id);
@@ -54,6 +57,7 @@ const Snackbar = forwardRef(
         <Alert
           action={[
             <IconButton
+              aria-label={t(labelClose)}
               color="inherit"
               key="close"
               onClick={close}
