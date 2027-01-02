@@ -14,6 +14,7 @@ import { TopBottomSettings } from './models';
 interface Props {
   data?: Data;
   isPublic?: boolean;
+  refreshIntervalCustom?: number;
   topBottomSettings?: TopBottomSettings;
   viewport?: [number, number];
   topMetricsPath?: string;
@@ -133,6 +134,7 @@ const initializeComponent = ({
   topBottomSettings = defaultSettings,
   isPublic = false,
   data = widgetData,
+  refreshIntervalCustom = 30,
   topMetricsPath = 'Widgets/Graph/topBottom.json',
   viewport = [1280, 800]
 }: Props): void => {
@@ -170,7 +172,7 @@ const initializeComponent = ({
                 panelData={data}
                 panelOptions={{
                   refreshInterval: 'custom',
-                  refreshIntervalCustom: 30,
+                  refreshIntervalCustom,
                   threshold: defaultThreshold,
                   topBottomSettings,
                   valueFormat: 'human'
@@ -267,6 +269,38 @@ describe('TopBottom', () => {
     cy.contains('40 B').should('be.visible');
 
     cy.makeSnapshot();
+  });
+
+  it('displays one line for each host of a shared service when the order changes', () => {
+    initializeComponent({
+      refreshIntervalCustom: 1,
+      topMetricsPath: 'Widgets/Graph/topBottomSharedService.json'
+    });
+
+    cy.contains('#1 web-01_Ping').should('be.visible');
+    cy.contains('#2 db_Load').should('be.visible');
+    cy.contains('#3 web-02_Ping').should('be.visible');
+
+    cy.fixture('Widgets/Graph/topBottomSharedService.json').then(
+      (topBottom) => {
+        const [first, ...others] = topBottom.resources;
+
+        cy.interceptAPIRequest({
+          alias: 'getNewOrder',
+          method: Method.GET,
+          path: `${metricsTopEndpoint}**`,
+          response: {
+            ...topBottom,
+            resources: [...others, first]
+          }
+        });
+      }
+    );
+
+    cy.contains('#1 db_Load').should('be.visible');
+    cy.contains('#2 web-02_Ping').should('be.visible');
+    cy.contains('#3 web-01_Ping').should('be.visible');
+    cy.findAllByText(/^#\d /).should('have.length', 3);
   });
 
   it('retrieves the top values when specific settings are set', () => {
