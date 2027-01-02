@@ -593,7 +593,9 @@ describe('Main', () => {
 
   it('tells the user only once that they are disconnected, without waiting for the logout', async () => {
     mockGetRequestsByUrl(retrievedParameters, { parametersStatus: 401 });
-    const answer = mockedAxios.get.getMockImplementation();
+    const answer = mockedAxios.get.getMockImplementation() as (
+      url: string
+    ) => Promise<unknown>;
     mockedAxios.get.mockImplementation((url: string) => {
       if (url.includes(logoutEndpoint)) {
         return new Promise(() => undefined);
@@ -603,17 +605,14 @@ describe('Main', () => {
         ? Promise.reject({
             response: { data: { message: 'Unauthorized' }, status: 401 }
           })
-        : answer?.(url);
+        : answer(url);
     });
 
     renderMain();
 
-    await waitFor(() => {
-      expect(screen.getAllByRole('alert')).toHaveLength(1);
-    });
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      labelYouAreDisconnected
-    );
+    await screen.findByLabelText(labelConnect);
+    expect(await screen.findAllByText(labelYouAreDisconnected)).toHaveLength(1);
+    expect(screen.queryByText('Unauthorized')).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
   });
 
