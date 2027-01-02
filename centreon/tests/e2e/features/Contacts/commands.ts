@@ -114,27 +114,7 @@ Cypress.Commands.add('addOrUpdateContactTemplate', (body: ContactTemplate) => {
 
 Cypress.Commands.add(
   'loginByDuplicatedOrUpdatedUser',
-  (jsonName: string, login: string) => {
-    cy.visit(`${Cypress.config().baseUrl}`)
-      .fixture(`users/${jsonName}.json`)
-      .then((credential) => {
-        cy.getByLabel({ label: 'Alias', tag: 'input' }).type(
-          `{selectAll}{backspace}${login}`
-        );
-        cy.getByLabel({ label: 'Password', tag: 'input' }).type(
-          `{selectAll}{backspace}${credential.password}`
-        );
-      })
-      .getByLabel({ label: 'Connect', tag: 'button' })
-      .click();
-
-    return cy.get('.MuiAlert-message').then((snackbar) => {
-      if (snackbar.text().includes('Login succeeded')) {
-        cy.wait('@getNavigationList');
-        cy.get('.MuiAlert-message').should('not.be.visible');
-      }
-    });
-  }
+  (jsonName: string, login: string) => cy.loginByTypeOfUser({ jsonName, login })
 );
 
 Cypress.Commands.add('visitContactsPage', () => {
