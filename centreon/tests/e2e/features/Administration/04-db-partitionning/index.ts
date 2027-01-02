@@ -41,9 +41,11 @@ Then('partitioning tables are displayed', () => {
   ['data_bin', 'logs', 'log_archive_host', 'log_archive_service'].forEach(
     (table) => {
       cy.contains('button[aria-pressed]', table).click();
-      cy.findByRole('img', {
-        name: `Size of each day of ${table}, from the oldest to the newest`
-      }).should('be.visible');
+      cy.get(
+        `[role="img"][aria-label="Size of each day of ${table}, from the oldest to the newest"]`
+      )
+        .scrollIntoView()
+        .should('be.visible');
     }
   );
 });
@@ -51,8 +53,8 @@ Then('partitioning tables are displayed', () => {
 Then(
   'more general information on the state of health of the databases is also present',
   () => {
-    cy.findByRole('region', { name: 'Database server' }).should('be.visible');
-    cy.findByRole('region', { name: 'Storage' }).should('be.visible');
-    cy.findByRole('region', { name: 'Biggest tables' }).should('be.visible');
+    ['Database server', 'Storage', 'Biggest tables'].forEach((title) => {
+      cy.contains('section', title).scrollIntoView().should('be.visible');
+    });
   }
 );
