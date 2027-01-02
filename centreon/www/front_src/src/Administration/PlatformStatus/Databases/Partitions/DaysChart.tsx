@@ -4,6 +4,7 @@ import { type PointerEvent, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSize } from '../hooks/useSize';
+import { mainColor } from '../Storage/parts';
 import { getSize } from '../storage';
 import {
   labelData,
@@ -23,7 +24,6 @@ interface Props {
   table: string;
 }
 
-const dataColor = 'bg-[#257de0] dark:bg-[#338ced]';
 const indexColor = 'bg-[#84b9f3] dark:bg-[#1757ac]';
 
 // Each day as a bar: a gap, a day that swells or the end of the days that are
@@ -39,11 +39,10 @@ const DaysChart = ({ days, table }: Props): ReactElement => {
   // the next table may hold fewer days
   const day = hovered === null ? undefined : days[hovered];
 
-  const getTitle = ({ date, kind }: Day): string =>
+  const getTitle = ({ date }: Day): string =>
     date === null
       ? t(labelLastPartition)
-      : format({ date, formatString: 'LL' }) +
-        (kind === 'today' ? ` (${t(labelTodayInProgress)})` : '');
+      : format({ date, formatString: 'LL' });
 
   const hover = ({ clientX, currentTarget }: PointerEvent): void => {
     const { left, width } = currentTarget.getBoundingClientRect();
@@ -55,7 +54,7 @@ const DaysChart = ({ days, table }: Props): ReactElement => {
     ((index + 0.5) / days.length) * 100;
 
   const legend = [
-    { color: dataColor, label: labelData },
+    { color: mainColor, label: labelData },
     { color: indexColor, label: labelIndexes },
     ...(days.some(({ kind }) => kind === 'upcoming')
       ? [{ color: 'bg-success-main', label: labelUpcoming }]
@@ -99,7 +98,6 @@ const DaysChart = ({ days, table }: Props): ReactElement => {
           <div
             aria-label={t(labelPartitionsChart, { table })}
             className="absolute inset-0 flex items-end"
-            data-testid="days-chart"
             onPointerLeave={() => setHovered(null)}
             onPointerMove={hover}
             role="img"
@@ -118,7 +116,7 @@ const DaysChart = ({ days, table }: Props): ReactElement => {
                       style={{ height: `${(indexSize / highest) * 100}%` }}
                     />
                     <div
-                      className={`w-[84%] max-w-6 ${kind === 'rest' ? 'bg-error-main' : dataColor} ${kind === 'today' ? 'opacity-60' : ''}`}
+                      className={`w-[84%] max-w-6 ${kind === 'rest' ? 'bg-error-main' : mainColor} ${kind === 'today' ? 'opacity-60' : ''}`}
                       style={{ height: `${(dataSize / highest) * 100}%` }}
                     />
                   </>
@@ -135,6 +133,11 @@ const DaysChart = ({ days, table }: Props): ReactElement => {
               }}
             >
               <strong className="font-medium">{getTitle(day)}</strong>
+              {day.kind === 'today' && (
+                <span className="text-text-secondary">
+                  {t(labelTodayInProgress)}
+                </span>
+              )}
               {day.kind === 'upcoming' ? (
                 <span className="text-text-secondary">{t(labelUpcoming)}</span>
               ) : (

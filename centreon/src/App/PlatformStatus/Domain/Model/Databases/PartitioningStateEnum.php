@@ -27,7 +27,7 @@ enum PartitioningStateEnum: string
 {
     case UpToDate = 'up_to_date';
 
-    /** The next days have a partition, though fewer than they should: the daily task missed at least a day. */
+    /** The next days have a partition, though fewer than they should: the daily task missed at least a day, or the setting has just been raised. */
     case Late = 'late';
 
     /** No partition is left for today: everything new piles up in the last one. */

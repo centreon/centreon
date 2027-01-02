@@ -7,6 +7,7 @@ import {
   labelAllCleaned,
   labelBiggestTables,
   labelCleaningLate,
+  labelConfigurationServer,
   labelConnectionsUsed,
   labelDatabaseServer,
   labelDatabasesLoadFailed,
@@ -19,12 +20,14 @@ import {
   labelNewDataPerDay,
   labelNotPartitioned,
   labelOpenRetentionSettings,
+  labelRefreshFailed,
   labelShowDays,
   labelStopped,
   labelStorage,
   labelTodayInProgress,
   labelTotalSize,
-  labelUnused
+  labelUnused,
+  labelUpcoming
 } from '../translatedLabels';
 import { buildPartitions, healthyDatabases, healthyTables } from './databases';
 import initialize, { interceptDatabases } from './initialize';
@@ -126,6 +129,99 @@ describe('Administration > Platform Status > Databases: ', () => {
     expect(await getFigure(labelExpectedSize)).toBe('-');
   });
 
+  it('leads nowhere when the retention settings are out of reach', async () => {
+    initialize({
+      canOpenParameters: false,
+      databases: withTable({ retention_in_days: null })
+    });
+
+    expect(await screen.findByText(labelNeverCleaned)).toBeVisible();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('averages the last seven days that are over', async () => {
+    const megabyte = 1024 * 1024;
+    initialize({
+      databases: {
+        ...healthyDatabases,
+        partitioned_tables: [
+          {
+            ...healthyTables[0],
+            partitions: buildPartitions({
+              size: 0,
+              // today, the seven days before, then one that is too old
+              sizes: [1, 2, 4, 6, 8, 10, 12, 14, 900].map(
+                (size) => size * megabyte
+              )
+            })
+          }
+        ]
+      }
+    });
+
+    // 8 MB a day, with their indexes
+    expect(await getFigure(labelNewDataPerDay)).toBe('12 MB');
+  });
+
+  it('does not tell what comes in when a table cannot tell it', async () => {
+    initialize({
+      databases: withTable({ partitions: [], state: 'not_partitioned' })
+    });
+
+    expect(await getFigure(labelNewDataPerDay)).toBe('-');
+    expect(await getFigure(labelExpectedSize)).toBe('-');
+  });
+
+  it('tells each problem once, the worst first, above the figures', async () => {
+    initialize({
+      databases: {
+        ...healthyDatabases,
+        partitioned_tables: [
+          { ...healthyTables[0], is_cleaning_late: true },
+          { ...healthyTables[1], is_cleaning_late: true },
+          { ...healthyTables[2], state: 'stopped' },
+          healthyTables[3]
+        ]
+      }
+    });
+
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts).toHaveLength(2);
+    expect(within(alerts[0]).getByText(labelStopped)).toBeVisible();
+    expect(alerts[0]).toHaveClass('MuiAlert-colorError');
+    expect(within(alerts[1]).getByText('data_bin')).toBeVisible();
+    expect(within(alerts[1]).getByText('logs')).toBeVisible();
+    expect(alerts[1]).toHaveClass('MuiAlert-colorWarning');
+    expect(
+      alerts[1].compareDocumentPosition(
+        screen.getByText(labelTotalSize, { selector: 'dt' })
+      )
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('shows both servers when the databases are apart', async () => {
+    const [server] = healthyDatabases.servers;
+    initialize({
+      databases: {
+        ...healthyDatabases,
+        servers: [
+          { ...server, roles: ['monitoring'] },
+          { ...server, connection_count: 140, roles: ['configuration'] }
+        ]
+      }
+    });
+
+    expect(
+      await screen.findByRole('region', { name: labelDatabaseServer })
+    ).toBeVisible();
+    const configuration = within(
+      screen.getByRole('region', { name: labelConfigurationServer })
+    );
+    expect(configuration.getByText('140 out of 151')).toBeVisible();
+    // the busiest of both
+    expect(await getFigure(labelConnectionsUsed)).toBe('140 out of 151');
+  });
+
   it('shows the days of the table picked', async () => {
     initialize();
 
@@ -144,9 +240,7 @@ describe('Administration > Platform Status > Databases: ', () => {
     });
 
     const details = within(screen.getByTestId('day-details'));
-    expect(
-      details.getByText(new RegExp(`\\(${labelTodayInProgress}\\)`))
-    ).toBeVisible();
+    expect(details.getByText(labelTodayInProgress)).toBeVisible();
     expect(details.getByText('1.5 MB')).toBeVisible();
     expect(details.getByText('270K')).toBeVisible();
   });
@@ -161,6 +255,8 @@ describe('Administration > Platform Status > Databases: ', () => {
     const history = within(screen.getByRole('region', { name: labelHistory }));
     expect(history.getAllByRole('row')).toHaveLength(21);
     expect(history.getAllByText('270,000')).toHaveLength(10);
+    expect(history.getAllByText(labelTodayInProgress)).toHaveLength(1);
+    expect(history.getAllByText(labelUpcoming)).toHaveLength(10);
   });
 
   it('shows what piles up out of the days', async () => {
@@ -212,6 +308,18 @@ describe('Administration > Platform Status > Databases: ', () => {
     await userEvent.click(screen.getByRole('button', { name: labelRefresh }));
 
     expect(await screen.findByText(labelLate)).toBeVisible();
+  });
+
+  it('keeps the figures, and tells it, when a refresh fails', async () => {
+    initialize();
+    await screen.findByText(labelAllCleaned);
+
+    interceptDatabases({}, 500);
+    await userEvent.click(screen.getByRole('button', { name: labelRefresh }));
+
+    expect(await screen.findByText(labelRefreshFailed)).toBeVisible();
+    expect(await getFigure(labelTotalSize)).toBe('324 MB');
+    expect(await getFigure(labelDaysHeld)).toBe('10 days');
   });
 
   it('offers to load the databases again after a failure', async () => {

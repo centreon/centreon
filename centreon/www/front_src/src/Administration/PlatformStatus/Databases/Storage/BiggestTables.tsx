@@ -19,6 +19,7 @@ import {
   labelTable,
   labelUnused
 } from '../translatedLabels';
+import { mainColor } from './parts';
 
 const shownCount = 10;
 
@@ -94,7 +95,7 @@ const BiggestTables = ({
                   <span className="break-all">{table.name}</span>
                   <div aria-hidden className="mt-1 h-1.5">
                     <div
-                      className="h-full rounded-r bg-[#257de0] dark:bg-[#338ced]"
+                      className={`h-full rounded-r ${mainColor}`}
                       style={{
                         width: `${biggest === 0 ? 0 : (getSize(table) / biggest) * 100}%`
                       }}

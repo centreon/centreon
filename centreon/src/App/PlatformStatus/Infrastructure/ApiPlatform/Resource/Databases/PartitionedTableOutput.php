@@ -33,7 +33,7 @@ final readonly class PartitionedTableOutput
      */
     public function __construct(
         public string $name,
-        #[ApiProperty(description: '`late`: the daily task missed at least a day. `stopped`: no partition is left for today')]
+        #[ApiProperty(description: '`late`: fewer days are ready than the setting asks for. `stopped`: no partition is left for today')]
         public PartitioningStateEnum $state,
         #[ApiProperty(description: 'Whether it still holds days that are older than its retention')]
         public bool $isCleaningLate,

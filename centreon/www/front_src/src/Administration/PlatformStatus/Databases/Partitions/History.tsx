@@ -169,7 +169,7 @@ const History = ({ now, tables }: Props): ReactElement | null => {
             ))}
           </dl>
           {isTableShown ? (
-            <DaysTable days={days} />
+            <DaysTable days={days} table={selected.name} />
           ) : (
             <DaysChart days={days} table={selected.name} />
           )}

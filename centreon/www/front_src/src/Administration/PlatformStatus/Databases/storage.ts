@@ -1,7 +1,21 @@
-import type { Databases, Partition, PartitionedTable } from './models';
+import type {
+  DatabaseServer,
+  Databases,
+  Partition,
+  PartitionedTable
+} from './models';
 
 const day = 24 * 3600 * 1000;
 const daysToAverage = 7;
+
+// a server with fewer connections left may refuse some at the next peak
+const highUsage = 0.8;
+
+export const areConnectionsHigh = ({
+  connectionCount,
+  maxConnectionCount
+}: DatabaseServer): boolean =>
+  connectionCount >= maxConnectionCount * highUsage;
 
 // what the sizes are shown by, in the order of the chart
 export const storageParts = [
@@ -77,13 +91,14 @@ export const getDailySize = (
   now: number
 ): number | null => {
   const days = getPastPartitions(table, now).filter(
-    (partition) => getEnd(partition) > now - (daysToAverage + 1) * day
+    (partition) => getEnd(partition) > now - daysToAverage * day
   );
 
   return days.length === 0 ? null : sum(days.map(getSize)) / days.length;
 };
 
 interface Growth {
+  // of all these tables: null when one of them cannot tell
   dailySize: number | null;
   // once every table holds as many days as it may: null when it cannot tell
   expectedSize: number | null;
@@ -97,25 +112,25 @@ export const getGrowth = (databases: Databases, now: number): Growth => {
     dailySize: getDailySize(table, now),
     table
   }));
-  const known = dailySizes.flatMap(({ dailySize }) =>
-    dailySize === null ? [] : [dailySize]
-  );
-  const isExpectedSizeKnown = dailySizes.every(
-    ({ dailySize, table }) =>
-      dailySize !== null && table.retentionInDays !== null
-  );
+  const isDailySizeKnown =
+    dailySizes.length > 0 &&
+    dailySizes.every(({ dailySize }) => dailySize !== null);
+  const isExpectedSizeKnown =
+    isDailySizeKnown &&
+    partitionedTables.every(({ retentionInDays }) => retentionInDays !== null);
 
   return {
-    dailySize: known.length === 0 ? null : sum(known),
-    expectedSize:
-      known.length > 0 && isExpectedSizeKnown
-        ? sum(
-            dailySizes.map(
-              ({ dailySize, table }) =>
-                (dailySize ?? 0) * (table.retentionInDays ?? 0) -
-                sum(table.partitions.map(getSize))
-            )
-          ) + total
-        : null
+    dailySize: isDailySizeKnown
+      ? sum(dailySizes.map(({ dailySize }) => dailySize ?? 0))
+      : null,
+    expectedSize: isExpectedSizeKnown
+      ? sum(
+          dailySizes.map(
+            ({ dailySize, table }) =>
+              (dailySize ?? 0) * (table.retentionInDays ?? 0) -
+              sum(table.partitions.map(getSize))
+          )
+        ) + total
+      : null
   };
 };

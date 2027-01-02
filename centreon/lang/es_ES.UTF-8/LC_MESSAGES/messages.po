@@ -26094,7 +26094,7 @@ msgid "The last refresh failed: these figures are not the latest."
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "The nightly cleaning does not follow the configuration. Look for an error in its log:"
+msgid "The nightly cleaning does not follow the configuration. If the retention has just changed, the next one applies it. Otherwise, look for an error in its log:"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -26102,7 +26102,7 @@ msgid "The nightly partitioning does not run anymore: the new data piles up in a
 msgstr ""
 
 #: centreon/www/install/front_translate.php
-msgid "The nightly partitioning missed at least a day. When no day is left, the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:"
+msgid "If the number of days to prepare has just changed, the next nightly partitioning adds them. Otherwise, it missed at least a day: when no day is left, the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:"
 msgstr ""
 
 #: centreon/www/install/front_translate.php
@@ -26155,4 +26155,8 @@ msgstr ""
 
 #: centreon/www/install/front_translate.php
 msgid "{{total}} tables"
+msgstr ""
+
+#: centreon/www/install/front_translate.php
+msgid "Configuration database server"
 msgstr ""

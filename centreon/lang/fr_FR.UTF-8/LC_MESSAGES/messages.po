@@ -25313,16 +25313,16 @@ msgid "The last refresh failed: these figures are not the latest."
 msgstr "La dernière actualisation a échoué : ces chiffres ne sont pas les plus récents."
 
 #: centreon/www/install/front_translate.php
-msgid "The nightly cleaning does not follow the configuration. Look for an error in its log:"
-msgstr "La purge de la nuit ne suit pas la configuration. Cherchez une erreur dans son journal :"
+msgid "The nightly cleaning does not follow the configuration. If the retention has just changed, the next one applies it. Otherwise, look for an error in its log:"
+msgstr "La purge de la nuit ne suit pas la configuration. Si la durée de conservation vient de changer, la prochaine purge l'appliquera. Sinon, cherchez une erreur dans son journal :"
 
 #: centreon/www/install/front_translate.php
 msgid "The nightly partitioning does not run anymore: the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:"
 msgstr "Le partitionnement de la nuit ne se fait plus : les nouvelles données s'accumulent dans une seule partition, qui ne peut pas être purgée. Cherchez une erreur dans son journal :"
 
 #: centreon/www/install/front_translate.php
-msgid "The nightly partitioning missed at least a day. When no day is left, the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:"
-msgstr "Le partitionnement de la nuit a manqué au moins un jour. Quand il n'y aura plus de jour prêt, les nouvelles données s'accumuleront dans une seule partition, qui ne peut pas être purgée. Cherchez une erreur dans son journal :"
+msgid "If the number of days to prepare has just changed, the next nightly partitioning adds them. Otherwise, it missed at least a day: when no day is left, the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:"
+msgstr "Si le nombre de jours à préparer vient de changer, le prochain partitionnement de la nuit les ajoutera. Sinon, il a manqué au moins un jour : quand il n'y aura plus de jour prêt, les nouvelles données s'accumuleront dans une seule partition, qui ne peut pas être purgée. Cherchez une erreur dans son journal :"
 
 #: centreon/www/install/front_translate.php
 msgid "The sizes and the numbers of rows are estimates of the database server."
@@ -25375,3 +25375,7 @@ msgstr "Jusqu'à {{highest}} en même temps depuis son démarrage"
 #: centreon/www/install/front_translate.php
 msgid "{{total}} tables"
 msgstr "{{total}} tables"
+
+#: centreon/www/install/front_translate.php
+msgid "Configuration database server"
+msgstr "Serveur de base de données de configuration"

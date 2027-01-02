@@ -20,11 +20,11 @@ import {
 
 const Page = (): ReactElement => {
   const { t } = useTranslation();
-  const { data, hasFailed, isFetching, readAt, refetch } = useDatabases();
+  const { data, hasFailed, isFetching, refetch } = useDatabases();
 
   const renderBody = (): ReactElement => {
     if (data) {
-      return <Status databases={data} readAt={readAt} />;
+      return <Status databases={data} readAt={data.readAt} />;
     }
 
     return hasFailed && !isFetching ? (

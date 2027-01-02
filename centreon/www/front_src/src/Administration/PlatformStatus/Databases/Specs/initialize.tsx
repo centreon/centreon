@@ -30,11 +30,13 @@ export const interceptDatabases = (
 };
 
 interface Props {
+  canOpenParameters?: boolean;
   databases?: object;
   statusCode?: 200 | 500;
 }
 
 const initialize = ({
+  canOpenParameters = true,
   databases = healthyDatabases,
   statusCode
 }: Props = {}): RenderResult => {
@@ -42,7 +44,7 @@ const initialize = ({
 
   const store = createStore();
   store.set(navigationAtom, {
-    result: [{ label: 'Parameters', page: '50118' }],
+    result: canOpenParameters ? [{ label: 'Parameters', page: '50118' }] : [],
     status: true
   });
   store.set(userAtom, {

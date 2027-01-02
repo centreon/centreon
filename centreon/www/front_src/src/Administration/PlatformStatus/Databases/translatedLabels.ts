@@ -6,8 +6,9 @@ export const labelBiggestTables = 'Biggest tables';
 export const labelCleaningLate =
   'These tables still hold days older than their retention';
 export const labelCleaningLateHelp =
-  'The nightly cleaning does not follow the configuration. Look for an error in its log:';
+  'The nightly cleaning does not follow the configuration. If the retention has just changed, the next one applies it. Otherwise, look for an error in its log:';
 export const labelConfiguration = 'Configuration';
+export const labelConfigurationServer = 'Configuration database server';
 export const labelConnections = 'Connections';
 export const labelConnectionsUsed = 'Connections in use';
 export const labelCountOutOfTotal = '{{value}} out of {{total}}';
@@ -36,7 +37,7 @@ export const labelKeepsEverything = 'Unlimited';
 export const labelLastPartition = 'Days without a partition';
 export const labelLate = 'Fewer days are ready than there should be';
 export const labelLateHelp =
-  'The nightly partitioning missed at least a day. When no day is left, the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:';
+  'If the number of days to prepare has just changed, the next nightly partitioning adds them. Otherwise, it missed at least a day: when no day is left, the new data piles up in a single partition that cannot be cleaned. Look for an error in its log:';
 export const labelMemory = 'Reads served from memory';
 export const labelMemorySize = 'Memory for the data: {{size}}';
 export const labelMetrics = 'Metrics';

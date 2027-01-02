@@ -5,7 +5,7 @@ import KeyFigure from '../components/KeyFigure';
 import { useRollingNumber } from '../hooks/useRollingNumber';
 import { useSize } from './hooks/useSize';
 import type { Databases } from './models';
-import { getGrowth, getStorageParts } from './storage';
+import { areConnectionsHigh, getGrowth, getStorageParts } from './storage';
 import {
   labelConnectionsUsed,
   labelCountOutOfTotal,
@@ -13,9 +13,6 @@ import {
   labelNewDataPerDay,
   labelTotalSize
 } from './translatedLabels';
-
-// a server with fewer connections left may refuse some at the next peak
-const highUsage = 0.8;
 
 const Summary = ({
   databases,
@@ -53,10 +50,7 @@ const Summary = ({
         value={toSize(rolling.expected)}
       />
       <KeyFigure
-        isProblem={
-          !!server &&
-          server.connectionCount >= server.maxConnectionCount * highUsage
-        }
+        isProblem={!!server && areConnectionsHigh(server)}
         label={t(labelConnectionsUsed)}
         value={
           server

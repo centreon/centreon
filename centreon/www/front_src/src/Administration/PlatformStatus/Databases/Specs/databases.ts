@@ -5,6 +5,8 @@ const getMidnight = (): number => new Date().setUTCHours(0, 0, 0, 0);
 
 interface Options {
   aheadDays?: number;
+  // of the days held, the newest first, when they are not all alike
+  sizes?: Array<number>;
   // in the partition that takes what no day does
   restRows?: number;
   size: number;
@@ -14,18 +16,20 @@ interface Options {
 export const buildPartitions = ({
   aheadDays = 10,
   restRows = 0,
-  size
+  size,
+  sizes = []
 }: Options): Array<object> => {
   const pastDays = 10;
 
   return [
     ...Array.from({ length: pastDays + aheadDays }, (_, index) => {
       const end = new Date(getMidnight() + (index - pastDays + 2) * day);
+      const heldSize = sizes[pastDays - 1 - index] ?? size;
 
       return {
-        data_size: index < pastDays ? size : 16384,
+        data_size: index < pastDays ? heldSize : 16384,
         ends_at: end.toISOString(),
-        index_size: index < pastDays ? size / 2 : 16384,
+        index_size: index < pastDays ? heldSize / 2 : 16384,
         name: `p${end.toISOString().slice(0, 10).replaceAll('-', '')}`,
         row_count: index < pastDays ? 270000 : 0
       };

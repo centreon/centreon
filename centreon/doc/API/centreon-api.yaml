@@ -19047,7 +19047,7 @@ components:
         name:
           type: string
         state:
-          description: '`late`: the daily task missed at least a day. `stopped`: no partition is left for today'
+          description: '`late`: fewer days are ready than the setting asks for. `stopped`: no partition is left for today'
           type: string
           enum:
             - up_to_date
@@ -19079,7 +19079,7 @@ components:
         name:
           type: string
         state:
-          description: '`late`: the daily task missed at least a day. `stopped`: no partition is left for today'
+          description: '`late`: fewer days are ready than the setting asks for. `stopped`: no partition is left for today'
           type: string
           enum:
             - up_to_date

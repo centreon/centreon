@@ -12,22 +12,40 @@ import {
   labelIndexes,
   labelLastPartition,
   labelRows,
-  labelSize
+  labelSize,
+  labelTodayInProgress,
+  labelUpcoming
 } from '../translatedLabels';
-import type { Day } from './days';
+import type { Day, DayKind } from './days';
 
 const columns = [labelDay, labelRows, labelData, labelIndexes, labelSize];
 
+interface Props {
+  days: Array<Day>;
+  table: string;
+}
+
+// what tells a day from those that are over
+const notes: Partial<Record<DayKind, string>> = {
+  today: labelTodayInProgress,
+  upcoming: labelUpcoming
+};
+
 // The same days as the chart, the newest first.
-const DaysTable = ({ days }: { days: Array<Day> }): ReactElement => {
+const DaysTable = ({ days, table }: Props): ReactElement => {
   const { t } = useTranslation();
   const { format } = useLocaleDateTimeFormat();
   const { toNumber } = useFormat();
   const { toSize } = useSize();
 
   return (
-    <div className="max-h-96 overflow-auto">
-      <table className="w-full border-collapse text-sm">
+    <section
+      aria-label={table}
+      className="max-h-96 overflow-auto"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it
+      tabIndex={0}
+    >
+      <table aria-label={table} className="w-full border-collapse text-sm">
         <thead className="sticky top-0 bg-background-paper">
           <tr>
             {columns.map((label) => (
@@ -50,8 +68,12 @@ const DaysTable = ({ days }: { days: Array<Day> }): ReactElement => {
               <th className="py-1.5 pr-4 text-left font-normal" scope="row">
                 {day.date === null
                   ? t(labelLastPartition)
-                  : format({ date: day.date, formatString: 'L' })}{' '}
-                <span className="text-text-secondary">{day.name}</span>
+                  : format({ date: day.date, formatString: 'L' })}
+                {notes[day.kind] && (
+                  <span className="ml-2 text-text-secondary">
+                    {t(notes[day.kind] ?? '')}
+                  </span>
+                )}
               </th>
               {[
                 toNumber(day.rowCount),
@@ -70,7 +92,7 @@ const DaysTable = ({ days }: { days: Array<Day> }): ReactElement => {
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 };
 

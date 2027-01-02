@@ -109,4 +109,20 @@ final class DatabasesApiTest extends ApiTestCase
         self::assertSame($partitionNames === [], $tables[0]['state'] === 'not_partitioned');
         self::assertIsBool($tables[0]['is_cleaning_late']);
     }
+
+    public function testItGivesTheRetentionThatTheCleaningAppliesToEachTable(): void
+    {
+        /** @var Connection $monitoring */
+        $monitoring = self::getContainer()->get('doctrine.dbal.realtime_connection');
+        $monitoring->executeStatement('UPDATE config SET len_storage_mysql = 100, archive_retention = 0, reporting_retention = 300');
+        $this->login();
+
+        $tables = $this->request('GET', self::ENDPOINT)->toArray()['partitioned_tables'];
+
+        self::assertIsArray($tables);
+        self::assertSame(
+            ['data_bin' => 100, 'log_archive_host' => 300, 'log_archive_service' => 300],
+            array_column($tables, 'retention_in_days', 'name'),
+        );
+    }
 }

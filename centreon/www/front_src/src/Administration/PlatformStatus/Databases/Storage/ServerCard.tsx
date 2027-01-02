@@ -6,8 +6,9 @@ import { unescaped } from '../../unescaped';
 import Card from '../Card';
 import { useSize } from '../hooks/useSize';
 import type { DatabaseServer } from '../models';
+import { areConnectionsHigh } from '../storage';
 import {
-  labelConfiguration,
+  labelConfigurationServer,
   labelConnections,
   labelCountOutOfTotal,
   labelDatabaseServer,
@@ -18,8 +19,6 @@ import {
 } from '../translatedLabels';
 import Meter from './Meter';
 
-const highUsage = 0.8;
-
 const ServerCard = ({ server }: { server: DatabaseServer }): ReactElement => {
   const { t } = useTranslation();
   const { toDate } = useFormat();
@@ -28,11 +27,11 @@ const ServerCard = ({ server }: { server: DatabaseServer }): ReactElement => {
   const isForConfigurationOnly =
     server.roles.length === 1 && server.roles[0] === 'configuration';
   const title = isForConfigurationOnly
-    ? `${t(labelDatabaseServer)} (${t(labelConfiguration)})`
-    : t(labelDatabaseServer);
+    ? labelConfigurationServer
+    : labelDatabaseServer;
 
   return (
-    <Card title={title}>
+    <Card title={t(title)}>
       <div>
         <p className="m-0 text-2xl font-medium">
           {server.engine} {server.version}
@@ -54,7 +53,7 @@ const ServerCard = ({ server }: { server: DatabaseServer }): ReactElement => {
             })}
           </span>
         </div>
-        <Meter isHigh={connectionShare >= highUsage} share={connectionShare} />
+        <Meter isHigh={areConnectionsHigh(server)} share={connectionShare} />
         <span className="text-sm text-text-secondary">
           {t(labelHighestConnections, {
             highest: server.highestConnectionCount
