@@ -35,9 +35,9 @@ When('the user visits the database informations page', () => {
 
 Then('partitioning tables are displayed', () => {
   // no alert: a new platform splits its tables by day
-  cy.contains('Every table is split by day, and cleaned on time.').should(
-    'be.visible'
-  );
+  cy.contains('Every table is split by day, and cleaned on time.')
+    .scrollIntoView()
+    .should('be.visible');
   ['data_bin', 'logs', 'log_archive_host', 'log_archive_service'].forEach(
     (table) => {
       cy.contains('button[aria-pressed]', table).click();

@@ -8,7 +8,6 @@ import { useIsPageAllowed } from '../../../../Configuration/useIsPageAllowed';
 import { getProblems, type ProblemKind } from '../health';
 import type { PartitionedTable } from '../models';
 import {
-  labelAllCleaned,
   labelCleaningLate,
   labelCleaningLateHelp,
   labelLate,
@@ -48,23 +47,19 @@ const problems: Record<
   }
 };
 
-// Whether the tables are split and cleaned as they are set to be: if not, what
-// to look at.
+// What to look at when tables are not split or cleaned as they are set to be.
+// Nothing shows when all is fine: the history tells it.
 const HealthBanner = ({
   tables
 }: {
   tables: Array<PartitionedTable>;
-}): ReactElement => {
+}): ReactElement | null => {
   const { t } = useTranslation();
   const canOpenSettings = useIsPageAllowed(retentionSettingsPage);
   const found = getProblems(tables);
 
   if (found.length === 0) {
-    return (
-      <Alert role="status" severity="success" variant="outlined">
-        {t(labelAllCleaned)}
-      </Alert>
-    );
+    return null;
   }
 
   return (

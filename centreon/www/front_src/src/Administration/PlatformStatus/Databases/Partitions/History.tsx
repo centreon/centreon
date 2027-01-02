@@ -17,6 +17,7 @@ import type { PartitionedTable } from '../models';
 import { tableLabels } from '../Storage/parts';
 import { getDailySize, getSize } from '../storage';
 import {
+  labelAllCleaned,
   labelDays,
   labelDaysHeld,
   labelHistory,
@@ -46,9 +47,10 @@ const History = ({ now, tables }: Props): ReactElement | null => {
   const { pluralizedT } = usePluralizedTranslation();
   const { format } = useLocaleDateTimeFormat();
   const { toSize } = useSize();
+  const problems = getProblems(tables);
   // one with a problem first, as it is the one to look at
   const [selectedName, setSelectedName] = useState(
-    getProblems(tables)[0]?.tableNames[0] ?? tables[0]?.name
+    problems[0]?.tableNames[0] ?? tables[0]?.name
   );
   const [isTableShown, setIsTableShown] = useState(false);
 
@@ -98,6 +100,15 @@ const History = ({ now, tables }: Props): ReactElement | null => {
       }
       title={t(labelHistory)}
     >
+      {problems.length === 0 && (
+        <p
+          className="m-0 flex items-center gap-2 text-sm text-text-secondary"
+          role="status"
+        >
+          <CheckIcon className="text-success-main" fontSize="small" />
+          {t(labelAllCleaned)}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
         {tables.map((table) => {
           const isSelected = table.name === selectedName;

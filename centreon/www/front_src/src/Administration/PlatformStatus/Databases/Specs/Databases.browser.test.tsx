@@ -66,10 +66,13 @@ describe('Administration > Platform Status > Databases: ', () => {
     expect(server.getByText('MariaDB 11.8.10')).toBeVisible();
   });
 
-  it('tells that every table is fine', async () => {
+  it('tells next to the history that every table is fine', async () => {
     initialize();
 
-    expect(await screen.findByText(labelAllCleaned)).toBeVisible();
+    const history = within(
+      await screen.findByRole('region', { name: labelHistory })
+    );
+    expect(history.getByText(labelAllCleaned)).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
