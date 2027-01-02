@@ -130,9 +130,13 @@ store.set(platformInstallationStatusAtom, {
 });
 store.set(platformVersionsAtom, retrievedWeb);
 
-const TestComponent = (): JSX.Element => (
+const TestComponent = ({
+  maxSnackbars
+}: {
+  maxSnackbars?: number;
+}): JSX.Element => (
   <BrowserRouter>
-    <SnackbarProvider>
+    <SnackbarProvider maxSnackbars={maxSnackbars}>
       <TestQueryProvider>
         <Provider store={store}>
           <LoginPage />
@@ -142,17 +146,25 @@ const TestComponent = (): JSX.Element => (
   </BrowserRouter>
 );
 
-const mountComponentAndStubs = (): unknown => {
+const mountComponentAndStubs = (maxSnackbars?: number): unknown => {
   const useNavigate = cy.stub();
   cy.stub(router, 'useNavigate').returns(useNavigate);
 
   cy.viewport('macbook-13');
 
   cy.mount({
-    Component: <TestComponent />
+    Component: <TestComponent maxSnackbars={maxSnackbars} />
   });
 
   return useNavigate;
+};
+
+// One minute for the page. The real waits let the page start a transition, then
+// end it: a message that closes would still be visible without them.
+const letTimePass = (): void => {
+  cy.wait(500);
+  cy.tick(60000);
+  cy.wait(500);
 };
 
 const mockPostLogin = ({ response, statusCode = 200 }): void => {
@@ -308,6 +320,34 @@ describe('Login Page', () => {
       });
 
     cy.makeSnapshot();
+  });
+
+  it('keeps the reason of a refused login until the next attempt', () => {
+    // As many messages as the application displays at once.
+    mountComponentAndStubs(2);
+    mockPostLoginInvalidCredentials();
+
+    cy.waitForRequest('@getTranslations');
+    cy.waitForRequest('@getProvidersConfiguration');
+
+    cy.findByLabelText(labelAlias).type('invalid_alias');
+    cy.findByLabelText(labelPassword).type('invalid_password');
+    cy.findByLabelText(labelConnect).click();
+
+    cy.waitForRequest('@postLogin');
+    cy.contains(labelInvalidCredentials).should('be.visible');
+
+    letTimePass();
+    cy.contains(labelInvalidCredentials).should('be.visible');
+
+    mockPostLoginSuccess();
+    cy.findByLabelText(labelConnect).click();
+    cy.contains(labelLoginSucceeded).should('be.visible');
+
+    cy.findAllByRole('alert')
+      .filter(':visible')
+      .should('have.length', 1)
+      .and('contain', labelLoginSucceeded);
   });
 
   it('displays errors when fields are cleared', () => {

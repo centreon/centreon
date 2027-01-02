@@ -10,7 +10,15 @@ import { sanitizedHTML } from '../utils';
 import Snackbar from '.';
 import Severity from './Severity';
 
-interface ShowMessageProps {
+const defaultDuration = 5000;
+const errorDuration = 15000;
+
+interface ShowMessageOptions {
+  // The message stays until the user closes it, or until `closeMessages`.
+  persist?: boolean;
+}
+
+interface ShowMessageProps extends ShowMessageOptions {
   message: string | JSX.Element;
   severity: Severity;
 }
@@ -24,7 +32,8 @@ type ShowMessage = (message: string) => void;
 type ShowMessages = (message: Record<string, string>) => void;
 
 interface UseSnackbar {
-  showErrorMessage: ShowMessage;
+  closeMessages: () => void;
+  showErrorMessage: (message: string, options?: ShowMessageOptions) => void;
   showErrorMessages: ShowMessages;
   showInfoMessage: ShowMessage;
   showInfoMessages: ShowMessages;
@@ -49,12 +58,24 @@ const useSnackbar = (): UseSnackbar => {
       );
     };
 
-  const showMessage = ({ message, severity }: ShowMessageProps): void => {
+  const showMessage = ({
+    message,
+    persist = false,
+    severity
+  }: ShowMessageProps): void => {
     notistackHookProps?.enqueueSnackbar(message, {
+      autoHideDuration:
+        severity === Severity.error ? errorDuration : defaultDuration,
       content: snackbarContent(severity),
+      // A click in an iframe takes the focus away from the window: the message
+      // would then never close.
+      disableWindowBlurListener: true,
+      persist,
       variant: severity
     });
   };
+
+  const closeMessages = (): void => notistackHookProps?.closeSnackbar();
 
   const showMessages = ({ messages, severity }: ShowMessagesProps): void => {
     const messageKeys = Object.keys(messages);
@@ -88,8 +109,11 @@ const useSnackbar = (): UseSnackbar => {
     showMessages({ messages, severity: Severity.success });
   };
 
-  const showErrorMessage = (message: string): void => {
-    showMessage({ message, severity: Severity.error });
+  const showErrorMessage = (
+    message: string,
+    options?: ShowMessageOptions
+  ): void => {
+    showMessage({ message, severity: Severity.error, ...options });
   };
 
   const showErrorMessages = (messages: Record<string, string>): void => {
@@ -113,6 +137,7 @@ const useSnackbar = (): UseSnackbar => {
   };
 
   return {
+    closeMessages,
     showErrorMessage,
     showErrorMessages,
     showInfoMessage,
